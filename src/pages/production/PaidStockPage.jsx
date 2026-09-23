@@ -14,7 +14,7 @@ import { subscribeAllMaterials } from '../../services/panelMaterialsService';
 import { subscribePurchaseItems } from '../../services/purchaseService';
 import { getBomBySite } from '../../services/bomService';
 import { subscribeReceivedFor, subscribePaidSetSettings, enableStockLedger } from '../../services/paidSetService';
-import { CHECKABLE_BOXES, bomRowsForBox, hasBomLink, rowsForPanel } from '../../domain/panelBom';
+import { CHECKABLE_BOXES, bomRowsForBox, hasBomLink, isOutOfScope, rowsForVariant } from '../../domain/panelBom';
 import { inKindTab } from '../../domain/itemKind';
 import { STOCK_COLS } from '../../domain/tableWidths';
 import { receivedQty } from '../../domain/panelMaterials';
@@ -153,6 +153,9 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
     const perOneAll = new Map(); // 호기 한 대가 쓰는 총량 — 「가능 SET」은 늘 이걸로 센다
     const goneAll = new Map(); // 호기들에 들어간 총량
     const started = new Set(); // 이 갈래 자재를 하나라도 가져간 호기 — 「N SET」의 N
+    // 지금 일하는 호기 어느 한 대에서라도 「셈」인 품목 — 여기 없으면 우리가 수량을 안 세는 자재다.
+    // 그런 자재도 통에 남은 것이 있으면 목록에 세운다 (2026-09-23 대표님 「B」).
+    const counted = new Set();
     const info = new Map();
     const byBox = new Map(); // box → { perOne: Map, gone: Map, out: 나감 SET 집계 }
     const pick = (bx) => {
@@ -160,11 +163,14 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
       return byBox.get(bx);
     };
 
-    // 나간 양 — 끝난 호기까지 «모든» 호기가 실제로 가져간 만큼
+    // 나간 양 — 끝난 호기까지 «모든» 호기가 실제로 가져간 만큼.
+    // 방향이 「셈」이 아닌 줄(안셈·없음)도 여기서는 «뺀 양»으로 센다 — 통에서 실제로 나갔으면
+    // 나간 것이다. 다만 「부족 대수」 집계(tallyOut)에는 넣지 않는다: 우리가 세기로 한 자재가
+    // 아니라서 「못 채운 호기」로 잡히면 안 된다. (2026-09-23 대표님 「B」)
     for (const p of all) {
       const rows0 = bomByProject[p.bomLink.projectId];
       if (!rows0) continue;
-      const forVariant = rowsForPanel(rows0, p);
+      const forVariant = rowsForVariant(rows0, p?.bomLink?.variantKey || '');
       for (const bx of CHECKABLE_BOXES) {
         const list = bomRowsForBox(forVariant, bx).filter((r) => inKindTab(r, kind));
         if (list.length === 0) continue;
@@ -176,7 +182,7 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
           goneAll.set(r.itemId, (goneAll.get(r.itemId) || 0) + got);
           g.set(r.itemId, (g.get(r.itemId) || 0) + got);
           if (got > 0) started.add(p.id);
-          tallyOut(o, r.itemId, p.id, got, Number(r.qty) || 0, !!rec[r.id]?.skip);
+          if (!isOutOfScope(r, p)) tallyOut(o, r.itemId, p.id, got, Number(r.qty) || 0, !!rec[r.id]?.skip);
         }
       }
     }
@@ -185,7 +191,7 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
     for (const p of mine) {
       const rows0 = bomByProject[p.bomLink.projectId];
       if (!rows0) continue;
-      const forVariant = rowsForPanel(rows0, p);
+      const forVariant = rowsForVariant(rows0, p?.bomLink?.variantKey || '');
       const one = new Map();
       const oneBox = new Map(); // box → Map(itemId → 개수)
       for (const bx of CHECKABLE_BOXES) {
@@ -195,7 +201,11 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
         const ob = oneBox.get(bx);
         for (const r of list) {
           if (!r.itemId) continue;
-          const q0 = Number(r.qty) || 0;
+          // 방향이 「셈」이 아닌 줄은 «1대당 0개» — 목록에는 서되 「가능 SET」을 밀지 않는다.
+          // 우리가 수량을 세지 않기로 한 자재라 세트 셈에 넣으면 남의 물건으로 우리 대수를 정하게 된다.
+          const off = isOutOfScope(r, p);
+          if (!off) counted.add(r.itemId);
+          const q0 = off ? 0 : Number(r.qty) || 0;
           one.set(r.itemId, (one.get(r.itemId) || 0) + q0);
           ob.set(r.itemId, (ob.get(r.itemId) || 0) + q0);
           if (!info.has(r.itemId)) {
@@ -210,7 +220,9 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
               unitPrice: Number(m?.unitPrice) || Number(m?.standardPrice) || 0,
             });
           }
-          // 타입 전용 표시는 «이 BOX 줄» 기준 — 어느 줄이라도 제한이 없으면 공통, 전부 제한이면 합집합
+          // 타입 전용 표시는 «이 BOX 줄» 기준 — 어느 줄이라도 제한이 없으면 공통, 전부 제한이면 합집합.
+          // 방향 밖 줄은 타입 표시에도 넣지 않는다 — 세지 않는 줄이 타입 배지를 바꾸면 안 된다.
+          if (off) continue;
           const bv = pick(bx).vk;
           if (!bv.has(r.itemId)) bv.set(r.itemId, { common: false, keys: new Set() });
           const e = bv.get(r.itemId);
@@ -289,10 +301,15 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
                 perOne: b.perOne.get(itemId) || 0,
                 out: b.gone.get(itemId) || 0,
                 outSets: outSetsOf(b.out, itemId, started), // { sets, full, short }
+                // 우리가 수량을 세지 않는 자재(안셈·없음) — 통에 남은 것이 있어 여기 선 줄
+                offScope: !counted.has(itemId),
               }
             : null;
         })
         .filter(Boolean)
+        // 세지 않는 자재는 «통에 남은 것이 있을 때만» 세운다 — 0 인 것까지 다 부르면
+        // 목록이 남의 물건으로 덮인다 (2026-09-23 대표님 「B」)
+        .filter((r) => !r.offScope || r.left > 0)
         .filter(keep)
         .sort(byDrawing);
       if (list.length > 0) out.push({ box: bx, rows: list });
@@ -531,18 +548,35 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
                             {variantLabel[k] || String(k).replace(/^v/, '')}
                           </span>
                         ))}
+                        {/* 우리가 수량을 세지 않는 자재인데 통에 남은 것이 있어 선 줄 — 「1대당」이 비고
+                          「가능 SET」도 안 뜬다 (2026-09-23 대표님 「B」) */}
+                        {r.offScope && (
+                          <span
+                            className="stock-offscope"
+                            title="BOM 에서 「안 셈」·「없음」으로 둔 자재 — 통에 남은 것이 있어 보입니다"
+                          >
+                            안 셈
+                          </span>
+                        )}
                       </td>
                       <td className="pmat-spec u-wrap" title={r.spec}>
                         {r.spec}
                       </td>
-                      <td className="col-num">{won(r.perOne)}</td>
+                      {/* 세지 않는 자재는 「1대당」이 비어야 한다 — 0 으로 적으면 «한 대에 0개 쓴다»로 읽힌다 */}
+                      <td className="col-num">{r.offScope ? '–' : won(r.perOne)}</td>
                       {/* 「나감」 = 이 갈래를 시작한 호기 수 SET, 그중 이 줄을 다 못 채운 대수를 「부족」
                           으로 (2026-09-15 대표님 「9set 으로 가야겠지 부족이니까」). 개수는 툴팁에. */}
                       <td
                         className="col-num"
-                        title={`${won(r.out)}개 · 다 채운 ${r.outSets.full}대 · 부족 ${won(r.outSets.short)}개`}
+                        title={
+                          r.offScope
+                            ? `${won(r.out)}개 나감 — 세지 않는 자재라 SET 은 안 셉니다`
+                            : `${won(r.out)}개 · 다 채운 ${r.outSets.full}대 · 부족 ${won(r.outSets.short)}개`
+                        }
                       >
-                        {outSetsLabel(r.outSets)}
+                        {/* 세지 않는 자재는 「N SET · 부족 N」이 뜻이 없다 — 채울 대상이 아닌데
+                          「부족」으로 읽히면 안 된다. 나간 개수는 툴팁에 (2026-09-23) */}
+                        {r.offScope ? '–' : outSetsLabel(r.outSets)}
                       </td>
                       <td className="col-num">
                         {/* 숫자를 누르면 오간 기록, 옆의 「수정」은 실물을 세어 맞출 때.

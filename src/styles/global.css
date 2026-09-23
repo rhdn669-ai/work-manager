@@ -25246,6 +25246,24 @@ body.has-editlock .main-content.expanded {
   vertical-align: middle;
 }
 
+/* 「안 셈」 배지 — 우리가 수량을 세지 않는 자재인데 통에 남은 것이 있어 재고표에 선 줄
+   (2026-09-23 대표님 「B」). 타입 배지와 같은 알약이되 색만 회색 — BOM 방향 칸의 「안셈」과
+   같은 톤이라 두 화면에서 같은 말로 읽힌다 */
+.stock-offscope {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #dde2e8;
+  color: #2b3440;
+  border: 1px solid #b9c0ca;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+
 /* 자재 체크 「취소」 창 — 무엇이 어디로 가는지 목록 (2026-09-17) */
 .pmat-undo-list {
   margin: 0 0 var(--space-3);
