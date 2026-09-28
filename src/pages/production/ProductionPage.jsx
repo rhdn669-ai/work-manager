@@ -379,8 +379,8 @@ export default function ProductionPage() {
             <span className="wk-login-mark" aria-hidden="true">
               <Icon name="users" />
             </span>
-            <h2>누구세요?</h2>
-            <p>본인 이름을 누르면 맡은 불량만 보입니다.</p>
+            <h2>작업자 선택</h2>
+            <p>본인 이름을 선택하면 담당 불량을 확인할 수 있습니다.</p>
           </div>
           {roster === null ? (
             <p className="wk-loading">명단을 불러오는 중…</p>

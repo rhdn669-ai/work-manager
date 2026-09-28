@@ -724,7 +724,7 @@ export default function ProductionPanelModal({
       <Modal
         isOpen={!!pickFor}
         onClose={() => setPickFor(null)}
-        title={pickFor?.type === 'box' ? `${pickFor?.part} 작업자` : '누구에게 맡길까요?'}
+        title={pickFor?.type === 'box' ? `${pickFor?.part} 작업자` : '담당 작업자 선택'}
       >
         <p className="wk-pick-lede">
           {pickFor?.type === 'add-photo'
