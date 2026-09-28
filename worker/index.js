@@ -3,9 +3,28 @@
 // 그 외 모든 요청 : env.ASSETS(빌드된 dist) — SPA.
 import puppeteer from '@cloudflare/puppeteer';
 
+const NEW_ORIGIN = 'https://app.iopn.co.kr';
+
+/** 사람이 주소를 열거나 링크를 누른 «화면 열기»인가 — 조각 파일·API·판 확인은 아니다 */
+function isPageOpen(request, url) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return false;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/assets/')) return false;
+  if (url.pathname === '/version.json') return false;
+  const mode = request.headers.get('sec-fetch-mode');
+  if (mode) return mode === 'navigate';
+  return (request.headers.get('accept') || '').includes('text/html');
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // 옛 주소 → 회사 주소 (2026-09-28 대표님 「app ㄱㄱ」). «화면 열기»만 넘긴다.
+    // 이미 열려 있던 옛 탭이 부르는 조각 파일(/assets)·판 확인(version.json)·/api 까지 넘기면
+    // 다른 주소로 튕겨 가서 막히고 화면이 깨진다 — 그것들은 옛 주소에서 그대로 내준다.
+    // 302(임시)로 둔다: 301 은 브라우저가 영구히 기억해 문제가 생겨도 되돌릴 수 없다.
+    if (url.hostname.endsWith('.workers.dev') && isPageOpen(request, url)) {
+      return Response.redirect(`${NEW_ORIGIN}${url.pathname}${url.search}${url.hash}`, 302);
+    }
     if (url.pathname === '/api/render-pdf') {
       if (request.method !== 'POST') return json({ error: 'POST only' }, 405);
       return renderPdf(request, env);

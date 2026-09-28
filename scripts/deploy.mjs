@@ -9,7 +9,7 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, 'dist');
-const SITE = 'https://work-manager.rhdn669.workers.dev';
+const SITE = 'https://app.iopn.co.kr'; // 2026-09-28 회사 주소로 (옛 workers.dev 는 화면 열기만 넘어간다)
 
 // 윈도우에서 npx 는 배치 파일이라 셸 없이는 못 부른다. 명령은 이 파일 안에 고정되어 있고
 // 바깥에서 들어오는 값이 섞이지 않으므로 셸을 써도 안전하다.
