@@ -18,6 +18,7 @@ import ShortagePage from './ShortagePage';
 import FreeStockPage from './FreeStockPage';
 import PaidStockPage from './PaidStockPage';
 import MatLogPage from './MatLogPage';
+import { PARITY, PARITY_LABEL, parityOf } from '../../domain/panelParity';
 
 // 자재 허브 — 호기 자재 체크와 갈래별 재고를 한 화면의 탭으로
 // (2026-09-05 대표님 안 B 2단계 「자재 화면 3 → 1」). 옛 주소(/production/:id/materials,
@@ -76,11 +77,34 @@ export default function MaterialsHubPage() {
     [panels, company],
   );
 
+  // 홀수·짝수 호기만 — 호기 번호 끝자리로 가른다 (2026-09-28 대표님 「호기체크에서 짝수,홀수 호기만
+  // 표시하기 필터」). 누를 때마다 전체 → 홀수 → 짝수. 주소에 남겨 새로고침해도 그대로다.
+  // 번호를 못 읽는 호기(「(이름 없음)」)는 홀·짝 어디에도 안 넣는다.
+  const parity = PARITY.includes(sp.get('par')) ? sp.get('par') : '';
+
   // 호기 목록 — 생산현황 순서 그대로, BOM 을 연결한 호기가 먼저
   const list = useMemo(() => {
-    const mine = panels.filter((p) => (!p.회사 || p.회사 === company) && (!hideDone || !isDone(p)));
+    const mine = panels.filter(
+      (p) => (!p.회사 || p.회사 === company) && (!hideDone || !isDone(p)) && (!parity || parityOf(p) === parity),
+    );
     return [...mine.filter((p) => p.bomLink?.projectId), ...mine.filter((p) => !p.bomLink?.projectId)];
-  }, [panels, company, hideDone]);
+  }, [panels, company, hideDone, parity]);
+  // 홀짝을 바꿨는데 보던 호기가 빠지면 새 목록의 첫 호기로 — 목록에 없는 호기를 보고 있으면 헷갈린다
+  const cycleParity = () => {
+    const next = PARITY[(PARITY.indexOf(parity) + 1) % PARITY.length];
+    const keep = panels.find((p) => p.id === panelId);
+    const stays = keep && (!next || parityOf(keep) === next);
+    const first = stays
+      ? null
+      : panels.find(
+          (p) =>
+            (!p.회사 || p.회사 === company) &&
+            (!hideDone || !isDone(p)) &&
+            (!next || parityOf(p) === next) &&
+            p.bomLink?.projectId,
+        );
+    patch({ par: next, ...(first ? { panel: first.id } : {}) });
+  };
   // 호기 탭인데 아직 안 골랐으면 BOM 연결된 첫 호기
   useEffect(() => {
     if (tab === 'check' && !panelId && list.length) patch({ panel: list[0].id });
@@ -215,6 +239,14 @@ export default function MaterialsHubPage() {
                 </div>
               </div>
               <div className="pstrip-side">
+                <button
+                  type="button"
+                  className={`filter-chip mhub-parity${parity ? ' on' : ''}`}
+                  onClick={cycleParity}
+                  title="누를 때마다 전체 → 홀수 → 짝수 호기"
+                >
+                  {PARITY_LABEL[parity]}
+                </button>
                 {doneCount > 0 && (
                   <button
                     type="button"
@@ -237,6 +269,14 @@ export default function MaterialsHubPage() {
             <aside className="mhub-list no-print">
               <div className="mhub-list-title">
                 호기
+                <button
+                  type="button"
+                  className={`filter-chip mhub-parity${parity ? ' on' : ''}`}
+                  onClick={cycleParity}
+                  title="누를 때마다 전체 → 홀수 → 짝수 호기"
+                >
+                  {PARITY_LABEL[parity]}
+                </button>
                 {doneCount > 0 && (
                   <button
                     type="button"

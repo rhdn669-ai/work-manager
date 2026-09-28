@@ -24490,9 +24490,17 @@ a.lib-row-name:hover {
   justify-content: space-between;
   gap: 8px;
 }
-.mhub-list-title .mhub-done-toggle {
+.mhub-list-title .mhub-done-toggle,
+.mhub-list-title .mhub-parity {
   font-size: 11.5px;
   padding: 2px 8px;
+  white-space: nowrap;
+}
+/* 홀짝 필터 — 「끝난 호기」 버튼과 한 묶음으로 오른쪽에 (2026-09-28 대표님) */
+.mhub-list-title .mhub-parity {
+  margin-left: auto;
+}
+.mhub-parity {
   white-space: nowrap;
 }
 
