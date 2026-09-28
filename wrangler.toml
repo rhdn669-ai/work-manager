@@ -5,9 +5,10 @@ compatibility_flags = ["nodejs_compat"]
 
 # 회사 주소 — https://app.iopn.co.kr (2026-09-28 대표님 「app ㄱㄱ」)
 # workers.dev 주소는 «개발용처럼 보인다»는 말씀으로 회사 도메인(iopn.co.kr, 이미 보유) 아래에 붙였다.
-# 옛 주소(work-manager.rhdn669.workers.dev)도 계속 열어 둔다 — routes 를 적으면 workers_dev 가
-# 기본으로 꺼져서 옛 주소를 쓰던 직원이 바로 막힌다. 넘어가기는 worker/index.js 가 한다.
-workers_dev = true
+# 옛 주소(work-manager.rhdn669.workers.dev)는 닫았다 (2026-09-28 대표님 「옛주소도 닫아줘」).
+# 닫기 전 몇 시간은 새 주소로 넘겨 주었다(worker/index.js·main.jsx 의 넘기기 — 다시 열 때를 위해 남겨 둠).
+# 다시 열려면 true 로 바꾸고 배포하면 된다.
+workers_dev = false
 routes = [
   { pattern = "app.iopn.co.kr", custom_domain = true }
 ]
