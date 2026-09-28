@@ -34,6 +34,13 @@ import {
   jaipRollup,
 } from '../../domain/production';
 import '../../styles/production.css';
+import '../../styles/workers.css';
+import { subscribeWorkers } from '../../services/workerService';
+import { activeWorkers, waitingChecks } from '../../domain/workers';
+import WorkerPicker from '../../components/production/WorkerPicker';
+import WorkerRosterModal from '../../components/production/WorkerRosterModal';
+import WorkerTasks from '../../components/production/WorkerTasks';
+import CheckQueueModal from '../../components/production/CheckQueueModal';
 
 /* ── 공용 조각 (legacy 이식) ── */
 function DdayBadge({ date, os }) {
@@ -175,7 +182,6 @@ export default function ProductionPage() {
   // 공용 아이디는 여러 사람이 함께 쓴다. 계정 이름("공용아이디")으로 남기면 누가 했는지 알 수 없어,
   // 쓰는 사람 이름을 한 번 받아 이 브라우저에 기억해 둔다 (2026-08-22 대표님).
   const [sharedWorker, setSharedWorker] = useState(() => sessionStorage.getItem('wmSharedWorker') || '');
-  const [askWorker, setAskWorker] = useState('');
   const workerName = defectOnly ? sharedWorker : userProfile?.name || '';
   function saveWorker(name) {
     const v = String(name || '').trim();
@@ -183,6 +189,20 @@ export default function ProductionPage() {
     sessionStorage.setItem('wmSharedWorker', v);
     setSharedWorker(v);
   }
+  function switchWorker() {
+    sessionStorage.removeItem('wmSharedWorker');
+    setSharedWorker('');
+  }
+  // 작업자 명단 — 공용 아이디 이름 고르기·불량에 작업자 붙이기가 모두 이 목록을 쓴다 (2026-09-28 대표님)
+  const [roster, setRoster] = useState(null); // null = 아직 안 옴
+  useEffect(() => subscribeWorkers(setRoster), []);
+  const workers = useMemo(() => activeWorkers(roster || []), [roster]);
+  const [rosterOpen, setRosterOpen] = useState(false);
+  const [checkOpen, setCheckOpen] = useState(false);
+  // 명단에 없는 이름으로 남아 있으면(예전에 손으로 적은 이름 · 퇴사) 다시 고르게 한다
+  const sharedOk = !!sharedWorker && (roster === null || workers.some((w) => w.name === sharedWorker));
+  // 검수자 확인을 기다리는 조치 수 — 머리 줄 「확인 대기 N」
+  const waitCount = useMemo(() => waitingChecks(panels).length, [panels]);
   const allowed = canEnterProduction(userProfile); // 화면에 들어올 수 있는가
   const canEdit = canProduction(userProfile); // 표를 고칠 수 있는가
   const backfilled = useRef(false);
@@ -348,33 +368,44 @@ export default function ProductionPage() {
 
   if (userProfile && !allowed) return <Navigate to="/dashboard" replace />;
 
-  // 공용 아이디인데 이름을 아직 안 적었다면 먼저 묻는다.
-  // 이름 없이 조치하면 기록에 「공용아이디」만 남아 나중에 누가 했는지 알 수 없다.
-  if (defectOnly && !sharedWorker) {
+  // 공용 아이디 — 먼저 «누구인지» 명단에서 고른다. 이름 없이 조치하면 기록에 「공용아이디」만 남아
+  // 누가 했는지 알 수 없다. 손으로 적던 것을 명단 버튼으로 바꿨다 (2026-09-28 대표님
+  // 「작업자가 공용아이디 로그인 할때도 본인 이름을 선택해서 로그인」).
+  if (defectOnly && !sharedOk) {
     return (
       <div className="pr-page">
-        <div className="pr-worker-ask">
-          <h2>작업자 이름</h2>
-          <p>공용 아이디입니다. 오늘 쓰시는 분 이름을 적어 주세요. 불량 등록·조치에 이 이름이 남습니다.</p>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              saveWorker(askWorker);
-            }}
-          >
-            <input
-              type="text"
-              value={askWorker}
-              onChange={(e) => setAskWorker(e.target.value)}
-              placeholder="예: 홍길동"
-              aria-label="작업자 이름"
-              autoFocus
+        <div className="wk-login">
+          <div className="wk-login-head">
+            <span className="wk-login-mark" aria-hidden="true">
+              <Icon name="users" />
+            </span>
+            <h2>누구세요?</h2>
+            <p>본인 이름을 누르면 맡은 불량만 보입니다.</p>
+          </div>
+          {roster === null ? (
+            <p className="wk-loading">명단을 불러오는 중…</p>
+          ) : (
+            <WorkerPicker
+              workers={workers}
+              onPick={saveWorker}
+              emptyHint="작업자 명단이 비어 있습니다. 관리자에게 이름을 넣어 달라고 해 주세요."
             />
-            <button type="submit" className="btn btn-primary" disabled={!askWorker.trim()}>
-              시작하기
-            </button>
-          </form>
+          )}
         </div>
+      </div>
+    );
+  }
+
+  // 작업자 화면 — 내 불량만, 할 일 카드 (2026-09-28 대표님 「해당 하는 불량만 볼수있게」)
+  if (defectOnly) {
+    return (
+      <div className="pr-page">
+        <WorkerTasks
+          panels={panels}
+          worker={sharedWorker}
+          onSwitch={switchWorker}
+          onMaterials={() => navigate(`/production/materials?company=${encodeURIComponent(company)}&tab=check`)}
+        />
       </div>
     );
   }
@@ -382,23 +413,7 @@ export default function ProductionPage() {
   return (
     <div className="pr-page">
       <div className="page-header">
-        <h2>
-          생산현황
-          {/* 현장 공용 아이디 — 어느 계정으로 보고 있는지만 조용히 알린다 (2026-08-22 대표님) */}
-          {defectOnly && (
-            <button
-              type="button"
-              className="pr-shared-tag"
-              title="이름을 바꾸려면 누르세요"
-              onClick={() => {
-                setAskWorker(sharedWorker);
-                setSharedWorker('');
-              }}
-            >
-              공용 아이디 · {sharedWorker}
-            </button>
-          )}
-        </h2>
+        <h2>생산현황</h2>
         <div className="page-actions">
           {/* 다른 화면으로 가는 버튼은 툴바가 아니라 머리 줄 (2026-09-05 대표님 UI 기준안) */}
           <button
@@ -428,6 +443,22 @@ export default function ProductionPage() {
             )}
             {matStatus.unassigned > 0 && <span className="mat-badge is-wait">미배정 {matStatus.unassigned}</span>}
           </button>
+          {/* 작업자가 조치를 끝내고 올린 불량 — 검수자가 사진 보고 확인·다시 (2026-09-28 대표님) */}
+          <button
+            type="button"
+            className={`btn btn-sm btn-outline cq-open${waitCount > 0 ? ' has-wait' : ''}`}
+            onClick={() => setCheckOpen(true)}
+          >
+            <Icon name="clock" className="btn-ic" />
+            확인 대기
+            {waitCount > 0 && <span className="cq-count">{waitCount}</span>}
+          </button>
+          {isAdmin && (
+            <button type="button" className="btn btn-sm btn-outline" onClick={() => setRosterOpen(true)}>
+              <Icon name="users" className="btn-ic" />
+              작업자 명단
+            </button>
+          )}
           {/* 권한자는 적고 고칠 수 있고, 지우는 것만 관리자 (2026-08-12 대표님 — 관리자·권한자 2단계) */}
           {isAdmin && (
             <button className="btn btn-sm btn-outline" onClick={() => setTrashOpen(true)}>
@@ -795,9 +826,12 @@ export default function ProductionPage() {
           canEdit={canEdit}
           canDefect={allowed}
           checkerName={workerName}
+          workers={workers}
           onClose={() => setOpenId(null)}
         />
       )}
+      <WorkerRosterModal isOpen={rosterOpen} onClose={() => setRosterOpen(false)} roster={roster || []} />
+      <CheckQueueModal isOpen={checkOpen} onClose={() => setCheckOpen(false)} panels={panels} checker={workerName} />
       {showImport && <ProductionImportModal company={company} onClose={() => setShowImport(false)} />}
       <TrashModal
         isOpen={trashOpen}

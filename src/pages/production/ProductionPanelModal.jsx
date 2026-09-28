@@ -11,6 +11,8 @@ import { getBomProjects } from '../../services/bomService';
 import { makeBomLink, siblingsForCopy } from '../../domain/panelBom';
 import { GIGU_MAKERS, OVERALL_CFG, deriveBoxStatus, AFTER_TURNON } from '../../domain/production';
 import { DEFECT_TYPE_LABELS } from '../../domain/defectTypes';
+import WorkerPicker from '../../components/production/WorkerPicker';
+import { fixStage } from '../../domain/workers';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -28,6 +30,14 @@ function PhotoProgress({ pct }) {
 }
 const mmddDot = (d) => (d ? String(d).slice(5).replace('-', '.') : '');
 
+// 조치 단계 배지 — 작업자에게 맡긴 불량이 지금 어디쯤인지 (2026-09-28 대표님 인터뷰)
+const STAGE_LABEL = { todo: '조치 중', redo: '다시 조치', wait: '확인 대기', done: '완료' };
+function StageBadge({ it }) {
+  const st = fixStage(it);
+  if (st === 'none') return null;
+  return <span className={`defect-stage is-${st}`}>{STAGE_LABEL[st]}</span>;
+}
+
 function getInsp(p) {
   return p.검수 || { 공정작업자: {}, 차1: { 공정비고: {} }, 차2: { 공정비고: {} } };
 }
@@ -42,6 +52,7 @@ export default function ProductionPanelModal({
   onClose,
   mode = 'info',
   part = null,
+  workers = [], // 작업자 명단(사용 중) — 불량을 맡길 사람을 여기서 고른다 (2026-09-28 대표님)
 }) {
   const insp = getInsp(p);
   const { toast, confirm } = useDialog();
@@ -54,6 +65,9 @@ export default function ProductionPanelModal({
   const [upSlots, setUpSlots] = useState({}); // { '부품|차수|번호|종류': 0~100 }
   const slotKey = (part, round, index, kind) => `${part}|${round}|${index ?? 'new'}|${kind || '사진'}`;
   const [viewerIndex, setViewerIndex] = useState(null);
+  // 작업자 고르기 — 무엇을 위해 여는지: 새 불량(사진/사진 없이) · 이미 있는 불량의 작업자 바꾸기 · BOX 작업자
+  // (2026-09-28 대표님 「검수자가 작업자 등록할때 모달로 선택」 · 「불량마다 직접 고름」)
+  const [pickFor, setPickFor] = useState(null); // { type: 'add-photo'|'add-plain'|'item'|'box', part, round, index }
 
   // 이 판넬에 달린 불량 사진을 차수·부품 순서대로 한 줄로 모은다.
   // 자료실과 같은 라이트박스를 쓰므로 { downloadURL, name } 모양으로 맞춘다.
@@ -114,8 +128,8 @@ export default function ProductionPanelModal({
     });
   };
 
-  function openCamera(part, round, index = null, kind = '사진') {
-    photoTargetRef.current = { part, round, index, kind };
+  function openCamera(part, round, index = null, kind = '사진', worker = '') {
+    photoTargetRef.current = { part, round, index, kind, worker };
     photoInputRef.current?.click();
   }
   async function handlePhoto(e) {
@@ -123,7 +137,7 @@ export default function ProductionPanelModal({
     e.target.value = '';
     const target = photoTargetRef.current;
     if (!file || !target) return;
-    const { part, round, index, kind } = target;
+    const { part, round, index, kind, worker = '' } = target;
     const key = slotKey(part, round, index, kind);
     const panelId = p.id;
     setUpSlots((m) => ({ ...m, [key]: 0 }));
@@ -136,7 +150,18 @@ export default function ProductionPanelModal({
         setUpSlots((m) => (key in m ? { ...m, [key]: pct } : m));
       }),
     )
-      .then((url) => attachDefectPhoto(panelId, { part, round, index, kind, url, checkerName, today: today() }))
+      .then((url) =>
+        attachDefectPhoto(panelId, {
+          part,
+          round,
+          index,
+          kind,
+          url,
+          checkerName,
+          today: today(),
+          worker: index == null ? worker : '',
+        }),
+      )
       .catch(() => toast('사진 업로드에 실패했습니다. 다시 시도해 주세요.', 'error', 0))
       .finally(() =>
         setUpSlots((m) => {
@@ -145,6 +170,52 @@ export default function ProductionPanelModal({
           return n;
         }),
       );
+  }
+
+  // 작업자를 골랐을 때 — 무엇을 위해 열었는지(pickFor)에 따라
+  function onPickWorker(name) {
+    const f = pickFor;
+    setPickFor(null);
+    if (!f) return;
+    // BOX 작업자 칸이 비어 있으면 처음 맡긴 사람으로 채운다 — 「불량 없음」·작업자 통계가 이 칸을 본다
+    const fillBox = (n) => {
+      if (!n.공정작업자) n.공정작업자 = {};
+      if (!n.공정작업자[f.part]) n.공정작업자[f.part] = name;
+    };
+    const secOf = (n) => {
+      if (!n[`차${f.round}`]) n[`차${f.round}`] = { 공정비고: {} };
+      if (!n[`차${f.round}`].공정비고) n[`차${f.round}`].공정비고 = {};
+      if (!n[`차${f.round}`].공정비고[f.part]) n[`차${f.round}`].공정비고[f.part] = { 항목: [] };
+      return n[`차${f.round}`].공정비고[f.part];
+    };
+    if (f.type === 'box') {
+      saveInsp((n) => {
+        if (!n.공정작업자) n.공정작업자 = {};
+        n.공정작업자[f.part] = name;
+      });
+    } else if (f.type === 'add-photo') {
+      // 이 클릭(사용자 동작) 안에서 바로 카메라를 연다 — 늦게 열면 브라우저가 막는다
+      if (!insp.공정작업자?.[f.part]) saveInsp(fillBox);
+      openCamera(f.part, f.round, null, '사진', name);
+    } else if (f.type === 'add-plain') {
+      saveInspDerive(f.part, (n) => {
+        fillBox(n);
+        const sec = secOf(n);
+        sec.불량없음 = false; // 불량을 등록하면 「불량 없음」은 성립하지 않는다
+        sec.항목.push({ 내용: '', 유형: '', 완료: false, 검수자: checkerName, 일자: today(), 작업자: name });
+      });
+    } else if (f.type === 'item') {
+      saveInspDerive(f.part, (n) => {
+        const x = secOf(n).항목[f.index];
+        if (!x || x.작업자 === name) return;
+        x.작업자 = name;
+        // 사람이 바뀌면 앞사람의 조치 단계는 무효 — 새 사람이 처음부터
+        x.확인대기 = false;
+        delete x.다시;
+        delete x.조치사진;
+        delete x.조치자;
+      });
+    }
   }
 
   const oc = OVERALL_CFG[p.overallStatus] || OVERALL_CFG['대기중'];
@@ -208,9 +279,11 @@ export default function ProductionPanelModal({
   const defectBlock = (part, round) => {
     const sec = insp[`차${round}`]?.공정비고?.[part] || { 항목: [] };
     const items = sec.항목 || [];
-    // 작업자 입력이 있어야 불량 등록 가능 (대표님 지시)
+    // 불량마다 작업자를 고르므로 등록은 늘 열려 있다 — 고른 사람이 BOX 작업자 칸이 비어 있으면 거기도 채운다.
+    // 「불량 없음」만은 예전처럼 BOX 작업자가 있어야 체크된다 (대표님 지시 — 누가 만든 BOX 인지 남긴다)
     const workerName = insp.공정작업자?.[part] || '';
-    const canAdd = canDefect && !!workerName;
+    const canAdd = canDefect;
+    const canNone = canDefect && !!workerName;
     const mutSec = (mut) =>
       saveInspDerive(part, (n) => {
         if (!n[`차${round}`]) n[`차${round}`] = { 공정비고: {} };
@@ -238,10 +311,20 @@ export default function ProductionPanelModal({
                   disabled={!canDefect}
                   onChange={(e) =>
                     mutSec((s) => {
-                      s.항목[i].완료 = e.target.checked;
+                      const x = s.항목[i];
+                      x.완료 = e.target.checked;
                       // 등록자(검수자)는 그대로 두고 조치한 사람을 따로 남긴다 —
                       // 예전에는 완료를 누르면 등록자 이름이 조치자로 덮여 누가 올렸는지 사라졌다.
-                      if (e.target.checked) s.항목[i].조치자 = checkerName;
+                      // 작업자에게 맡긴 불량은 조치자 = 작업자 그대로, 체크 = 검수자 «확인» (2026-09-28)
+                      if (e.target.checked) {
+                        if (!x.작업자 || !x.조치자) x.조치자 = checkerName;
+                        if (x.작업자) {
+                          x.확인대기 = false;
+                          delete x.다시;
+                          x.확인자 = checkerName;
+                          x.확인일 = today();
+                        }
+                      }
                     })
                   }
                 />
@@ -279,6 +362,22 @@ export default function ProductionPanelModal({
                   </button>
                 )}
               </div>
+              {/* 맡은 작업자와 조치 단계 — 작업자에게 맡긴 불량만 (옛 불량은 작업자가 없다) */}
+              {(it.작업자 || canDefect) && (
+                <div className="defect-owner">
+                  <button
+                    type="button"
+                    className={`defect-worker-chip${it.작업자 ? '' : ' is-empty'}`}
+                    disabled={!canDefect || it.완료}
+                    onClick={() => setPickFor({ type: 'item', part, round, index: i })}
+                    title={it.완료 ? '끝난 불량입니다' : '작업자 바꾸기'}
+                  >
+                    <Icon name="user" />
+                    {it.작업자 || '작업자 지정'}
+                  </button>
+                  {it.작업자 && <StageBadge it={it} />}
+                </div>
+              )}
               {/* 하단 좌우 2칸: 등록(올린 사람) / 조치(처리한 사람) */}
               <div className="defect-ba">
                 <div className="defect-ba-col before">
@@ -356,22 +455,21 @@ export default function ProductionPanelModal({
           ))}
           {canDefect && (
             <div className="defect-add-row">
-              <button className="defect-add" disabled={!canAdd} onClick={() => openCamera(part, round, null)}>
+              <button
+                className="defect-add"
+                disabled={!canAdd}
+                onClick={() => setPickFor({ type: 'add-photo', part, round })}
+              >
                 <Icon name="image" className="btn-ic" /> {`${round}차 불량 추가 (사진 촬영)`}
               </button>
               <button
                 className="defect-add-plain"
                 disabled={!canAdd}
-                onClick={() =>
-                  mutSec((s) => {
-                    s.불량없음 = false; // 불량을 등록하면 「불량 없음」은 성립하지 않는다
-                    s.항목.push({ 내용: '', 유형: '', 완료: false, 검수자: checkerName, 일자: today() });
-                  })
-                }
+                onClick={() => setPickFor({ type: 'add-plain', part, round })}
               >
                 사진 없이
               </button>
-              {!workerName && <span className="defect-worker-hint">작업자 입력 후 등록 가능</span>}
+              <span className="defect-worker-hint">누르면 작업자를 먼저 고릅니다</span>
             </div>
           )}
           {/* 「불량 없음」 — 들여다봤고 불량이 없다는 표시.
@@ -382,7 +480,7 @@ export default function ProductionPanelModal({
               <input
                 type="checkbox"
                 checked={!!sec.불량없음 && items.length === 0}
-                disabled={!canAdd || items.length > 0}
+                disabled={!canNone || items.length > 0}
                 onChange={(e) =>
                   mutSec((x) => {
                     x.불량없음 = e.target.checked;
@@ -426,18 +524,15 @@ export default function ProductionPanelModal({
             <span className="part-name">{part}</span>
             <div className="worker-input">
               <span>작업자</span>
-              <input
-                defaultValue={insp.공정작업자?.[part] || ''}
-                placeholder="작업자명(필수)"
+              {/* 손으로 적던 칸을 명단에서 고르게 — 오타로 같은 사람이 둘로 갈리던 통계가 한 사람으로 모인다 */}
+              <button
+                type="button"
+                className={`worker-pick-btn${insp.공정작업자?.[part] ? '' : ' is-empty'}`}
                 disabled={!canEdit}
-                onBlur={(e) => {
-                  if (e.target.value !== (insp.공정작업자?.[part] || ''))
-                    saveInsp((n) => {
-                      if (!n.공정작업자) n.공정작업자 = {};
-                      n.공정작업자[part] = e.target.value;
-                    });
-                }}
-              />
+                onClick={() => setPickFor({ type: 'box', part })}
+              >
+                {insp.공정작업자?.[part] || '작업자 고르기'}
+              </button>
               {(p.부품검수자 || {})[part] ? (
                 <span className="part-checker">검수 {(p.부품검수자 || {})[part]}</span>
               ) : null}
@@ -624,6 +719,32 @@ export default function ProductionPanelModal({
           </div>
         </>
       )}
+
+      {/* 작업자 고르기 — 이름을 누르면 바로 반영(새 불량이면 카메라가 곧장 열린다) */}
+      <Modal
+        isOpen={!!pickFor}
+        onClose={() => setPickFor(null)}
+        title={pickFor?.type === 'box' ? `${pickFor?.part} 작업자` : '누구에게 맡길까요?'}
+      >
+        <p className="wk-pick-lede">
+          {pickFor?.type === 'add-photo'
+            ? '이름을 누르면 카메라가 열립니다. 불량 사진을 찍어 주세요.'
+            : pickFor?.type === 'add-plain'
+              ? '이름을 누르면 사진 없이 불량이 하나 생깁니다.'
+              : pickFor?.type === 'item'
+                ? '이 불량을 맡을 사람을 고르세요. 그 사람 화면에 바로 나타납니다.'
+                : '이 BOX 를 만든 사람을 고르세요.'}
+        </p>
+        <WorkerPicker
+          workers={workers}
+          value={
+            pickFor?.type === 'item'
+              ? insp[`차${pickFor.round}`]?.공정비고?.[pickFor.part]?.항목?.[pickFor.index]?.작업자 || ''
+              : insp.공정작업자?.[pickFor?.part] || ''
+          }
+          onPick={onPickWorker}
+        />
+      </Modal>
 
       {/* 사진은 새 탭 대신 앱 안에서 — 현장에서 폰으로 볼 때 앱을 벗어나지 않는다 */}
       {viewerIndex !== null && photos[viewerIndex] && (

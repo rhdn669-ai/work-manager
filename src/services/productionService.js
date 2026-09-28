@@ -181,7 +181,7 @@ export async function attachShipPhoto(panelId, { box, side, url, by, today }) {
 // 올라간 사진을 그 판넬의 불량 항목에 붙인다.
 // 모달이 닫힌 뒤에 끝나도 안전하도록, 화면의 상태가 아니라 저장된 최신 문서를 읽어 고친다.
 //   index == null 이면 불량 항목을 새로 만들고, 값이 있으면 그 항목의 kind 칸(사진/조치사진)에 넣는다.
-export async function attachDefectPhoto(panelId, { part, round, index, kind, url, checkerName, today }) {
+export async function attachDefectPhoto(panelId, { part, round, index, kind, url, checkerName, today, worker = '' }) {
   const snap = await getDoc(doc(db, 'productionPanels', panelId));
   if (!snap.exists()) return;
   const panel = { id: panelId, ...snap.data() };
@@ -191,7 +191,16 @@ export async function attachDefectPhoto(panelId, { part, round, index, kind, url
   if (!insp[`차${round}`].공정비고[part]) insp[`차${round}`].공정비고[part] = { 항목: [] };
   const sec = insp[`차${round}`].공정비고[part];
   if (index == null)
-    sec.항목.push({ 내용: '', 유형: '', 완료: false, 사진: url, 검수자: checkerName || '', 일자: today });
+    // 작업자 — 검수자가 불량을 등록하며 고른 사람 (2026-09-28 대표님 「작업자 리스트를 고정 해놓고」)
+    sec.항목.push({
+      내용: '',
+      유형: '',
+      완료: false,
+      사진: url,
+      검수자: checkerName || '',
+      일자: today,
+      ...(worker ? { 작업자: worker } : {}),
+    });
   else if (sec.항목[index]) {
     sec.항목[index][kind] = url;
     // 조치 사진을 올린 사람이 조치자다 — 등록자(검수자)는 건드리지 않는다
@@ -204,6 +213,29 @@ export async function attachDefectPhoto(panelId, { part, round, index, kind, url
     부품상태: { ...(panel.부품상태 || {}), [part]: st },
     부품검수자: { ...(panel.부품검수자 || {}), [part]: st === '대기' ? '' : checkerName || '' },
   });
+}
+
+/**
+ * 불량 한 건을 고친다 — 작업자의 「조치 완료」, 검수자의 「확인」·「다시」 (2026-09-28 대표님 인터뷰).
+ * 화면의 상태가 아니라 저장된 최신 문서를 읽어 고친다 — 여러 사람이 한 판넬을 동시에 만진다.
+ * mut(item) 이 false 를 돌려주면 저장하지 않는다. 박스 상태는 같은 규칙(deriveBoxStatus)으로 다시 셈한다.
+ * 검수자 칸(부품검수자)은 checker 를 줄 때만 바꾼다 — 작업자의 조치로 검수자가 덮이면 안 된다.
+ */
+export async function mutateDefect(panelId, { part, round, index }, mut, { checker = '' } = {}) {
+  const snap = await getDoc(doc(db, 'productionPanels', panelId));
+  if (!snap.exists()) return false;
+  const panel = { id: panelId, ...snap.data() };
+  const insp = structuredClone(panel.검수 || {});
+  const item = insp[`차${round}`]?.공정비고?.[part]?.항목?.[index];
+  if (!item) return false;
+  if (mut(item) === false) return false;
+  const st = deriveBoxStatus(panel, part, insp);
+  await updatePanel(panelId, {
+    검수: insp,
+    부품상태: { ...(panel.부품상태 || {}), [part]: st },
+    ...(checker ? { 부품검수자: { ...(panel.부품검수자 || {}), [part]: st === '대기' ? '' : checker } } : {}),
+  });
+  return true;
 }
 
 // 삭제 = 휴지통 경유 (영구삭제 금지 규칙)

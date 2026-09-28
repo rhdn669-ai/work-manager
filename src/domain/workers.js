@@ -1,0 +1,135 @@
+// 작업자 명단과 불량 «조치 흐름» — 화면과 떨어진 규칙만 모은다 (2026-09-28 대표님 인터뷰).
+//
+// 흐름
+//   검수자(개인 계정)  불량을 등록하며 작업자를 고른다            항목.작업자
+//   작업자(공용 아이디) 조치 사진을 올리고 「조치 완료」            항목.확인대기 = true
+//   검수자             사진을 보고 「확인」 → 완료                  항목.완료 = true
+//                      또는 「다시」(사유) → 작업자에게 되돌림       항목.다시 = { 사유, 일자, 확인자 }
+//
+// 「완료」는 예전과 같은 뜻(다 끝남)으로 둔다 — 박스 상태·부적합 실적 연동이 이 칸을 보므로,
+// 작업자가 조치만 한 상태(확인대기)는 아직 완료가 아니다.
+// 작업자가 지정되지 않은 옛 불량은 이 흐름을 타지 않는다(대표님 「이미 지난건 생략」).
+
+/** 명단 정리 — 이름 앞뒤 공백, 빈 이름·같은 이름 겹침 제거. 순서는 넣은 순서 */
+export function cleanRoster(list) {
+  const seen = new Set();
+  const out = [];
+  for (const w of Array.isArray(list) ? list : []) {
+    const name = String(w?.name || '').trim();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    out.push({ id: w.id || name, name, active: w.active !== false });
+  }
+  return out;
+}
+
+/** 고를 수 있는 사람 — 사용 중인 사람만, 가나다순 */
+export function activeWorkers(list) {
+  return cleanRoster(list)
+    .filter((w) => w.active)
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+}
+
+/** 명단에 새 이름 — 이미 있으면(퇴사 포함) 그 사람을 다시 사용 중으로 */
+export function addWorker(list, name) {
+  const n = String(name || '').trim();
+  if (!n) return cleanRoster(list);
+  const cur = cleanRoster(list);
+  const hit = cur.find((w) => w.name === n);
+  if (hit) return cur.map((w) => (w.name === n ? { ...w, active: true } : w));
+  return [...cur, { id: `w${Date.now().toString(36)}`, name: n, active: true }];
+}
+
+/** 사용 중 ↔ 퇴사 */
+export function toggleWorker(list, id) {
+  return cleanRoster(list).map((w) => (w.id === id ? { ...w, active: !w.active } : w));
+}
+
+// ── 불량 한 건의 조치 단계 ──
+// 'none'   작업자 없음(옛 불량) — 이 흐름 밖
+// 'todo'   작업자에게 맡겨짐, 아직 조치 전
+// 'redo'   검수자가 「다시」로 돌려보냄
+// 'wait'   작업자가 조치 완료 — 검수자 확인 대기
+// 'done'   끝
+export function fixStage(it) {
+  if (!it) return 'none';
+  if (it.완료) return 'done';
+  if (!it.작업자) return 'none';
+  if (it.확인대기) return 'wait';
+  if (it.다시) return 'redo';
+  return 'todo';
+}
+
+/** 판넬들에서 불량 한 건씩 꺼낸다 — { panel, round, box, index, item, stage } */
+export function defectsOf(panels) {
+  const out = [];
+  for (const panel of panels || []) {
+    const insp = panel?.검수 || {};
+    for (const round of [1, 2]) {
+      const byBox = insp[`차${round}`]?.공정비고 || {};
+      for (const box of Object.keys(byBox)) {
+        (byBox[box]?.항목 || []).forEach((item, index) => {
+          if (!item) return;
+          out.push({ panel, round, box, index, item, stage: fixStage(item) });
+        });
+      }
+    }
+  }
+  return out;
+}
+
+const whenOf = (d) => String(d?.item?.다시?.일자 || d?.item?.일자 || '');
+
+/**
+ * 작업자 한 명의 할 일 — 다시 받은 것 먼저, 그다음 맡겨진 것(오래된 것부터), 확인 대기, 끝난 것.
+ * 끝난 것은 최근 것부터 (화면에서 접어 둔다).
+ */
+export function tasksFor(panels, worker) {
+  const name = String(worker || '').trim();
+  if (!name) return { todo: [], wait: [], done: [] };
+  const mine = defectsOf(panels).filter((d) => d.item.작업자 === name && d.stage !== 'none');
+  const byOld = (a, b) => whenOf(a).localeCompare(whenOf(b));
+  return {
+    todo: [
+      ...mine.filter((d) => d.stage === 'redo').sort(byOld),
+      ...mine.filter((d) => d.stage === 'todo').sort(byOld),
+    ],
+    wait: mine.filter((d) => d.stage === 'wait').sort(byOld),
+    done: mine.filter((d) => d.stage === 'done').sort((a, b) => byOld(b, a)),
+  };
+}
+
+/** 검수자가 볼 «확인 대기» — 오래 기다린 것부터 */
+export function waitingChecks(panels) {
+  return defectsOf(panels)
+    .filter((d) => d.stage === 'wait')
+    .sort((a, b) => String(a.item.조치일 || '').localeCompare(String(b.item.조치일 || '')));
+}
+
+// ── 단계를 옮기는 고침 — 항목 객체를 제자리에서 바꾼다(저장 직전의 복사본에 쓴다) ──
+
+/** 작업자: 조치 완료 — 조치 사진이 있어야 한다 */
+export function markFixed(it, { worker, today }) {
+  if (!it?.조치사진) return false;
+  it.확인대기 = true;
+  it.조치자 = worker || it.조치자 || '';
+  it.조치일 = today;
+  return true;
+}
+
+/** 검수자: 확인 — 끝 */
+export function markChecked(it, { checker, today }) {
+  it.완료 = true;
+  it.확인대기 = false;
+  delete it.다시;
+  it.확인자 = checker || '';
+  it.확인일 = today;
+}
+
+/** 검수자: 다시 — 사진을 비우고 사유를 남겨 작업자에게 되돌린다 */
+export function markRedo(it, { checker, today, reason }) {
+  it.확인대기 = false;
+  it.완료 = false;
+  it.다시 = { 사유: String(reason || '').trim(), 일자: today, 확인자: checker || '' };
+  delete it.조치사진;
+}

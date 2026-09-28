@@ -1,0 +1,285 @@
+import { useMemo, useRef, useState } from 'react';
+import Icon from '../common/Icon';
+import FileImage from '../common/FileImage';
+import ImageLightbox from '../common/ImageLightbox';
+import { useDialog } from '../common/useDialog';
+import { useUploads } from '../../contexts/useUploads';
+import { uploadDefectPhoto, attachDefectPhoto, mutateDefect } from '../../services/productionService';
+import { tasksFor, markFixed } from '../../domain/workers';
+
+// 작업자(공용 아이디) 첫 화면 — «내 불량만» 할 일 카드 (2026-09-28 대표님 인터뷰 「할 일 카드」).
+//
+// 현장에서 장갑 낀 손으로 태블릿을 누르는 사람을 기준으로 만든다:
+//   · 한 카드에 할 일 하나 — 사진·위치·내용이 크게, 누를 곳은 둘(사진 찍기 · 조치 완료)
+//   · 조치 사진을 올려야 「조치 완료」가 눌린다(대표님 「조치 사진」)
+//   · 검수자가 「다시」로 돌려보낸 건은 빨간 띠와 사유를 달고 맨 위
+//   · 끝낸 것은 접어 두고, 검수자 확인을 기다리는 건 따로 모아 «내 손을 떠났다»가 보이게
+const today = () => new Date().toISOString().slice(0, 10);
+const mmdd = (d) => (d ? String(d).slice(5, 10).replace('-', '.') : '');
+// 「YS-TEPS0926467」 → 「467」 — 현장은 호기를 끝 세 자리로 부른다
+const unitNo = (p) => {
+  const m = /(\d{3})\s*$/.exec(String(p?.프로젝트 || ''));
+  return m ? m[1] : String(p?.프로젝트 || '').slice(-6) || '호기';
+};
+const keyOf = (d) => `${d.panel.id}|${d.round}|${d.box}|${d.index}`;
+
+export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
+  const { toast } = useDialog();
+  const { runUpload } = useUploads();
+  const { todo, wait, done } = useMemo(() => tasksFor(panels, worker), [panels, worker]);
+  const [uploading, setUploading] = useState({}); // key → 0~100
+  const [sending, setSending] = useState('');
+  const [viewer, setViewer] = useState(null); // { images, index }
+  const fileRef = useRef(null);
+  const targetRef = useRef(null);
+
+  function shoot(d) {
+    targetRef.current = d;
+    fileRef.current?.click();
+  }
+
+  function onFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    const d = targetRef.current;
+    if (!file || !d) return;
+    const k = keyOf(d);
+    setUploading((m) => ({ ...m, [k]: 0 }));
+    // 화면을 나가도 끝까지 올라가고 스스로 붙는다(전역 업로드) — 기다리게 하지 않는다
+    runUpload(file.name || '조치 사진', (onProgress) =>
+      uploadDefectPhoto(file, (pct) => {
+        onProgress(pct);
+        setUploading((m) => (k in m ? { ...m, [k]: pct } : m));
+      }),
+    )
+      .then((url) =>
+        attachDefectPhoto(d.panel.id, {
+          part: d.box,
+          round: d.round,
+          index: d.index,
+          kind: '조치사진',
+          url,
+          checkerName: worker,
+          today: today(),
+        }),
+      )
+      .catch(() => toast('사진을 올리지 못했습니다. 다시 찍어 주세요.', 'error', 0))
+      .finally(() =>
+        setUploading((m) => {
+          const n = { ...m };
+          delete n[k];
+          return n;
+        }),
+      );
+  }
+
+  async function finish(d) {
+    const k = keyOf(d);
+    setSending(k);
+    try {
+      const ok = await mutateDefect(d.panel.id, { part: d.box, round: d.round, index: d.index }, (it) =>
+        markFixed(it, { worker, today: today() }),
+      );
+      if (ok) toast(`${unitNo(d.panel)}호기 ${d.box} — 검수자에게 확인을 요청했습니다`, 'success');
+      else toast('조치 사진을 먼저 올려 주세요', 'error');
+    } catch (err) {
+      console.error(err);
+      toast('저장하지 못했습니다. 다시 눌러 주세요.', 'error', 0);
+    } finally {
+      setSending('');
+    }
+  }
+
+  const photoOf = (d) => [
+    ...(d.item.사진 ? [{ downloadURL: d.item.사진, name: `${unitNo(d.panel)}호기 ${d.box} · 불량` }] : []),
+    ...(d.item.조치사진 ? [{ downloadURL: d.item.조치사진, name: `${unitNo(d.panel)}호기 ${d.box} · 조치` }] : []),
+  ];
+
+  const card = (d, kind) => {
+    const k = keyOf(d);
+    const it = d.item;
+    const pct = uploading[k];
+    const redo = d.stage === 'redo';
+    return (
+      <article key={k} className={`wt-card is-${kind}${redo ? ' is-redo' : ''}`}>
+        {redo && (
+          <div className="wt-redo">
+            <Icon name="alert" />
+            <span>
+              <b>다시 조치해 주세요</b>
+              {it.다시?.사유 ? ` — ${it.다시.사유}` : ''}
+            </span>
+            <em>
+              {it.다시?.확인자 || ''} · {mmdd(it.다시?.일자)}
+            </em>
+          </div>
+        )}
+        <div className="wt-body">
+          <button
+            type="button"
+            className="wt-shot"
+            onClick={() => it.사진 && setViewer({ images: photoOf(d), index: 0 })}
+            aria-label="불량 사진 크게 보기"
+            disabled={!it.사진}
+          >
+            {it.사진 ? <FileImage src={it.사진} alt="불량 사진" loading="lazy" /> : <span>사진 없음</span>}
+          </button>
+          <div className="wt-info">
+            <div className="wt-where">
+              <b>{unitNo(d.panel)}</b>
+              <span className="wt-unit">호기</span>
+              <span className="wt-box">{d.box}</span>
+              {d.round === 2 && <span className="wt-round">2차</span>}
+            </div>
+            <div className="wt-what">
+              {it.유형 && <span className="wt-type">{it.유형}</span>}
+              <span className="wt-desc">{it.내용 || (it.유형 ? '' : '내용 없음')}</span>
+            </div>
+            <div className="wt-meta">
+              검수 {it.검수자 || '-'} · {mmdd(it.일자)}
+              <span className="wt-project">{d.panel.프로젝트}</span>
+            </div>
+          </div>
+        </div>
+
+        {kind === 'todo' && (
+          <div className="wt-actions">
+            {pct !== undefined ? (
+              <div className="wt-uploading" role="status" aria-live="polite">
+                <div className="wt-bar">
+                  <div style={{ width: `${pct || 0}%` }} />
+                </div>
+                <span>사진 올리는 중 {pct || 0}%</span>
+              </div>
+            ) : it.조치사진 ? (
+              <button type="button" className="wt-after" onClick={() => shoot(d)} title="다시 찍으려면 누르세요">
+                <FileImage src={it.조치사진} alt="조치 사진" loading="lazy" />
+                <span>
+                  <Icon name="image" /> 다시 찍기
+                </span>
+              </button>
+            ) : (
+              <button type="button" className="wt-camera" onClick={() => shoot(d)}>
+                <Icon name="image" />
+                조치 사진 찍기
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-pastel-green wt-done"
+              disabled={!it.조치사진 || pct !== undefined || sending === k}
+              onClick={() => finish(d)}
+              title={it.조치사진 ? '' : '조치 사진을 먼저 올려 주세요'}
+            >
+              <Icon name="check" className="btn-ic" />
+              조치 완료
+            </button>
+          </div>
+        )}
+
+        {kind === 'wait' && (
+          <div className="wt-waiting">
+            {it.조치사진 && (
+              <button
+                type="button"
+                className="wt-after is-small"
+                onClick={() => setViewer({ images: photoOf(d), index: photoOf(d).length - 1 })}
+              >
+                <FileImage src={it.조치사진} alt="조치 사진" loading="lazy" />
+              </button>
+            )}
+            <span>
+              <Icon name="clock" /> 검수자 확인을 기다리는 중 · {mmdd(it.조치일)} 조치
+            </span>
+          </div>
+        )}
+
+        {kind === 'done' && (
+          <div className="wt-finished">
+            <Icon name="check" /> {it.확인자 ? `${it.확인자} 확인` : '완료'} · {mmdd(it.확인일 || it.조치일)}
+          </div>
+        )}
+      </article>
+    );
+  };
+
+  return (
+    <div className="wt-page">
+      {/* 모바일은 후면 카메라가 바로 열린다 */}
+      <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
+
+      <header className="wt-head">
+        <div className="wt-hello">
+          <span className="wt-avatar" aria-hidden="true">
+            {String(worker).slice(0, 1)}
+          </span>
+          <div>
+            <h2>{worker} 님</h2>
+            <p>
+              {todo.length > 0 ? (
+                <>
+                  남은 조치 <b>{todo.length}</b>건
+                </>
+              ) : (
+                '지금 남은 조치가 없습니다'
+              )}
+              {wait.length > 0 && <span className="wt-hello-wait"> · 확인 대기 {wait.length}건</span>}
+            </p>
+          </div>
+        </div>
+        <div className="wt-head-actions">
+          {onMaterials && (
+            <button type="button" className="btn btn-sm btn-outline" onClick={onMaterials}>
+              <Icon name="archive" className="btn-ic" />
+              호기 자재 체크
+            </button>
+          )}
+          <button type="button" className="btn btn-sm btn-outline" onClick={onSwitch}>
+            <Icon name="user" className="btn-ic" />
+            사람 바꾸기
+          </button>
+        </div>
+      </header>
+
+      {todo.length > 0 ? (
+        <section className="wt-section">
+          <div className="wt-grid">{todo.map((d) => card(d, 'todo'))}</div>
+        </section>
+      ) : (
+        <div className="wt-clear">
+          <Icon name="check" />
+          <b>맡은 불량을 모두 조치했습니다</b>
+          <span>새 불량이 맡겨지면 여기에 바로 나타납니다.</span>
+        </div>
+      )}
+
+      {wait.length > 0 && (
+        <section className="wt-section">
+          <h3 className="wt-sec-title">
+            확인 대기 <b>{wait.length}</b>
+          </h3>
+          <div className="wt-grid">{wait.map((d) => card(d, 'wait'))}</div>
+        </section>
+      )}
+
+      {done.length > 0 && (
+        <details className="wt-section wt-done-list">
+          <summary className="wt-sec-title">
+            끝난 것 <b>{done.length}</b>
+            <Icon name="chevronDown" />
+          </summary>
+          <div className="wt-grid">{done.slice(0, 30).map((d) => card(d, 'done'))}</div>
+        </details>
+      )}
+
+      {viewer && (
+        <ImageLightbox
+          images={viewer.images}
+          index={viewer.index}
+          onIndex={(i) => setViewer((v) => ({ ...v, index: i }))}
+          onClose={() => setViewer(null)}
+        />
+      )}
+    </div>
+  );
+}
