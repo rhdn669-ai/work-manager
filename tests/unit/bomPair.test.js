@@ -134,3 +134,17 @@ describe('방향 — 「없음」만 짝에 옮긴다', () => {
     expect(c.dirState).toEqual({ 정: 'use', 역: 'none' });
   });
 });
+
+describe('orderForTwin — 짝 줄 자리 맞추기 (2026-09-28 「랜선 길이별 bom에는 순서 맞췄는데 호기체크에는 안되네」)', async () => {
+  const { orderForTwin } = await import('../../src/domain/bomPair');
+  it('자리가 다르면 내 자리로', () => {
+    expect(orderForTwin({ order: 127 }, { order: 276 })).toBe(127);
+  });
+  it('같으면 건드리지 않는다', () => {
+    expect(orderForTwin({ order: 127 }, { order: 127 })).toBeUndefined();
+  });
+  it('짝이 없거나 내 자리를 모르면 아무것도 안 한다', () => {
+    expect(orderForTwin({ order: 1 }, null)).toBeUndefined();
+    expect(orderForTwin({}, { order: 3 })).toBeUndefined();
+  });
+});

@@ -13,7 +13,7 @@ import {
   writeBatch,
 } from '../config/data';
 import { db } from '../config/data';
-import { PAIR_DEFAULT, pairPatch, pairCopy, twinOf } from '../domain/bomPair';
+import { PAIR_DEFAULT, orderForTwin, pairPatch, pairCopy, twinOf } from '../domain/bomPair';
 import { rowsForVariant } from '../domain/panelBom';
 
 const bomRef = collection(db, 'bom');
@@ -361,7 +361,10 @@ export async function updateBomItem(id, data, { sync = true } = {}) {
       if (ctx) {
         // 짝은 «고치기 전» 모습으로 찾는다 — BOX·타입이 바뀌는 고침이면 바뀐 뒤 모습으론 못 찾는다
         const twin = twinOf(prev, ctx.myVariants, ctx.theirRows, ctx.theirVariants, ctx.myRows);
-        const patch = pairPatch(data, ctx.sync, ctx.myVariants, ctx.theirVariants, twin);
+        const base = pairPatch(data, ctx.sync, ctx.myVariants, ctx.theirVariants, twin);
+        // 자리도 맞춘다 — 품목을 바꿔 적어 순서를 맞춰도 짝이 같은 순서를 따라가게 (orderForTwin)
+        const ord = orderForTwin(prev, twin);
+        const patch = ord === undefined ? base : { ...(base || {}), order: ord };
         if (!twin) pair = 'missing';
         else {
           if (patch) {

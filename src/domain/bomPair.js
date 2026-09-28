@@ -116,6 +116,22 @@ export function mapVariantQty(byVariant, fromVariants, toVariants) {
   return out;
 }
 
+/**
+ * 짝 줄의 자리(order) — 내 줄과 다르면 내 자리로 맞춘다. 맞으면 undefined.
+ *
+ * 짝은 «같은 자리»가 아니라 «같은 품목»으로 찾는다(twinOf). 그래서 줄의 품목을 바꿔 적어
+ * 순서를 맞추면(메티스 127번 줄을 1250MM 로) 디에이치에서는 «그 전 품목을 들고 있던 줄»이
+ * 바뀌는데, 그 줄은 다른 자리(맨 뒤 276번)에 있어 품목만 따라오고 자리는 안 따라왔다
+ * (2026-09-28 대표님 「랜선 길이별 bom에는 순서 맞췄는데 호기체크에는 안되네」).
+ * 순서는 끌어 옮길 때도 짝과 같이 가는 칸이라(saveBomItemsOrder), 고칠 때도 같이 맞춘다.
+ */
+export function orderForTwin(mine, twin) {
+  if (!mine || !twin) return undefined;
+  const m = Number(mine.order);
+  if (!Number.isFinite(m)) return undefined;
+  return m === Number(twin.order) ? undefined : m;
+}
+
 export function pairPatch(data, sync, myVariants, theirVariants, twin) {
   const s = { ...PAIR_DEFAULT, ...(sync || {}) };
   const out = {};
