@@ -458,18 +458,37 @@ export default function ProductionPanelModal({
               <button
                 className="defect-add"
                 disabled={!canAdd}
-                onClick={() => setPickFor({ type: 'add-photo', part, round })}
+                // BOX 작업자가 있으면 그 사람으로 바로 — 다른 사람이면 카드의 작업자 칩으로 바꾼다
+                // (2026-09-28 대표님 「작업자를 선택 했는데 불량사진 등록할때 또 작업자를 선택해?」)
+                onClick={() =>
+                  workerName
+                    ? openCamera(part, round, null, '사진', workerName)
+                    : setPickFor({ type: 'add-photo', part, round })
+                }
               >
                 <Icon name="image" className="btn-ic" /> {`${round}차 불량 추가 (사진 촬영)`}
               </button>
               <button
                 className="defect-add-plain"
                 disabled={!canAdd}
-                onClick={() => setPickFor({ type: 'add-plain', part, round })}
+                onClick={() =>
+                  workerName
+                    ? mutSec((s) => {
+                        s.불량없음 = false; // 불량을 등록하면 「불량 없음」은 성립하지 않는다
+                        s.항목.push({
+                          내용: '',
+                          유형: '',
+                          완료: false,
+                          검수자: checkerName,
+                          일자: today(),
+                          작업자: workerName,
+                        });
+                      })
+                    : setPickFor({ type: 'add-plain', part, round })
+                }
               >
                 사진 없이
               </button>
-              <span className="defect-worker-hint">누르면 작업자를 먼저 고릅니다</span>
             </div>
           )}
           {/* 「불량 없음」 — 들여다봤고 불량이 없다는 표시.
