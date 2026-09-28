@@ -19,6 +19,8 @@ import FreeStockPage from './FreeStockPage';
 import PaidStockPage from './PaidStockPage';
 import MatLogPage from './MatLogPage';
 import { PARITY, PARITY_LABEL, parityOf } from '../../domain/panelParity';
+import { useAuth } from '../../contexts/useAuth';
+import { isDefectOnly } from '../../utils/workspace';
 
 // 자재 허브 — 호기 자재 체크와 갈래별 재고를 한 화면의 탭으로
 // (2026-09-05 대표님 안 B 2단계 「자재 화면 3 → 1」). 옛 주소(/production/:id/materials,
@@ -42,10 +44,17 @@ const TABS = [
   { value: 'matlog', label: '자재 이력' },
 ];
 
+// 공용 아이디에게 안 보이는 탭 — 사급 재고 · 도급 재고
+const HIDDEN_FOR_SHARED = new Set(['freestock', 'paidstock']);
+
 export default function MaterialsHubPage() {
   const [sp, setSp] = useSearchParams();
   const navigate = useNavigate();
-  const tab = TABS.some((t) => t.value === sp.get('tab')) ? sp.get('tab') : 'check';
+  // 현장 공용 아이디는 사급·도급 재고를 보지 않는다 — 탭을 숨기고, 주소로 들어와도 호기 체크로
+  // (2026-09-28 대표님 「공용아이디는 사급,도급 재고 안보이게해줘」)
+  const { userProfile } = useAuth();
+  const tabs = isDefectOnly(userProfile) ? TABS.filter((t) => !HIDDEN_FOR_SHARED.has(t.value)) : TABS;
+  const tab = tabs.some((t) => t.value === sp.get('tab')) ? sp.get('tab') : 'check';
   const panelId = sp.get('panel') || '';
   const [panels, setPanels] = useState([]);
   const { take, has } = useArrived(); // 어느 구독이 첫 값을 줬는지
@@ -172,7 +181,7 @@ export default function MaterialsHubPage() {
           </h2>
         </div>
         <div className="page-actions">
-          <ViewSwitch options={TABS} value={tab} onChange={(v) => patch({ tab: v })} ariaLabel="자재 보기" />
+          <ViewSwitch options={tabs} value={tab} onChange={(v) => patch({ tab: v })} ariaLabel="자재 보기" />
         </div>
       </div>
 
