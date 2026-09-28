@@ -25,6 +25,29 @@ if (import.meta.env.PROD && !isServer) {
   throw new Error('사내 서버 설정이 없는 결과물 — 앱을 열지 않습니다');
 }
 
+// ── 옛 주소(workers.dev)에서는 로그인하지 않는다 ─────────────────
+// 2026-09-28 정식 주소를 https://app.iopn.co.kr 로 옮겼다 (대표님 「기존 주소 로그인 막자」).
+// 서버(worker)가 화면 열기를 이미 넘기지만, 그 전부터 열려 있던 탭이 새 판을 받아
+// 새로고침하거나 어떤 까닭으로 넘기기를 비껴간 경우에도 여기서 한 번 더 막는다.
+// 로그인 정보는 주소마다 따로라, 옛 주소에서 로그인하면 두 주소에 따로 살아 헷갈린다.
+const APP_ORIGIN = 'https://app.iopn.co.kr';
+if (import.meta.env.PROD && location.hostname.endsWith('.workers.dev')) {
+  const to = `${APP_ORIGIN}${location.pathname}${location.search}${location.hash}`;
+  document.getElementById('root').innerHTML = `
+    <div style="max-width:32rem;margin:15vh auto;padding:0 1.5rem;font-family:var(--font);color:var(--grey-900);text-align:center">
+      <div style="font-size:40px;line-height:1">🔒</div>
+      <h1 style="font-size:20px;margin:1rem 0 .5rem">업무앱 주소가 바뀌었습니다</h1>
+      <p style="margin:0;line-height:1.7;color:var(--text-secondary)">
+        새 주소로 이동합니다 — <b>app.iopn.co.kr</b><br />
+        넘어가지 않으면 아래를 눌러 주세요.
+      </p>
+      <p style="margin:1.5rem 0 0"><a href="${to}" style="color:var(--primary);font-weight:700">app.iopn.co.kr 열기</a></p>
+      <p style="margin:1rem 0 0;font-size:var(--fs-13);color:var(--grey-500)">즐겨찾기·홈 화면 아이콘은 새 주소로 바꿔 주세요.</p>
+    </div>`;
+  location.replace(to);
+  throw new Error('옛 주소 — 새 주소로 넘깁니다');
+}
+
 // 다크모드 폐지 — 항상 라이트 강제 (이전에 다크 저장한 사용자도 해제)
 try {
   document.documentElement.removeAttribute('data-theme');
