@@ -366,7 +366,7 @@ export default function ProductionPage() {
               type="text"
               value={askWorker}
               onChange={(e) => setAskWorker(e.target.value)}
-              placeholder="예: 김신혜"
+              placeholder="예: 홍길동"
               aria-label="작업자 이름"
               autoFocus
             />
