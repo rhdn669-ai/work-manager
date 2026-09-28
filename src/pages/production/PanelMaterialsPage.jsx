@@ -270,8 +270,11 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   // 처음 열면 「전체」 — BOX 를 고르기 전에 호기 전체가 한눈에 (2026-09-16 대표님 「첫 호기체크 화면은 박스 전체 보이게」)
   const box = sp.get('box') || ALL_BOXES;
   const allBoxes = box === ALL_BOXES;
-  // 검색 중엔 BOX 를 가리지 않는다 — 「이 호기 전체에서 찾기」 (2026-09-17 대표님 「재고통처럼 바로 리스트」)
-  const boxList = allBoxes || searching ? boxesWithRows : [box];
+  // 검색은 «고른 BOX 안에서» — 「전체」면 호기 전체에서 찾는다. 예전엔 검색하면 BOX 를 가리지 않아
+  // (2026-09-17 「재고통처럼 바로 리스트」) BOX 를 골라 놓고 찾아도 전체로 돌아갔다
+  // (2026-09-28 대표님 「해당 박스필터를 놓고검색했을때 안뜨고 전체로돌아감」 → 「고른 BOX 안에서만」).
+  // 고른 BOX 에 없으면 다른 BOX 에 몇 줄 있는지 알린다(hitOtherBox).
+  const boxList = allBoxes ? boxesWithRows : [box];
   // 주소의 다른 값(고른 호기·탭)은 그대로 두고 box 만 바꾼다 —
   // 예전엔 통째로 갈아 끼워 BOX 를 누르면 첫 호기로 튀었다 (2026-09-05 대표님)
   const setBox = (b) => putParam('box', b);
@@ -489,6 +492,24 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   // 검색어가 있으면 그 줄만 — 아래로 펼치는 목록 대신 표 자체가 걸러진다 (2026-09-17 대표님).
   // 글자판이 화면 절반을 먹는 태블릿에서 펼침 목록은 그 위에 끼어 세 줄밖에 안 보였다.
   const hitElsewhere = searching ? rows.filter((r) => hit(r) && !inTab(r)).length : 0;
+  // 고른 BOX 밖에서 찾은 줄 수 — 이 BOX 에 없을 때 「다른 BOX 에 N줄」로 알린다 (2026-09-28)
+  const hitOtherBox =
+    searching && !allBoxes
+      ? (() => {
+          const forVariant = bomItemsForVariant(bomRowsFull, link?.variantKey || '');
+          return boxesWithRows
+            .filter((b) => b !== box)
+            .reduce(
+              (n, b) =>
+                n +
+                bomRowsForBox(forVariant, b)
+                  .filter((r) => !isHiddenForPanel(r, panel))
+                  .filter((r) => showGray || !isGrayForPanel(r, panel))
+                  .filter(hit).length,
+              0,
+            );
+        })()
+      : 0;
   const shown = rows.filter(inTab).filter((r) => {
     if (searching && !hit(r)) return false;
     if (rowView === 'all') return true;
@@ -1183,7 +1204,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
               count: shortByBox[b] > 0 ? shortByBox[b] : undefined,
             })),
           ]}
-          value={searching ? ALL_BOXES : box}
+          value={box}
           onChange={setBox}
           ariaLabel="BOX"
           className="pmat-box-switch"
@@ -1296,7 +1317,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
       {shown.length === 0 ? (
         <p className="purchase-empty no-print">
           {searching
-            ? `「${q.trim()}」에 맞는 자재가 없습니다.${hitElsewhere ? ` 다른 갈래(도급·사급·판금)에 ${hitElsewhere}줄 있습니다.` : ''}`
+            ? `${allBoxes ? '' : `${box} 에 `}「${q.trim()}」에 맞는 자재가 없습니다.${hitElsewhere ? ` 다른 갈래(도급·사급·판금)에 ${hitElsewhere}줄 있습니다.` : ''}${hitOtherBox ? ` 다른 BOX 에 ${hitOtherBox}줄 있습니다 — 「전체」에서 찾아 보세요.` : ''}`
             : rowView === 'short'
               ? '부족한 줄이 없습니다.'
               : rowView === 'done'
@@ -1355,11 +1376,9 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                 const short = skipped || outScope ? 0 : shortageOf(r.qty, got);
                 const done = outScope || rowDone(r, recOf(r));
                 const meta = recOf(r)[r.id];
-                // 「전체」— BOX 가 바뀌는 자리에 구분줄 (재고 표와 같은 모양).
-                // 검색 중에도 — 검색은 모든 BOX 에서 찾는데(boxList) 구분줄만 「전체」 탭에 묶여 있어,
-                // 한 BOX 탭에서 검색하면 어느 BOX 품목인지 안 보였다 (2026-09-28 대표님 「검색했을때
-                // 나오는 품목이 어디박스것인지 분류표시가 안뜨네」)
-                const newBox = (allBoxes || searching) && (i === 0 || boxOf(shown[i - 1]) !== boxOf(r));
+                // 「전체」— BOX 가 바뀌는 자리에 구분줄 (재고 표와 같은 모양). 검색도 이제 고른 BOX 안에서만
+                // 찾으므로 한 BOX 탭에서는 구분줄이 필요 없다 (2026-09-28)
+                const newBox = allBoxes && (i === 0 || boxOf(shown[i - 1]) !== boxOf(r));
                 const colCount = 11; // 분류 열 추가 (2026-09-23)
                 return (
                   <Fragment key={r.id}>
