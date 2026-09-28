@@ -1355,8 +1355,11 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                 const short = skipped || outScope ? 0 : shortageOf(r.qty, got);
                 const done = outScope || rowDone(r, recOf(r));
                 const meta = recOf(r)[r.id];
-                // 「전체」— BOX 가 바뀌는 자리에 구분줄 (재고 표와 같은 모양)
-                const newBox = allBoxes && (i === 0 || boxOf(shown[i - 1]) !== boxOf(r));
+                // 「전체」— BOX 가 바뀌는 자리에 구분줄 (재고 표와 같은 모양).
+                // 검색 중에도 — 검색은 모든 BOX 에서 찾는데(boxList) 구분줄만 「전체」 탭에 묶여 있어,
+                // 한 BOX 탭에서 검색하면 어느 BOX 품목인지 안 보였다 (2026-09-28 대표님 「검색했을때
+                // 나오는 품목이 어디박스것인지 분류표시가 안뜨네」)
+                const newBox = (allBoxes || searching) && (i === 0 || boxOf(shown[i - 1]) !== boxOf(r));
                 const colCount = 11; // 분류 열 추가 (2026-09-23)
                 return (
                   <Fragment key={r.id}>
