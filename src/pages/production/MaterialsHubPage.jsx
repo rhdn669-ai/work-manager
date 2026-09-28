@@ -44,8 +44,9 @@ const TABS = [
   { value: 'matlog', label: '자재 이력' },
 ];
 
-// 공용 아이디에게 안 보이는 탭 — 사급 재고 · 도급 재고
-const HIDDEN_FOR_SHARED = new Set(['freestock', 'paidstock']);
+// 공용 아이디에게 안 보이는 탭 — 호기 체크만 남긴다
+// (2026-09-28 대표님 「사급,도급 재고 안보이게」 → 「부족집계 판금재고 자재이력 필요없음」)
+const HIDDEN_FOR_SHARED = new Set(['freestock', 'paidstock', 'shortage', 'madestock', 'matlog']);
 
 export default function MaterialsHubPage() {
   const [sp, setSp] = useSearchParams();
@@ -181,7 +182,10 @@ export default function MaterialsHubPage() {
           </h2>
         </div>
         <div className="page-actions">
-          <ViewSwitch options={tabs} value={tab} onChange={(v) => patch({ tab: v })} ariaLabel="자재 보기" />
+          {/* 탭이 하나뿐이면(공용 아이디) 줄 자체를 안 그린다 — 누를 것 없는 단추 하나는 군더더기 */}
+          {tabs.length > 1 && (
+            <ViewSwitch options={tabs} value={tab} onChange={(v) => patch({ tab: v })} ariaLabel="자재 보기" />
+          )}
         </div>
       </div>
 
