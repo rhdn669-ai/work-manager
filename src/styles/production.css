@@ -2384,7 +2384,7 @@ body:has(.pr-page) .main-content {
 }
 .ss-ex-row {
   display: grid;
-  grid-template-columns: 150px 104px 104px;
+  grid-template-columns: 150px 84px 104px 104px; /* 설비호기 · 자재 · 판넬납기 · 턴온 — 4칸 (2026-09-28) */
 }
 .ss-ex-row span {
   padding: 5px 10px;
@@ -2394,6 +2394,9 @@ body:has(.pr-page) .main-content {
 }
 .ss-ex-row span + span {
   border-left: 1px solid var(--border);
+}
+.ss-ex-row span.is-empty {
+  color: var(--text-muted);
 }
 .ss-ex-row.is-head span {
   border-top: 0;

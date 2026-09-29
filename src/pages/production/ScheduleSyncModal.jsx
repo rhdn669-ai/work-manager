@@ -259,9 +259,10 @@ export default function ScheduleSyncModal({ company, panels, bomProjects = [], o
               </div>
               {EXAMPLE.map((r) => (
                 <div className="ss-ex-row" role="row" key={r[0]}>
-                  {r.map((c) => (
-                    <span role="cell" key={c}>
-                      {c}
+                  {r.map((c, i) => (
+                    // 턴온이 없는 예시 줄은 「없음」을 흐리게 — 없어도 된다는 걸 보여 준다
+                    <span role="cell" key={i} className={c ? '' : 'is-empty'}>
+                      {c || '없음'}
                     </span>
                   ))}
                 </div>
