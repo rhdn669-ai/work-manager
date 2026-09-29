@@ -3171,7 +3171,9 @@ export default function PurchaseDetailPage() {
                     // 발행번호 = 발주일 + 구매처 순번 + 발주건 고유ID(겹침 방지) — IOPN{날짜}-{순번}-{ID4}
                     const poIdTail = (purchase.id || '').slice(0, 4).toUpperCase();
                     const supPoNo = `${poDateStr(purchase)}-${supIdx + 1}-${poIdTail}`;
-                    const mailSubject = withPrefix(purchase.title || ''); // 접두는 공용 함수가 붙인다
+                    // 접두는 공용 함수가 붙인다. 맨 뒤에 업체 이름 — 여러 업체에 같은 제목이 가면 보낸편지함에서
+                    // 어느 업체 것인지 안 갈린다 (2026-09-29 대표님 「각 업체 메일 제목 맨뒤에 업체이름도 포함」)
+                    const mailSubject = withPrefix([purchase.title || '', sup.name].filter(Boolean).join(' - '));
                     // 발주별 메일 본문(form.mailBody) 사용, 비었으면 공통 기본 문구
                     const bodyText =
                       form.mailBody && form.mailBody.trim()
