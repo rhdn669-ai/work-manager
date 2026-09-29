@@ -16818,6 +16818,67 @@ td.mx-dc {
 .pmat-print-table .c-qty {
   width: 7%;
 }
+/* 한 장에 모아 찍기 (2026-09-28 대표님 「한페이지에 품목 모아서」) — BOX 칸이 더해져 품목명·규격을 조금 줄인다.
+   합 100%: NO 5 · BOX 11 · 품목명 17 · 도번 13 · 규격 21 · 필요/입고/부족 7×3 · 확인 6 */
+.pmat-print-table.is-merged .c-box {
+  width: 11%;
+  font-weight: 700;
+  white-space: normal;
+  line-height: 1.25;
+}
+.pmat-print-table.is-merged .c-name {
+  width: 17%;
+}
+.pmat-print-table.is-merged .c-drawing {
+  width: 13%;
+}
+.pmat-print-table.is-merged .c-spec {
+  width: 21%;
+}
+/* BOX 가 바뀌는 줄 위에 굵은 선 — 종이에서 BOX 묶음이 눈으로 갈린다 */
+.pmat-print-table.is-merged tr.is-box-start td {
+  border-top: 1.5px solid #333;
+}
+/* 줄마다 갈래(도급·사급·판금) — 여러 갈래를 한 표에 모았을 때만 */
+.pmat-print-kind {
+  display: inline-block;
+  margin: 0 4px;
+  padding: 0 4px;
+  border: 1px solid #999;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.4;
+  vertical-align: middle;
+}
+/* 출력 창 — 「한 장에 모아 찍기」 */
+.pmat-print-merge {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--primary-soft);
+  border-radius: var(--radius-sm);
+  background: var(--primary-softer, var(--grey-50));
+  cursor: pointer;
+}
+.pmat-print-merge input {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  flex: none;
+}
+.pmat-print-merge span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pmat-print-merge em {
+  font-style: normal;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+}
 /* 가로 한 장에 호기를 칸으로 — NO · 도번 · 규격 + 호기마다 한 칸 */
 .pmat-wide-table .c-no {
   width: 4%;

@@ -910,7 +910,9 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   const TALL_ROWS = 34;
   function openPrint() {
     const k = supplyTab === 'all' ? 'paid' : supplyTab === MADE ? 'made' : supplyTab;
-    setPrintCfg({ panels: new Set([panelId]), kinds: new Set([k]), view: rowView, box, layout: 'wide' });
+    // merge: 한 장에 모아 찍기 — BOX·갈래로 종이를 나누지 않는다 (2026-09-28 대표님 「체크리스트 출력 할때
+    // 한페이지에 품목 모아서 볼수있게」). 기본으로 켠다
+    setPrintCfg({ panels: new Set([panelId]), kinds: new Set([k]), view: rowView, box, layout: 'wide', merge: true });
   }
   const togglePrintSet = (field, v) =>
     setPrintCfg((c) => {
@@ -938,20 +940,27 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
       // BOX 로 장을 나누지 않는다 — 자재별 «총량»이 한눈에 들어와야 한다
       // (2026-09-22 대표님 「박스별 구분 필요없고」). 여러 BOX 에 흩어진 같은 품목은 더한다.
       const boxes = cfg.box === ALL_BOXES ? CHECKABLE_BOXES : [cfg.box];
-      for (const kind of ['paid', 'free', 'made']) {
-        if (!cfg.kinds.has(kind)) continue;
+      // 모아 찍기면 고른 갈래를 한 표로 — 줄마다 갈래 표시. 아니면 갈래마다 따로(예전)
+      const kindGroups = cfg.merge
+        ? [['paid', 'free', 'made'].filter((k) => cfg.kinds.has(k))]
+        : ['paid', 'free', 'made'].filter((k) => cfg.kinds.has(k)).map((k) => [k]);
+      for (const group of kindGroups) {
+        if (group.length === 0) continue;
+        const kind = group.length === 1 ? group[0] : 'mix';
         const map = new Map();
         for (const p of picked) {
           const forVariant = bomItemsForVariant(bomCache.get(p.bomLink?.projectId) || [], p.bomLink?.variantKey || '');
           for (const b of boxes) {
             const rc = (allMaterials[p.id] || {})[b] || {};
             for (const r of bomRowsForBox(forVariant, b)) {
-              if (isOutOfScope(r, p) || !inKindTab(r, kind)) continue;
+              const rk = group.find((k) => inKindTab(r, k));
+              if (isOutOfScope(r, p) || !rk) continue;
               const done = rowDone(r, rc);
               if (cfg.view === 'done' && !done) continue;
               if (cfg.view === 'short' && done) continue;
-              const key = r.itemId || `${r.name}|${r.spec}`;
-              if (!map.has(key)) map.set(key, { key, name: r.name, drawingNo: r.drawingNo, spec: r.spec, per: {} });
+              const key = `${rk}|${r.itemId || `${r.name}|${r.spec}`}`;
+              if (!map.has(key))
+                map.set(key, { key, name: r.name, drawingNo: r.drawingNo, spec: r.spec, kind: rk, per: {} });
               const cell = map.get(key).per[p.id] || { need: 0, got: 0 };
               cell.need += Number(r.qty) || 0;
               cell.got += receivedQty(rc, r.id);
@@ -959,7 +968,10 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
             }
           }
         }
-        const rows = [...map.values()].sort((x, y) => String(x.name).localeCompare(String(y.name)));
+        const kOrder = { paid: 0, free: 1, made: 2 };
+        const rows = [...map.values()].sort(
+          (x, y) => kOrder[x.kind] - kOrder[y.kind] || String(x.name).localeCompare(String(y.name)),
+        );
         if (rows.length === 0) continue;
         // 한 장에 들어갈 만큼씩 끊는다 — 안 끊으면 넘치는 줄이 종이 밖으로 잘린다
         for (let i = 0; i < rows.length; i += WIDE_ROWS)
@@ -967,6 +979,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
             key: `w|${kind}|${i}`,
             wide: true,
             kind,
+            kinds: group,
             panels: picked,
             rows: rows.slice(i, i + WIDE_ROWS),
           });
@@ -987,6 +1000,35 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
       const forVariant = bomItemsForVariant(bomCache.get(proj) || [], p.bomLink.variantKey || '');
       const mats = allMaterials[p.id] || {};
       const boxes = cfg.box === ALL_BOXES ? CHECKABLE_BOXES : [cfg.box];
+      // 모아 찍기 — 호기 한 대의 모든 BOX·갈래를 한 표로(줄마다 BOX·갈래). 예전엔 BOX·갈래마다 한 장씩이라
+      // 호기 한 대에 종이가 여러 장 나갔다
+      if (cfg.merge) {
+        const all = [];
+        for (const b of boxes) {
+          const rc = mats[b] || {};
+          for (const r of bomRowsForBox(forVariant, b)) {
+            if (isOutOfScope(r, p)) continue;
+            const rk = ['paid', 'free', 'made'].find((k) => cfg.kinds.has(k) && inKindTab(r, k));
+            if (!rk) continue;
+            if (cfg.view !== 'all') {
+              const done = rowDone(r, rc);
+              if (cfg.view === 'done' ? !done : done) continue;
+            }
+            all.push({ ...r, _box: b, _kind: rk, _rec: rc });
+          }
+        }
+        for (let i = 0; i < all.length; i += TALL_ROWS)
+          jobs.push({
+            key: `${p.id}|merged|${i}`,
+            panel: p,
+            box: '전체',
+            kind: 'mix',
+            kinds: ['paid', 'free', 'made'].filter((k) => cfg.kinds.has(k)),
+            merged: true,
+            rows: all.slice(i, i + TALL_ROWS),
+          });
+        continue;
+      }
       for (const b of boxes) {
         const inBox = bomRowsForBox(forVariant, b).filter((r) => !isOutOfScope(r, p));
         for (const kind of ['paid', 'free', 'made']) {
@@ -1696,7 +1738,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                 {/* 제목에 무엇을·몇 대인지 박는다. 호기 이름은 표 머리에 이미 있으니 다시 늘어놓지 않는다
                   (2026-09-22 대표님 「자재 입고 현황으로 상단에 박아주고 댓수랑」) */}
                 <IopnDocBrand
-                  title={`자재 입고 현황 · ${KIND_LABEL[job.kind] || ''} · ${job.panels.length}대`}
+                  title={`자재 입고 현황 · ${(job.kinds || [job.kind]).map((k) => KIND_LABEL[k]).join('·')} · ${job.panels.length}대`}
                   titleClass="bom-list-title is-long"
                 />
                 <table className="iopn-items-table pmat-wide-table">
@@ -1724,6 +1766,9 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                         <td className="c-no">{i + 1}</td>
                         <td className="c-drawing">{r.drawingNo}</td>
                         <td className="c-spec">
+                          {(job.kinds || []).length > 1 && (
+                            <span className="pmat-print-kind">{KIND_LABEL[r.kind]}</span>
+                          )}
                           <b className="pmat-wide-name">{r.name}</b>
                           {r.spec ? ` ${r.spec}` : ''}
                         </td>
@@ -1744,6 +1789,81 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                         })}
                       </tr>
                     ))}
+                  </tbody>
+                </table>
+                <div className="bom-print-footer">
+                  <span>(주)아이오피엔 · 호기 자재 체크 · {docNo}</span>
+                  <span>출력 {stamp}</span>
+                  <span>
+                    페이지 {jn + 1} / {arr.length}
+                  </span>
+                </div>
+              </div>
+            );
+          }
+          if (job.merged) {
+            const multi = (job.kinds || []).length > 1;
+            return (
+              <div className="bom-print-page pmat-print-page" key={job.key}>
+                <IopnDocBrand title={`${name} · 자재 체크`} titleClass="bom-list-title is-long" />
+                <div className="bom-print-supplier-band">
+                  {jl.projectName || ''}
+                  {jl.variantLabel ? ` · ${jl.variantLabel}` : ' · 공통'}
+                  {` — ${(job.kinds || []).map((k) => KIND_LABEL[k]).join('·')} · BOX 모아 보기 · ${job.rows.length}품목`}
+                </div>
+                <table className="iopn-items-table pmat-print-table is-merged">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="c-no">
+                        NO
+                      </th>
+                      <th scope="col" className="c-box">
+                        BOX
+                      </th>
+                      <th scope="col" className="c-name">
+                        품목명
+                      </th>
+                      <th scope="col" className="c-drawing">
+                        도번
+                      </th>
+                      <th scope="col" className="c-spec">
+                        규격
+                      </th>
+                      <th scope="col" className="c-qty">
+                        필요
+                      </th>
+                      <th scope="col" className="c-qty">
+                        입고
+                      </th>
+                      <th scope="col" className="c-qty">
+                        부족
+                      </th>
+                      <th scope="col" className="c-check">
+                        확인
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {job.rows.map((r, i) => {
+                      const got = receivedQty(r._rec, r.id);
+                      const newBox = i === 0 || job.rows[i - 1]._box !== r._box;
+                      return (
+                        <tr key={`${r._box}|${r.id}`} className={newBox && i > 0 ? 'is-box-start' : ''}>
+                          <td className="c-no">{i + 1}</td>
+                          <td className="c-box">
+                            {newBox ? r._box : ''}
+                            {multi && <span className="pmat-print-kind">{KIND_LABEL[r._kind]}</span>}
+                          </td>
+                          <td className="c-name">{r.name}</td>
+                          <td className="c-drawing">{r.drawingNo}</td>
+                          <td className="c-spec">{r.spec}</td>
+                          <td className="c-qty">{Number(r.qty) || 0}</td>
+                          <td className="c-qty">{got || ''}</td>
+                          <td className="c-qty">{shortageOf(r.qty, got) || ''}</td>
+                          <td className="c-check"></td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
                 <div className="bom-print-footer">
@@ -1916,10 +2036,25 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
               />
             </div>
           </div>
+          <label className="pmat-print-merge">
+            <input
+              type="checkbox"
+              checked={!!printCfg.merge}
+              onChange={(e) => setPrintCfg((c) => ({ ...c, merge: e.target.checked }))}
+            />
+            <span>
+              <b>한 장에 모아 찍기</b>
+              <em>BOX·갈래로 종이를 나누지 않고 품목을 한 표에 — 줄마다 BOX·갈래 표시</em>
+            </span>
+          </label>
           <p className="field-hint">
             {printCfg.layout === 'wide'
-              ? '가로 용지에 품목이 줄, 호기가 칸으로 나옵니다 — 칸마다 「입고/필요」. BOX·갈래마다 한 장.'
-              : '호기 · BOX · 갈래마다 종이가 한 장씩 나옵니다. 줄이 없는 조합은 건너뜁니다.'}
+              ? printCfg.merge
+                ? '가로 용지에 품목이 줄, 호기가 칸 — 칸마다 「입고/필요」. 고른 갈래를 한 표에 모읍니다.'
+                : '가로 용지에 품목이 줄, 호기가 칸 — 칸마다 「입고/필요」. 갈래마다 따로 나옵니다.'
+              : printCfg.merge
+                ? '호기 한 대에 한 표 — 모든 BOX·갈래를 모아 BOX 순서로. 줄이 많으면 다음 장으로 이어집니다.'
+                : '호기 · BOX · 갈래마다 종이가 한 장씩 나옵니다. 줄이 없는 조합은 건너뜁니다.'}
           </p>
           <div className="modal-actions">
             <button type="button" className="btn btn-outline" onClick={() => setPrintCfg(null)}>
