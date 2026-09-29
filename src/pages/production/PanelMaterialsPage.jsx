@@ -53,6 +53,7 @@ import {
 import { writeMatLog, resetMatRow } from '../../services/matLogService';
 import { undoPlan } from '../../domain/matUndo';
 import { receivedQty, shortageOf, rowDone, boxKindComplete, boxSummary, isSkipped } from '../../domain/panelMaterials';
+import { shortageSummary, unitShort } from '../../domain/shortagePrint';
 import { stockMoves } from '../../domain/stockSync';
 import { MADE, MADE_TYPE, isMade, inKindTab } from '../../domain/itemKind';
 import { localStamp } from '../../utils/printText';
@@ -912,7 +913,9 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     const k = supplyTab === 'all' ? 'paid' : supplyTab === MADE ? 'made' : supplyTab;
     // merge: 한 장에 모아 찍기 — BOX·갈래로 종이를 나누지 않는다 (2026-09-28 대표님 「체크리스트 출력 할때
     // 한페이지에 품목 모아서 볼수있게」). 기본으로 켠다
-    setPrintCfg({ panels: new Set([panelId]), kinds: new Set([k]), view: rowView, box, layout: 'wide', merge: true });
+    // 기본은 «부족 합계(발주용)» — 호기 범위에서 모자란 품목만 한 표로 (2026-09-28 대표님 「발주서를 작성 할껀데
+    // 저렇게 나눠서 주면 확인하기가 힘들잖아」). 가로·세로는 선택지로 남는다
+    setPrintCfg({ panels: new Set([panelId]), kinds: new Set([k]), view: rowView, box, layout: 'short', merge: true });
   }
   const togglePrintSet = (field, v) =>
     setPrintCfg((c) => {
@@ -929,6 +932,38 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     }
     const jobs = [];
     const bomCache = new Map();
+    if (cfg.layout === 'short') {
+      const picked = printable.filter((p) => cfg.panels.has(p.id));
+      const entries = [];
+      for (const p of picked) {
+        const proj = p?.bomLink?.projectId;
+        if (!proj) continue;
+        if (!bomCache.has(proj)) bomCache.set(proj, await getBomBySite(proj).catch(() => []));
+        entries.push({
+          panel: p,
+          rows: bomItemsForVariant(bomCache.get(proj) || [], p.bomLink?.variantKey || ''),
+          mats: allMaterials[p.id] || {},
+        });
+      }
+      const boxes = cfg.box === ALL_BOXES ? CHECKABLE_BOXES : [cfg.box];
+      const rows = shortageSummary(entries, cfg.kinds, boxes);
+      if (rows.length === 0) {
+        toast('고른 호기 범위에 부족한 자재가 없습니다', 'success');
+        return;
+      }
+      for (let i = 0; i < rows.length; i += TALL_ROWS)
+        jobs.push({
+          key: `s|${i}`,
+          short: true,
+          panels: picked,
+          kinds: cfg.kinds,
+          rows: rows.slice(i, i + TALL_ROWS),
+          start: i,
+        });
+      setPrintCfg(null);
+      setPrintJobs(jobs);
+      return;
+    }
     // 한 장에 호기를 칸으로 — 품목이 줄, 호기가 칸. 종이 한 장으로 여러 대를 훑는다
     // (2026-09-22 대표님 「가로 출력으로 포함하는 각 호기 수량 체크하게」)
     if (cfg.layout === 'wide') {
@@ -1727,6 +1762,83 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
         ).map((job, jn, arr) => {
           const jl = job.panel?.bomLink || {};
           const name = `${job.panel?.프로젝트 || ''}${job.panel?.호기 ? ` ${job.panel.호기}` : ''}`.trim();
+          if (job.short) {
+            const units = job.panels.map(unitShort);
+            const multi = [...(job.kinds || [])].length > 1;
+            return (
+              <div className="bom-print-page pmat-print-page" key={job.key}>
+                <IopnDocBrand
+                  title={`자재 부족 합계 · ${job.panels.length}대 (발주용)`}
+                  titleClass="bom-list-title is-long"
+                />
+                <div className="bom-print-supplier-band">
+                  호기 {units.join(' · ')} —{' '}
+                  {['paid', 'free', 'made']
+                    .filter((k) => job.kinds.has(k))
+                    .map((k) => KIND_LABEL[k])
+                    .join('·')}{' '}
+                  · 부족 품목만
+                </div>
+                <table className="iopn-items-table pmat-print-table is-short">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="c-no">
+                        NO
+                      </th>
+                      {multi && (
+                        <th scope="col" className="c-kind">
+                          갈래
+                        </th>
+                      )}
+                      <th scope="col" className="c-name">
+                        품목명
+                      </th>
+                      <th scope="col" className="c-drawing">
+                        도번
+                      </th>
+                      <th scope="col" className="c-spec">
+                        규격
+                      </th>
+                      <th scope="col" className="c-qty">
+                        필요
+                      </th>
+                      <th scope="col" className="c-qty">
+                        입고
+                      </th>
+                      <th scope="col" className="c-qty c-lack">
+                        부족
+                      </th>
+                      <th scope="col" className="c-where">
+                        부족 호기
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {job.rows.map((r, i) => (
+                      <tr key={r.key}>
+                        <td className="c-no">{job.start + i + 1}</td>
+                        {multi && <td className="c-kind">{KIND_LABEL[r.kind]}</td>}
+                        <td className="c-name">{r.name}</td>
+                        <td className="c-drawing">{r.drawingNo}</td>
+                        <td className="c-spec">{r.spec}</td>
+                        <td className="c-qty">{r.need}</td>
+                        <td className="c-qty">{r.got || ''}</td>
+                        <td className="c-qty c-lack">{r.lack}</td>
+                        <td className="c-where">{r.per.map((x) => `${x.unit}(${x.lack})`).join(' ')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="bom-print-footer">
+                  <span>(주)아이오피엔 · 호기 자재 부족 합계 · {docNo}</span>
+                  <span>출력 {stamp}</span>
+                  <span>
+                    페이지 {jn + 1} / {arr.length}
+                  </span>
+                </div>
+              </div>
+            );
+          }
           if (job.wide) {
             const short = (p) => {
               const nm2 = `${p.프로젝트 || ''}${p.호기 ? ` ${p.호기}` : ''}`.trim();
@@ -1987,6 +2099,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
             <label>묶음 방식</label>
             <ViewSwitch
               options={[
+                { value: 'short', label: '부족 합계 — 발주용' },
                 { value: 'wide', label: '한 장에 호기 칸으로 (가로)' },
                 { value: 'each', label: '호기마다 한 장 (세로)' },
               ]}
@@ -2012,19 +2125,21 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                 ))}
               </div>
             </div>
-            <div className="form-group">
-              <label>보기</label>
-              <ViewSwitch
-                options={[
-                  { value: 'all', label: '전체' },
-                  { value: 'short', label: '부족' },
-                  { value: 'done', label: '완료' },
-                ]}
-                value={printCfg.view}
-                onChange={(v) => setPrintCfg((c) => ({ ...c, view: v }))}
-                ariaLabel="출력할 보기"
-              />
-            </div>
+            {printCfg.layout !== 'short' && (
+              <div className="form-group">
+                <label>보기</label>
+                <ViewSwitch
+                  options={[
+                    { value: 'all', label: '전체' },
+                    { value: 'short', label: '부족' },
+                    { value: 'done', label: '완료' },
+                  ]}
+                  value={printCfg.view}
+                  onChange={(v) => setPrintCfg((c) => ({ ...c, view: v }))}
+                  ariaLabel="출력할 보기"
+                />
+              </div>
+            )}
             <div className="form-group">
               <label>BOX</label>
               <Select
@@ -2036,25 +2151,29 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
               />
             </div>
           </div>
-          <label className="pmat-print-merge">
-            <input
-              type="checkbox"
-              checked={!!printCfg.merge}
-              onChange={(e) => setPrintCfg((c) => ({ ...c, merge: e.target.checked }))}
-            />
-            <span>
-              <b>한 장에 모아 찍기</b>
-              <em>BOX·갈래로 종이를 나누지 않고 품목을 한 표에 — 줄마다 BOX·갈래 표시</em>
-            </span>
-          </label>
+          {printCfg.layout !== 'short' && (
+            <label className="pmat-print-merge">
+              <input
+                type="checkbox"
+                checked={!!printCfg.merge}
+                onChange={(e) => setPrintCfg((c) => ({ ...c, merge: e.target.checked }))}
+              />
+              <span>
+                <b>한 장에 모아 찍기</b>
+                <em>BOX·갈래로 종이를 나누지 않고 품목을 한 표에 — 줄마다 BOX·갈래 표시</em>
+              </span>
+            </label>
+          )}
           <p className="field-hint">
-            {printCfg.layout === 'wide'
-              ? printCfg.merge
-                ? '가로 용지에 품목이 줄, 호기가 칸 — 칸마다 「입고/필요」. 고른 갈래를 한 표에 모읍니다.'
-                : '가로 용지에 품목이 줄, 호기가 칸 — 칸마다 「입고/필요」. 갈래마다 따로 나옵니다.'
-              : printCfg.merge
-                ? '호기 한 대에 한 표 — 모든 BOX·갈래를 모아 BOX 순서로. 줄이 많으면 다음 장으로 이어집니다.'
-                : '호기 · BOX · 갈래마다 종이가 한 장씩 나옵니다. 줄이 없는 조합은 건너뜁니다.'}
+            {printCfg.layout === 'short'
+              ? '고른 호기 범위에서 모자란 품목만 한 표로 — 같은 품목은 BOX·호기를 더해 「부족 합계」와 「어느 호기에 몇 개」를 함께 적습니다. 발주서 작성용.'
+              : printCfg.layout === 'wide'
+                ? printCfg.merge
+                  ? '가로 용지에 품목이 줄, 호기가 칸 — 칸마다 「입고/필요」. 고른 갈래를 한 표에 모읍니다.'
+                  : '가로 용지에 품목이 줄, 호기가 칸 — 칸마다 「입고/필요」. 갈래마다 따로 나옵니다.'
+                : printCfg.merge
+                  ? '호기 한 대에 한 표 — 모든 BOX·갈래를 모아 BOX 순서로. 줄이 많으면 다음 장으로 이어집니다.'
+                  : '호기 · BOX · 갈래마다 종이가 한 장씩 나옵니다. 줄이 없는 조합은 건너뜁니다.'}
           </p>
           <div className="modal-actions">
             <button type="button" className="btn btn-outline" onClick={() => setPrintCfg(null)}>

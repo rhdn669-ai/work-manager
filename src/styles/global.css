@@ -16839,6 +16839,34 @@ td.mx-dc {
 .pmat-print-table.is-merged tr.is-box-start td {
   border-top: 1.5px solid #333;
 }
+/* 부족 합계(발주용) — 모자란 품목만, 부족 호기 칸이 넓다. 부족 칸은 굵게(발주 수량).
+   합 100%: NO 5 · 갈래 6 · 품목명 18 · 도번 12 · 규격 20 · 필요/입고/부족 6×3 · 부족 호기 21 (갈래 없으면 품목명이 받음) */
+.pmat-print-table.is-short .c-kind {
+  width: 6%;
+  text-align: center;
+}
+.pmat-print-table.is-short .c-name {
+  width: 18%;
+}
+.pmat-print-table.is-short .c-drawing {
+  width: 12%;
+}
+.pmat-print-table.is-short .c-spec {
+  width: 20%;
+}
+.pmat-print-table.is-short .c-qty {
+  width: 6%;
+}
+.pmat-print-table.is-short .c-lack {
+  font-weight: 800;
+}
+.pmat-print-table.is-short .c-where {
+  width: 21%;
+  white-space: normal;
+  word-break: keep-all;
+  line-height: 1.3;
+  font-size: 10px;
+}
 /* 줄마다 갈래(도급·사급·판금) — 여러 갈래를 한 표에 모았을 때만 */
 .pmat-print-kind {
   display: inline-block;
