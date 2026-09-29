@@ -28,6 +28,7 @@ import Modal from '../../components/common/Modal';
 import Select from '../../components/common/Select';
 import Icon from '../../components/common/Icon';
 import ViewSwitch from '../../components/common/ViewSwitch'; // (2026-09-05 대표님 UI 기준안)
+import { planRosterCopy } from '../../domain/rosterCopy';
 import { useDialog } from '../../components/common/useDialog';
 import Skeleton from '../../components/common/Skeleton';
 import TrashModal from '../../components/common/TrashModal';
@@ -607,16 +608,41 @@ export default function SiteClosingPage() {
     }
   }
 
+  // 전월 복사 — 줄이 있는 달에서도 누를 수 있다. 이번 달에 이미 있는 사람은 건너뛴다
+  // (2026-09-28 대표님 「전월 복사기능버튼이 사라졌네」 — 빈 달에만 보여서 한 줄만 넣어도 사라졌다)
   async function handleCopyPrevMonth() {
-    if (
-      !(await confirm(
-        '전월 직원/프리랜서 명단을 복사합니다.\n(수량·금액은 0으로 초기화, 매출/지출은 복사되지 않습니다)\n\n계속하시겠습니까?',
-      ))
-    )
+    const py = m === 1 ? y - 1 : y;
+    const pm = m === 1 ? 12 : m - 1;
+    let plan;
+    try {
+      const prev = await getClosingItems(siteId, py, pm);
+      if (prev.length === 0) {
+        toast(`${pm}월 공수표가 비어 있어 복사할 명단이 없습니다`, 'error');
+        return;
+      }
+      plan = planRosterCopy(prev, items);
+    } catch {
+      toast('전월 명단을 읽지 못했습니다', 'error');
       return;
+    }
+    if (plan.add.length === 0) {
+      toast(`${pm}월 명단이 이번 달에 이미 모두 있습니다`, 'success');
+      return;
+    }
+    const msg =
+      items.length > 0
+        ? `${pm}월 명단 중 이번 달에 없는 ${plan.add.length}명을 복사합니다.
+(이미 있는 ${plan.skip}명은 건너뜁니다 · 수량·금액은 0, 매출/지출은 복사하지 않습니다)
+
+계속하시겠습니까?`
+        : `${pm}월 직원/프리랜서 명단 ${plan.add.length}명을 복사합니다.
+(수량·금액은 0으로 초기화, 매출/지출은 복사되지 않습니다)
+
+계속하시겠습니까?`;
+    if (!(await confirm(msg))) return;
     setCopying(true);
     try {
-      const count = await initRosterFromPreviousMonth(siteId, y, m);
+      const count = await initRosterFromPreviousMonth(siteId, y, m, { existing: items });
       toast(`복사 완료: 명단 ${count}건`);
       await loadAll({ silent: true });
     } catch {
@@ -1744,8 +1770,13 @@ export default function SiteClosingPage() {
               {clearing ? '삭제 중...' : '공수표 초기화'}
             </button>
           )}
-          {canEdit && items.length === 0 && (
-            <button className="btn btn-outline btn-sm" onClick={handleCopyPrevMonth} disabled={copying}>
+          {canEdit && (
+            <button
+              className="btn btn-outline btn-sm"
+              onClick={handleCopyPrevMonth}
+              disabled={copying}
+              title={items.length > 0 ? '전월 명단 중 이번 달에 없는 사람만 복사합니다' : undefined}
+            >
               {copying ? '복사 중...' : '전월 복사'}
             </button>
           )}

@@ -11,6 +11,7 @@ import {
   where,
   orderBy,
 } from '../config/data';
+import { planRosterCopy } from '../domain/rosterCopy';
 import { db } from '../config/data';
 import { QUARTER_LEAVE_TYPES } from '../utils/constants';
 
@@ -350,7 +351,8 @@ export async function getAssignedEmployeeIds(year, month) {
 // ---------- 전월 데이터 복사 ----------
 
 // 명단만 초기화 (매출/지출 제외, 수량 초기화)
-export async function initRosterFromPreviousMonth(siteId, year, month) {
+// existing: 이번 달에 이미 있는 줄 — 그 사람은 건너뛴다(domain/rosterCopy). 빈 달이면 전월 명단 전부
+export async function initRosterFromPreviousMonth(siteId, year, month, { existing = [] } = {}) {
   let prevYear = year;
   let prevMonth = month - 1;
   if (prevMonth < 1) {
@@ -362,7 +364,7 @@ export async function initRosterFromPreviousMonth(siteId, year, month) {
   if (prevItems.length === 0) throw new Error('전월 공수표 데이터가 없습니다.');
 
   let count = 0;
-  for (const item of prevItems) {
+  for (const item of planRosterCopy(prevItems, existing).add) {
     await addClosingItem(siteId, year, month, {
       no: item.no,
       vendor: item.vendor,
