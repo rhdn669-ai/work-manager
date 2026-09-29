@@ -27,6 +27,7 @@ const PurchaseOrderPrintForm = forwardRef(function PurchaseOrderPrintForm(
     hideAmount = false,
     showBox = false, // BOX 열 표시 — 「PDF 출력」(전체) 옵션에서만 켬. 업체별·메일·자료실 저장엔 미표시
     // 도번 — BOM 에서 따라온 도면 번호. 값이 있는 발주서에서만 열이 선다 (2026-09-02 대표님)
+    hideDrawing = false, // 업체에 메일로 보내는 발주서엔 도번을 싣지 않는다 (2026-09-29 대표님 「메일에 발송되는 발주서에는 도번 포함x」)
   },
   ref,
 ) {
@@ -36,9 +37,11 @@ const PurchaseOrderPrintForm = forwardRef(function PurchaseOrderPrintForm(
   // 도번이 적힌 품목이 하나라도 있으면 열을 세운다 — 없는 발주서에 빈 열만 늘리지 않게
   // 도번이 적힌 품목이 하나라도 있으면 열을 세운다. 품목 마스터에 적힌 것도 본다 —
   // 발주 줄에는 없어도 품목에 있으면 인쇄물에 나가야 한다 (2026-09-02 대표님).
-  const hasDrawing = (form.items || []).some(
-    (ln) => (ln.drawingNo || '').trim() || (itemMaster.find((m) => m.id === ln.itemId)?.drawingNo || '').trim(),
-  );
+  const hasDrawing =
+    !hideDrawing &&
+    (form.items || []).some(
+      (ln) => (ln.drawingNo || '').trim() || (itemMaster.find((m) => m.id === ln.itemId)?.drawingNo || '').trim(),
+    );
 
   const supplier = suppliers.find((s) => s.id === purchase.supplierId);
   const site = sites.find((s) => s.id === purchase.siteId);

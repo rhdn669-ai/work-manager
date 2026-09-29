@@ -291,6 +291,7 @@ export default function PurchaseDetailPage() {
     items: [{ ...EMPTY_LINE }],
     note: '',
     supplierNotes: {},
+    supplierMemos: {}, // 업체별 비고 — 우리끼리 보는 메모, 발주서·메일에 안 실린다
     setCount: 0,
     setLots: [], // 담은 세트 내역 — [{ name: 타입명, count: 세트수 }]
     mailBody: '',
@@ -523,6 +524,7 @@ export default function PurchaseDetailPage() {
         deletedItems: Array.isArray(p.deletedItems) ? p.deletedItems : [],
         note: p.note || '',
         supplierNotes: p.supplierNotes || {},
+        supplierMemos: p.supplierMemos || {},
         setCount: Number(p.setCount) || 0,
         setLots: Array.isArray(p.setLots) ? p.setLots : [],
         // 비어 있으면 기본 공통 문구를 '실제 값'으로 채워 바로 편집 가능하게 (placeholder만 보여 수정 불가처럼 보이던 문제)
@@ -1216,6 +1218,7 @@ export default function PurchaseDetailPage() {
         supplierName,
         note: f.note,
         supplierNotes: f.supplierNotes || {},
+        supplierMemos: f.supplierMemos || {},
         setCount: Number(f.setCount) || 0,
         setLots: f.setLots || [],
         bomLinks: f.bomLinks || [], // BOM 직결 (안 B 3단계)
@@ -1231,6 +1234,7 @@ export default function PurchaseDetailPage() {
         supplierName,
         note: f.note,
         supplierNotes: f.supplierNotes || {},
+        supplierMemos: f.supplierMemos || {},
         setCount: Number(f.setCount) || 0,
         setLots: f.setLots || [],
         mailBody: f.mailBody || '',
@@ -2484,6 +2488,8 @@ export default function PurchaseDetailPage() {
         printContactFilter={printContactFilter}
         printAccountMode={printAccountMode}
         printSiteNameMode={printSiteNameMode}
+        // 현장명 공백 = 업체에 메일로 나가는 발주서 — 도번도 뺀다
+        hideDrawing={printSiteNameMode === 'blank'}
         printStamp={printStamp}
         hideAmount={printHideAmount}
         showBox={printShowBox}
@@ -2505,6 +2511,7 @@ export default function PurchaseDetailPage() {
             printContactFilter={preTarget.contact ?? null}
             printAccountMode={preTarget.kind === 'inner'}
             printSiteNameMode={preTarget.kind === 'inner' ? null : 'blank'}
+            hideDrawing={preTarget.kind !== 'inner'}
             printStamp=""
             hideAmount={false}
             showBox={false}
@@ -3121,8 +3128,13 @@ export default function PurchaseDetailPage() {
                     <th scope="col" style={{ minWidth: 110, width: 130 }}>
                       납기
                     </th>
-                    <th scope="col" style={{ minWidth: 200, width: '100%' }}>
-                      특이사항
+                    {/* 특이사항은 발주서·메일에 실리고, 비고는 우리끼리만 본다
+                        (2026-09-29 대표님 「메일에 포함되는 특이사항과 비고란을 따로 분리」) */}
+                    <th scope="col" style={{ minWidth: 180, width: '55%' }}>
+                      특이사항 <small className="purchase-th-hint">발주서·메일에 실림</small>
+                    </th>
+                    <th scope="col" style={{ minWidth: 150, width: '45%' }}>
+                      비고 <small className="purchase-th-hint">내부용</small>
                     </th>
                     <th scope="col" className="col-action" aria-label="작업"></th>
                   </tr>
@@ -3257,7 +3269,25 @@ export default function PurchaseDetailPage() {
                               }));
                               scheduleAutoSave();
                             }}
-                            placeholder=""
+                            placeholder="업체에 전할 말"
+                            aria-label={`${sup.label || sup.name} 특이사항 — 발주서·메일에 실림`}
+                            disabled={isReadOnly}
+                            style={{ width: '100%', minWidth: 100 }}
+                          />
+                        </td>
+                        <td data-label="비고">
+                          <input
+                            type="text"
+                            value={form.supplierMemos?.[sentKey] || ''}
+                            onChange={(e) => {
+                              setForm((f) => ({
+                                ...f,
+                                supplierMemos: { ...f.supplierMemos, [sentKey]: e.target.value },
+                              }));
+                              scheduleAutoSave();
+                            }}
+                            placeholder="우리끼리 보는 메모"
+                            aria-label={`${sup.label || sup.name} 비고 — 내부용, 메일에 안 실림`}
                             disabled={isReadOnly}
                             style={{ width: '100%', minWidth: 100 }}
                           />
