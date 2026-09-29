@@ -36,7 +36,7 @@ import {
 import '../../styles/production.css';
 import '../../styles/workers.css';
 import { subscribeWorkers } from '../../services/workerService';
-import { activeWorkers, waitingChecks } from '../../domain/workers';
+import { activeWorkers, waitingChecks, defectStatsByWorker, STAGE_TEXT } from '../../domain/workers';
 import WorkerPicker from '../../components/production/WorkerPicker';
 import WorkerRosterModal from '../../components/production/WorkerRosterModal';
 import WorkerTasks from '../../components/production/WorkerTasks';
@@ -100,37 +100,6 @@ function OverallBadge({ status }) {
   );
 }
 const mmdd = (d) => (d ? String(d).slice(5) : '-');
-
-/* ── 불량현황 집계 (legacy collectWorkerStats 이식) ── */
-function collectWorkerStats(panels) {
-  const stats = {};
-  panels.forEach((p) => {
-    const insp = p.검수 || {};
-    const workers = insp.공정작업자 || {};
-    BUPMOK.forEach((b) => {
-      const worker = workers[b];
-      if (!worker) return;
-      if (!stats[worker]) stats[worker] = { 담당: 0, 불량건: [] };
-      stats[worker].담당++;
-      [1, 2].forEach((n) => {
-        const sec = insp[`차${n}`]?.공정비고?.[b] || { 항목: [] };
-        (sec.항목 || []).forEach((item) => {
-          if (!item.내용 && !item.사진) return; // 사진만 있는 불량도 집계
-          stats[worker].불량건.push({
-            proj: p.프로젝트,
-            호기: p.호기,
-            공정: b,
-            차수: `${n}차`,
-            유형: item.유형 || '',
-            내용: item.내용 || '(사진 불량)',
-            완료: !!item.완료,
-          });
-        });
-      });
-    });
-  });
-  return stats;
-}
 
 const VIEWS = ['현황', '불량현황', '통계'];
 
@@ -301,33 +270,23 @@ export default function ProductionPage() {
     for (const p of target) {
       byStatus[p.overallStatus] = (byStatus[p.overallStatus] || 0) + 1;
       const d = getDday(p.납기);
-      if (d <= 3 && p.overallStatus !== '출고완료' && p.overallStatus !== '출고숨김') urgent++;
+      // 「긴급」은 목록 필터와 같은 기준(D-7) — 두 곳 숫자가 달랐다 (2026-09-28 점검)
+      if (d <= 7 && p.overallStatus !== '출고완료' && p.overallStatus !== '출고숨김') urgent++;
     }
     const active = target.filter((p) => p.overallStatus !== '출고완료' && p.overallStatus !== '출고숨김').length;
     return { byStatus, urgent, active, total: target.length };
   }, [panels, company]);
 
-  const workerStats = useMemo(() => {
-    const target = panels.filter((p) => !p.회사 || p.회사 === company);
-    return Object.entries(collectWorkerStats(target))
-      .filter(([, v]) => v.담당 > 0)
-      .map(([name, v]) => {
-        const total = v.불량건.length;
-        const open = v.불량건.filter((d) => !d.완료).length;
-        const rate = v.담당 > 0 ? Math.round((total / v.담당) * 100) : 0;
-        // 유형별 건수 — 많은 순. 같은 작업자가 어떤 불량을 반복하는지 한눈에 본다.
-        const byType = Object.entries(
-          v.불량건.reduce((acc, d) => {
-            const k = d.유형 || '유형 미지정';
-            acc[k] = (acc[k] || 0) + 1;
-            return acc;
-          }, {}),
-        ).sort((a, b) => b[1] - a[1]);
-        return { name, 담당: v.담당, total, open, rate, items: v.불량건, byType };
-      })
-      .sort((a, b) => b.rate - a.rate || b.open - a.open);
-  }, [panels, company]);
-  const maxRate = Math.max(...workerStats.map((s) => s.rate), 1);
+  // 불량현황 — 불량마다 붙은 작업자 몫으로 센다(없는 옛 불량만 BOX 작업자 몫) — domain/workers
+  const workerStats = useMemo(
+    () =>
+      defectStatsByWorker(
+        panels.filter((p) => !p.회사 || p.회사 === company),
+        BUPMOK,
+      ),
+    [panels, company],
+  );
+  const maxRate = Math.max(...workerStats.map((s) => s.rate || 0), 1);
 
   // 이 회사 호기가 쓰는 BOM 줄 — 프로젝트마다 한 번
   const companyPanels = useMemo(() => panels.filter((p) => !p.회사 || p.회사 === company), [panels, company]);
@@ -410,6 +369,14 @@ export default function ProductionPage() {
     );
   }
 
+  // 머리 줄의 덜 쓰는 버튼 — 권한자·관리자만. 폰에서는 「더보기」로 접힌다
+  const secondary = [
+    isAdmin && { key: 'roster', icon: 'users', label: '작업자 명단', onClick: () => setRosterOpen(true) },
+    // 권한자는 적고 고칠 수 있고, 지우는 것만 관리자 (2026-08-12 대표님 — 관리자·권한자 2단계)
+    isAdmin && { key: 'trash', icon: 'trash', label: '휴지통', onClick: () => setTrashOpen(true) },
+    canEdit && { key: 'import', icon: 'image', label: '사진 가져오기', onClick: () => setShowImport(true) },
+  ].filter(Boolean);
+
   return (
     <div className="pr-page">
       <div className="page-header">
@@ -453,31 +420,45 @@ export default function ProductionPage() {
             확인 대기
             {waitCount > 0 && <span className="cq-count">{waitCount}</span>}
           </button>
-          {isAdmin && (
-            <button type="button" className="btn btn-sm btn-outline" onClick={() => setRosterOpen(true)}>
-              <Icon name="users" className="btn-ic" />
-              작업자 명단
-            </button>
-          )}
-          {/* 권한자는 적고 고칠 수 있고, 지우는 것만 관리자 (2026-08-12 대표님 — 관리자·권한자 2단계) */}
-          {isAdmin && (
-            <button className="btn btn-sm btn-outline" onClick={() => setTrashOpen(true)}>
-              <Icon name="trash" className="btn-ic" />
-              휴지통
-            </button>
+          {/* 자주 안 쓰는 셋 — PC·태블릿은 그대로 한 줄, 폰은 「더보기」 하나로 접는다.
+              버튼이 여섯이 되어 폰에서 두세 줄로 쌓이고 표가 한참 아래서 시작했다 (2026-09-28 점검) */}
+          {secondary.length > 0 && (
+            <>
+              <span className="pr-actions-wide">
+                {secondary.map((a) => (
+                  <button key={a.key} type="button" className="btn btn-sm btn-outline" onClick={a.onClick}>
+                    <Icon name={a.icon} className="btn-ic" />
+                    {a.label}
+                  </button>
+                ))}
+              </span>
+              <details className="pr-more">
+                <summary className="btn btn-sm btn-outline">더보기</summary>
+                <div className="pr-more-menu" role="menu">
+                  {secondary.map((a) => (
+                    <button
+                      key={a.key}
+                      type="button"
+                      role="menuitem"
+                      onClick={(e) => {
+                        e.currentTarget.closest('details')?.removeAttribute('open');
+                        a.onClick();
+                      }}
+                    >
+                      <Icon name={a.icon} className="btn-ic" />
+                      {a.label}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            </>
           )}
           {/* 현장 공용 아이디(불량 조치 전용)는 표를 늘리거나 지우지 않는다 */}
           {canEdit && (
-            <>
-              <button className="btn btn-sm btn-outline" onClick={() => setShowImport(true)}>
-                <Icon name="image" className="btn-ic" />
-                사진 가져오기
-              </button>
-              <button className="btn btn-primary btn-sm" onClick={handleAdd}>
-                <Icon name="plus" className="btn-ic" />
-                호기 추가
-              </button>
-            </>
+            <button className="btn btn-primary btn-sm" onClick={handleAdd}>
+              <Icon name="plus" className="btn-ic" />
+              호기 추가
+            </button>
           )}
         </div>
       </div>
@@ -491,7 +472,7 @@ export default function ProductionPage() {
           </button>
         ))}
         <ViewSwitch
-          className="company-tabs-right"
+          className="company-tabs-right pr-views"
           options={VIEWS.map((v) => ({ value: v, label: v }))}
           value={view}
           onChange={setView}
@@ -535,7 +516,7 @@ export default function ProductionPage() {
               className={`filter-chip${hideShipped ? ' on' : ''}`}
               onClick={() => setHideShipped((v) => !v)}
             >
-              출고 숨김
+              출고·종결 숨김
             </button>
           </div>
 
@@ -543,7 +524,7 @@ export default function ProductionPage() {
             <div className="empty">불러오는 중…</div>
           ) : filtered.length === 0 ? (
             <div className="empty">
-              <Icon name="list" style={{ width: 40, height: 40 }} />
+              <Icon name="list" className="empty-ic" />
               <div>표시할 호기가 없습니다</div>
             </div>
           ) : (
@@ -601,8 +582,7 @@ export default function ProductionPage() {
                             checked={pick.has(p.id)}
                             onChange={() => togglePick(p.id)}
                             onClick={(e) => e.stopPropagation()}
-                            aria-label="삭제할 판넬 고르기"
-                            style={{ flexShrink: 0, marginTop: 2 }}
+                            aria-label="삭제할 호기 고르기"
                           />
                         )}
                         <div className="grow">
@@ -632,7 +612,7 @@ export default function ProductionPage() {
                         <OverallBadge status={p.overallStatus} />
                       </div>
                       {(d1.length > 0 || d2.length > 0) && (
-                        <div className="defect-tags" style={{ marginBottom: 8 }}>
+                        <div className="defect-tags is-spaced">
                           {d1.length > 0 && (
                             <span className="dtag d1">
                               <Icon name="alert" className="btn-ic" />
@@ -669,57 +649,32 @@ export default function ProductionPage() {
       )}
 
       {view === '불량현황' && (
-        <div>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))',
-              gap: 12,
-              marginBottom: 20,
-            }}
-          >
-            <SummaryCard label="작업자" value={workerStats.length} color="var(--primary)" />
-            <SummaryCard label="총 불량" value={workerStats.reduce((a, s) => a + s.total, 0)} color="var(--warning)" />
-            <SummaryCard label="미조치" value={workerStats.reduce((a, s) => a + s.open, 0)} color="var(--danger)" />
+        <div className="ws-view">
+          <div className="summary-grid">
+            <SummaryCard label="작업자" value={workerStats.length} tone="primary" />
+            <SummaryCard label="총 불량" value={workerStats.reduce((a, s) => a + s.total, 0)} tone="warning" />
+            <SummaryCard label="남은 조치" value={workerStats.reduce((a, s) => a + s.open, 0)} tone="danger" />
           </div>
           {workerStats.length === 0 ? (
             <div className="empty">
-              <Icon name="alert" style={{ width: 40, height: 40 }} />
-              <div>작업자가 배정된 공정이 없습니다</div>
-              <div style={{ fontSize: 'var(--font-sm)' }}>판넬 상세에서 부품별 작업자를 입력하면 집계됩니다</div>
+              <Icon name="list" className="empty-ic" />
+              <div>아직 집계할 불량이 없습니다</div>
+              <div className="empty-sub">불량을 등록할 때 작업자를 고르면 여기에 모입니다</div>
             </div>
           ) : (
             workerStats.map((s) => {
-              const rateColor =
-                s.rate >= 50
-                  ? 'var(--danger)'
-                  : s.rate >= 25
-                    ? 'var(--warning)'
-                    : s.rate > 0
-                      ? '#975a16'
-                      : 'var(--success)';
+              const level =
+                s.rate === null ? 'none' : s.rate >= 50 ? 'high' : s.rate >= 25 ? 'mid' : s.rate > 0 ? 'low' : 'zero';
               return (
-                <div className="card" key={s.name} style={{ marginBottom: 12, overflow: 'hidden' }}>
-                  <div
-                    style={{ padding: '14px 16px', borderBottom: s.items.length ? '1px solid var(--border)' : 'none' }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+                <section className="card ws-card" key={s.name}>
+                  <div className="ws-head">
+                    <div className="ws-title">
                       <b>{s.name}</b>
-                      <span
-                        className="badge badge-sm"
-                        style={{ background: 'var(--grey-100)', color: 'var(--text-light)' }}
-                      >
-                        담당 {s.담당}건
+                      <span className="ws-chip">담당 BOX {s.담당}</span>
+                      {s.open > 0 && <span className="ws-chip is-open">남은 조치 {s.open}</span>}
+                      <span className={`ws-rate is-${level}`}>
+                        {s.rate === null ? '맡은 BOX 없음' : `불량률 ${s.rate}%`}
                       </span>
-                      {s.open > 0 && (
-                        <span
-                          className="badge badge-sm"
-                          style={{ background: 'var(--status-cancel-bg)', color: 'var(--status-cancel-fg)' }}
-                        >
-                          미조치 {s.open}
-                        </span>
-                      )}
-                      <span style={{ marginLeft: 'auto', fontWeight: 700, color: rateColor }}>불량률 {s.rate}%</span>
                     </div>
                     {s.byType.length > 0 && (
                       <div className="worker-types">
@@ -731,40 +686,30 @@ export default function ProductionPage() {
                         ))}
                       </div>
                     )}
-                    <div className="prog-track" style={{ height: 8 }}>
-                      <div
-                        style={{
-                          width: `${Math.max((s.rate / maxRate) * 100, 2)}%`,
-                          height: '100%',
-                          background: rateColor,
-                          borderRadius: 10,
-                        }}
-                      />
-                    </div>
+                    {s.rate !== null && (
+                      <div className="prog-track ws-bar">
+                        <div
+                          className={`ws-bar-fill is-${level}`}
+                          style={{ width: `${Math.max((s.rate / maxRate) * 100, 2)}%` }}
+                        />
+                      </div>
+                    )}
                   </div>
                   {s.items.length > 0 && (
-                    <div style={{ padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <ul className="ws-items">
                       {s.items.map((d, i) => (
-                        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          <span
-                            className="badge badge-sm"
-                            style={{
-                              background: d.완료 ? 'var(--status-done-bg)' : 'var(--status-cancel-bg)',
-                              color: d.완료 ? 'var(--status-done-fg)' : 'var(--status-cancel-fg)',
-                            }}
-                          >
-                            {d.완료 ? '조치' : '미조치'}
-                          </span>
+                        <li key={i}>
+                          <span className={`defect-stage is-${d.stage}`}>{STAGE_TEXT[d.stage]}</span>
                           <span className={`worker-type sm ${d.유형 ? '' : 'is-none'}`}>{d.유형 || '유형 미지정'}</span>
-                          <span style={{ color: 'var(--text-muted)', fontSize: 'var(--font-sm)' }}>
-                            {d.proj} · {d.호기} · {d.공정} · {d.차수}
+                          <span className="ws-where">
+                            {d.proj} · {d.box} · {d.round}차
                           </span>
-                          <span style={{ flex: 1, minWidth: 120 }}>{d.내용}</span>
-                        </div>
+                          <span className="ws-desc">{d.내용}</span>
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   )}
-                </div>
+                </section>
               );
             })
           )}
@@ -772,38 +717,31 @@ export default function ProductionPage() {
       )}
 
       {view === '통계' && (
-        <div>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))',
-              gap: 12,
-              marginBottom: 20,
-            }}
-          >
-            <SummaryCard label="전체 판넬" value={stats.total} color="var(--primary)" />
-            <SummaryCard label="진행 중" value={stats.active} color="var(--accent)" />
-            <SummaryCard label="긴급(D-3)" value={stats.urgent} color="var(--danger)" />
+        <div className="ws-view">
+          <div className="summary-grid">
+            <SummaryCard label="전체 호기" value={stats.total} tone="primary" />
+            <SummaryCard label="진행 중" value={stats.active} tone="progress" />
+            <SummaryCard label="긴급(D-7)" value={stats.urgent} tone="danger" />
           </div>
-          <div className="card" style={{ padding: 20 }}>
-            <div style={{ fontSize: 'var(--font-lg)', fontWeight: 600, marginBottom: 14 }}>종합상태 분포</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+          <section className="card st-card">
+            <h3 className="st-title">종합상태 분포</h3>
+            <div className="st-rows">
               {OVERALL_ORDER.map((s) => {
                 const n = stats.byStatus[s] || 0;
                 const pct = stats.total ? Math.round((n / stats.total) * 100) : 0;
                 const c = OVERALL_CFG[s];
                 return (
-                  <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-                    <div style={{ width: 68, fontSize: 'var(--font-base)', color: 'var(--text-light)' }}>{s}</div>
-                    <div className="prog-track" style={{ flex: 1, height: 10 }}>
-                      <div style={{ width: `${pct}%`, height: '100%', background: c.fg, borderRadius: 10 }} />
+                  <div key={s} className="st-row">
+                    <span className="st-label">{s}</span>
+                    <div className="prog-track st-bar">
+                      <div className="st-bar-fill" style={{ width: `${pct}%`, background: c.fg }} />
                     </div>
-                    <b style={{ width: 28, textAlign: 'right' }}>{n}</b>
+                    <b className="st-num">{n}</b>
                   </div>
                 );
               })}
             </div>
-          </div>
+          </section>
         </div>
       )}
 
@@ -843,21 +781,12 @@ export default function ProductionPage() {
   );
 }
 
-function SummaryCard({ label, value, color }) {
+// 요약 숫자 카드 — 색은 뜻으로만(주 = 네이비 · 진행 = 파랑 · 주의 = 노랑 · 위험 = 빨강). 오렌지는 안 쓴다
+function SummaryCard({ label, value, tone = 'primary' }) {
   return (
-    <div className="card" style={{ padding: 'var(--space-5)' }}>
-      <div style={{ fontSize: 'var(--font-sm)', color: 'var(--text-muted)' }}>{label}</div>
-      <div
-        style={{
-          fontSize: 'var(--font-2xl)',
-          fontWeight: 700,
-          color,
-          marginTop: 'var(--space-1)',
-          fontVariantNumeric: 'tabular-nums',
-        }}
-      >
-        {value}
-      </div>
+    <div className={`card summary-card is-${tone}`}>
+      <div className="summary-label">{label}</div>
+      <div className="summary-value">{value}</div>
     </div>
   );
 }

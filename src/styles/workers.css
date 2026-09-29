@@ -918,3 +918,7 @@
   border-color: var(--primary);
   color: var(--primary);
 }
+.defect-stage.is-none {
+  background: #fde7e7;
+  color: #c53030;
+}

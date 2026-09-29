@@ -529,8 +529,8 @@ export default function ProductionPanelModal({
 
   const title =
     mode === 'defect'
-      ? `${p.프로젝트 || '판넬'} ${part || ''} · 불량`
-      : `${p.프로젝트 || '판넬'}${p.호기 ? ' ' + p.호기 : ''}`;
+      ? `${p.프로젝트 || '호기'} ${part || ''} · 불량`
+      : `${p.프로젝트 || '호기'}${p.호기 ? ' ' + p.호기 : ''}`;
 
   return (
     <Modal isOpen onClose={onClose} title={title} size="lg">

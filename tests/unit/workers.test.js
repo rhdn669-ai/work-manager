@@ -67,3 +67,36 @@ describe('불량 조치 흐름', () => {
     expect(waitingChecks(panels).map((d) => d.index)).toEqual([4]);
   });
 });
+
+describe('불량현황 작업자별 집계 (2026-09-28 점검)', async () => {
+  const { defectStatsByWorker } = await import('../../src/domain/workers');
+  const panels = [{
+    프로젝트: 'YS-1',
+    검수: {
+      공정작업자: { A: '홍', B: '김' },
+      차1: { 공정비고: { A: { 항목: [
+        { 내용: '옛 불량' },                                  // 작업자 없음 → BOX 작업자(홍)
+        { 내용: '맡김', 작업자: '박', 확인대기: true },        // 불량의 작업자(박)
+        { 내용: '', 사진: '' },                               // 빈 줄 — 안 셈
+        { 내용: '끝', 작업자: '홍', 완료: true },
+      ] } } },
+    },
+  }];
+  const s = defectStatsByWorker(panels, ['A', 'B']);
+  const of = (n) => s.find((w) => w.name === n);
+  it('불량은 불량의 작업자 몫, 없으면 BOX 작업자 몫', () => {
+    expect(of('홍').total).toBe(2);
+    expect(of('박').total).toBe(1);
+    expect(of('김').total).toBe(0);
+  });
+  it('담당은 맡은 BOX 수 — BOX 가 없으면 불량률 없음', () => {
+    expect(of('홍').담당).toBe(1);
+    expect(of('박').rate).toBeNull();
+    expect(of('홍').rate).toBe(200);
+  });
+  it('단계 — 옛 불량은 미조치, 확인 대기는 그대로, 끝난 건 아래로', () => {
+    expect(of('박').items[0].stage).toBe('wait');
+    expect(of('홍').items.map((d) => d.stage)).toEqual(['none', 'done']);
+    expect(of('홍').open).toBe(1);
+  });
+});

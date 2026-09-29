@@ -705,8 +705,10 @@ export default function ProductionMatrix({
               </th>
               {MATRIX_BOXES.map((b) =>
                 MATERIAL_ONLY_BOXES.includes(b) ? (
-                  // 준비작업·LOCAL — 자재 사급 한 칸만
+                  // 준비작업·LOCAL — 자재 사급 한 칸만. 두 칸이 나란히 「자재 사급 · 자재 사급」으로 읽혀
+                  // 어느 BOX 것인지 위에 작게 적는다 (2026-09-28 점검)
                   <th scope="col" key={b} className="mx-sub-th mx-box-start" rowSpan={2}>
+                    <span className="mx-sub-owner">{b === '준비작업' ? '준비' : b}</span>
                     자재 사급
                   </th>
                 ) : b === 'MP' ? (

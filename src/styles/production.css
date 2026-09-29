@@ -865,11 +865,6 @@
   align-items: center;
   flex-wrap: wrap;
 }
-.defect-worker-hint {
-  font-size: 13px;
-  font-weight: 600;
-  color: #d6303f;
-}
 .defect-add-row button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -2093,4 +2088,260 @@ body:has(.pr-page) .main-content {
 .proj-tail {
   color: var(--accent, #f25618);
   font-weight: 800;
+}
+
+/* ════════ 생산현황 정비 (2026-09-28 점검 반영) ════════ */
+
+/* 요약 숫자 카드 — 불량현황·통계 공용. 색은 뜻으로만, 오렌지 없음 */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+.summary-card {
+  padding: var(--space-4) var(--space-5);
+}
+.summary-label {
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+}
+.summary-value {
+  margin-top: var(--space-1);
+  font-size: var(--font-2xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+}
+.summary-card.is-progress .summary-value {
+  color: #1d4ed8;
+}
+.summary-card.is-warning .summary-value {
+  color: #b45309;
+}
+.summary-card.is-danger .summary-value {
+  color: var(--danger);
+}
+
+/* 빈 화면 보조 */
+.empty-ic {
+  width: 40px;
+  height: 40px;
+}
+.empty-sub {
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+}
+
+/* 불량현황 — 작업자 카드 */
+.ws-card {
+  margin-bottom: var(--space-3);
+  padding: 0;
+  overflow: hidden;
+}
+.ws-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+.ws-card:has(.ws-items) .ws-head {
+  border-bottom: 1px solid var(--border);
+}
+.ws-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.ws-title b {
+  font-size: var(--font-lg);
+}
+.ws-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--grey-100);
+  color: var(--text-secondary);
+  font-size: var(--font-xs);
+  font-weight: 600;
+}
+.ws-chip.is-open {
+  background: #fde7e7;
+  color: #c53030;
+}
+.ws-rate {
+  margin-left: auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ws-rate.is-high,
+.ws-bar-fill.is-high {
+  color: var(--danger);
+}
+.ws-rate.is-mid,
+.ws-bar-fill.is-mid {
+  color: #b45309;
+}
+.ws-rate.is-low,
+.ws-bar-fill.is-low {
+  color: #975a16;
+}
+.ws-rate.is-zero,
+.ws-bar-fill.is-zero {
+  color: #16a34a;
+}
+.ws-rate.is-none {
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: var(--font-sm);
+}
+.ws-rate.is-high,
+.ws-rate.is-mid,
+.ws-rate.is-low,
+.ws-rate.is-zero {
+  background: none;
+}
+.ws-bar {
+  height: 8px;
+}
+.ws-bar-fill {
+  height: 100%;
+  border-radius: 10px;
+  background: currentColor;
+}
+.ws-items {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ws-items li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.ws-where {
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+  white-space: nowrap;
+}
+.ws-desc {
+  flex: 1;
+  min-width: 120px;
+  word-break: keep-all;
+}
+
+/* 통계 — 종합상태 분포 */
+.st-card {
+  padding: var(--space-5);
+}
+.st-title {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-lg);
+  font-weight: 600;
+}
+.st-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.st-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.st-label {
+  width: 68px;
+  flex: none;
+  font-size: var(--font-base);
+  color: var(--text-light);
+}
+.st-bar {
+  flex: 1;
+  height: 10px;
+}
+.st-bar-fill {
+  height: 100%;
+  border-radius: 10px;
+}
+.st-num {
+  width: 28px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 카드 목록 — 고르기 체크 · 불량 태그 간격 */
+.pr-page .sel-check {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.defect-tags.is-spaced {
+  margin-bottom: 8px;
+}
+
+/* 머리 줄 — 덜 쓰는 버튼: PC·태블릿은 줄에 그대로, 폰은 「더보기」 */
+.pr-actions-wide {
+  display: contents;
+}
+.pr-more {
+  display: none;
+}
+@media (max-width: 768px) {
+  .pr-actions-wide {
+    display: none;
+  }
+  .pr-more {
+    display: inline-block;
+    position: relative;
+  }
+  .pr-more > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .pr-more > summary::-webkit-details-marker {
+    display: none;
+  }
+  .pr-more-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 20;
+    min-width: 168px;
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-lg);
+  }
+  .pr-more-menu button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--text);
+    font-size: var(--font-md);
+    text-align: left;
+    cursor: pointer;
+  }
+  .pr-more-menu button:hover {
+    background: var(--grey-50);
+  }
+}
+
+/* 표 머리 — 준비작업·LOCAL 「자재 사급」 위에 BOX 이름 */
+.mx-sub-owner {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.2;
 }

@@ -133,3 +133,59 @@ export function markRedo(it, { checker, today, reason }) {
   it.다시 = { 사유: String(reason || '').trim(), 일자: today, 확인자: checker || '' };
   delete it.조치사진;
 }
+
+// ── 불량현황 탭 — 작업자별 집계 (2026-09-28 생산현황 점검 🔴) ──
+// 예전에는 불량을 «BOX 작업자» 몫으로만 셌다. 이제 불량마다 작업자를 붙이므로 그 사람 몫으로 센다.
+// 작업자가 없는 옛 불량만 BOX 작업자 몫으로 둔다. 「담당」(불량률의 분모)은 그대로 «맡은 BOX 수».
+// 상태는 조치 흐름 네 단계 + 옛 불량의 「미조치」.
+export const STAGE_TEXT = { todo: '조치 중', redo: '다시 조치', wait: '확인 대기', done: '완료', none: '미조치' };
+
+export function defectStatsByWorker(panels, boxes) {
+  const by = new Map();
+  const get = (name) => {
+    if (!by.has(name)) by.set(name, { name, 담당: 0, items: [] });
+    return by.get(name);
+  };
+  for (const p of panels || []) {
+    const insp = p?.검수 || {};
+    const boxWorker = insp.공정작업자 || {};
+    for (const b of boxes || []) if (boxWorker[b]) get(boxWorker[b]).담당 += 1;
+    for (const round of [1, 2]) {
+      const byBox = insp[`차${round}`]?.공정비고 || {};
+      for (const b of Object.keys(byBox)) {
+        for (const it of byBox[b]?.항목 || []) {
+          if (!it || (!it.내용 && !it.사진)) continue; // 빈 줄은 세지 않는다(사진만 있는 불량은 센다)
+          const who = it.작업자 || boxWorker[b];
+          if (!who) continue;
+          const stage = fixStage(it);
+          get(who).items.push({
+            proj: p.프로젝트,
+            box: b,
+            round,
+            유형: it.유형 || '',
+            내용: it.내용 || '(사진 불량)',
+            stage: stage === 'none' ? (it.완료 ? 'done' : 'none') : stage,
+          });
+        }
+      }
+    }
+  }
+  return [...by.values()]
+    .map((w) => {
+      const total = w.items.length;
+      const open = w.items.filter((d) => d.stage !== 'done').length;
+      const rate = w.담당 > 0 ? Math.round((total / w.담당) * 100) : null; // 맡은 BOX 가 없으면 불량률 없음
+      const byType = Object.entries(
+        w.items.reduce((acc, d) => {
+          const k = d.유형 || '유형 미지정';
+          acc[k] = (acc[k] || 0) + 1;
+          return acc;
+        }, {}),
+      ).sort((a, b) => b[1] - a[1]);
+      // 안 끝난 것을 위로
+      const items = [...w.items].sort((a, b) => (a.stage === 'done') - (b.stage === 'done'));
+      return { ...w, items, total, open, rate, byType };
+    })
+    .filter((w) => w.담당 > 0 || w.total > 0)
+    .sort((a, b) => (b.rate ?? -1) - (a.rate ?? -1) || b.open - a.open);
+}
