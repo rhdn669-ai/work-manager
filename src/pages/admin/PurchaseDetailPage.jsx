@@ -3104,33 +3104,33 @@ export default function PurchaseDetailPage() {
                     <th scope="col" style={{ minWidth: 80, width: 100 }}>
                       품목
                     </th>
-                    <th scope="col" style={{ minWidth: 170, width: 200 }}>
+                    <th scope="col" style={{ minWidth: 170, width: 180 }}>
                       발행번호
                     </th>
-                    <th scope="col" style={{ minWidth: 170, width: 170 }}>
+                    <th scope="col" style={{ minWidth: 120, width: 130 }}>
                       발주 상태
                     </th>
-                    <th scope="col" style={{ minWidth: 170, width: 170 }}>
+                    <th scope="col" style={{ minWidth: 120, width: 130 }}>
                       회신
                     </th>
-                    <th scope="col" style={{ minWidth: 140, width: 150 }}>
+                    <th scope="col" style={{ minWidth: 100, width: 110 }}>
                       입고
                     </th>
-                    <th scope="col" style={{ minWidth: 130, width: 150 }}>
+                    <th scope="col" style={{ minWidth: 100, width: 110 }}>
                       결제 대상
                     </th>
                     <th scope="col" style={{ minWidth: 130, width: 150 }}>
                       미입고
                     </th>
-                    <th scope="col" style={{ minWidth: 110, width: 130 }}>
+                    <th scope="col" style={{ minWidth: 90, width: 100 }}>
                       납기
                     </th>
                     {/* 특이사항은 발주서·메일에 실리고, 비고는 우리끼리만 본다
                         (2026-09-29 대표님 「메일에 포함되는 특이사항과 비고란을 따로 분리」) */}
-                    <th scope="col" style={{ minWidth: 150, width: '45%' }}>
+                    <th scope="col" style={{ minWidth: 110, width: 160 }}>
                       비고 <small className="purchase-th-hint">내부용</small>
                     </th>
-                    <th scope="col" style={{ minWidth: 180, width: '55%' }}>
+                    <th scope="col" style={{ minWidth: 150, width: '100%' }}>
                       특이사항 <small className="purchase-th-hint">발주서·메일에 실림</small>
                     </th>
                     <th scope="col" className="col-action" aria-label="작업"></th>
