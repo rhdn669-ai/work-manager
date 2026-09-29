@@ -951,3 +951,47 @@
   font-size: var(--font-sm);
   font-variant-numeric: tabular-nums;
 }
+
+/* ── 불량 목록 (확인 대기·조치 중·다시·미조치·완료 모아 보기, 2026-09-28) ── */
+.db-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.db-filter b {
+  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.db-filter.is-wait:not(.on) b {
+  color: #92400e;
+}
+.db-filter.is-redo:not(.on) b,
+.db-filter.is-none:not(.on) b {
+  color: #c53030;
+}
+.db-card.is-wait {
+  border-color: #fcd34d;
+}
+.db-card.is-redo {
+  border-color: #f3b4b4;
+}
+.db-card.is-done {
+  background: var(--grey-50);
+}
+.db-redo {
+  font-style: normal;
+  color: #c53030;
+  font-weight: 600;
+}
+.db-list .cq-shot button,
+.db-list .cq-noshot {
+  max-height: 220px;
+}
+@media (min-width: 900px) {
+  .db-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+}

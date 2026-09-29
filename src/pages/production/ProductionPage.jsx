@@ -41,6 +41,7 @@ import WorkerPicker from '../../components/production/WorkerPicker';
 import WorkerRosterModal from '../../components/production/WorkerRosterModal';
 import WorkerTasks from '../../components/production/WorkerTasks';
 import CheckQueueModal from '../../components/production/CheckQueueModal';
+import DefectBoard from '../../components/production/DefectBoard';
 
 /* ── 공용 조각 (legacy 이식) ── */
 function DdayBadge({ date, os }) {
@@ -101,7 +102,8 @@ function OverallBadge({ status }) {
 }
 const mmdd = (d) => (d ? String(d).slice(5) : '-');
 
-const VIEWS = ['현황', '불량현황', '통계'];
+// 「불량 목록」 — 확인 대기와 지금 등록된 불량을 모아 본다 (2026-09-28 대표님)
+const VIEWS = ['현황', '불량 목록', '불량현황', '통계'];
 
 export default function ProductionPage() {
   const { userProfile, isAdmin } = useAuth();
@@ -651,6 +653,15 @@ export default function ProductionPage() {
         </>
       )}
 
+      {view === '불량 목록' && (
+        <DefectBoard
+          panels={companyPanels}
+          checker={workerName}
+          onOpen={(d) => openModal(d.panel.id, 'defect', d.box)}
+          emptyNote="불량을 등록하면 여기에 모입니다."
+        />
+      )}
+
       {view === '불량현황' && (
         <div className="ws-view">
           <div className="summary-grid">
@@ -781,7 +792,17 @@ export default function ProductionPage() {
         roster={roster || []}
         panels={panels}
       />
-      <CheckQueueModal isOpen={checkOpen} onClose={() => setCheckOpen(false)} panels={panels} checker={workerName} />
+      <CheckQueueModal
+        isOpen={checkOpen}
+        onClose={() => setCheckOpen(false)}
+        panels={panels}
+        checker={workerName}
+        onOpen={(d) => {
+          // 창 위에 창을 쌓지 않는다 — 확인 대기를 닫고 그 판넬 불량 창을 연다
+          setCheckOpen(false);
+          openModal(d.panel.id, 'defect', d.box);
+        }}
+      />
       {showImport && <ProductionImportModal company={company} onClose={() => setShowImport(false)} />}
       <TrashModal
         isOpen={trashOpen}
