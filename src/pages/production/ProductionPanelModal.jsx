@@ -15,6 +15,7 @@ import { syncDefectTypeFields } from '../../domain/qualityFormFields';
 import { useDefectTypes } from '../../hooks/useDefectTypes';
 import { addDefectType } from '../../services/defectTypeService';
 import WorkerPicker from '../../components/production/WorkerPicker';
+import PhotoMarker from '../../components/production/PhotoMarker';
 import { fixStage, newDefectId, defectIndex } from '../../domain/workers';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -144,11 +145,22 @@ export default function ProductionPanelModal({
     photoTargetRef.current = { part, round, index, kind, worker, id };
     photoInputRef.current?.click();
   }
-  async function handlePhoto(e) {
+  // 불량 사진은 올리기 전에 표시 창을 거친다 — 동그라미·화살표로 불량 자리를 짚는다
+  // (2026-09-28 대표님 「불량사진 등록 할때 표시가능하게」). 조치 사진은 바로 올린다.
+  const [marking, setMarking] = useState(null); // { file, target }
+  function handlePhoto(e) {
     const file = e.target.files?.[0];
     e.target.value = '';
     const target = photoTargetRef.current;
     if (!file || !target) return;
+    if (target.kind === '사진') {
+      setMarking({ file, target });
+      return;
+    }
+    startUpload(file, target);
+  }
+
+  function startUpload(file, target) {
     const { part, round, index, kind, worker = '', id = '' } = target;
     // 진행률 자리도 번호로 — 앞 불량을 지워도 진행률이 다른 카드로 옮겨 가지 않는다 (D1)
     const key = slotKey(part, round, index == null ? null : id || index, kind);
@@ -176,7 +188,11 @@ export default function ProductionPanelModal({
           id,
         }),
       )
-      .catch(() => toast('사진 업로드에 실패했습니다. 다시 시도해 주세요.', 'error', 0))
+      .catch((err) =>
+        err?.ncrSync
+          ? toast('저장했습니다. 품질보증 연동만 늦어졌습니다 — 품질보증 화면을 열면 다시 맞춥니다.', 'success', 0)
+          : toast('사진 업로드에 실패했습니다. 다시 시도해 주세요.', 'error', 0),
+      )
       .finally(() =>
         setUpSlots((m) => {
           const n = { ...m };
@@ -825,6 +841,19 @@ export default function ProductionPanelModal({
             </div>
           </div>
         </>
+      )}
+
+      {/* 불량 자리 표시 — 찍은 사진 위에 그리고 합쳐서 올린다 */}
+      {marking && (
+        <PhotoMarker
+          file={marking.file}
+          onCancel={() => setMarking(null)}
+          onDone={(f) => {
+            const t = marking.target;
+            setMarking(null);
+            startUpload(f, t);
+          }}
+        />
       )}
 
       {/* 새 불량 유형 — 검수자가 현장에서 더한다. 품질 대장·분포 차트에 자동으로 붙는다 */}
