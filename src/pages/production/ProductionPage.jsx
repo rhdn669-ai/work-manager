@@ -373,7 +373,8 @@ export default function ProductionPage() {
 
   // 머리 줄의 덜 쓰는 버튼 — 권한자·관리자만. 폰에서는 「더보기」로 접힌다
   const secondary = [
-    isAdmin && { key: 'roster', icon: 'users', label: '작업자 명단', onClick: () => setRosterOpen(true) },
+    // 생산 권한자도 작업자를 넣고 뺀다 (2026-09-28 대표님 「생산 권한준 사람들 작업자 추가 가능하게」)
+    canEdit && { key: 'roster', icon: 'users', label: '작업자 명단', onClick: () => setRosterOpen(true) },
     // 권한자는 적고 고칠 수 있고, 지우는 것만 관리자 (2026-08-12 대표님 — 관리자·권한자 2단계)
     isAdmin && { key: 'trash', icon: 'trash', label: '휴지통', onClick: () => setTrashOpen(true) },
     canEdit && { key: 'import', icon: 'image', label: '사진 가져오기', onClick: () => setShowImport(true) },

@@ -18,7 +18,7 @@ import { storage } from '../config/firebase';
 import { trashGeneric } from './trashService';
 import { shrinkImage } from '../utils/imageResize';
 import { recompute, deriveBoxStatus, withAutoDir } from '../domain/production';
-import { newDefectId, defectIndex } from '../domain/workers';
+import { newDefectId, defectIndex, markFixed } from '../domain/workers';
 import { syncPanelNcr, removePanelNcr } from './qualityRecordService';
 
 // 판넬 생산현황 — Firestore 실시간 (전 직원 조회 · 관리자 편집).
@@ -224,6 +224,10 @@ export async function attachDefectPhoto(
     sec.항목[at][kind] = url;
     // 조치 사진을 올린 사람이 조치자다 — 등록자(검수자)는 건드리지 않는다
     if (kind === '조치사진' && checkerName) sec.항목[at].조치자 = checkerName;
+    // 작업자에게 맡긴 불량은 조치 사진이 곧 «조치 완료» — 따로 누르지 않고 바로 검수자 확인 대기로
+    // (2026-09-28 대표님 「조치완료버튼 안누르고 사진만 작업자가 등록하면 조치완료자동」)
+    const it = sec.항목[at];
+    if (kind === '조치사진' && it.작업자 && !it.완료) markFixed(it, { worker: checkerName || it.작업자, today });
   }
 
   const st = deriveBoxStatus(panel, part, insp);

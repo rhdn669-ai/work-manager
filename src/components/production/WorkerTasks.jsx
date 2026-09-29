@@ -4,14 +4,15 @@ import FileImage from '../common/FileImage';
 import ImageLightbox from '../common/ImageLightbox';
 import { useDialog } from '../common/useDialog';
 import { useUploads } from '../../contexts/useUploads';
-import { uploadDefectPhoto, attachDefectPhoto, mutateDefect } from '../../services/productionService';
-import { tasksFor, markFixed } from '../../domain/workers';
+import { uploadDefectPhoto, attachDefectPhoto } from '../../services/productionService';
+import { tasksFor } from '../../domain/workers';
 
 // 작업자(공용 아이디) 첫 화면 — «내 불량만» 할 일 카드 (2026-09-28 대표님 인터뷰 「할 일 카드」).
 //
 // 현장에서 장갑 낀 손으로 태블릿을 누르는 사람을 기준으로 만든다:
 //   · 한 카드에 할 일 하나 — 사진·위치·내용이 크게, 누를 곳은 둘(사진 찍기 · 조치 완료)
-//   · 조치 사진을 올려야 「조치 완료」가 눌린다(대표님 「조치 사진」)
+//   · 조치 사진을 올리면 그걸로 조치 완료 — 따로 누르는 단추가 없다(2026-09-28 대표님
+//     「사진 올리면 자동완료로하고 검수자 확인대기에 집계」). 카드는 곧장 「확인 대기」로 내려간다
 //   · 검수자가 「다시」로 돌려보낸 건은 빨간 띠와 사유를 달고 맨 위
 //   · 끝낸 것은 접어 두고, 검수자 확인을 기다리는 건 따로 모아 «내 손을 떠났다»가 보이게
 const today = () => new Date().toISOString().slice(0, 10);
@@ -29,7 +30,6 @@ export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
   const { runUpload } = useUploads();
   const { todo, wait, done } = useMemo(() => tasksFor(panels, worker), [panels, worker]);
   const [uploading, setUploading] = useState({}); // key → 0~100
-  const [sending, setSending] = useState('');
   const [viewer, setViewer] = useState(null); // { images, index }
   const fileRef = useRef(null);
   const targetRef = useRef(null);
@@ -65,6 +65,7 @@ export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
           today: today(),
         }),
       )
+      .then(() => toast(`${unitNo(d.panel)}호기 ${d.box} 조치 완료 — 검수자 확인을 기다립니다`, 'success'))
       .catch((err) =>
         err?.ncrSync
           ? toast('저장했습니다. 품질보증 연동만 늦어졌습니다 — 품질보증 화면을 열면 다시 맞춥니다.', 'success', 0)
@@ -77,26 +78,6 @@ export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
           return n;
         }),
       );
-  }
-
-  async function finish(d) {
-    const k = keyOf(d);
-    setSending(k);
-    try {
-      const ok = await mutateDefect(d.panel.id, { part: d.box, round: d.round, index: d.index, id: d.item.id }, (it) =>
-        markFixed(it, { worker, today: today() }),
-      );
-      if (ok) toast(`${unitNo(d.panel)}호기 ${d.box} — 검수자에게 확인을 요청했습니다`, 'success');
-      else toast('조치 사진을 먼저 올려 주세요', 'error');
-    } catch (err) {
-      console.error(err);
-      // 저장은 됐는데 품질 연동만 실패한 것 — 「저장 실패」로 보이면 다시 누르게 된다 (C2)
-      if (err?.ncrSync)
-        toast('저장했습니다. 품질보증 연동만 늦어졌습니다 — 품질보증 화면을 열면 다시 맞춥니다.', 'success', 0);
-      else toast('저장하지 못했습니다. 다시 눌러 주세요.', 'error', 0);
-    } finally {
-      setSending('');
-    }
   }
 
   const photoOf = (d) => [
@@ -158,31 +139,15 @@ export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
                 <div className="wt-bar">
                   <div style={{ width: `${pct || 0}%` }} />
                 </div>
-                <span>사진 올리는 중 {pct || 0}%</span>
+                <span>조치 사진 올리는 중 {pct || 0}% — 다 올라가면 자동으로 조치 완료</span>
               </div>
-            ) : it.조치사진 ? (
-              <button type="button" className="wt-after" onClick={() => shoot(d)} title="다시 찍으려면 누르세요">
-                <FileImage src={it.조치사진} alt="조치 사진" loading="lazy" />
-                <span>
-                  <Icon name="image" /> 다시 찍기
-                </span>
-              </button>
             ) : (
               <button type="button" className="wt-camera" onClick={() => shoot(d)}>
                 <Icon name="image" />
                 조치 사진 찍기
+                <em>찍으면 바로 조치 완료</em>
               </button>
             )}
-            <button
-              type="button"
-              className="btn btn-pastel-green wt-done"
-              disabled={!it.조치사진 || pct !== undefined || sending === k}
-              onClick={() => finish(d)}
-              title={it.조치사진 ? '' : '조치 사진을 먼저 올려 주세요'}
-            >
-              <Icon name="check" className="btn-ic" />
-              조치 완료
-            </button>
           </div>
         )}
 
@@ -200,6 +165,14 @@ export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
             <span>
               <Icon name="clock" /> 검수자 확인을 기다리는 중 · {mmdd(it.조치일)} 조치
             </span>
+            {/* 잘못 찍었으면 바꾼다 — 확인 대기는 그대로 */}
+            {pct !== undefined ? (
+              <span className="wt-replace-pct">{pct || 0}%</span>
+            ) : (
+              <button type="button" className="btn btn-sm btn-outline wt-replace" onClick={() => shoot(d)}>
+                사진 바꾸기
+              </button>
+            )}
           </div>
         )}
 

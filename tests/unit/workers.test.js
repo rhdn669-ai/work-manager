@@ -137,3 +137,14 @@ describe('생산 사진 표시 모으기 (D3)', async () => {
     ]);
   });
 });
+
+describe('조치 사진 = 조치 완료 (2026-09-28 「사진 올리면 자동완료로하고 검수자 확인대기에 집계」)', async () => {
+  const { markFixed, fixStage, waitingChecks } = await import('../../src/domain/workers');
+  it('사진이 붙은 맡긴 불량은 곧장 확인 대기로 집계된다', () => {
+    const it0 = { 작업자: '홍', 조치사진: 'u' };
+    markFixed(it0, { worker: '홍', today: '2026-09-28' });
+    expect(fixStage(it0)).toBe('wait');
+    const panels = [{ id: 'p', 검수: { 차1: { 공정비고: { A: { 항목: [it0] } } } } }];
+    expect(waitingChecks(panels)).toHaveLength(1);
+  });
+});
