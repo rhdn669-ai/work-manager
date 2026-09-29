@@ -10,6 +10,21 @@
 // 작업자가 조치만 한 상태(확인대기)는 아직 완료가 아니다.
 // 작업자가 지정되지 않은 옛 불량은 이 흐름을 타지 않는다(대표님 「이미 지난건 생략」).
 
+// ── 불량 한 건의 고유 번호 (2026-09-28 잔상 검토 D1·D2) ──
+// 예전에는 「몇 번째 줄」로 가리켰다. 앞 줄을 지우면 뒤가 밀려, 화면에는 지운 불량의 글자가 남고
+// 작업자가 올린 조치 사진이 다른 불량에 붙을 수 있었다. 이제 불량마다 번호를 달고 번호로 찾는다.
+// 번호가 없는 옛 불량만 순번으로 찾는다.
+export function newDefectId() {
+  return `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+}
+
+/** 목록에서 그 불량의 자리 — 번호가 있으면 번호로, 없으면 순번. 못 찾으면 -1 */
+export function defectIndex(items, { id, index } = {}) {
+  const list = Array.isArray(items) ? items : [];
+  if (id) return list.findIndex((x) => x?.id === id);
+  return Number.isInteger(index) && index >= 0 && index < list.length ? index : -1;
+}
+
 /** 명단 정리 — 이름 앞뒤 공백, 빈 이름·같은 이름 겹침 제거. 순서는 넣은 순서 */
 export function cleanRoster(list) {
   const seen = new Set();

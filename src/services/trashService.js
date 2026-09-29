@@ -184,6 +184,16 @@ export async function restoreTrashItem(trashId) {
       await put(panelId, log);
       if (mate?.panelId && mate?.log?.id) await put(mate.panelId, mate.log);
     }
+  } else if (t.collection === 'productionPanels') {
+    // 호기를 되살리면 함께 내렸던 품질 기록(부적합·출하검사)도 되살린다 — 새 빈 기록이 아니라
+    // 품질팀이 적어 둔 그 기록으로 (2026-09-28 잔상 검토 D4). syncPanelNcr 이 휴지통에서 꺼낸다.
+    await setDoc(doc(db, 'productionPanels', t.refId), t.payload || {});
+    try {
+      const { syncPanelNcr } = await import('./qualityRecordService');
+      await syncPanelNcr({ id: t.refId, ...(t.payload || {}) });
+    } catch (err) {
+      console.error('[품질] 호기 복원 뒤 연동 실패 — 품질보증 화면을 열면 다시 맞춘다', err);
+    }
   } else if (t.collection) {
     // 범용(trashGeneric) 복원 — 원래 컬렉션에 원래 id로 되살림
     await setDoc(doc(db, t.collection, t.refId), t.payload || {});
@@ -197,6 +207,15 @@ export async function purgeTrashItem(trashId) {
   if (tSnap.exists()) {
     const t = tSnap.data();
     const path = t.payload?.storagePath;
+    // 호기를 영구삭제하면 그 호기의 불량·조치·출고 사진 파일도 지운다 (2026-09-28 잔상 검토 D3).
+    // 휴지통에 있는 동안은 남겨 둔다 — 되살리면 사진도 있어야 한다. 옛 구글 주소는 건드리지 않는다.
+    if (t.collection === 'productionPanels' && isServer) {
+      try {
+        await ServerFiles.removeMarks([...ServerFiles.productionMarksIn(t.payload)]);
+      } catch (err) {
+        console.error('[휴지통] 호기 사진 파일 정리 실패 — 기록은 지운다', err);
+      }
+    }
     if ((t.collection === 'libraryFiles' || t.type === 'libraryFiles') && path) {
       try {
         if (isServer) await ServerFiles.removeFileAt(path);

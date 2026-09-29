@@ -2345,3 +2345,7 @@ body:has(.pr-page) .main-content {
   color: var(--text-muted);
   line-height: 1.2;
 }
+.ws-chip.is-left {
+  background: var(--grey-200);
+  color: var(--grey-700);
+}

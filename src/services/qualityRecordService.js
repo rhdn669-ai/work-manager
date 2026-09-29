@@ -1,4 +1,16 @@
-import { collection, doc, addDoc, updateDoc, onSnapshot, serverTimestamp, getDocs, query, where } from '../config/data';
+import {
+  collection,
+  doc,
+  addDoc,
+  updateDoc,
+  setDoc,
+  deleteDoc,
+  onSnapshot,
+  serverTimestamp,
+  getDocs,
+  query,
+  where,
+} from '../config/data';
 import { db } from '../config/data';
 import { trashGeneric } from './trashService';
 import { NCR_FORM_KEY, SHIPMENT_FORM_KEY, panelToNcrFacts, panelToShipmentFacts } from '../domain/productionQuality';
@@ -7,6 +19,7 @@ import { NCR_FORM_KEY, SHIPMENT_FORM_KEY, panelToNcrFacts, panelToShipmentFacts 
 // 서식마다 테이블을 나누지 않는 이유: 공통 골격(일자·판정·담당)이 70% 이상 겹치고,
 // 화면·휴지통·집계 코드를 한 벌만 유지하면 되기 때문.
 const recordsRef = collection(db, 'qualityRecords');
+const trashRef = collection(db, 'trash');
 
 export function subscribeRecords(formKey, cb) {
   // 전체 구독 후 JS 필터 — productionService 와 같은 패턴. 서식별 where 쿼리는
@@ -62,9 +75,30 @@ async function findByPanel(panelId, formKey) {
   return hit ? { id: hit.id, ...hit.data() } : null;
 }
 
+// 휴지통에 들어간 이 판넬의 자동 기록을 되살린다 (2026-09-28 잔상 검토 D4·C5).
+// 불량을 전부 지웠다 다시 넣거나 호기를 휴지통에서 되살렸을 때, 새 빈 기록을 만들면 품질팀이 적은
+// 문서번호·조치·대책이 옛 기록째 휴지통에 남는다. 옛 기록을 그대로 꺼내 이어 쓴다. 가장 최근 것 하나.
+const whenMs = (v) => {
+  const d = typeof v?.toDate === 'function' ? v.toDate() : new Date(v || 0);
+  return Number.isNaN(d.getTime()) ? 0 : d.getTime();
+};
+async function reviveFromTrash(panelId, formKey) {
+  const snap = await getDocs(query(trashRef, where('collection', '==', 'qualityRecords')));
+  const hit = snap.docs
+    .map((d) => ({ tid: d.id, ...d.data() }))
+    .filter((t) => t.payload?.sourcePanelId === panelId && t.payload?.formKey === formKey && t.refId)
+    .sort((a, b) => whenMs(b.deletedAt) - whenMs(a.deletedAt))[0];
+  if (!hit) return null;
+  await setDoc(doc(db, 'qualityRecords', hit.refId), hit.payload);
+  await deleteDoc(doc(db, 'trash', hit.tid));
+  return { id: hit.refId, ...hit.payload };
+}
+
 // 대장 한 곳을 판넬 사실에 맞춘다 (upsert). 반환: 'created' | 'updated' | 'removed' | 'noop'
 async function syncOne(panel, formKey, facts, title) {
-  const existing = await findByPanel(panel.id, formKey);
+  let existing = await findByPanel(panel.id, formKey);
+  // 살아 있는 기록이 없으면 휴지통의 옛 기록부터 — 품질팀 입력을 잃지 않게
+  if (facts && !existing) existing = await reviveFromTrash(panel.id, formKey);
   if (!facts) {
     // 불량이 모두 지워진 판넬 — 자동 레코드도 휴지통으로 (영구삭제 금지 규칙)
     if (!existing) return 'noop';

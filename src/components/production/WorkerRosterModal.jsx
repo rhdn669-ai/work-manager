@@ -3,12 +3,32 @@ import Modal from '../common/Modal';
 import Icon from '../common/Icon';
 import { useDialog } from '../common/useDialog';
 import { saveWorkers } from '../../services/workerService';
-import { addWorker, cleanRoster, toggleWorker } from '../../domain/workers';
+import { addWorker, cleanRoster, toggleWorker, tasksFor } from '../../domain/workers';
 
 // 작업자 명단 — 관리자가 이름만 넣는다 (2026-09-28 대표님 「관리자 화면에서 이름만」).
 // 지우지 않고 「퇴사」로 — 고르는 목록에서만 빠지고 옛 불량 기록의 이름은 그대로 남는다.
-export default function WorkerRosterModal({ isOpen, onClose, roster = [] }) {
-  const { toast } = useDialog();
+export default function WorkerRosterModal({ isOpen, onClose, roster = [], panels = [] }) {
+  const { toast, confirm } = useDialog();
+  // 사람마다 아직 안 끝난 불량 — 퇴사하면 작업자 화면에서 볼 사람이 없어진다 (2026-09-28 잔상 검토 D7)
+  const openOf = (name) => {
+    const t = tasksFor(panels, name);
+    return t.todo.length + t.wait.length;
+  };
+  async function retire(w) {
+    const n = openOf(w.name);
+    if (
+      w.active &&
+      n > 0 &&
+      !(await confirm(
+        `${w.name} 님에게 맡겨진 미조치 불량이 ${n}건 있습니다.
+퇴사하면 작업자 화면에서 이 불량을 볼 사람이 없습니다 — 판넬 불량 창에서 작업자를 다른 사람으로 바꿔 주세요.
+
+그래도 퇴사 처리할까요?`,
+      ))
+    )
+      return;
+    commit(toggleWorker(roster, w.id));
+  }
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const list = cleanRoster(roster);
@@ -46,12 +66,8 @@ export default function WorkerRosterModal({ isOpen, onClose, roster = [] }) {
       </span>
       <span className="wk-row-name">{w.name}</span>
       {!w.active && <span className="wk-row-badge">퇴사</span>}
-      <button
-        type="button"
-        className="btn btn-sm btn-outline"
-        disabled={busy}
-        onClick={() => commit(toggleWorker(roster, w.id))}
-      >
+      {openOf(w.name) > 0 && <span className="wk-row-badge is-open">미조치 {openOf(w.name)}</span>}
+      <button type="button" className="btn btn-sm btn-outline" disabled={busy} onClick={() => retire(w)}>
         {w.active ? '퇴사 처리' : '복귀'}
       </button>
     </li>

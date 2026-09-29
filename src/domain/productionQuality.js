@@ -104,8 +104,11 @@ export function panelToNcrFacts(raw) {
 
 // 판넬 → 출하검사 실적의 "생산 유래 필드"만. 불량이 없으면 null.
 // 발생공정이 출하검사이므로 부적합 실적과 함께 이 대장에도 올라가야 한다.
-// 검사자·조치내용·문서번호는 품질팀 소유라 동기화가 건드리지 않는다.
-export function panelToShipmentFacts(panel) {
+// 검사자는 «현장에서 불량을 확인한 사람»으로 동기화한다(자동 행은 품질팀이 고칠 수 없다 — v162.4).
+// 조치내용·문서번호만 품질팀 소유라 동기화가 건드리지 않는다. (주석 정정 2026-09-28 C7)
+export function panelToShipmentFacts(raw) {
+  // 옛 BOX 이름(LODER …)도 센다 — 부적합 실적과 숫자가 어긋나지 않게 (2026-09-28 C6)
+  const panel = normalizeBoxKeys(raw);
   const defects = collectPanelDefects(panel);
   if (!defects.length) return null;
   return {

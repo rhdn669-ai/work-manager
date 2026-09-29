@@ -172,6 +172,8 @@ export default function ProductionPage() {
   const sharedOk = !!sharedWorker && (roster === null || workers.some((w) => w.name === sharedWorker));
   // 검수자 확인을 기다리는 조치 수 — 머리 줄 「확인 대기 N」
   const waitCount = useMemo(() => waitingChecks(panels).length, [panels]);
+  // 퇴사 처리한 이름 — 불량현황에서 «볼 사람이 없는 불량»을 알린다
+  const retired = useMemo(() => new Set((roster || []).filter((w) => w.active === false).map((w) => w.name)), [roster]);
   const allowed = canEnterProduction(userProfile); // 화면에 들어올 수 있는가
   const canEdit = canProduction(userProfile); // 표를 고칠 수 있는가
   const backfilled = useRef(false);
@@ -672,6 +674,10 @@ export default function ProductionPage() {
                       <b>{s.name}</b>
                       <span className="ws-chip">담당 BOX {s.담당}</span>
                       {s.open > 0 && <span className="ws-chip is-open">남은 조치 {s.open}</span>}
+                      {/* 퇴사한 사람에게 남은 불량 — 작업자 화면에서 볼 사람이 없다 (D7) */}
+                      {retired.has(s.name) && (
+                        <span className="ws-chip is-left">퇴사{s.open > 0 ? ' · 다른 작업자로 넘겨 주세요' : ''}</span>
+                      )}
                       <span className={`ws-rate is-${level}`}>
                         {s.rate === null ? '맡은 BOX 없음' : `불량률 ${s.rate}%`}
                       </span>
@@ -768,7 +774,12 @@ export default function ProductionPage() {
           onClose={() => setOpenId(null)}
         />
       )}
-      <WorkerRosterModal isOpen={rosterOpen} onClose={() => setRosterOpen(false)} roster={roster || []} />
+      <WorkerRosterModal
+        isOpen={rosterOpen}
+        onClose={() => setRosterOpen(false)}
+        roster={roster || []}
+        panels={panels}
+      />
       <CheckQueueModal isOpen={checkOpen} onClose={() => setCheckOpen(false)} panels={panels} checker={workerName} />
       {showImport && <ProductionImportModal company={company} onClose={() => setShowImport(false)} />}
       <TrashModal

@@ -21,7 +21,8 @@ const unitNo = (p) => {
   const m = /(\d{3})\s*$/.exec(String(p?.프로젝트 || ''));
   return m ? m[1] : String(p?.프로젝트 || '').slice(-6) || '호기';
 };
-const keyOf = (d) => `${d.panel.id}|${d.round}|${d.box}|${d.index}`;
+// 번호가 있으면 번호로 — 앞 불량이 지워져도 진행률이 다른 카드로 옮겨 가지 않는다 (D2)
+const keyOf = (d) => `${d.panel.id}|${d.item.id || `${d.round}|${d.box}|${d.index}`}`;
 
 export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
   const { toast } = useDialog();
@@ -57,13 +58,18 @@ export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
           part: d.box,
           round: d.round,
           index: d.index,
+          id: d.item.id || '',
           kind: '조치사진',
           url,
           checkerName: worker,
           today: today(),
         }),
       )
-      .catch(() => toast('사진을 올리지 못했습니다. 다시 찍어 주세요.', 'error', 0))
+      .catch((err) =>
+        err?.ncrSync
+          ? toast('저장했습니다. 품질보증 연동만 늦어졌습니다 — 품질보증 화면을 열면 다시 맞춥니다.', 'success', 0)
+          : toast('사진을 올리지 못했습니다. 다시 찍어 주세요.', 'error', 0),
+      )
       .finally(() =>
         setUploading((m) => {
           const n = { ...m };
@@ -77,14 +83,17 @@ export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
     const k = keyOf(d);
     setSending(k);
     try {
-      const ok = await mutateDefect(d.panel.id, { part: d.box, round: d.round, index: d.index }, (it) =>
+      const ok = await mutateDefect(d.panel.id, { part: d.box, round: d.round, index: d.index, id: d.item.id }, (it) =>
         markFixed(it, { worker, today: today() }),
       );
       if (ok) toast(`${unitNo(d.panel)}호기 ${d.box} — 검수자에게 확인을 요청했습니다`, 'success');
       else toast('조치 사진을 먼저 올려 주세요', 'error');
     } catch (err) {
       console.error(err);
-      toast('저장하지 못했습니다. 다시 눌러 주세요.', 'error', 0);
+      // 저장은 됐는데 품질 연동만 실패한 것 — 「저장 실패」로 보이면 다시 누르게 된다 (C2)
+      if (err?.ncrSync)
+        toast('저장했습니다. 품질보증 연동만 늦어졌습니다 — 품질보증 화면을 열면 다시 맞춥니다.', 'success', 0);
+      else toast('저장하지 못했습니다. 다시 눌러 주세요.', 'error', 0);
     } finally {
       setSending('');
     }

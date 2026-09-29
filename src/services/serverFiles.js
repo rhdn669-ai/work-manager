@@ -90,3 +90,32 @@ export async function removeFileAt(storagePath) {
   const { error } = await sb.storage.from(bucket).remove([path]);
   if (error) throw new Error(`파일을 지우지 못했습니다: ${error.message}`);
 }
+
+/** 자료 안에 박힌 생산 사진 표시(wm-file://production/…)를 모두 모은다 — 불량·조치·출고 사진 */
+export function productionMarksIn(value, out = new Set()) {
+  if (typeof value === 'string') {
+    if (value.startsWith(`${MARK}production/`)) out.add(value);
+  } else if (Array.isArray(value)) value.forEach((v) => productionMarksIn(v, out));
+  else if (value && typeof value === 'object') Object.values(value).forEach((v) => productionMarksIn(v, out));
+  return out;
+}
+
+/** 표시로 적힌 파일들을 지운다 — 보관함마다 한 번에 */
+export async function removeMarks(marks) {
+  const byBucket = new Map();
+  for (const m of marks || []) {
+    if (!isMarked(m)) continue;
+    const rest = m.slice(MARK.length);
+    const i = rest.indexOf('/');
+    if (i <= 0) continue;
+    const bucket = rest.slice(0, i);
+    if (!byBucket.has(bucket)) byBucket.set(bucket, []);
+    byBucket.get(bucket).push(rest.slice(i + 1));
+  }
+  for (const [bucket, paths] of byBucket) {
+    for (let k = 0; k < paths.length; k += 100) {
+      const { error } = await sb.storage.from(bucket).remove(paths.slice(k, k + 100));
+      if (error) throw new Error(`사진 파일을 지우지 못했습니다: ${error.message}`);
+    }
+  }
+}

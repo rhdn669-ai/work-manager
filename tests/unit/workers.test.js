@@ -100,3 +100,40 @@ describe('불량현황 작업자별 집계 (2026-09-28 점검)', async () => {
     expect(of('홍').open).toBe(1);
   });
 });
+
+describe('불량 번호로 찾기 (2026-09-28 잔상 검토 D1·D2)', async () => {
+  const { defectIndex, newDefectId } = await import('../../src/domain/workers');
+  it('번호가 있으면 번호로 — 앞 줄이 지워져 밀려도 제 불량', () => {
+    const list = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    list.splice(0, 1); // 앞 불량 삭제
+    expect(defectIndex(list, { id: 'c', index: 2 })).toBe(1);
+  });
+  it('그사이 지워진 불량은 못 찾는다 — 엉뚱한 불량을 고치지 않는다', () => {
+    expect(defectIndex([{ id: 'b' }], { id: 'a', index: 0 })).toBe(-1);
+  });
+  it('번호 없는 옛 불량은 순번, 범위 밖은 -1', () => {
+    expect(defectIndex([{}, {}], { index: 1 })).toBe(1);
+    expect(defectIndex([{}], { index: 3 })).toBe(-1);
+  });
+  it('번호는 겹치지 않는다', () => {
+    const ids = new Set(Array.from({ length: 200 }, () => newDefectId()));
+    expect(ids.size).toBe(200);
+  });
+});
+
+describe('생산 사진 표시 모으기 (D3)', async () => {
+  const { productionMarksIn } = await import('../../src/services/serverFiles');
+  it('불량·조치·출고 사진 표시만 모으고 다른 값은 건너뛴다', () => {
+    const panel = {
+      검수: { 차1: { 공정비고: { A: { 항목: [{ 사진: 'wm-file://production/defects/1.jpg', 조치사진: 'wm-file://production/defects/2.jpg' }] } } } },
+      출고사진: { A: { 전면: 'wm-file://production/ship/3.jpg' } },
+      비고: 'https://example.com/x.jpg',
+      자료: 'wm-file://library/doc.pdf',
+    };
+    expect([...productionMarksIn(panel)].sort()).toEqual([
+      'wm-file://production/defects/1.jpg',
+      'wm-file://production/defects/2.jpg',
+      'wm-file://production/ship/3.jpg',
+    ]);
+  });
+});

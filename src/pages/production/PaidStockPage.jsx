@@ -187,6 +187,28 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
       }
     }
 
+    // 지운 호기의 자재 체크 — 호기는 휴지통으로 갔어도 가져간 자재는 «나간 것»이다 (2026-09-28 잔상 검토 D6).
+    // 빼고 세면 통을 안 쓰는 갈래(판금)는 지운 호기 몫만큼 재고가 늘어 보인다. 호기가 없어 BOM 연결을
+    // 모르므로 이 회사 BOM 의 줄 번호로 찾는다(줄 번호는 BOM 전체에서 하나뿐 — 다른 회사 줄은 안 잡힌다).
+    const livePanels = new Set(panels.map((p) => p.id));
+    const rowById = new Map();
+    for (const rows of Object.values(bomByProject)) for (const r of rows || []) rowById.set(r.id, r);
+    // 호기 목록이 아직 안 왔으면 모두 «지운 호기»로 보인다 — 그때는 건너뛴다
+    for (const [pid, byBx] of panels.length ? Object.entries(materials || {}) : []) {
+      if (livePanels.has(pid)) continue;
+      for (const [bx, rec] of Object.entries(byBx || {})) {
+        for (const rowId of Object.keys(rec || {})) {
+          const r = rowById.get(rowId);
+          if (!r?.itemId || !inKindTab(r, kind)) continue;
+          const got = receivedQty(rec, rowId);
+          if (!got) continue;
+          goneAll.set(r.itemId, (goneAll.get(r.itemId) || 0) + got);
+          const g = pick(bx).gone;
+          g.set(r.itemId, (g.get(r.itemId) || 0) + got);
+        }
+      }
+    }
+
     // 1대당·품목 정보 — 지금 일하는 호기 기준. 호기마다 다르면 가장 큰 값을 쓴다.
     for (const p of mine) {
       const rows0 = bomByProject[p.bomLink.projectId];
@@ -315,7 +337,22 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
       if (list.length > 0) out.push({ box: bx, rows: list });
     }
     return { groups: out, allRows: [...stockOfItem.values()] };
-  }, [all, mine, bomByProject, materials, masterMap, received, manual, projectId, siteId, q, kind, settings, company]);
+  }, [
+    all,
+    mine,
+    panels,
+    bomByProject,
+    materials,
+    masterMap,
+    received,
+    manual,
+    projectId,
+    siteId,
+    q,
+    kind,
+    settings,
+    company,
+  ]);
 
   // 칸에 적은 수를 그대로 통에 더한다 — 사급 재고와 같은 방식
   async function commitDraft(r) {

@@ -12,7 +12,7 @@ import { makeBomLink, siblingsForCopy } from '../../domain/panelBom';
 import { GIGU_MAKERS, OVERALL_CFG, deriveBoxStatus, AFTER_TURNON } from '../../domain/production';
 import { DEFECT_TYPE_LABELS } from '../../domain/defectTypes';
 import WorkerPicker from '../../components/production/WorkerPicker';
-import { fixStage } from '../../domain/workers';
+import { fixStage, newDefectId, defectIndex } from '../../domain/workers';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -128,8 +128,8 @@ export default function ProductionPanelModal({
     });
   };
 
-  function openCamera(part, round, index = null, kind = '사진', worker = '') {
-    photoTargetRef.current = { part, round, index, kind, worker };
+  function openCamera(part, round, index = null, kind = '사진', worker = '', id = '') {
+    photoTargetRef.current = { part, round, index, kind, worker, id };
     photoInputRef.current?.click();
   }
   async function handlePhoto(e) {
@@ -137,8 +137,9 @@ export default function ProductionPanelModal({
     e.target.value = '';
     const target = photoTargetRef.current;
     if (!file || !target) return;
-    const { part, round, index, kind, worker = '' } = target;
-    const key = slotKey(part, round, index, kind);
+    const { part, round, index, kind, worker = '', id = '' } = target;
+    // 진행률 자리도 번호로 — 앞 불량을 지워도 진행률이 다른 카드로 옮겨 가지 않는다 (D1)
+    const key = slotKey(part, round, index == null ? null : id || index, kind);
     const panelId = p.id;
     setUpSlots((m) => ({ ...m, [key]: 0 }));
 
@@ -160,6 +161,7 @@ export default function ProductionPanelModal({
           checkerName,
           today: today(),
           worker: index == null ? worker : '',
+          id,
         }),
       )
       .catch(() => toast('사진 업로드에 실패했습니다. 다시 시도해 주세요.', 'error', 0))
@@ -202,11 +204,20 @@ export default function ProductionPanelModal({
         fillBox(n);
         const sec = secOf(n);
         sec.불량없음 = false; // 불량을 등록하면 「불량 없음」은 성립하지 않는다
-        sec.항목.push({ 내용: '', 유형: '', 완료: false, 검수자: checkerName, 일자: today(), 작업자: name });
+        sec.항목.push({
+          id: newDefectId(),
+          내용: '',
+          유형: '',
+          완료: false,
+          검수자: checkerName,
+          일자: today(),
+          작업자: name,
+        });
       });
     } else if (f.type === 'item') {
       saveInspDerive(f.part, (n) => {
-        const x = secOf(n).항목[f.index];
+        const list = secOf(n).항목;
+        const x = list[defectIndex(list, { id: f.id, index: f.index })];
         if (!x || x.작업자 === name) return;
         x.작업자 = name;
         // 사람이 바뀌면 앞사람의 조치 단계는 무효 — 새 사람이 처음부터
@@ -291,6 +302,12 @@ export default function ProductionPanelModal({
         if (!n[`차${round}`].공정비고[part]) n[`차${round}`].공정비고[part] = { 항목: [] };
         mut(n[`차${round}`].공정비고[part]);
       });
+    // 저장 직전의 목록에서 그 불량 자리 — 번호로 찾는다(D1·D2). 옛 불량은 순번
+    const at = (s, it, i) => defectIndex(s.항목, { id: it.id, index: i });
+    const withItem = (s, it, i, fn) => {
+      const x = s.항목[at(s, it, i)];
+      if (x) fn(x);
+    };
     if (items.length === 0 && (round === 2 || !canDefect)) return null; // 1차는 「불량 없음」 체크가 있어 늘 보인다
     return (
       <div key={round}>
@@ -302,7 +319,9 @@ export default function ProductionPanelModal({
         </div>
         <div className="defect-list">
           {items.map((it, i) => (
-            <div className={`defect-card ${it.완료 ? 'done' : ''}`} key={i}>
+            // 카드는 불량 번호로 묶는다 — 순번으로 묶으면 앞 불량을 지웠을 때 다음 카드가 지운 불량의
+            // 입력칸을 이어받아 지운 글자가 남아 보이고, 눌렀다 떼면 그 글자가 저장됐다 (D1)
+            <div className={`defect-card ${it.완료 ? 'done' : ''}`} key={it.id || `i${i}`}>
               {/* 상단: 완료 체크 + 내용 + 삭제 */}
               <div className="defect-card-top">
                 <input
@@ -311,7 +330,8 @@ export default function ProductionPanelModal({
                   disabled={!canDefect}
                   onChange={(e) =>
                     mutSec((s) => {
-                      const x = s.항목[i];
+                      const x = s.항목[at(s, it, i)];
+                      if (!x) return;
                       x.완료 = e.target.checked;
                       // 등록자(검수자)는 그대로 두고 조치한 사람을 따로 남긴다 —
                       // 예전에는 완료를 누르면 등록자 이름이 조치자로 덮여 누가 올렸는지 사라졌다.
@@ -333,7 +353,7 @@ export default function ProductionPanelModal({
                   value={it.유형 || ''}
                   disabled={!canDefect}
                   aria-label="불량 유형"
-                  onChange={(e) => mutSec((s) => (s.항목[i].유형 = e.target.value))}
+                  onChange={(e) => mutSec((s) => withItem(s, it, i, (x) => (x.유형 = e.target.value)))}
                 >
                   <option value="">유형 선택 *</option>
                   {DEFECT_TYPE_LABELS.map((t) => (
@@ -348,14 +368,20 @@ export default function ProductionPanelModal({
                   placeholder="불량 내용…"
                   disabled={!canDefect}
                   onBlur={(e) => {
-                    if (e.target.value !== (it.내용 || '')) mutSec((s) => (s.항목[i].내용 = e.target.value));
+                    if (e.target.value !== (it.내용 || ''))
+                      mutSec((s) => withItem(s, it, i, (x) => (x.내용 = e.target.value)));
                   }}
                 />
                 {canEdit && (
                   <button
                     className="defect-del"
                     disabled={!canDefect}
-                    onClick={() => mutSec((s) => s.항목.splice(i, 1))}
+                    onClick={() =>
+                      mutSec((s) => {
+                        const k = at(s, it, i);
+                        if (k >= 0) s.항목.splice(k, 1);
+                      })
+                    }
                     aria-label="삭제"
                   >
                     <Icon name="trash" />
@@ -369,7 +395,7 @@ export default function ProductionPanelModal({
                     type="button"
                     className={`defect-worker-chip${it.작업자 ? '' : ' is-empty'}`}
                     disabled={!canDefect || it.완료}
-                    onClick={() => setPickFor({ type: 'item', part, round, index: i })}
+                    onClick={() => setPickFor({ type: 'item', part, round, index: i, id: it.id })}
                     title={it.완료 ? '끝난 불량입니다' : '작업자 바꾸기'}
                   >
                     <Icon name="user" />
@@ -382,8 +408,8 @@ export default function ProductionPanelModal({
               <div className="defect-ba">
                 <div className="defect-ba-col before">
                   <div className="defect-ba-head">등록{it.검수자 ? ` · ${it.검수자}` : ''}</div>
-                  {upSlots[slotKey(part, round, i, '사진')] !== undefined ? (
-                    <PhotoProgress pct={upSlots[slotKey(part, round, i, '사진')]} />
+                  {upSlots[slotKey(part, round, it.id || i, '사진')] !== undefined ? (
+                    <PhotoProgress pct={upSlots[slotKey(part, round, it.id || i, '사진')]} />
                   ) : it.사진 ? (
                     <div className="defect-ba-photo-wrap">
                       <FileImage
@@ -399,14 +425,17 @@ export default function ProductionPanelModal({
                           className="defect-photo-del"
                           aria-label="등록 사진 삭제"
                           title="사진 삭제"
-                          onClick={() => mutSec((x) => delete x.항목[i].사진)}
+                          onClick={() => mutSec((x) => withItem(x, it, i, (y) => delete y.사진))}
                         >
                           <Icon name="close" />
                         </button>
                       )}
                     </div>
                   ) : canDefect ? (
-                    <button className="defect-ba-add before" onClick={() => openCamera(part, round, i, '사진')}>
+                    <button
+                      className="defect-ba-add before"
+                      onClick={() => openCamera(part, round, i, '사진', '', it.id)}
+                    >
                       <Icon name="image" className="btn-ic" />
                       등록 사진
                     </button>
@@ -418,8 +447,8 @@ export default function ProductionPanelModal({
                   <div className="defect-ba-head">
                     조치{it.조치자 || (it.완료 && it.검수자) ? ` · ${it.조치자 || it.검수자}` : ''}
                   </div>
-                  {upSlots[slotKey(part, round, i, '조치사진')] !== undefined ? (
-                    <PhotoProgress pct={upSlots[slotKey(part, round, i, '조치사진')]} />
+                  {upSlots[slotKey(part, round, it.id || i, '조치사진')] !== undefined ? (
+                    <PhotoProgress pct={upSlots[slotKey(part, round, it.id || i, '조치사진')]} />
                   ) : it.조치사진 ? (
                     <div className="defect-ba-photo-wrap">
                       <FileImage
@@ -435,14 +464,17 @@ export default function ProductionPanelModal({
                           className="defect-photo-del"
                           aria-label="조치 사진 삭제"
                           title="사진 삭제"
-                          onClick={() => mutSec((x) => delete x.항목[i].조치사진)}
+                          onClick={() => mutSec((x) => withItem(x, it, i, (y) => delete y.조치사진))}
                         >
                           <Icon name="close" />
                         </button>
                       )}
                     </div>
                   ) : canDefect ? (
-                    <button className="defect-ba-add after" onClick={() => openCamera(part, round, i, '조치사진')}>
+                    <button
+                      className="defect-ba-add after"
+                      onClick={() => openCamera(part, round, i, '조치사진', '', it.id)}
+                    >
                       <Icon name="image" className="btn-ic" />
                       조치 사진
                     </button>
@@ -476,6 +508,7 @@ export default function ProductionPanelModal({
                     ? mutSec((s) => {
                         s.불량없음 = false; // 불량을 등록하면 「불량 없음」은 성립하지 않는다
                         s.항목.push({
+                          id: newDefectId(),
                           내용: '',
                           유형: '',
                           완료: false,
@@ -758,7 +791,10 @@ export default function ProductionPanelModal({
           workers={workers}
           value={
             pickFor?.type === 'item'
-              ? insp[`차${pickFor.round}`]?.공정비고?.[pickFor.part]?.항목?.[pickFor.index]?.작업자 || ''
+              ? (() => {
+                  const list = insp[`차${pickFor.round}`]?.공정비고?.[pickFor.part]?.항목 || [];
+                  return list[defectIndex(list, { id: pickFor.id, index: pickFor.index })]?.작업자 || '';
+                })()
               : insp.공정작업자?.[pickFor?.part] || ''
           }
           onPick={onPickWorker}

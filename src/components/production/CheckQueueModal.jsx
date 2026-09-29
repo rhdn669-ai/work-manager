@@ -17,7 +17,7 @@ const unitNo = (p) => {
   const m = /(\d{3})\s*$/.exec(String(p?.프로젝트 || ''));
   return m ? m[1] : String(p?.프로젝트 || '');
 };
-const keyOf = (d) => `${d.panel.id}|${d.round}|${d.box}|${d.index}`;
+const keyOf = (d) => `${d.panel.id}|${d.item.id || `${d.round}|${d.box}|${d.index}`}`;
 
 export default function CheckQueueModal({ isOpen, onClose, panels, checker }) {
   const { toast } = useDialog();
@@ -37,7 +37,7 @@ export default function CheckQueueModal({ isOpen, onClose, panels, checker }) {
     try {
       await mutateDefect(
         d.panel.id,
-        { part: d.box, round: d.round, index: d.index },
+        { part: d.box, round: d.round, index: d.index, id: d.item.id },
         (it) => {
           if (!it.확인대기) return false; // 그사이 다른 검수자가 먼저 처리했다
           if (kind === 'ok') markChecked(it, { checker, today: today() });
@@ -55,7 +55,11 @@ export default function CheckQueueModal({ isOpen, onClose, panels, checker }) {
       setReason('');
     } catch (err) {
       console.error(err);
-      toast('저장하지 못했습니다', 'error', 0);
+      if (err?.ncrSync) {
+        toast('저장했습니다. 품질보증 연동만 늦어졌습니다 — 품질보증 화면을 열면 다시 맞춥니다.', 'success', 0);
+        setRedoOf('');
+        setReason('');
+      } else toast('저장하지 못했습니다', 'error', 0);
     } finally {
       setBusy('');
     }

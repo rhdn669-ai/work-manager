@@ -18,6 +18,7 @@ import { storage } from '../config/firebase';
 import { trashGeneric } from './trashService';
 import { shrinkImage } from '../utils/imageResize';
 import { recompute, deriveBoxStatus, withAutoDir } from '../domain/production';
+import { newDefectId, defectIndex } from '../domain/workers';
 import { syncPanelNcr, removePanelNcr } from './qualityRecordService';
 
 // 판넬 생산현황 — Firestore 실시간 (전 직원 조회 · 관리자 편집).
@@ -113,6 +114,17 @@ export async function bulkWritePanels({ creates = [], updates = [] }) {
     batch.update(doc(db, 'productionPanels', id), { ...patch, updatedAt: serverTimestamp() });
   }
   await batch.commit();
+  // 붙여넣기로 호기명·프로젝트·타입을 바꿔도 품질 대장이 곧바로 따라오게 (2026-09-28 C3).
+  // 예전에는 이 길이 연동을 건너뛰어, 품질보증 화면을 열 때까지 옛 이름이 남았다.
+  for (const { id, patch } of updates) {
+    if (!Object.keys(patch || {}).some((k) => NCR_SYNC_KEYS.includes(k))) continue;
+    try {
+      const snap = await getDoc(doc(db, 'productionPanels', id));
+      if (snap.exists()) await syncPanelNcr({ id, ...snap.data() });
+    } catch (err) {
+      console.error('[품질] 붙여넣기 뒤 연동 실패 — 품질보증 화면을 열면 다시 맞춘다', err);
+    }
+  }
   return made;
 }
 
@@ -181,7 +193,10 @@ export async function attachShipPhoto(panelId, { box, side, url, by, today }) {
 // 올라간 사진을 그 판넬의 불량 항목에 붙인다.
 // 모달이 닫힌 뒤에 끝나도 안전하도록, 화면의 상태가 아니라 저장된 최신 문서를 읽어 고친다.
 //   index == null 이면 불량 항목을 새로 만들고, 값이 있으면 그 항목의 kind 칸(사진/조치사진)에 넣는다.
-export async function attachDefectPhoto(panelId, { part, round, index, kind, url, checkerName, today, worker = '' }) {
+export async function attachDefectPhoto(
+  panelId,
+  { part, round, index, id = '', kind, url, checkerName, today, worker = '' },
+) {
   const snap = await getDoc(doc(db, 'productionPanels', panelId));
   if (!snap.exists()) return;
   const panel = { id: panelId, ...snap.data() };
@@ -193,6 +208,7 @@ export async function attachDefectPhoto(panelId, { part, round, index, kind, url
   if (index == null)
     // 작업자 — 검수자가 불량을 등록하며 고른 사람 (2026-09-28 대표님 「작업자 리스트를 고정 해놓고」)
     sec.항목.push({
+      id: newDefectId(),
       내용: '',
       유형: '',
       완료: false,
@@ -201,17 +217,23 @@ export async function attachDefectPhoto(panelId, { part, round, index, kind, url
       일자: today,
       ...(worker ? { 작업자: worker } : {}),
     });
-  else if (sec.항목[index]) {
-    sec.항목[index][kind] = url;
+  else {
+    // 번호로 찾는다 — 사진이 올라가는 몇 초 사이에 앞 불량이 지워져도 제 불량에 붙는다 (D2)
+    const at = defectIndex(sec.항목, { id, index });
+    if (at < 0) return; // 그사이 그 불량이 지워졌다 — 엉뚱한 불량에 붙이지 않는다
+    sec.항목[at][kind] = url;
     // 조치 사진을 올린 사람이 조치자다 — 등록자(검수자)는 건드리지 않는다
-    if (kind === '조치사진' && checkerName) sec.항목[index].조치자 = checkerName;
+    if (kind === '조치사진' && checkerName) sec.항목[at].조치자 = checkerName;
   }
 
   const st = deriveBoxStatus(panel, part, insp);
   await updatePanel(panelId, {
     검수: insp,
     부품상태: { ...(panel.부품상태 || {}), [part]: st },
-    부품검수자: { ...(panel.부품검수자 || {}), [part]: st === '대기' ? '' : checkerName || '' },
+    // 조치 사진은 검수자 칸을 바꾸지 않는다 — 작업자 이름이 품질 대장 「검사자」로 넘어가던 것 (C1)
+    ...(kind === '조치사진'
+      ? {}
+      : { 부품검수자: { ...(panel.부품검수자 || {}), [part]: st === '대기' ? '' : checkerName || '' } }),
   });
 }
 
@@ -221,13 +243,14 @@ export async function attachDefectPhoto(panelId, { part, round, index, kind, url
  * mut(item) 이 false 를 돌려주면 저장하지 않는다. 박스 상태는 같은 규칙(deriveBoxStatus)으로 다시 셈한다.
  * 검수자 칸(부품검수자)은 checker 를 줄 때만 바꾼다 — 작업자의 조치로 검수자가 덮이면 안 된다.
  */
-export async function mutateDefect(panelId, { part, round, index }, mut, { checker = '' } = {}) {
+export async function mutateDefect(panelId, { part, round, index, id = '' }, mut, { checker = '' } = {}) {
   const snap = await getDoc(doc(db, 'productionPanels', panelId));
   if (!snap.exists()) return false;
   const panel = { id: panelId, ...snap.data() };
   const insp = structuredClone(panel.검수 || {});
-  const item = insp[`차${round}`]?.공정비고?.[part]?.항목?.[index];
-  if (!item) return false;
+  const list = insp[`차${round}`]?.공정비고?.[part]?.항목 || [];
+  const item = list[defectIndex(list, { id, index })];
+  if (!item) return false; // 그사이 지워졌다 — 다른 불량을 고치지 않는다 (D2)
   if (mut(item) === false) return false;
   const st = deriveBoxStatus(panel, part, insp);
   await updatePanel(panelId, {
