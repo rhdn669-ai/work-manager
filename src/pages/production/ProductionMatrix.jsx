@@ -670,7 +670,7 @@ export default function ProductionMatrix({
                 <th
                   scope="col"
                   key={b}
-                  colSpan={MATERIAL_ONLY_BOXES.includes(b) ? 1 : b === 'MP' ? MP_SUBS.length + 3 : JAIP.length + 3}
+                  colSpan={MATERIAL_ONLY_BOXES.includes(b) ? 1 : b === 'MP' ? MP_SUBS.length + 4 : JAIP.length + 3}
                 >
                   {b}
                 </th>
@@ -724,6 +724,9 @@ export default function ProductionMatrix({
                     ))}
                     <th scope="col" className="mx-sub-th mx-grp-start" rowSpan={2}>
                       자재 사급
+                    </th>
+                    <th scope="col" className="mx-sub-th mx-grp-start" rowSpan={2}>
+                      불량
                     </th>
                     <th scope="col" className="mx-sub-th" rowSpan={2}>
                       상태
@@ -1027,12 +1030,19 @@ const MatrixRow = memo(function MatrixRow({
               );
             }
             if (b === 'MP') {
-              const st = deriveMpState(p.mp하위상태 || {});
+              const mpDefect = boxHasDefect(p.검수, b);
+              // 안 끝난 MP 불량이 있으면 MP 상태도 「불량」 — 다른 BOX 와 같은 규칙
+              const st = mpDefect ? '문제' : deriveMpState(p.mp하위상태 || {});
               return (
                 <MpGroup
                   key={b}
                   p={p}
                   st={st}
+                  defect={mpDefect}
+                  defectDone={!mpDefect && boxDefectResolved(p.검수, b)}
+                  defectDate={boxDefectDate(p.검수, b)}
+                  canDefect={canDefect}
+                  onDefect={() => api.onOpen(p.id, 'defect', b)}
                   canEdit={canEditCells}
                   onToggle={(k) => api.cycleMpSub(p, k)}
                   mat={boxMat(p, b)}
@@ -1117,7 +1127,44 @@ const MatrixRow = memo(function MatrixRow({
 });
 
 // MP 하위: 전장 9종 각 셀(대기→완료→불량 순환) + 종합상태(자동)
-function MpGroup({ p, st, canEdit, onToggle, mat = {}, matDate = {}, onMat }) {
+// 불량 칸 — 모든 BOX 가 같은 한 벌을 쓴다(MP 포함, 2026-09-28 대표님 「Mp에 불량등록이 안됨」)
+function DefectCell({ defect, defectDone, defectDate, canDefect, onDefect }) {
+  return (
+    <td
+      className="mx-cell mx-boxdefect mx-dcell mx-grp-start"
+      style={{ cursor: 'pointer' }}
+      onClick={canDefect ? onDefect : undefined}
+      title={
+        defect ? '미해결 불량 (클릭: 상세)' : defectDone ? '불량 처리완료 (클릭: 상세)' : '불량 기록/사진 (클릭: 상세)'
+      }
+    >
+      {defect ? (
+        <span className="mx-tag is-defect">{mmdd(defectDate) || <Icon name="close" />}</span>
+      ) : defectDone ? (
+        <span className="mx-tag is-done">
+          <Icon name="check" />
+        </span>
+      ) : (
+        ''
+      )}
+    </td>
+  );
+}
+
+function MpGroup({
+  p,
+  st,
+  canEdit,
+  onToggle,
+  mat = {},
+  matDate = {},
+  onMat,
+  defect,
+  defectDone,
+  defectDate,
+  canDefect,
+  onDefect,
+}) {
   const matCell = (k, cls) => (
     <td
       className={`mx-cell mx-boxmat${cls ? ` ${cls}` : ''}`}
@@ -1158,6 +1205,14 @@ function MpGroup({ p, st, canEdit, onToggle, mat = {}, matDate = {}, onMat }) {
         );
       })}
       {matCell('자재_사급', 'mx-grp-start')}
+      {/* MP 도 불량을 등록한다 — 예전에는 「MP 는 자재 사급 한 칸만」이라 불량 칸이 없었다 (2026-09-28 대표님) */}
+      <DefectCell
+        defect={defect}
+        defectDone={defectDone}
+        defectDate={defectDate}
+        canDefect={canDefect}
+        onDefect={onDefect}
+      />
       <td className="mx-cell mx-boxstate" title={st}>
         {st === '완료' ? (
           <span className="mx-tag is-done">
@@ -1211,28 +1266,13 @@ function BoxGroup({
           </td>
         );
       })}
-      <td
-        className="mx-cell mx-boxdefect mx-dcell mx-grp-start"
-        style={{ cursor: 'pointer' }}
-        onClick={canDefect ? onDefect : undefined}
-        title={
-          defect
-            ? '미해결 불량 (클릭: 상세)'
-            : defectDone
-              ? '불량 처리완료 (클릭: 상세)'
-              : '불량 기록/사진 (클릭: 상세)'
-        }
-      >
-        {defect ? (
-          <span className="mx-tag is-defect">{mmdd(defectDate) || <Icon name="close" />}</span>
-        ) : defectDone ? (
-          <span className="mx-tag is-done">
-            <Icon name="check" />
-          </span>
-        ) : (
-          ''
-        )}
-      </td>
+      <DefectCell
+        defect={defect}
+        defectDone={defectDone}
+        defectDate={defectDate}
+        canDefect={canDefect}
+        onDefect={onDefect}
+      />
       <td className="mx-cell mx-boxstate mx-dcell" title={st}>
         {st === '완료' ? (
           <span className="mx-tag is-done">{mmdd(doneDate) || <Icon name="check" />}</span>

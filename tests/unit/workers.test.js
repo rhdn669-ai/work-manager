@@ -174,3 +174,16 @@ describe('현장에서 더한 불량 유형 (2026-09-28 「집계랑 자동연�
     expect(dt.setCustomDefectTypes([{ key: 'defectCable', label: '케이블2' }, { key: 'x', label: 'y' }])).toEqual([]);
   });
 });
+
+describe('MP 불량 — 품질 검사 단위 (2026-09-28 「Mp에 불량등록이 안됨」)', async () => {
+  const { panelToNcrFacts } = await import('../../src/domain/productionQuality');
+  const panel = (box) => ({ id: 'p', 프로젝트: 'YS-1', 검수: { 차1: { 공정비고: { [box]: { 항목: [{ 내용: 'x' }] } } } } });
+  it('MP 불량이 있으면 MP 를 한 단위로 더한다 — 불량률이 100% 를 넘지 않게', () => {
+    const f = panelToNcrFacts(panel('MP'));
+    expect(f.inspectedQty).toBe(7);
+    expect(f.defectQty).toBe(1);
+  });
+  it('MP 불량이 없으면 예전 그대로(지난 불량률 불변)', () => {
+    expect(panelToNcrFacts(panel('P/W BOX')).inspectedQty).toBe(6);
+  });
+});

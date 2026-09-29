@@ -10,7 +10,8 @@ export const BUPMOK = PANEL_BOXES;
 /**
  * 생산현황 표의 BOX 차례 (2026-09-05 대표님).
  *  · 「준비작업」·「LOCAL」은 실물 BOX 는 아니지만 BOM 에 줄이 있어 맨 앞에 한 칸씩 둔다
- *  · 이 두 곳과 MP 는 「자재 사급」 한 칸만 — 나머지 체크(하네스·불량·출고사진)는 쓰지 않는다
+ *  · 이 두 곳은 「자재 사급」 한 칸만 — 나머지 체크(하네스·불량·출고사진)는 쓰지 않는다.
+ *    MP 는 자재 사급 + 불량(2026-09-28 대표님 「Mp에 불량등록이 안됨」)
  */
 export const MATERIAL_ONLY_BOXES = ['준비작업', 'LOCAL'];
 export const MATRIX_BOXES = [...MATERIAL_ONLY_BOXES, ...PANEL_BOXES];
