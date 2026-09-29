@@ -2488,8 +2488,6 @@ export default function PurchaseDetailPage() {
         printContactFilter={printContactFilter}
         printAccountMode={printAccountMode}
         printSiteNameMode={printSiteNameMode}
-        // 현장명 공백 = 업체에 메일로 나가는 발주서 — 도번도 뺀다
-        hideDrawing={printSiteNameMode === 'blank'}
         printStamp={printStamp}
         hideAmount={printHideAmount}
         showBox={printShowBox}
@@ -2511,7 +2509,6 @@ export default function PurchaseDetailPage() {
             printContactFilter={preTarget.contact ?? null}
             printAccountMode={preTarget.kind === 'inner'}
             printSiteNameMode={preTarget.kind === 'inner' ? null : 'blank'}
-            hideDrawing={preTarget.kind !== 'inner'}
             printStamp=""
             hideAmount={false}
             showBox={false}
@@ -3130,11 +3127,11 @@ export default function PurchaseDetailPage() {
                     </th>
                     {/* 특이사항은 발주서·메일에 실리고, 비고는 우리끼리만 본다
                         (2026-09-29 대표님 「메일에 포함되는 특이사항과 비고란을 따로 분리」) */}
-                    <th scope="col" style={{ minWidth: 180, width: '55%' }}>
-                      특이사항 <small className="purchase-th-hint">발주서·메일에 실림</small>
-                    </th>
                     <th scope="col" style={{ minWidth: 150, width: '45%' }}>
                       비고 <small className="purchase-th-hint">내부용</small>
+                    </th>
+                    <th scope="col" style={{ minWidth: 180, width: '55%' }}>
+                      특이사항 <small className="purchase-th-hint">발주서·메일에 실림</small>
                     </th>
                     <th scope="col" className="col-action" aria-label="작업"></th>
                   </tr>
@@ -3258,23 +3255,6 @@ export default function PurchaseDetailPage() {
                             <span className="text-muted">-</span>
                           )}
                         </td>
-                        <td data-label="특이사항">
-                          <input
-                            type="text"
-                            value={form.supplierNotes?.[sentKey] || ''}
-                            onChange={(e) => {
-                              setForm((f) => ({
-                                ...f,
-                                supplierNotes: { ...f.supplierNotes, [sentKey]: e.target.value },
-                              }));
-                              scheduleAutoSave();
-                            }}
-                            placeholder="업체에 전할 말"
-                            aria-label={`${sup.label || sup.name} 특이사항 — 발주서·메일에 실림`}
-                            disabled={isReadOnly}
-                            style={{ width: '100%', minWidth: 100 }}
-                          />
-                        </td>
                         <td data-label="비고">
                           <input
                             type="text"
@@ -3286,8 +3266,25 @@ export default function PurchaseDetailPage() {
                               }));
                               scheduleAutoSave();
                             }}
-                            placeholder="우리끼리 보는 메모"
+                            placeholder=""
                             aria-label={`${sup.label || sup.name} 비고 — 내부용, 메일에 안 실림`}
+                            disabled={isReadOnly}
+                            style={{ width: '100%', minWidth: 100 }}
+                          />
+                        </td>
+                        <td data-label="특이사항">
+                          <input
+                            type="text"
+                            value={form.supplierNotes?.[sentKey] || ''}
+                            onChange={(e) => {
+                              setForm((f) => ({
+                                ...f,
+                                supplierNotes: { ...f.supplierNotes, [sentKey]: e.target.value },
+                              }));
+                              scheduleAutoSave();
+                            }}
+                            placeholder=""
+                            aria-label={`${sup.label || sup.name} 특이사항 — 발주서·메일에 실림`}
                             disabled={isReadOnly}
                             style={{ width: '100%', minWidth: 100 }}
                           />
