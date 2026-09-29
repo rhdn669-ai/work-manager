@@ -2429,32 +2429,6 @@ body:has(.pr-page) .main-content {
   font-style: normal;
   color: #b45309;
 }
-.ss-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-.ss-chip {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--grey-100);
-  color: var(--text-secondary);
-  font-size: var(--font-sm);
-  font-weight: 600;
-}
-.ss-chip.is-add {
-  background: #dcfce7;
-  color: #166534;
-}
-.ss-chip.is-change {
-  background: #e0edff;
-  color: #1d4ed8;
-}
-.ss-chip.is-move {
-  background: #fef3c7;
-  color: #92400e;
-}
 .ss-alert {
   margin-bottom: var(--space-3);
   padding: var(--space-2) var(--space-3);
@@ -2463,62 +2437,6 @@ body:has(.pr-page) .main-content {
   color: #92400e;
   font-size: var(--font-sm);
   line-height: 1.6;
-}
-.ss-sec {
-  margin-bottom: var(--space-4);
-}
-.ss-sec h4 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--font-base);
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-.ss-sec.is-info h4 {
-  color: var(--text-muted);
-}
-.ss-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 260px;
-  overflow-y: auto;
-}
-.ss-list li label,
-.ss-list.is-plain li {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px var(--space-3);
-  min-height: 40px;
-  padding: 4px var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  cursor: pointer;
-}
-.ss-list.is-plain li {
-  cursor: default;
-}
-.ss-list b {
-  font-variant-numeric: tabular-nums;
-}
-.ss-list span {
-  color: var(--text-secondary);
-  font-size: var(--font-sm);
-  font-variant-numeric: tabular-nums;
-}
-.ss-diffs {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px var(--space-3);
-}
-.ss-diffs s {
-  color: var(--text-muted);
-}
-.ss-diffs strong {
-  color: #1d4ed8;
 }
 .ss-order {
   display: flex;
@@ -2535,22 +2453,6 @@ body:has(.pr-page) .main-content {
   color: var(--text-secondary);
   font-size: var(--font-sm);
 }
-.ss-moves {
-  margin-top: var(--space-2);
-}
-.ss-moves summary {
-  cursor: pointer;
-  color: var(--text-secondary);
-  font-size: var(--font-sm);
-  margin-bottom: var(--space-2);
-}
-.ss-names {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--font-sm);
-  line-height: 1.7;
-  word-break: keep-all;
-}
 .ss-same {
   display: flex;
   align-items: center;
@@ -2561,4 +2463,191 @@ body:has(.pr-page) .main-content {
 .ss-same svg {
   width: 18px;
   height: 18px;
+}
+
+/* ── 일정 비교 표 — 줄마다 «목록 · 생산현황» ✓/✕ + 할 일 배지 (2026-09-28 대표님 「눈에 안들어오는데」) ── */
+.ss-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.ss-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 var(--space-3);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.ss-filter b {
+  font-variant-numeric: tabular-nums;
+}
+.ss-filter.on {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+.ss-filter.is-add:not(.on) b {
+  color: #166534;
+}
+.ss-filter.is-change:not(.on) b {
+  color: #1d4ed8;
+}
+.ss-filter.is-move:not(.on) b {
+  color: #92400e;
+}
+.ss-filter.is-missing:not(.on) b {
+  color: #c53030;
+}
+.ss-table-wrap {
+  max-height: 52dvh;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.ss-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-base);
+  font-variant-numeric: tabular-nums;
+}
+.ss-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 10px;
+  background: var(--grey-100);
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.ss-table td {
+  padding: 7px 10px;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+}
+.ss-table .c-no,
+.ss-table .c-where {
+  width: 56px;
+  text-align: center;
+}
+.ss-table .c-date {
+  white-space: nowrap;
+}
+.ss-table .c-name b {
+  font-weight: 600;
+}
+.ss-table .c-do {
+  white-space: nowrap;
+}
+/* 줄 바탕 — 무엇을 할 줄인지 한눈에 */
+.ss-table tr.is-add td {
+  background: #f0fdf4;
+}
+.ss-table tr.is-change td {
+  background: #eff6ff;
+}
+.ss-table tr.is-move td {
+  background: #fffbeb;
+}
+.ss-table tr.is-missing td {
+  background: #fef2f2;
+}
+.ss-table tr.is-same td {
+  color: var(--text-muted);
+}
+.ss-table tr.is-skip td {
+  opacity: 0.5;
+}
+.ss-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+}
+.ss-mark.is-yes {
+  background: #dcfce7;
+  color: #166534;
+}
+.ss-mark.is-no {
+  background: #fde2e2;
+  color: #c53030;
+}
+.ss-do {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ss-do input {
+  width: 18px;
+  height: 18px;
+}
+.ss-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: var(--font-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ss-badge.is-add {
+  background: #16a34a;
+  color: #fff;
+}
+.ss-badge.is-change {
+  background: #2563eb;
+  color: #fff;
+}
+.ss-badge.is-move {
+  background: #fde68a;
+  color: #92400e;
+}
+.ss-badge.is-missing {
+  background: #dc2626;
+  color: #fff;
+}
+.ss-badge.is-same {
+  background: var(--grey-200);
+  color: var(--grey-600);
+}
+.ss-dchg s {
+  color: var(--text-muted);
+}
+.ss-dchg strong {
+  color: #1d4ed8;
+}
+.ss-tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--grey-200);
+  color: var(--grey-700);
+  font-size: var(--font-xs);
+  font-weight: 600;
+}
+.ss-impact {
+  display: block;
+  margin-top: 2px;
+  font-style: normal;
+  font-size: var(--font-xs);
+  color: #7c3aed;
+}
+.ss-impact.is-warn {
+  color: #b45309;
+}
+.ss-none {
+  padding: var(--space-6) !important;
+  text-align: center;
+  color: var(--text-muted);
 }

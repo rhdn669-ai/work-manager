@@ -10,7 +10,11 @@
 //   목록에 없음 앱(이 회사·진행 중)에는 있는데 목록에 없는 호기 — 표시만
 //   출고됨      목록에 있지만 이미 출고·종결된 호기 — 날짜·순서는 맞추되 알려 준다
 
-const NAME = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*\d{3,}$/i; // YS-TEPS0926149
+// 호기 이름은 하이픈이 있어야 한다(YS-TEPS0926149) — 타입 이름(MT8311·T5391)도 「글자+숫자」라
+// 하이픈 없이 보면 타입을 호기로 읽는다 (2026-09-28 자재 타입 칸이 더해지면서)
+const NAME = /^[A-Z]+-[A-Z0-9-]*\d{3,}$/i;
+// 자재 타입 — 영문·숫자(가운데 공백·/·- 허용), 글자가 하나는 있어야 한다(MT8311 · T5391 · M7HSV · T5391 / MT8311)
+const TYPE = /^(?=.*[A-Z])[A-Z0-9][A-Z0-9 /.-]{1,24}$/i;
 const DATE = /(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/;
 
 export const keyOfName = (s) =>
@@ -42,34 +46,79 @@ export function parseScheduleText(text) {
     .split(/[\n\t,]+|\s{2,}|\s(?=\d{4}\s*[-./년])/)
     .map((t) => t.trim())
     .filter(Boolean);
-  // 먼저 갈래를 나눈다 — 호기 이름 / 날짜
-  const kinds = tokens.map((t) => {
-    const name = t.split(/\s+/)[0];
-    if (NAME.test(name) && !DATE.test(t)) return { name: keyOfName(name) };
+  // 한 칸에 「호기 타입」이 붙어 온 것(공백 한 칸)은 둘로 나눈다
+  const flat = [];
+  for (const t of tokens) {
+    const [first, ...rest] = t.split(/\s+/);
+    if (NAME.test(first) && rest.length && !DATE.test(t)) flat.push(first, rest.join(' '));
+    else flat.push(t);
+  }
+  // 먼저 갈래를 나눈다 — 호기 이름 / 날짜 / 타입
+  const kinds = flat.map((t) => {
+    if (NAME.test(t)) return { name: keyOfName(t) };
     const d = normDate(t);
-    return d ? { date: d } : null;
+    if (d) return { date: d };
+    if (TYPE.test(t)) return { type: t.replace(/\s+/g, ' ').trim().toUpperCase() };
+    return null;
   });
   const names = kinds.filter((k) => k?.name);
+  const types = kinds.filter((k) => k?.type);
   const dates = kinds.filter((k) => k?.date);
+  const idx = (pred) => kinds.findIndex(pred);
   const lastName = kinds.map((k) => !!k?.name).lastIndexOf(true);
-  const firstDate = kinds.findIndex((k) => k?.date);
-  // 열 단위로 읽힌 사진 — 이름이 모두 먼저 오고 날짜가 이름 수의 두 배: 앞 절반 납기, 뒤 절반 턴온
-  if (names.length && firstDate > lastName && dates.length === names.length * 2) {
-    return names.map((n, i) => ({ 프로젝트: n.name, 납기: dates[i].date, 턴온: dates[names.length + i].date }));
+  const firstOther = idx((k) => k?.date || k?.type);
+  // 열 단위로 읽힌 사진 — 이름이 모두 먼저 오고, 타입(있으면 이름 수만큼), 날짜(이름 수 또는 두 배)
+  if (
+    names.length &&
+    firstOther > lastName &&
+    (types.length === 0 || types.length === names.length) &&
+    (dates.length === names.length || dates.length === names.length * 2)
+  ) {
+    const two = dates.length === names.length * 2;
+    return names.map((n, i) => ({
+      프로젝트: n.name,
+      자재: types[i]?.type || '',
+      납기: dates[i].date,
+      턴온: two ? dates[names.length + i].date : '',
+    }));
   }
-  // 줄 단위 — 호기 이름 뒤에 오는 날짜 둘을 납기·턴온으로
+  // 줄 단위 — 호기 이름 뒤에 오는 타입 하나, 날짜 둘(판넬납기 · 턴온)
   const rows = [];
   for (const k of kinds) {
     if (!k) continue;
     if (k.name) {
-      rows.push({ 프로젝트: k.name, 납기: '', 턴온: '' });
+      rows.push({ 프로젝트: k.name, 자재: '', 납기: '', 턴온: '' });
       continue;
     }
     const cur = rows[rows.length - 1];
-    if (cur && !cur.납기) cur.납기 = k.date;
-    else if (cur && !cur.턴온) cur.턴온 = k.date;
+    if (!cur) continue;
+    if (k.type) {
+      if (!cur.자재) cur.자재 = k.type;
+    } else if (!cur.납기) cur.납기 = k.date;
+    else if (!cur.턴온) cur.턴온 = k.date;
   }
   return rows;
+}
+
+/** 타입 이름 비교 — 「T5391 / MT8311」처럼 두 이름을 가진 타입은 둘 중 하나만 맞아도 같다 */
+const typeParts = (s) =>
+  String(s || '')
+    .toUpperCase()
+    .split('/')
+    .map((x) => x.replace(/\s+/g, ''))
+    .filter(Boolean);
+export function sameType(a, b) {
+  const pa = typeParts(a);
+  const pb = typeParts(b);
+  // 한쪽이 다른 쪽의 앞부분이어도 같다(3글자 이상) — 목록은 전체 모델명(M7HSV), 앱 BOM 은 줄인 이름(M7H).
+  // 실데이터로 돌려 보니 이 차이로 467~472 여섯 대가 «타입 바뀜»으로 잘못 잡혔다 (2026-09-28)
+  const same = (x, y) => x === y || (Math.min(x.length, y.length) >= 3 && (x.startsWith(y) || y.startsWith(x)));
+  return pa.length > 0 && pb.length > 0 && pa.some((x) => pb.some((y) => same(x, y)));
+}
+
+/** BOM 타입 목록에서 그 이름의 타입 — 없으면 null */
+export function variantForType(type, options) {
+  return (options || []).find((o) => sameType(o.label, type)) || null;
 }
 
 const isClosed = (p) => p.overallStatus === '출고완료' || p.overallStatus === '출고숨김' || !!p.출고완료;
@@ -110,6 +159,9 @@ export function diffSchedule(rows, panels) {
     }
     if (isClosed(p)) closed.push({ panel: p, row: r });
     const diff = {};
+    // 타입 — 호기에 연결된 BOM 타입(없으면 손으로 적은 자재)과 견준다
+    const curType = p.bomLink?.variantLabel || p.자재 || '';
+    if (r.자재 && !sameType(r.자재, curType)) diff.자재 = { from: curType, to: r.자재 };
     if (r.납기 && r.납기 !== (p.납기 || '')) diff.납기 = { from: p.납기 || '', to: r.납기 };
     if (r.턴온 && r.턴온 !== (p.턴온 || '')) diff.턴온 = { from: p.턴온 || '', to: r.턴온 };
     if (Object.keys(diff).length) changes.push({ panel: p, diff });

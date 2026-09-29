@@ -808,7 +808,12 @@ export default function ProductionPage() {
         }}
       />
       {showImport && (
-        <ScheduleSyncModal company={company} panels={companyPanels} onClose={() => setShowImport(false)} />
+        <ScheduleSyncModal
+          company={company}
+          panels={companyPanels}
+          bomProjects={bomProjects}
+          onClose={() => setShowImport(false)}
+        />
       )}
       <TrashModal
         isOpen={trashOpen}
