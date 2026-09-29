@@ -168,12 +168,12 @@ export default function ProductionPage() {
   const workers = useMemo(() => activeWorkers(roster || []), [roster]);
   const [rosterOpen, setRosterOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
-  // 명단에 없는 이름으로 남아 있으면(예전에 손으로 적은 이름 · 퇴사) 다시 고르게 한다
+  // 명단에 없는 이름으로 남아 있으면(예전에 손으로 적은 이름 · 삭제) 다시 고르게 한다
   const sharedOk = !!sharedWorker && (roster === null || workers.some((w) => w.name === sharedWorker));
   // 검수자 확인을 기다리는 조치 수 — 머리 줄 「확인 대기 N」
   const waitCount = useMemo(() => waitingChecks(panels).length, [panels]);
-  // 퇴사 처리한 이름 — 불량현황에서 «볼 사람이 없는 불량»을 알린다
-  const retired = useMemo(() => new Set((roster || []).filter((w) => w.active === false).map((w) => w.name)), [roster]);
+  // 명단에 없는 이름(삭제했거나 명단 전에 손으로 적은 이름) — 불량현황에서 «볼 사람이 없는 불량»을 알린다
+  const rosterNames = useMemo(() => new Set(workers.map((w) => w.name)), [workers]);
   const allowed = canEnterProduction(userProfile); // 화면에 들어올 수 있는가
   const canEdit = canProduction(userProfile); // 표를 고칠 수 있는가
   const backfilled = useRef(false);
@@ -675,9 +675,9 @@ export default function ProductionPage() {
                       <b>{s.name}</b>
                       <span className="ws-chip">담당 BOX {s.담당}</span>
                       {s.open > 0 && <span className="ws-chip is-open">남은 조치 {s.open}</span>}
-                      {/* 퇴사한 사람에게 남은 불량 — 작업자 화면에서 볼 사람이 없다 (D7) */}
-                      {retired.has(s.name) && (
-                        <span className="ws-chip is-left">퇴사{s.open > 0 ? ' · 다른 작업자로 넘겨 주세요' : ''}</span>
+                      {/* 명단에서 뺀 사람에게 남은 불량 — 작업자 화면에서 볼 사람이 없다 (D7) */}
+                      {roster !== null && s.open > 0 && !rosterNames.has(s.name) && (
+                        <span className="ws-chip is-left">명단에 없음 · 다른 작업자로 넘겨 주세요</span>
                       )}
                       <span className={`ws-rate is-${level}`}>
                         {s.rate === null ? '맡은 BOX 없음' : `불량률 ${s.rate}%`}

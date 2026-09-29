@@ -55,7 +55,13 @@ export function addWorker(list, name) {
   return [...cur, { id: `w${Date.now().toString(36)}`, name: n, active: true }];
 }
 
-/** 사용 중 ↔ 퇴사 */
+/** 명단에서 뺀다 — 지난 불량에 남은 이름은 그대로(기록은 이름 글자로 남는다). 다시 넣으면 된다
+ *  (2026-09-28 대표님 「작업자명단 퇴사처리말고 삭제」) */
+export function removeWorker(list, id) {
+  return cleanRoster(list).filter((w) => w.id !== id);
+}
+
+/** 사용 중 ↔ 퇴사 (옛 방식 — 명단 화면은 이제 삭제를 쓴다) */
 export function toggleWorker(list, id) {
   return cleanRoster(list).map((w) => (w.id === id ? { ...w, active: !w.active } : w));
 }

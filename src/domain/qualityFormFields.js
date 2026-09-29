@@ -673,3 +673,20 @@ export function colWidthOf(f) {
   if (f.type === 'textarea') return 'w-long';
   return 'w-text';
 }
+
+/**
+ * 불량 유형 칸을 지금 유형 목록으로 다시 채운다 — 현장에서 유형을 더하면 품질 서식에도 그 칸이 생긴다
+ * (2026-09-28 대표님 「집계랑 자동연동」). FORM_FIELDS 는 앱이 켜질 때 한 번 만들어지므로,
+ * 유형 목록이 바뀔 때(hooks/useDefectTypes) 제자리에서 바꿔 끼운다. 순서·다른 칸은 그대로.
+ */
+export function syncDefectTypeFields() {
+  for (const def of Object.values(FORM_FIELDS)) {
+    const fields = def?.fields;
+    if (!Array.isArray(fields)) continue;
+    const at = fields.findIndex((f) => f.group === '불량 유형');
+    if (at < 0) continue;
+    const rest = fields.filter((f) => f.group !== '불량 유형');
+    rest.splice(at, 0, ...defectTypeFields());
+    fields.splice(0, fields.length, ...rest);
+  }
+}

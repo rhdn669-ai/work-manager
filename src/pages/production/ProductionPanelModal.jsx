@@ -10,7 +10,10 @@ import Select from '../../components/common/Select';
 import { getBomProjects } from '../../services/bomService';
 import { makeBomLink, siblingsForCopy } from '../../domain/panelBom';
 import { GIGU_MAKERS, OVERALL_CFG, deriveBoxStatus, AFTER_TURNON } from '../../domain/production';
-import { DEFECT_TYPE_LABELS } from '../../domain/defectTypes';
+import { allDefectTypes, setCustomDefectTypes } from '../../domain/defectTypes';
+import { syncDefectTypeFields } from '../../domain/qualityFormFields';
+import { useDefectTypes } from '../../hooks/useDefectTypes';
+import { addDefectType } from '../../services/defectTypeService';
 import WorkerPicker from '../../components/production/WorkerPicker';
 import { fixStage, newDefectId, defectIndex } from '../../domain/workers';
 
@@ -29,6 +32,9 @@ function PhotoProgress({ pct }) {
   );
 }
 const mmddDot = (d) => (d ? String(d).slice(5).replace('-', '.') : '');
+
+// 유형 목록 끝의 「새 유형 추가」 — 실제 유형 이름과 겹치지 않는 값
+const ADD_TYPE = '__add_defect_type__';
 
 // 조치 단계 배지 — 작업자에게 맡긴 불량이 지금 어디쯤인지 (2026-09-28 대표님 인터뷰)
 const STAGE_LABEL = { todo: '조치 중', redo: '다시 조치', wait: '확인 대기', done: '완료' };
@@ -67,7 +73,13 @@ export default function ProductionPanelModal({
   const [viewerIndex, setViewerIndex] = useState(null);
   // 작업자 고르기 — 무엇을 위해 여는지: 새 불량(사진/사진 없이) · 이미 있는 불량의 작업자 바꾸기 · BOX 작업자
   // (2026-09-28 대표님 「검수자가 작업자 등록할때 모달로 선택」 · 「불량마다 직접 고름」)
-  const [pickFor, setPickFor] = useState(null); // { type: 'add-photo'|'add-plain'|'item'|'box', part, round, index }
+  const [pickFor, setPickFor] = useState(null);
+  // 불량 유형 — 기본 12종 + 현장에서 더한 것. 검수자(생산 권한)는 목록 끝에서 새 유형을 더한다
+  // (2026-09-28 대표님 「불량 유형 추가도 검수자가 가능하게 하고 집계랑 자동연동」)
+  const defectTypes = useDefectTypes();
+  const [addTypeFor, setAddTypeFor] = useState(null); // { part, round, id, index }
+  const [typeName, setTypeName] = useState('');
+  const [addingType, setAddingType] = useState(false); // { type: 'add-photo'|'add-plain'|'item'|'box', part, round, index }
 
   // 이 판넬에 달린 불량 사진을 차수·부품 순서대로 한 줄로 모은다.
   // 자료실과 같은 라이트박스를 쓰므로 { downloadURL, name } 모양으로 맞춘다.
@@ -229,6 +241,37 @@ export default function ProductionPanelModal({
     }
   }
 
+  // 새 유형 저장 → 이 불량에 바로 적용. 설정 구독이 돌아오기 전에 집계가 돌므로 공용 목록에 먼저 넣는다 —
+  // 안 그러면 방금 고른 유형이 품질 대장에 「유형 미지정」으로 한 번 잡힌다.
+  async function saveNewType(e) {
+    e.preventDefault();
+    const f = addTypeFor;
+    const name = typeName.trim();
+    if (!f || !name) return;
+    setAddingType(true);
+    try {
+      const t = await addDefectType(name, checkerName);
+      if (!t) {
+        toast(`「${name}」은(는) 이미 있는 유형입니다 — 목록에서 고르세요`, 'error');
+        return;
+      }
+      setCustomDefectTypes([...allDefectTypes().filter((x) => x.key.startsWith('defectX')), t]);
+      syncDefectTypeFields();
+      saveInspDerive(f.part, (n) => {
+        const list = n[`차${f.round}`]?.공정비고?.[f.part]?.항목 || [];
+        const x = list[defectIndex(list, { id: f.id, index: f.index })];
+        if (x) x.유형 = t.label;
+      });
+      setAddTypeFor(null);
+      toast(`「${t.label}」 유형을 더했습니다 — 품질 집계에도 바로 잡힙니다`, 'success');
+    } catch (err) {
+      console.error(err);
+      toast('유형을 저장하지 못했습니다', 'error', 0);
+    } finally {
+      setAddingType(false);
+    }
+  }
+
   const oc = OVERALL_CFG[p.overallStatus] || OVERALL_CFG['대기중'];
 
   // ── BOM 연결 — 이 호기가 어느 BOM(프로젝트·타입)을 쓰는지 (2026-09-03 대표님) ──
@@ -353,14 +396,26 @@ export default function ProductionPanelModal({
                   value={it.유형 || ''}
                   disabled={!canDefect}
                   aria-label="불량 유형"
-                  onChange={(e) => mutSec((s) => withItem(s, it, i, (x) => (x.유형 = e.target.value)))}
+                  onChange={(e) => {
+                    if (e.target.value === ADD_TYPE) {
+                      setTypeName('');
+                      setAddTypeFor({ part, round, id: it.id, index: i });
+                      return;
+                    }
+                    mutSec((s) => withItem(s, it, i, (x) => (x.유형 = e.target.value)));
+                  }}
                 >
                   <option value="">유형 선택 *</option>
-                  {DEFECT_TYPE_LABELS.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
+                  {defectTypes.map((t) => (
+                    <option key={t.key} value={t.label}>
+                      {t.label}
                     </option>
                   ))}
+                  {/* 목록에 없는 옛 이름으로 적힌 불량 — 고른 값이 빈칸으로 보이지 않게 */}
+                  {it.유형 && !defectTypes.some((t) => t.label === it.유형) && (
+                    <option value={it.유형}>{it.유형}</option>
+                  )}
+                  {canEdit && <option value={ADD_TYPE}>＋ 새 유형 추가…</option>}
                 </select>
                 <input
                   type="text"
@@ -771,6 +826,39 @@ export default function ProductionPanelModal({
           </div>
         </>
       )}
+
+      {/* 새 불량 유형 — 검수자가 현장에서 더한다. 품질 대장·분포 차트에 자동으로 붙는다 */}
+      <Modal isOpen={!!addTypeFor} onClose={() => setAddTypeFor(null)} title="새 불량 유형">
+        <form onSubmit={saveNewType}>
+          <p className="wk-pick-lede">
+            더한 유형은 모든 호기의 유형 목록에 나타나고, 품질보증 부적합·출하검사 실적과 불량 유형 분포에도 자동으로
+            집계됩니다.
+          </p>
+          <input
+            className="wk-search"
+            value={typeName}
+            onChange={(e) => setTypeName(e.target.value)}
+            placeholder="유형 이름 (예: 커넥터 체결 불량)"
+            aria-label="새 불량 유형 이름"
+            maxLength={20}
+            autoFocus
+          />
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => setAddTypeFor(null)}
+              style={{ marginLeft: 'auto' }}
+            >
+              취소
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={addingType || !typeName.trim()}>
+              <Icon name="plus" className="btn-ic" />
+              더하기
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* 작업자 고르기 — 이름을 누르면 바로 반영(새 불량이면 카메라가 곧장 열린다) */}
       <Modal

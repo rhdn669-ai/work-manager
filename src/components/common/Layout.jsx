@@ -13,6 +13,7 @@ import HintReminderBanner from './HintReminderBanner';
 import VehicleMileageModal from './VehicleMileageModal';
 import { useAuth } from '../../contexts/useAuth';
 import { useVersionCheck } from '../../hooks/useVersionCheck';
+import { useDefectTypes } from '../../hooks/useDefectTypes';
 import { getMileage } from '../../services/vehicleMileageService';
 import { formatRelativeKo } from '../../utils/dateUtils';
 import { useDialog } from './useDialog';
@@ -115,6 +116,8 @@ export default function Layout() {
 
   // 새 버전 배포 감지 — 토스트로 알림 후 사용자가 새로고침
   const { hasNewVersion, latestVersion, latestBuildTime } = useVersionCheck();
+  // 불량 유형(현장에서 더한 것까지)을 앱이 켜지면 바로 받아 둔다 — 어느 화면에서 저장해도 같은 목록으로 센다
+  useDefectTypes();
 
   // 차량 운행자 — 이번달 키로수 미입력 시 자동 안내 모달 (1회 체크 / 로그인당 1회)
   // 자동 안내 시작일 — 이 날짜 이전에는 자동 모달이 뜨지 않음 (수동 메뉴 입력은 항상 가능)

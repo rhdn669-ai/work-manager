@@ -8,7 +8,7 @@ import { COMPANIES } from '../../domain/production';
 import { defectRateTargetOf } from '../../domain/qualityGoalSeed';
 import { AreaChart, Donut, Sparkline } from '../../components/quality/QualityCharts';
 // 불량 유형 분포 — 등록 화면과 같은 목록을 쓴다 (유형을 더하면 차트도 함께 늘어난다)
-import { DEFECT_TYPES } from '../../domain/defectTypes';
+import { useDefectTypes } from '../../hooks/useDefectTypes';
 import QualityAssetLedger from '../../components/quality/QualityAssetLedger';
 import QualityRecordLedger from '../../components/quality/QualityRecordLedger';
 import { subscribeAssets } from '../../services/qualityAssetService';
@@ -134,9 +134,11 @@ function Overview({ assets, records, now }) {
 
   // ── 불량 유형 분포
   const [sliceView, setSliceView] = useState('all');
+  // 현장에서 더한 유형까지 — 새 유형이 생기면 분포 차트에 바로 조각이 생긴다 (2026-09-28)
+  const defectTypes = useDefectTypes();
   const slices = useMemo(() => {
     const src = sliceView === 'all' ? records : records.filter((r) => r.customerName === sliceView);
-    const byType = DEFECT_TYPES.map((t) => ({
+    const byType = defectTypes.map((t) => ({
       label: t.label,
       color: t.color,
       value: src.reduce((a, r) => a + (Number(r[t.key]) || 0), 0),
@@ -147,10 +149,13 @@ function Overview({ assets, records, now }) {
     return [...byType, { label: '유형 미지정', color: 'var(--text-muted)', value: unclassified }].filter(
       (x) => x.value > 0,
     );
-  }, [records, sliceView]);
+  }, [records, sliceView, defectTypes]);
   const sliceTotal = slices.reduce((a, x) => a + x.value, 0);
   // 발주사별로 유형 분포가 다른지 보려면 전환이 필요하다(추이 차트와 같은 방식)
-  const hasAnySlice = useMemo(() => DEFECT_TYPES.some((t) => records.some((r) => Number(r[t.key]) > 0)), [records]);
+  const hasAnySlice = useMemo(
+    () => defectTypes.some((t) => records.some((r) => Number(r[t.key]) > 0)),
+    [records, defectTypes],
+  );
 
   // ── 최근 등록 (전 서식 통합, 최신 8건)
   const recent = useMemo(

@@ -148,3 +148,29 @@ describe('조치 사진 = 조치 완료 (2026-09-28 「사진 올리면 자동�
     expect(waitingChecks(panels)).toHaveLength(1);
   });
 });
+
+describe('명단 삭제 (2026-09-28 「퇴사처리말고 삭제」)', async () => {
+  const { removeWorker, activeWorkers } = await import('../../src/domain/workers');
+  it('명단에서 빠지고 고르는 목록에도 없다', () => {
+    const list = removeWorker([{ id: 'a', name: '홍' }, { id: 'b', name: '김' }], 'a');
+    expect(activeWorkers(list).map((w) => w.name)).toEqual(['김']);
+  });
+});
+
+describe('현장에서 더한 불량 유형 (2026-09-28 「집계랑 자동연동」)', async () => {
+  const dt = await import('../../src/domain/defectTypes');
+  it('더한 유형이 집계 키로 잡히고, 기본 유형과 이름이 겹치면 못 더한다', () => {
+    const t = dt.makeCustomType([], '커넥터 체결 불량');
+    expect(t.key).toMatch(/^defectX/);
+    dt.setCustomDefectTypes([t]);
+    expect(dt.countByType([{ 유형: '커넥터 체결 불량' }, { 유형: '케이블' }])).toEqual({ [t.key]: 1, defectCable: 1 });
+    expect(dt.countUnclassified([{ 유형: '커넥터 체결 불량' }])).toBe(0);
+    expect(dt.defectTypeFields().some((f) => f.key === t.key)).toBe(true);
+    expect(dt.makeCustomType([t], '케이블')).toBeNull();
+    expect(dt.makeCustomType([t], '커넥터 체결 불량')).toBeNull();
+    dt.setCustomDefectTypes([]);
+  });
+  it('모양이 틀리거나 기본과 겹치는 설정은 버린다', () => {
+    expect(dt.setCustomDefectTypes([{ key: 'defectCable', label: '케이블2' }, { key: 'x', label: 'y' }])).toEqual([]);
+  });
+});
