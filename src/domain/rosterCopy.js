@@ -8,15 +8,18 @@ export const rosterKey = (it) =>
 /** 전월 명단 중 이번 달에 없는 사람만 — { add: [...], skip: 건너뛴 수 } */
 export function planRosterCopy(prevItems, existing) {
   const have = new Set((existing || []).map(rosterKey));
+  const taken = new Set(); // 전월에 같은 사람이 두 줄이면 한 번만 — 「이미 있음」 수에는 넣지 않는다
   const add = [];
-  let skip = 0;
+  let skip = 0; // 이번 달에 이미 있어 건너뛴 사람 수(확인창에 보인다)
   for (const it of prevItems || []) {
     const k = rosterKey(it);
     if (have.has(k)) {
-      skip += 1;
+      if (!taken.has(k)) skip += 1;
+      taken.add(k);
       continue;
     }
-    have.add(k); // 전월에 같은 사람이 두 줄이면 한 번만
+    if (taken.has(k)) continue;
+    taken.add(k);
     add.push(it);
   }
   return { add, skip };
