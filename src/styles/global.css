@@ -4358,6 +4358,10 @@ body {
 }
 
 /* 전역 확인/알림 다이얼로그 (DialogProvider) */
+/* 확인창은 어떤 창(Modal, 1500)보다 위 — 사진 뷰어(2000)·토스트(9999)보다는 아래 (2026-09-28) */
+.modal-overlay.app-dialog-overlay {
+  z-index: 1600;
+}
 .app-dialog {
   max-width: 380px;
 }

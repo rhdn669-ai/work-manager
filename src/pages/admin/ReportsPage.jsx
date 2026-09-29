@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../../contexts/useAuth';
 import { getUsers } from '../../services/userService';
 import { getDepartments } from '../../services/departmentService';
@@ -545,7 +546,8 @@ export function EmployeeDetailModal({
     }
   }
 
-  return (
+  // 다른 창과 같은 규칙 — 문서 맨 끝에 그려 겹칠 때 순서가 어긋나지 않게 (2026-09-28 모달 겹침 전수 점검)
+  return createPortal(
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
@@ -834,7 +836,8 @@ export function EmployeeDetailModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

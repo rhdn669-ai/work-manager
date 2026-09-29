@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { DialogContext } from './useDialog';
 import Icon from './Icon';
 
@@ -80,12 +81,17 @@ export function DialogProvider({ children }) {
 
   useEffect(() => {
     if (!dialog) return;
+    // 가장 먼저(window · 붙잡기 단계) 받아 여기서 끝낸다 — 뒤의 창도 Esc 를 듣고 있어서,
+    // 확인창에서 Esc 를 누르면 뒤의 창까지 함께 닫혔다 (2026-09-28 대표님 「모달이 안닫히고 뒤에 모달이뜨는곳」)
     const onKey = (e) => {
+      if (e.key !== 'Escape' && e.key !== 'Enter') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
       if (e.key === 'Escape') close(dialog.type === 'confirm' ? false : undefined);
-      else if (e.key === 'Enter') close(dialog.type === 'confirm' ? true : undefined);
+      else close(dialog.type === 'confirm' ? true : undefined);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [dialog, close]);
 
   return (
@@ -133,32 +139,40 @@ export function DialogProvider({ children }) {
           ))}
         </div>
       )}
-      {dialog && (
-        <div className="modal-overlay" onClick={() => close(dialog.type === 'confirm' ? false : undefined)}>
-          <div className="modal app-dialog" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>{dialog.title}</h3>
-            </div>
-            <div className="modal-body">
-              <p className="app-dialog-message">{dialog.message}</p>
-              <div className="modal-actions app-dialog-actions">
-                {dialog.type === 'confirm' && (
-                  <button className="btn btn-outline" onClick={() => close(false)}>
-                    {dialog.cancelText}
+      {/* 확인창은 문서 맨 끝·한 층 위에 — 창(Modal)들도 문서 맨 끝에 붙는데 이 창만 앱 안쪽에 그려져,
+          같은 높이(1500)면 먼저 놓인 쪽이 밑에 깔린다. 그래서 창 안에서 「정말 ~할까요?」를 물으면
+          질문이 뒤에 숨어 창이 안 닫히는 것처럼 보였다 (2026-09-28 대표님) */}
+      {dialog &&
+        createPortal(
+          <div
+            className="modal-overlay app-dialog-overlay"
+            onClick={() => close(dialog.type === 'confirm' ? false : undefined)}
+          >
+            <div className="modal app-dialog" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-header">
+                <h3>{dialog.title}</h3>
+              </div>
+              <div className="modal-body">
+                <p className="app-dialog-message">{dialog.message}</p>
+                <div className="modal-actions app-dialog-actions">
+                  {dialog.type === 'confirm' && (
+                    <button className="btn btn-outline" onClick={() => close(false)}>
+                      {dialog.cancelText}
+                    </button>
+                  )}
+                  <button
+                    className={`btn ${dialog.danger ? 'btn-danger' : 'btn-primary'}`}
+                    onClick={() => close(dialog.type === 'confirm' ? true : undefined)}
+                    autoFocus
+                  >
+                    {dialog.confirmText}
                   </button>
-                )}
-                <button
-                  className={`btn ${dialog.danger ? 'btn-danger' : 'btn-primary'}`}
-                  onClick={() => close(dialog.type === 'confirm' ? true : undefined)}
-                  autoFocus
-                >
-                  {dialog.confirmText}
-                </button>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </DialogContext.Provider>
   );
 }

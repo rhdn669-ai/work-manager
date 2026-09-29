@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { isSubmitEnter } from '../../utils/enterKey';
 import { lockBodyScroll, unlockBodyScroll } from './bodyScrollLock';
@@ -7,7 +7,23 @@ import { lockBodyScroll, unlockBodyScroll } from './bodyScrollLock';
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+// 지금 열려 있는 창 수 — 나중에 연 창이 늘 위에 오게 층을 매긴다 (2026-09-28 대표님
+// 「모달이 안닫히고 뒤에 모달이뜨는곳들이많은데 전부찾아서 수정」). 문서에 놓인 순서에만 맡기면
+// 창이 다시 그려지거나 먼저 붙어 있던 창이 있을 때 새 창이 밑에 깔릴 수 있다.
+// 층은 1500 위로 조금씩(1501, 1502…) — 확인창(1600)·사진 뷰어(2000)보다는 늘 아래.
+let openLevel = 0;
+
 export default function Modal({ isOpen, onClose, title, children, size }) {
+  // 화면에 그리기 전에 창 바탕에 층을 적는다(다시 그리지 않고, 깜빡임 없이) — 닫히면 한 층 돌려준다
+  const overlayRef = useRef(null);
+  useLayoutEffect(() => {
+    if (!isOpen) return undefined;
+    openLevel += 1;
+    if (overlayRef.current) overlayRef.current.style.zIndex = String(1500 + Math.min(openLevel, 90));
+    return () => {
+      openLevel = Math.max(0, openLevel - 1);
+    };
+  }, [isOpen]);
   // 모달 열렸을 때 배경 스크롤 잠금 — 모바일 iOS 대응 포함 (참조 카운트로 겹침 안전)
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -103,6 +119,7 @@ export default function Modal({ isOpen, onClose, title, children, size }) {
   // React 쪽 사건 전달(onClick 등)은 그대로라, 창을 연 화면의 처리는 전과 똑같이 동작한다.
   return createPortal(
     <div
+      ref={overlayRef}
       className="modal-overlay"
       onMouseDown={(e) => {
         overlayDownRef.current = e.target === e.currentTarget;
