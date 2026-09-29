@@ -1517,12 +1517,15 @@ export default function BomDetailPage() {
         // (2026-09-02 대표님 「도급 사급 페이지를 따로」·「인쇄물 따로」).
         // 탭으로 한쪽만 보고 있으면 그것만 나온다.
         if (supplyTab === 'all') {
-          const paid = printRows.filter((it) => !isFreeIssue(it));
+          // 판금도 따로 — 도급 장에 섞이면 도급 발주로 읽힌다 (2026-09-29)
+          const paid = printRows.filter((it) => !isFreeIssue(it) && !isMade(it));
           const free = printRows.filter(isFreeIssue);
-          if (paid.length > 0 || free.length === 0) pushPages(paid, '도급');
+          const made = printRows.filter(isMade);
+          if (paid.length > 0 || (free.length === 0 && made.length === 0)) pushPages(paid, '도급');
           if (free.length > 0) pushPages(free, '사급');
+          if (made.length > 0) pushPages(made, MADE);
         } else {
-          pushPages(printRows, supplyTab === 'free' ? '사급' : '도급');
+          pushPages(printRows, supplyTab === 'free' ? '사급' : supplyTab === MADE ? MADE : '도급');
         }
         if (pageData.length === 0)
           pageData.push({ chunk: [], startNo: 0, size: FIRST_PAGE_ROWS, supplierName: null, isSectionLast: true });

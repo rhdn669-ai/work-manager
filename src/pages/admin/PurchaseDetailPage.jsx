@@ -45,7 +45,8 @@ import {
 } from '../../services/purchaseService';
 import { getAllSites } from '../../services/siteService';
 import { trashPurchase, restoreTrashItem } from '../../services/trashService';
-import { getBomProjects, getBomBySite, bomItemsForVariant, isFreeIssue } from '../../services/bomService';
+import { getBomProjects, getBomBySite, bomItemsForVariant } from '../../services/bomService';
+import { kindOf } from '../../domain/itemKind';
 import { recordPurchaseIntake, resolvePurchaseTong } from '../../services/stockIntake';
 import { subscribeStock, takeStock, returnStock } from '../../services/stockService';
 import { ledgerOn } from '../../domain/stockLedger';
@@ -340,6 +341,9 @@ export default function PurchaseDetailPage() {
   const [bomPickVariant, setBomPickVariant] = useState('');
   const [bomFwd, setBomFwd] = useState(1);
   const [bomRev, setBomRev] = useState(0);
+  // 담을 갈래 — 도급과 판금은 사는 곳이 달라 발주서도 따로다. 사급은 늘 뺀다
+  // (2026-09-29 대표님 「판금이 왜 도급 품 발주서에 추가가되냐」)
+  const [bomKind, setBomKind] = useState('paid');
   const [itemPickerOpen, setItemPickerOpen] = useState(false);
   const [itemPickerSearch, setItemPickerSearch] = useState('');
   const [itemPicked, setItemPicked] = useState(new Map()); // itemId -> 수량
@@ -964,16 +968,19 @@ export default function PurchaseDetailPage() {
       }
       // 사급은 고객사 제공 자재다. 발주서로 넘어가면 우리가 사게 되고 그대로
       // 입고·마감·결제까지 흘러간다 — 여기서 막는다 (2026-09-02 대표님 「아예 뺀다」).
-      const freeItems = allItems.filter(isFreeIssue);
+      // 도급·판금도 섞지 않는다 — 고른 갈래만 담는다 (2026-09-29)
+      const freeItems = allItems.filter((b) => kindOf(b) === 'free');
+      const kindName = bomKind === 'made' ? '판금' : '도급';
+      const inKind = (b) => kindOf(b) === bomKind;
       // 이 발주 대수에 해당이 없는 줄(예: 역방향 0 대인데 「역만」 줄)은 아예 담지 않는다
-      const items = allItems.filter((b) => !isFreeIssue(b) && timesOf(b) > 0);
+      const items = allItems.filter((b) => inKind(b) && timesOf(b) > 0);
       // 타입을 안 고르고 가져오면, 타입별로만 수량이 적힌 줄(기본 0)은 수량이 0 이라 빠진다.
       // 말없이 빠지면 「왜 없지?」 하게 되므로 몇 건인지 알린다 (2026-09-21 타입별 수량)
       const needVariant = !variantKey
-        ? allItems.filter((b) => !isFreeIssue(b) && (Number(b.qty) || 0) <= 0 && timesOf(b) > 0).length
+        ? allItems.filter((b) => inKind(b) && (Number(b.qty) || 0) <= 0 && timesOf(b) > 0).length
         : 0;
       if (items.length === 0) {
-        alert('해당 BOM은 전부 사급이라 발주할 품목이 없습니다.');
+        alert(`이 BOM 에는 발주할 ${kindName} 품목이 없습니다.`);
         return;
       }
       const newLines = [...items]
@@ -1034,7 +1041,14 @@ export default function PurchaseDetailPage() {
           ? `품목 ${report.addedCount}개 추가 · 이미 있던 ${report.mergedCount}개는 수량을 더했습니다.`
           : `품목 ${newLines.length}개를 가져왔습니다.`;
       // 말없이 빠지면 「왜 몇 개가 없지?」 하게 된다 — 몇 건이 왜 빠졌는지 함께 알린다
-      const skipped = freeItems.length > 0 ? ` (사급 ${freeItems.length}개는 제외)` : '';
+      // 다른 갈래(도급↔판금)로 빠진 것도 함께 알린다 — 그쪽은 따로 발주서를 만든다
+      const otherName = bomKind === 'made' ? '도급' : '판금';
+      const otherCount = allItems.filter((b) => kindOf(b) === (bomKind === 'made' ? 'paid' : 'made')).length;
+      const skippedParts = [
+        freeItems.length > 0 ? `사급 ${freeItems.length}개` : '',
+        otherCount > 0 ? `${otherName} ${otherCount}개` : '',
+      ].filter(Boolean);
+      const skipped = skippedParts.length ? ` (${skippedParts.join(' · ')}는 제외 · ${kindName}만 담음)` : '';
       toast(`"${bp.name}"${vLabel ? ` · ${vLabel}` : ''} BOM에서 ${tail}${skipped}`);
       if (needVariant > 0)
         toast(
@@ -3743,7 +3757,7 @@ export default function PurchaseDetailPage() {
             <span className="toggle-row-main">
               <span className="toggle-row-title">품목도 함께 불러오기</span>
               <small className="text-muted">
-                {bomAlsoImport ? '품목·수량·단가를 담습니다 (사급은 뺍니다)' : '끄면 연결만 겁니다'}
+                {bomAlsoImport ? '고른 갈래의 품목·수량·단가를 담습니다 (사급은 뺍니다)' : '끄면 연결만 겁니다'}
               </small>
             </span>
             <span className="toggle-switch">
@@ -3751,6 +3765,26 @@ export default function PurchaseDetailPage() {
               <span className="toggle-slider" />
             </span>
           </label>
+        </div>
+        <div className="form-group" hidden={!bomAlsoImport}>
+          <label>담을 갈래</label>
+          <div className="bom-import-variants" role="radiogroup" aria-label="담을 갈래">
+            {[
+              ['paid', '도급'],
+              ['made', '판금'],
+            ].map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={bomKind === v}
+                className={`btn btn-sm ${bomKind === v ? 'btn-primary' : 'btn-outline'}`}
+                onClick={() => setBomKind(v)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="form-row" hidden={!bomAlsoImport}>
           <div className="form-group">
