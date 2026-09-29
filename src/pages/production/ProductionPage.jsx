@@ -17,7 +17,7 @@ import { subscribePanels, addPanel, trashPanel } from '../../services/production
 import { backfillNcrFromPanels } from '../../services/qualityRecordService';
 import ProductionPanelModal from './ProductionPanelModal';
 import ShipPhotoModal from './ShipPhotoModal';
-import ProductionImportModal from './ProductionImportModal';
+import ScheduleSyncModal from './ScheduleSyncModal';
 import ProductionMatrix from './ProductionMatrix';
 import {
   BUPMOK,
@@ -381,7 +381,8 @@ export default function ProductionPage() {
     canEdit && { key: 'roster', icon: 'users', label: '작업자 명단', onClick: () => setRosterOpen(true) },
     // 권한자는 적고 고칠 수 있고, 지우는 것만 관리자 (2026-08-12 대표님 — 관리자·권한자 2단계)
     isAdmin && { key: 'trash', icon: 'trash', label: '휴지통', onClick: () => setTrashOpen(true) },
-    canEdit && { key: 'import', icon: 'image', label: '사진 가져오기', onClick: () => setShowImport(true) },
+    // 설비호기·판넬납기·턴온 목록(붙여넣기·사진)과 비교해 새 호기·날짜·순서를 맞춘다 (2026-09-28 대표님)
+    canEdit && { key: 'import', icon: 'calendar', label: '일정 가져오기', onClick: () => setShowImport(true) },
   ].filter(Boolean);
 
   return (
@@ -806,7 +807,9 @@ export default function ProductionPage() {
           openModal(d.panel.id, 'defect', d.box, d.item.하위);
         }}
       />
-      {showImport && <ProductionImportModal company={company} onClose={() => setShowImport(false)} />}
+      {showImport && (
+        <ScheduleSyncModal company={company} panels={companyPanels} onClose={() => setShowImport(false)} />
+      )}
       <TrashModal
         isOpen={trashOpen}
         onClose={() => setTrashOpen(false)}

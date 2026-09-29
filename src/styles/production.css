@@ -2349,3 +2349,216 @@ body:has(.pr-page) .main-content {
   background: var(--grey-200);
   color: var(--grey-700);
 }
+
+/* ════════ 일정 가져오기 (설비호기·판넬납기·턴온 비교·적용, 2026-09-28) ════════ */
+.ss-guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--primary-softer, var(--grey-50));
+  border: 1px solid var(--primary-soft);
+}
+.ss-guide b {
+  color: var(--primary);
+  font-size: var(--font-md);
+}
+.ss-guide p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+  line-height: 1.6;
+}
+.ss-example {
+  display: inline-flex;
+  flex-direction: column;
+  align-self: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  font-variant-numeric: tabular-nums;
+}
+.ss-ex-row {
+  display: grid;
+  grid-template-columns: 150px 104px 104px;
+}
+.ss-ex-row span {
+  padding: 5px 10px;
+  font-size: var(--font-sm);
+  white-space: nowrap;
+  border-top: 1px solid var(--border);
+}
+.ss-ex-row span + span {
+  border-left: 1px solid var(--border);
+}
+.ss-ex-row.is-head span {
+  border-top: 0;
+  background: var(--grey-100);
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.ss-text {
+  width: 100%;
+  min-height: 180px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: var(--font-base);
+  line-height: 1.6;
+  resize: vertical;
+}
+.ss-text:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: var(--ring-primary);
+}
+.ss-count {
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+}
+.ss-count b {
+  color: var(--primary);
+}
+.ss-warn {
+  font-style: normal;
+  color: #b45309;
+}
+.ss-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.ss-chip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--grey-100);
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+  font-weight: 600;
+}
+.ss-chip.is-add {
+  background: #dcfce7;
+  color: #166534;
+}
+.ss-chip.is-change {
+  background: #e0edff;
+  color: #1d4ed8;
+}
+.ss-chip.is-move {
+  background: #fef3c7;
+  color: #92400e;
+}
+.ss-alert {
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: #fef3c7;
+  color: #92400e;
+  font-size: var(--font-sm);
+  line-height: 1.6;
+}
+.ss-sec {
+  margin-bottom: var(--space-4);
+}
+.ss-sec h4 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-base);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.ss-sec.is-info h4 {
+  color: var(--text-muted);
+}
+.ss-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.ss-list li label,
+.ss-list.is-plain li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px var(--space-3);
+  min-height: 40px;
+  padding: 4px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ss-list.is-plain li {
+  cursor: default;
+}
+.ss-list b {
+  font-variant-numeric: tabular-nums;
+}
+.ss-list span {
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+  font-variant-numeric: tabular-nums;
+}
+.ss-diffs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px var(--space-3);
+}
+.ss-diffs s {
+  color: var(--text-muted);
+}
+.ss-diffs strong {
+  color: #1d4ed8;
+}
+.ss-order {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  background: #fffbeb;
+  cursor: pointer;
+}
+.ss-order span {
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+}
+.ss-moves {
+  margin-top: var(--space-2);
+}
+.ss-moves summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+  margin-bottom: var(--space-2);
+}
+.ss-names {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+  line-height: 1.7;
+  word-break: keep-all;
+}
+.ss-same {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: #166534;
+  font-weight: 600;
+}
+.ss-same svg {
+  width: 18px;
+  height: 18px;
+}
