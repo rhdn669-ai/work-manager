@@ -9,7 +9,7 @@ import ImageLightbox from '../../components/common/ImageLightbox';
 import Select from '../../components/common/Select';
 import { getBomProjects } from '../../services/bomService';
 import { makeBomLink, siblingsForCopy } from '../../domain/panelBom';
-import { GIGU_MAKERS, OVERALL_CFG, deriveBoxStatus, AFTER_TURNON } from '../../domain/production';
+import { GIGU_MAKERS, OVERALL_CFG, deriveBoxStatus, AFTER_TURNON, MP_SUBS } from '../../domain/production';
 import { allDefectTypes, setCustomDefectTypes } from '../../domain/defectTypes';
 import { syncDefectTypeFields } from '../../domain/qualityFormFields';
 import { useDefectTypes } from '../../hooks/useDefectTypes';
@@ -60,6 +60,7 @@ export default function ProductionPanelModal({
   mode = 'info',
   part = null,
   workers = [], // 작업자 명단(사용 중) — 불량을 맡길 사람을 여기서 고른다 (2026-09-28 대표님)
+  sub = '', // MP 하위 항목 칸(PLC…)에서 열었으면 그 항목 — 새 MP 불량의 기본값 (2026-09-28 A안)
 }) {
   const insp = getInsp(p);
   const { toast, confirm } = useDialog();
@@ -75,6 +76,8 @@ export default function ProductionPanelModal({
   // 작업자 고르기 — 무엇을 위해 여는지: 새 불량(사진/사진 없이) · 이미 있는 불량의 작업자 바꾸기 · BOX 작업자
   // (2026-09-28 대표님 「검수자가 작업자 등록할때 모달로 선택」 · 「불량마다 직접 고름」)
   const [pickFor, setPickFor] = useState(null);
+  // MP 불량은 어느 하위 항목(PLC·I/O…)의 것인지 함께 적는다 — 표의 그 칸이 자동으로 「문제」가 된다
+  const subOf = (part) => (part === 'MP' ? { 하위: sub || '' } : {});
   // 불량 유형 — 기본 12종 + 현장에서 더한 것. 검수자(생산 권한)는 목록 끝에서 새 유형을 더한다
   // (2026-09-28 대표님 「불량 유형 추가도 검수자가 가능하게 하고 집계랑 자동연동」)
   const defectTypes = useDefectTypes();
@@ -142,7 +145,7 @@ export default function ProductionPanelModal({
   };
 
   function openCamera(part, round, index = null, kind = '사진', worker = '', id = '') {
-    photoTargetRef.current = { part, round, index, kind, worker, id };
+    photoTargetRef.current = { part, round, index, kind, worker, id, sub: part === 'MP' ? sub : '' };
     photoInputRef.current?.click();
   }
   // 불량 사진은 올리기 전에 표시 창을 거친다 — 동그라미·화살표로 불량 자리를 짚는다
@@ -161,7 +164,7 @@ export default function ProductionPanelModal({
   }
 
   function startUpload(file, target) {
-    const { part, round, index, kind, worker = '', id = '' } = target;
+    const { part, round, index, kind, worker = '', id = '', sub: subKey = '' } = target;
     // 진행률 자리도 번호로 — 앞 불량을 지워도 진행률이 다른 카드로 옮겨 가지 않는다 (D1)
     const key = slotKey(part, round, index == null ? null : id || index, kind);
     const panelId = p.id;
@@ -186,6 +189,7 @@ export default function ProductionPanelModal({
           today: today(),
           worker: index == null ? worker : '',
           id,
+          sub: index == null ? subKey : '',
         }),
       )
       .catch((err) =>
@@ -240,6 +244,7 @@ export default function ProductionPanelModal({
           검수자: checkerName,
           일자: today(),
           작업자: name,
+          ...subOf(f.part),
         });
       });
     } else if (f.type === 'item') {
@@ -372,6 +377,11 @@ export default function ProductionPanelModal({
       <div key={round}>
         <div className="defect-round-label">
           {round}차 불량
+          {part === 'MP' && items.some((it) => (it.내용 || it.사진) && !it.하위 && !it.완료) && (
+            <em className="defect-untyped-warn">
+              항목(PLC·I/O…)을 고르지 않은 불량이 있습니다 — 표의 칸에 안 잡힙니다
+            </em>
+          )}
           {items.some((it) => (it.내용 || it.사진) && !it.유형) && (
             <em className="defect-untyped-warn">유형을 고르지 않은 건이 있습니다 — 분포 집계에서 빠집니다</em>
           )}
@@ -407,6 +417,22 @@ export default function ProductionPanelModal({
                     })
                   }
                 />
+                {part === 'MP' && (
+                  <select
+                    className={`defect-type defect-sub ${it.하위 ? '' : 'is-empty'}`}
+                    value={it.하위 || ''}
+                    disabled={!canDefect}
+                    aria-label="MP 하위 항목"
+                    onChange={(e) => mutSec((s) => withItem(s, it, i, (x) => (x.하위 = e.target.value)))}
+                  >
+                    <option value="">항목 선택 *</option>
+                    {MP_SUBS.map((k) => (
+                      <option key={k} value={k}>
+                        {k}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <select
                   className={`defect-type ${it.유형 ? '' : 'is-empty'}`}
                   value={it.유형 || ''}
@@ -580,6 +606,7 @@ export default function ProductionPanelModal({
                         s.불량없음 = false; // 불량을 등록하면 「불량 없음」은 성립하지 않는다
                         s.항목.push({
                           id: newDefectId(),
+                          ...subOf(part),
                           내용: '',
                           유형: '',
                           완료: false,
@@ -633,7 +660,7 @@ export default function ProductionPanelModal({
 
   const title =
     mode === 'defect'
-      ? `${p.프로젝트 || '호기'} ${part || ''} · 불량`
+      ? `${p.프로젝트 || '호기'} ${part || ''}${part === 'MP' && sub ? ` · ${sub}` : ''} · 불량`
       : `${p.프로젝트 || '호기'}${p.호기 ? ' ' + p.호기 : ''}`;
 
   return (

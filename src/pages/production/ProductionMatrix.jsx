@@ -41,6 +41,7 @@ import {
   boxDefectDate,
   boxHasDefect,
   boxDefectResolved,
+  mpSubDefects,
   deriveBoxStatus,
   shipPhotoCount,
   deriveMpState,
@@ -1043,6 +1044,8 @@ const MatrixRow = memo(function MatrixRow({
                   defectDate={boxDefectDate(p.검수, b)}
                   canDefect={canDefect}
                   onDefect={() => api.onOpen(p.id, 'defect', b)}
+                  subDefects={mpSubDefects(p.검수)}
+                  onSubDefect={(k) => api.onOpen(p.id, 'defect', b, k)}
                   canEdit={canEditCells}
                   onToggle={(k) => api.cycleMpSub(p, k)}
                   mat={boxMat(p, b)}
@@ -1164,6 +1167,8 @@ function MpGroup({
   defectDate,
   canDefect,
   onDefect,
+  subDefects = {},
+  onSubDefect,
 }) {
   const matCell = (k, cls) => (
     <td
@@ -1180,17 +1185,22 @@ function MpGroup({
       {/* 판금 — MP 맨 앞 (2026-09-05 대표님) */}
       {matCell('판금', 'mx-box-start')}
       {MP_SUBS.map((k) => {
-        const s = normState((p.mp하위상태 || {})[k]);
+        // 그 항목에 안 끝난 불량이 있으면 불량 기록을 따른다 — 칸은 「문제」, 누르면 그 항목 불량 창.
+        // 없으면 예전처럼 누를 때마다 대기 → 완료 → 문제 (2026-09-28 대표님 A안)
+        const openDefect = k in subDefects;
+        const s = openDefect ? '문제' : normState((p.mp하위상태 || {})[k]);
 
         return (
           <td
             key={k}
-            className="mx-cell mx-boxmat"
-            style={{ cursor: canEdit ? 'pointer' : 'default' }}
-            onClick={() => onToggle(k)}
-            title={`${k} — ${s === '문제' ? '불량' : s}`}
+            className={`mx-cell mx-boxmat${openDefect ? ' mx-sub-defect' : ''}`}
+            style={{ cursor: canEdit || openDefect ? 'pointer' : 'default' }}
+            onClick={() => (openDefect ? onSubDefect?.(k) : onToggle(k))}
+            title={openDefect ? `${k} — 미해결 불량 (클릭: 불량 창)` : `${k} — ${s === '문제' ? '불량' : s}`}
           >
-            {s === '완료' ? (
+            {openDefect ? (
+              <span className="mx-tag is-defect">{mmdd(subDefects[k]) || <Icon name="close" />}</span>
+            ) : s === '완료' ? (
               <span className="mx-tag is-done">
                 <Icon name="check" />
               </span>

@@ -23,6 +23,7 @@ export function collectPanelDefects(panel) {
         out.push({
           차수: `${n}차`,
           부품: box,
+          하위: box === 'MP' ? it.하위 || '' : '', // MP 하위 항목(PLC…) — 대장 내용에 「MP · PLC」 (2026-09-28)
           내용: it.내용 || '(사진 불량)',
           유형: it.유형 || '',
           완료: !!it.완료,
@@ -36,7 +37,10 @@ export function collectPanelDefects(panel) {
 // 불량 목록 → 대장·양식에서 그대로 읽히는 한 덩어리 텍스트
 function describe(defects) {
   return defects
-    .map((d) => `[${d.차수} ${d.부품}${d.유형 ? ` · ${d.유형}` : ''}] ${d.내용}${d.완료 ? ' (조치완료)' : ''}`)
+    .map(
+      (d) =>
+        `[${d.차수} ${d.부품}${d.하위 ? ` · ${d.하위}` : ''}${d.유형 ? ` · ${d.유형}` : ''}] ${d.내용}${d.완료 ? ' (조치완료)' : ''}`,
+    )
     .join('\n');
 }
 

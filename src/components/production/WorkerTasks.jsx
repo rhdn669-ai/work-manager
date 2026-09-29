@@ -6,6 +6,7 @@ import { useDialog } from '../common/useDialog';
 import { useUploads } from '../../contexts/useUploads';
 import { uploadDefectPhoto, attachDefectPhoto } from '../../services/productionService';
 import { tasksFor } from '../../domain/workers';
+import { boxLabel } from '../../domain/production';
 
 // 작업자(공용 아이디) 첫 화면 — «내 불량만» 할 일 카드 (2026-09-28 대표님 인터뷰 「할 일 카드」).
 //
@@ -118,7 +119,7 @@ export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
             <div className="wt-where">
               <b>{unitNo(d.panel)}</b>
               <span className="wt-unit">호기</span>
-              <span className="wt-box">{d.box}</span>
+              <span className="wt-box">{boxLabel(d.box, it)}</span>
               {d.round === 2 && <span className="wt-round">2차</span>}
             </div>
             <div className="wt-what">

@@ -1087,3 +1087,14 @@
     min-width: 64px;
   }
 }
+
+/* MP 불량 — 하위 항목(PLC…) 고르기. 유형 칸 옆, 폰에서는 둘이 반씩 한 줄 (2026-09-28 A안) */
+.defect-card-top .defect-sub {
+  flex: 0 0 96px;
+}
+@media (max-width: 480px) {
+  .defect-card-top .defect-sub,
+  .defect-card-top .defect-sub + .defect-type {
+    flex: 1 1 calc(50% - 4px);
+  }
+}

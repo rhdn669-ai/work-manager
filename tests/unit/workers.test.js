@@ -187,3 +187,22 @@ describe('MP 불량 — 품질 검사 단위 (2026-09-28 「Mp에 불량등록�
     expect(panelToNcrFacts(panel('P/W BOX')).inspectedQty).toBe(6);
   });
 });
+
+describe('MP 하위 항목 불량 (2026-09-28 A안)', async () => {
+  const { mpSubDefects, boxLabel } = await import('../../src/domain/production');
+  const insp = {
+    차1: { 공정비고: { MP: { 항목: [
+      { 하위: 'PLC', 내용: 'a', 일자: '2026-09-28' },
+      { 하위: 'PLC', 내용: 'b', 일자: '2026-09-20' },
+      { 하위: 'INV', 내용: 'c', 완료: true },
+      { 내용: '항목 없음' },
+    ] } } },
+  };
+  it('안 끝난 불량이 있는 하위 항목만, 가장 이른 날짜로', () => {
+    expect(mpSubDefects(insp)).toEqual({ PLC: '2026-09-20' });
+  });
+  it('이름표 — MP 하위가 있으면 붙인다', () => {
+    expect(boxLabel('MP', { 하위: 'PLC' })).toBe('MP · PLC');
+    expect(boxLabel('P/W BOX', { 하위: 'PLC' })).toBe('P/W BOX');
+  });
+});

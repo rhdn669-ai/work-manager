@@ -195,7 +195,7 @@ export async function attachShipPhoto(panelId, { box, side, url, by, today }) {
 //   index == null 이면 불량 항목을 새로 만들고, 값이 있으면 그 항목의 kind 칸(사진/조치사진)에 넣는다.
 export async function attachDefectPhoto(
   panelId,
-  { part, round, index, id = '', kind, url, checkerName, today, worker = '' },
+  { part, round, index, id = '', kind, url, checkerName, today, worker = '', sub = '' },
 ) {
   const snap = await getDoc(doc(db, 'productionPanels', panelId));
   if (!snap.exists()) return;
@@ -216,6 +216,8 @@ export async function attachDefectPhoto(
       검수자: checkerName || '',
       일자: today,
       ...(worker ? { 작업자: worker } : {}),
+      // MP 하위 항목(PLC…) — 표의 그 칸이 자동으로 「문제」가 된다 (2026-09-28 A안)
+      ...(part === 'MP' ? { 하위: sub || '' } : {}),
     });
   else {
     // 번호로 찾는다 — 사진이 올라가는 몇 초 사이에 앞 불량이 지워져도 제 불량에 붙는다 (D2)

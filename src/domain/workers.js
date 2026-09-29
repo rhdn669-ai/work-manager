@@ -181,7 +181,7 @@ export function defectStatsByWorker(panels, boxes) {
           const stage = fixStage(it);
           get(who).items.push({
             proj: p.프로젝트,
-            box: b,
+            box: b === 'MP' && it.하위 ? `MP · ${it.하위}` : b, // MP 하위 항목까지 (2026-09-28 A안)
             round,
             유형: it.유형 || '',
             내용: it.내용 || '(사진 불량)',

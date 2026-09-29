@@ -5,6 +5,7 @@ import ImageLightbox from '../common/ImageLightbox';
 import { useDialog } from '../common/useDialog';
 import { mutateDefect } from '../../services/productionService';
 import { defectsOf, markChecked, markRedo, STAGE_TEXT } from '../../domain/workers';
+import { boxLabel } from '../../domain/production';
 
 // 불량 모아 보기 — 확인 대기와 지금 등록된 불량을 한곳에서 (2026-09-28 대표님 「확인대기랑 현재등록된 불량
 // 모아서 볼수있는곳필요」). 생산현황 「불량 목록」 탭과 머리 줄 「확인 대기」 창이 이 한 벌을 같이 쓴다 —
@@ -144,7 +145,7 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
               <article key={k} className={`cq-card db-card is-${d.stage}`}>
                 <div className="cq-head">
                   <b className="cq-unit">{unitNo(d.panel)}호기</b>
-                  <span className="cq-box">{d.box}</span>
+                  <span className="cq-box">{boxLabel(d.box, it)}</span>
                   {d.round === 2 && <span className="wt-round">2차</span>}
                   <span className={`defect-stage is-${d.stage}`}>{STAGE_TEXT[d.stage]}</span>
                   {it.유형 && <span className="wt-type">{it.유형}</span>}

@@ -143,6 +143,7 @@ export default function ProductionPage() {
   const [openId, setOpenId] = useState(null);
   const [openMode, setOpenMode] = useState('info'); // 'info'(기본정보) | 'defect'(부품 불량) | 'ship'(출고사진)
   const [openPart, setOpenPart] = useState(null); // defect 모드일 때 대상 BOX
+  const [openSub, setOpenSub] = useState(''); // MP 하위 항목 칸에서 열었으면 그 항목(PLC…) — 새 불량의 기본값
   const [showImport, setShowImport] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
 
@@ -214,10 +215,11 @@ export default function ProductionPage() {
   const openPanel = openId ? panels.find((p) => p.id === openId) : null;
 
   // 칸별 컨텍스트 모달 진입 — 프로젝트 칸→기본정보, 불량 칸→그 부품 불량
-  const openModal = (id, mode = 'info', part = null) => {
+  const openModal = (id, mode = 'info', part = null, sub = '') => {
     setOpenId(id);
     setOpenMode(mode);
     setOpenPart(part);
+    setOpenSub(sub || '');
   };
 
   // 표에 빈 줄만 하나 늘린다 — 모달을 띄우지 않는다 (2026-08-12 대표님, 엑셀처럼).
@@ -657,7 +659,7 @@ export default function ProductionPage() {
         <DefectBoard
           panels={companyPanels}
           checker={workerName}
-          onOpen={(d) => openModal(d.panel.id, 'defect', d.box)}
+          onOpen={(d) => openModal(d.panel.id, 'defect', d.box, d.item.하위)}
           emptyNote="불량을 등록하면 여기에 모입니다."
         />
       )}
@@ -779,6 +781,7 @@ export default function ProductionPage() {
           panels={panels}
           mode={openMode}
           part={openPart}
+          sub={openSub}
           canEdit={canEdit}
           canDefect={allowed}
           checkerName={workerName}
@@ -800,7 +803,7 @@ export default function ProductionPage() {
         onOpen={(d) => {
           // 창 위에 창을 쌓지 않는다 — 확인 대기를 닫고 그 판넬 불량 창을 연다
           setCheckOpen(false);
-          openModal(d.panel.id, 'defect', d.box);
+          openModal(d.panel.id, 'defect', d.box, d.item.하위);
         }}
       />
       {showImport && <ProductionImportModal company={company} onClose={() => setShowImport(false)} />}

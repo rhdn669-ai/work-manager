@@ -167,6 +167,24 @@ export function boxHasDefect(insp, box) {
     (insp?.[`차${r}`]?.공정비고?.[box]?.항목 || []).some((it) => (it.내용 || it.사진) && !it.완료),
   );
 }
+// MP 하위 항목(PLC·I/O…)마다 안 끝난 불량이 있나 — { PLC: '2026-09-28'(가장 이른 등록일), … }
+// 불량이 있는 동안 표의 그 하위 칸은 자동으로 「문제」, 조치·확인이 끝나면 저장된 상태로 돌아간다
+// (2026-09-28 대표님 「Mp는 하위항목 개별로 불량,상태 넣을수있나?」 → A안)
+export function mpSubDefects(insp) {
+  const out = {};
+  [1, 2].forEach((r) => {
+    (insp?.[`차${r}`]?.공정비고?.MP?.항목 || []).forEach((it) => {
+      if (!it?.하위 || it.완료 || !(it.내용 || it.사진)) return;
+      const d = it.일자 || '';
+      if (!(it.하위 in out) || (d && (!out[it.하위] || d < out[it.하위]))) out[it.하위] = d;
+    });
+  });
+  return out;
+}
+
+/** 화면·대장에 적는 BOX 이름 — MP 하위 항목이 있으면 「MP · PLC」 */
+export const boxLabel = (box, item) => (box === 'MP' && item?.하위 ? `MP · ${item.하위}` : box);
+
 // BOX별 자재입고 체크 일자: p.박스입고일자 = { box: { 판금:'YYYY-MM-DD', ... } }
 export function boxMatDate(p, box) {
   return (p.박스입고일자 || {})[box] || {};
