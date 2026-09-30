@@ -25,13 +25,16 @@ async function appendLog(panelId, box, rowId, log) {
 
 /** 그 호기 줄 수량을 delta 만큼 — 0 밑으로는 안 내려간다. 통에서 온 몫은 뺄 때만 같이 줄인다
  *  (2026-09-16 대표님 「1개 가져갔을때 -1로 안하기로 했지않나?」 — 없는 줄에서 가져가면 기록만 남는다) */
-async function shift(panelId, box, rowId, delta, by = '') {
+async function shift(panelId, box, rowId, delta, by = '', cap = null) {
   const d = Number(delta) || 0;
   if (!d) return { moved: 0, released: 0 };
   const mats = await getPanelMaterials(panelId);
   const rec = mats?.[box]?.[rowId] || {};
   const before = Number(rec.qty) || 0;
-  const after = Math.max(0, before + d);
+  // cap — 늘릴 때 필요 수량을 넘기지 않는다. 이미 다 채운 앞호기가 «가져간 호기»로 골리면
+  // 기록만 남고 수량은 그대로다 (2026-10-01 대표님 「이미 채움 · 기록만」)
+  const top = d > 0 && cap != null ? Math.max(before, Number(cap) || 0) : Infinity;
+  const after = Math.min(top, Math.max(0, before + d));
   if (after === before) return { moved: 0, released: 0 };
   await setReceived(panelId, box, rowId, after, by);
   let released = 0;
@@ -50,6 +53,7 @@ async function shift(panelId, box, rowId, delta, by = '') {
  * @param row   { id, itemId, … } · kind 'out'|'in'|'why' · why 사유 · n 개수 · mate 상대 호기 id
  * @param opts  { by, note, stockKind, useStock }
  *   stockKind  구매·수리 입고일 때 통 갈래
+ *   mateCap    상대 호기 줄을 늘릴 때 넘지 않을 수량(그 줄 필요 수량) — 없으면 제한 없음
  *   useStock   통(재고)을 건드릴지 — 굳히기 전(ledger off) 도급·판금은 «남음 = 발주입고 − 나감»
  *              이라 통까지 깎으면 두 번 깎인다. 호기 체크 화면은 예전부터 막고 있었는데
  *              이 창만 빠져 있었다 (2026-09-16 야간 조사 S3)
@@ -58,7 +62,7 @@ export async function writeMatLog(
   panel,
   box,
   row,
-  { kind, why, n = 1, mate = '', by = '', note = '', stockKind = 'paid', useStock = true } = {},
+  { kind, why, n = 1, mate = '', by = '', note = '', stockKind = 'paid', useStock = true, mateCap = null } = {},
 ) {
   if (!panel?.id || !box || !row?.id || !kind || !why) throw new Error('호기·품목·사유가 필요합니다');
   const log = newLog({ kind, why, n, mate, by, note });
@@ -137,7 +141,7 @@ export async function writeMatLog(
   if (pair && log.mate) {
     const d = mateDelta(log);
     if (d) {
-      const r = await shift(log.mate, box, row.id, d, by);
+      const r = await shift(log.mate, box, row.id, d, by, mateCap);
       if (d > 0 && myReleased > 0) {
         await addFromStock(log.mate, box, row.id, Math.min(myReleased, r.moved));
       } else if (d < 0 && r.released > 0 && myDelta > 0) {
