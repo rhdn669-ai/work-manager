@@ -17,6 +17,8 @@ import {
   writeBatch,
   onSnapshot,
 } from '../config/data';
+import { getConfirmedKeys } from './marginClosingService';
+import { readyToSettle } from '../domain/autoSettle';
 import { db } from '../config/data';
 import { addFinanceItem, deleteFinanceItem } from './siteService';
 import { getToday } from '../utils/dateUtils';
@@ -891,6 +893,18 @@ export async function settlePurchase(purchase, settledBy) {
     financeSiteId: siteId,
   });
   return financeId;
+}
+
+// 자동 정산 — 전체입고 + 모든 업체 결제 끝이면 정산완료로 넘긴다 (2026-09-30 대표님).
+// 결제 완료·입고 완료 두 곳에서 부른다. 조건이 안 맞으면 아무것도 하지 않고 false.
+// 서버 최신 발주로 판정한다 — 화면이 들고 있던 값은 방금 쓴 결제·입고를 모를 수 있다.
+export async function settleIfFullyPaid(purchaseId, { itemMaster = [], suppliers = [], by = '' } = {}) {
+  const cur = await getPurchaseById(purchaseId);
+  if (!cur || cur.status !== 'received' || !cur.siteId) return false;
+  const confirmed = await getConfirmedKeys().catch(() => ({}));
+  if (!readyToSettle(cur, itemMaster, suppliers, confirmed)) return false;
+  await settlePurchase(cur, by ? `${by} (자동)` : '자동');
+  return true;
 }
 
 // 정산 취소 — 지출 삭제 + priceHistory에서 이 구매 기록 제거 + 상태 received로 되돌림

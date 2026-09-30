@@ -25,6 +25,7 @@ import {
   getPurchaseById,
   updatePurchase,
   settlePurchase,
+  settleIfFullyPaid,
   cancelSettlePurchase,
   receivePurchaseLine,
   bulkReceivePurchase,
@@ -1396,10 +1397,21 @@ export default function PurchaseDetailPage() {
       });
       noteIntake(prevItems, res.items);
       setReceiveModal(null);
+      await autoSettleAfterReceive(res.status);
       await loadData({ silent: true });
     } catch {
       toast('입고 처리 중 오류가 발생했습니다', 'error');
     }
+  }
+
+  // 마지막 입고로 전체입고가 됐고 결제도 다 끝났으면 정산완료로 넘긴다 (2026-09-30 대표님)
+  async function autoSettleAfterReceive(status) {
+    if (status !== 'received') return;
+    const settled = await settleIfFullyPaid(id, { itemMaster, suppliers, by: userProfile?.name || '' }).catch((err) => {
+      console.error('자동 정산 실패', err);
+      return false;
+    });
+    if (settled) toast('입고 완료 — 결제도 모두 끝나 정산완료로 넘겼습니다.', 'success', 0);
   }
 
   async function openBulk(mode) {
@@ -1437,6 +1449,7 @@ export default function PurchaseDetailPage() {
       });
       noteIntake(prevItems, res.items);
       setBulkModal(null);
+      await autoSettleAfterReceive(res.status);
       await loadData({ silent: true });
     } catch {
       toast('일괄 입고 처리 중 오류가 발생했습니다', 'error');
