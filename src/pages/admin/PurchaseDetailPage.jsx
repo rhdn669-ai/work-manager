@@ -57,6 +57,7 @@ import { useDialog } from '../../components/common/useDialog';
 import { useUndo } from '../../contexts/useUndo';
 import Modal from '../../components/common/Modal';
 import MoneyInput from '../../components/common/MoneyInput';
+import MailSyncWarning from '../../components/admin/MailSyncWarning';
 import Icon from '../../components/common/Icon';
 import EditModeButton from '../../components/common/EditModeButton';
 import { useEditLock } from '../../contexts/useEditLock';
@@ -3107,6 +3108,7 @@ export default function PurchaseDetailPage() {
                 />
               </div>
             )}
+            <MailSyncWarning />
             <div className="table-scroll-x">
               <table className="table inline-edit-table cards-sm po-sup-table">
                 <thead>

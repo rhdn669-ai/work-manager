@@ -19,7 +19,10 @@ exports.sendPurchaseOrderEmail = onCall(
     }
 
     // 시크릿에 섞일 수 있는 BOM·zero-width·공백 제거 (PowerShell 등으로 설정 시 혼입 가능)
-    const clean = (v) => String(v || '').replace(/[﻿​-‍⁠]/g, '').trim();
+    const clean = (v) =>
+      String(v || '')
+        .replace(/[﻿​-‍⁠]/g, '')
+        .trim();
     const userId = clean(NAVER_USER.value());
     const fromAddr = userId.includes('@') ? userId : `${userId}@naver.com`;
 
@@ -76,5 +79,7 @@ exports.sendPurchaseOrderEmail = onCall(
   },
 );
 
-// 업체 답장 받아오기 — 5분마다 네이버 메일함에서 우리 메일의 답장만 가져온다
-exports.fetchMailReplies = require('./mailReplies').fetchMailReplies;
+// 업체 답장 받아오기는 NAS 메일 살림(supabase-mailer)으로 옮겼다 (2026-10-01).
+// 보낸 메일 기록이 사내 서버에만 쌓여 여기서는 짝을 못 찾고 0건만 저장하고 있었다.
+// mailReplies.js 는 되돌릴 때를 위해 남겨 둔다 — 다시 켜려면 아래 줄을 살린다.
+// exports.fetchMailReplies = require('./mailReplies').fetchMailReplies;

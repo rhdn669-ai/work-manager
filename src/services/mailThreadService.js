@@ -122,3 +122,15 @@ function at(v) {
   const d = v?.receivedAt?.toDate ? v.receivedAt.toDate() : v?.receivedAt ? new Date(v.receivedAt) : null;
   return d && !Number.isNaN(d.getTime()) ? d.getTime() : 0;
 }
+
+// 답장 수집이 살아 있나 — NAS 메일 살림이 5분마다 돌며 lastRunAt 을 적는다.
+// 네이버 로그인이 막히면 조용히 멈춰 3주 동안 답장이 한 건도 안 들어온 적이 있다 (2026-09-14~09-30).
+// 30분 넘게 소식이 없으면 멈춘 것으로 본다. 읽기에 실패하면 알리지 않는다(화면을 막지 않는다).
+export const MAIL_SYNC_STALE_MS = 30 * 60 * 1000;
+export async function getMailSyncHealth(now = Date.now()) {
+  const snap = await getDoc(doc(db, 'mailSyncState', 'naver'));
+  const last = snap.exists() ? snap.data()?.lastRunAt : null;
+  const t = last?.toDate ? last.toDate().getTime() : last ? new Date(last).getTime() : NaN;
+  if (Number.isNaN(t)) return { stale: true, lastRunAt: null };
+  return { stale: now - t > MAIL_SYNC_STALE_MS, lastRunAt: new Date(t) };
+}

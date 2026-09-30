@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useAuth } from '../../contexts/useAuth';
 import { useDialog } from '../../components/common/useDialog';
+import MailSyncWarning from '../../components/admin/MailSyncWarning';
 import Icon from '../../components/common/Icon';
 import Modal from '../../components/common/Modal';
 import Select from '../../components/common/Select';
@@ -272,6 +273,7 @@ export default function MailSendPage() {
 
       {mode === 'history' ? (
         <div className="mail-history">
+          <MailSyncWarning />
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
             <button type="button" className="btn btn-sm btn-outline" onClick={loadLogs} disabled={logsLoading}>
               <Icon name="restore" className="btn-ic" />
