@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import Icon from './Icon';
+import ReplyMailModal from './ReplyMailModal';
 
 // 업체가 보낸 답장 — 발주서·마감 리스트가 함께 쓴다.
 //
@@ -27,12 +29,14 @@ function stripQuoted(text) {
   for (const line of lines) {
     if (/^\s*>/.test(line)) break; // 인용이 시작되면 그 뒤는 우리가 보낸 글
     if (/님이 작성:?\s*$/.test(line)) break; // 「…님이 작성:」 도 인용의 머리
+    if (/^\s*-{3,}\s*original message/i.test(line)) break; // 「----- Original Message -----」(이카운트·아웃룩)
     out.push(line);
   }
   return out.join('\n').trim() || String(text || '').trim();
 }
 
 export default function MailReplyList({ replies = [], compact = false }) {
+  const [replyTo, setReplyTo] = useState(null); // 회신 창을 연 답장
   if (!replies.length) return null;
   return (
     <div className={`mail-replies${compact ? ' is-compact' : ''}`}>
@@ -42,6 +46,11 @@ export default function MailReplyList({ replies = [], compact = false }) {
             <Icon name="mail" className="mail-reply-ic" />
             <strong className="mail-reply-from">{r.from || r.vendor || '업체'}</strong>
             <span className="mail-reply-at">{fmt(r.receivedAt)}</span>
+            {/* 앱에서 바로 회신 — 업체 메일함에서도 같은 대화로 이어진다 (2026-10-01 대표님) */}
+            <button type="button" className="btn btn-sm btn-outline mail-reply-btn" onClick={() => setReplyTo(r)}>
+              <Icon name="mail" className="btn-ic" />
+              회신
+            </button>
           </div>
           {r.subject && <div className="mail-reply-subject">{r.subject}</div>}
           <p className="mail-reply-body">{stripQuoted(r.text)}</p>
@@ -57,6 +66,7 @@ export default function MailReplyList({ replies = [], compact = false }) {
           )}
         </div>
       ))}
+      {replyTo && <ReplyMailModal reply={replyTo} onClose={() => setReplyTo(null)} />}
     </div>
   );
 }
