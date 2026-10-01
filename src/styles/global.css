@@ -4644,9 +4644,10 @@ table.cards-sm td {
   padding: 10px 16px !important;
 }
 .po-sup-table .col-action {
-  /* 버튼(PDF·메일·발주·회신) 4개가 항상 들어가는 고정 폭 — 특이사항이 버튼 변동에 밀리지 않음 */
-  min-width: 540px;
-  width: 540px;
+  /* 버튼 4개(메일/답장 · 발주 · 회신 · 결제)가 들어가는 고정 폭 — 특이사항이 버튼 변동에 밀리지 않음.
+     96px × 4 + 간격 8px × 3 + 안쪽 여백 28+8. 업체별 PDF 버튼을 빼며 540 → 444 (2026-10-01 대표님 「칸 배정에 공백」) */
+  min-width: 444px;
+  width: 444px;
   padding-left: 28px !important;
   padding-right: 8px !important;
 }
