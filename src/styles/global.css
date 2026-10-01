@@ -8654,9 +8654,10 @@ tr.is-newly-added > td {
   transition: background 0.15s;
 }
 
+/* 손가락을 댄 뒤에도 글자가 보이게 — 남색 위 검정 글자라 폰에서 터치 뒤 글자가 사라졌다 (2026-10-01) */
 .login-submit:hover:not(:disabled) {
   background: var(--primary);
-  color: #111827;
+  color: #fff;
 }
 
 .login-submit:disabled {
