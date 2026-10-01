@@ -161,11 +161,17 @@ export default function MaterialsHubPage() {
   // 옆 목록 그대로 (2026-09-18 대표님 「사이드에 있는 호기 표시를 상단으로 옮긴다면」).
   const strip = !isFinePointer();
   const stripRef = useRef(null);
+  const centeredFor = useRef(''); // 마지막으로 가운데로 끌어온 호기
   useEffect(() => {
     if (!strip || !panelId) return;
-    // 지금 호기가 늘 보이게 — 44대 중 어디에 있든 가운데로 끌어온다
+    // 지금 호기가 보이게 — 44대 중 어디에 있든 가운데로 끌어온다. 단 «호기를 바꿨을 때 한 번»만.
+    // 목록(list)은 누가 체크할 때마다 새로 셈해져, 다른 호기를 둘러보던 중에도 자꾸 선택한
+    // 호기로 끌려 돌아왔다 (2026-10-02 대표님 「자동으로 복귀 안되게」)
+    if (centeredFor.current === panelId) return;
     const el = stripRef.current?.querySelector('.pstrip-chip.on');
-    el?.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    if (!el) return; // 목록이 아직 안 그려졌다 — 그려지면 다시 온다
+    el.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    centeredFor.current = panelId;
   }, [strip, panelId, list]);
   const back = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/production', { replace: true }));
 
