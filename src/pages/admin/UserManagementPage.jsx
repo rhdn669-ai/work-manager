@@ -372,9 +372,15 @@ export default function UserManagementPage() {
       setForm((f) => ({ ...f, password: '' }));
       setEditUser((u) => (u ? { ...u, password: '' } : u));
       await loadData();
-      toast(`${editUser.name} 비밀번호 초기화 완료. 다음 로그인 시 비밀번호 설정 화면으로 이동합니다.`);
-    } catch {
-      toast('초기화 중 오류가 발생했습니다', 'error');
+      toast(
+        isServer
+          ? `${editUser.name} 비밀번호를 초기화했습니다. 24시간 안에 로그인 화면에서 코드만 넣고 들어와 새 비밀번호를 정하면 됩니다.`
+          : `${editUser.name} 비밀번호 초기화 완료. 다음 로그인 시 비밀번호 설정 화면으로 이동합니다.`,
+        'success',
+        0,
+      );
+    } catch (err) {
+      toast(`초기화하지 못했습니다 — ${err?.message || '다시 해 주세요'}`, 'error', 0);
     }
   }
 

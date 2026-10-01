@@ -76,7 +76,15 @@ export default function LoginPage() {
         await login(code.trim(), newPw);
         window.location.href = '/workspace';
       } catch (err) {
-        setError(err.message || '비밀번호를 정하지 못했습니다.');
+        if (err?.status === 403) {
+          // 초기화된 계정이 아니다 — 오류로 막지 않고 비밀번호 입력으로 돌려보낸다
+          setNewPwStep(false);
+          setNewPw('');
+          setNewPw2('');
+          setInfo(
+            '비밀번호 초기화 상태가 아닌 계정이에요. 쓰던 비밀번호로 로그인해 주세요. 잊으셨다면 관리자에게 초기화를 요청해 주세요.',
+          );
+        } else setError(err.message || '비밀번호를 정하지 못했어요.');
       } finally {
         setLoading(false);
       }

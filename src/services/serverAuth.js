@@ -44,9 +44,21 @@ async function callAuth(path, body, withToken) {
     if (!token) throw new Error('로그인이 풀렸습니다. 다시 로그인해 주세요.');
     headers.Authorization = `Bearer ${token}`;
   } else headers.Authorization = `Bearer ${ANON}`;
-  const res = await fetch(`${URL}/mail/v1/auth/${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+  let res;
+  try {
+    res = await fetch(`${URL}/mail/v1/auth/${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+  } catch {
+    throw Object.assign(new Error('서버에 닿지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.'), { status: 0 });
+  }
   const out = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(out.error || `처리하지 못했습니다 (${res.status})`);
+  if (!res.ok) {
+    // 서버 속 문구(「없는 길입니다」 같은 것)를 그대로 보이지 않는다 (2026-10-01 대표님)
+    const msg =
+      res.status === 404 || res.status >= 500
+        ? '서버가 잠시 응답하지 않아요. 잠시 뒤 다시 해 주세요.'
+        : out.error || '처리하지 못했어요. 다시 해 주세요.';
+    throw Object.assign(new Error(msg), { status: res.status });
+  }
   return out;
 }
 
