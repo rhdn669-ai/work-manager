@@ -30,3 +30,39 @@ export async function serverSessionAlive() {
   const { data } = await sb.auth.getSession();
   return !!data?.session;
 }
+
+// ── 비밀번호 — 서버 로그인 계정과 앱 직원 기록을 함께 바꾼다 (2026-10-01) ──
+// 서버 계정은 관리 열쇠가 있어야 바꿀 수 있어 NAS 메일 살림(/mail/v1/auth/…)이 대신 한다.
+const URL = import.meta.env.VITE_SB_URL || '';
+const ANON = import.meta.env.VITE_SB_ANON_KEY || '';
+
+async function callAuth(path, body, withToken) {
+  const headers = { 'Content-Type': 'application/json', apikey: ANON };
+  if (withToken) {
+    const { data } = await sb.auth.getSession();
+    const token = data?.session?.access_token;
+    if (!token) throw new Error('로그인이 풀렸습니다. 다시 로그인해 주세요.');
+    headers.Authorization = `Bearer ${token}`;
+  } else headers.Authorization = `Bearer ${ANON}`;
+  const res = await fetch(`${URL}/mail/v1/auth/${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error || `처리하지 못했습니다 (${res.status})`);
+  return out;
+}
+
+/** 관리자 — 직원 비밀번호를 정한다. password 가 빈 값이면 초기화(24시간 안에 아이디만으로 들어와 새로 정함).
+ *  서버 로그인 계정이 없던 직원(새로 넣은 직원)은 계정도 만든다. */
+export function adminSetPassword(code, password = '') {
+  return callAuth('admin-set', { code, password }, true);
+}
+
+/** 초기화된 직원 — 아이디만으로 들어와 새 비밀번호를 정한다(로그인 전) */
+export function firstLoginSetPassword(code, password) {
+  return callAuth('first-login', { code, password }, false);
+}
+
+/** 로그인한 직원 본인 — 서버 로그인 비밀번호를 바꾼다(앱 직원 기록은 부르는 쪽이 바꾼다) */
+export async function setOwnServerPassword(password) {
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) throw new Error('서버 비밀번호를 바꾸지 못했습니다.');
+}

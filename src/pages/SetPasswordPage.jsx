@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import { updateUser } from '../services/userService';
+import { isServer } from '../config/data';
+import { setOwnServerPassword } from '../services/serverAuth';
 import Icon from '../components/common/Icon';
 
 export default function SetPasswordPage() {
@@ -25,6 +27,8 @@ export default function SetPasswordPage() {
     }
     setLoading(true);
     try {
+      // 사내 서버 로그인 비밀번호도 함께 — 직원 기록만 바꾸면 다음 로그인에서 막힌다 (2026-10-01)
+      if (isServer) await setOwnServerPassword(pw);
       await updateUser(userProfile.uid, { password: pw });
       await refreshProfile();
       navigate('/dashboard', { replace: true });

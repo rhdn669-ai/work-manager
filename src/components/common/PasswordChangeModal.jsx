@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import Modal from './Modal';
 import { useAuth } from '../../contexts/useAuth';
 import { updateUser } from '../../services/userService';
+import { isServer } from '../../config/data';
+import { setOwnServerPassword } from '../../services/serverAuth';
 
 export default function PasswordChangeModal({ isOpen, onClose }) {
   const { userProfile, refreshProfile } = useAuth();
@@ -50,6 +52,8 @@ export default function PasswordChangeModal({ isOpen, onClose }) {
 
     setLoading(true);
     try {
+      // 사내 서버 로그인 비밀번호도 함께 — 직원 기록만 바꿔 다음 로그인에서 막힌 직원이 있었다 (2026-10-01)
+      if (isServer) await setOwnServerPassword(next);
       await updateUser(userProfile.uid, { password: next });
       await refreshProfile();
       setSuccess('비밀번호가 변경되었습니다.');

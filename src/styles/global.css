@@ -25518,3 +25518,21 @@ body.has-editlock .main-content.expanded {
   padding-inline: 6px;
   justify-content: center;
 }
+
+/* 로그인 — 초기화된 직원의 새 비밀번호 단계 (2026-10-01) */
+.login-newpw-hint {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+.login-inline-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}

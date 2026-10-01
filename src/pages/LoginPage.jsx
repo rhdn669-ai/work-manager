@@ -3,6 +3,8 @@ import { useAuth } from '../contexts/useAuth';
 import ForgotPasswordModal from '../components/common/ForgotPasswordModal';
 import Icon from '../components/common/Icon';
 import { isPlatformAuthAvailable, hasBioRegistered, verifyBio, clearBio } from '../utils/webauthn';
+import { isServer } from '../config/data';
+import { firstLoginSetPassword } from '../services/serverAuth';
 
 export default function LoginPage() {
   const { login, loginByCode } = useAuth();
@@ -14,6 +16,10 @@ export default function LoginPage() {
   const [forgotOpen, setForgotOpen] = useState(false);
   const [bioReady, setBioReady] = useState(false);
   const [bioBusy, setBioBusy] = useState(false);
+  // 관리자가 초기화한 직원 — 아이디만 넣고 들어오면 새 비밀번호를 정하는 단계 (2026-10-01 대표님)
+  const [newPwStep, setNewPwStep] = useState(false);
+  const [newPw, setNewPw] = useState('');
+  const [newPw2, setNewPw2] = useState('');
 
   useEffect(() => {
     try {
@@ -56,6 +62,26 @@ export default function LoginPage() {
   const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
+    // 사내 서버 — 비밀번호를 비우고 들어오면 «초기화된 직원»의 새 비밀번호 단계로
+    if (isServer && !password && !newPwStep) {
+      setNewPwStep(true);
+      return;
+    }
+    if (newPwStep) {
+      if (newPw.length < 4) return setError('비밀번호는 4자 이상이어야 합니다.');
+      if (newPw !== newPw2) return setError('비밀번호가 일치하지 않습니다.');
+      setLoading(true);
+      try {
+        await firstLoginSetPassword(code.trim(), newPw);
+        await login(code.trim(), newPw);
+        window.location.href = '/workspace';
+      } catch (err) {
+        setError(err.message || '비밀번호를 정하지 못했습니다.');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
     setLoading(true);
     try {
       await login(code, password);
@@ -95,18 +121,54 @@ export default function LoginPage() {
               autoFocus
             />
           </div>
-          <div className="login-field">
-            <label>비밀번호</label>
-            <input
-              aria-label="비밀번호"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="비밀번호를 입력하세요"
-            />
-          </div>
+          {newPwStep ? (
+            <>
+              <p className="login-newpw-hint">
+                관리자가 비밀번호를 초기화한 경우, 사용할 새 비밀번호를 정해 주세요.
+                <br />
+                초기화하지 않았다면{' '}
+                <button type="button" className="login-inline-link" onClick={() => setNewPwStep(false)}>
+                  비밀번호 입력으로 돌아가기
+                </button>
+              </p>
+              <div className="login-field">
+                <label htmlFor="login-newpw">새 비밀번호</label>
+                <input
+                  id="login-newpw"
+                  type="password"
+                  value={newPw}
+                  onChange={(e) => setNewPw(e.target.value)}
+                  placeholder="4자 이상"
+                  autoComplete="new-password"
+                  autoFocus
+                />
+              </div>
+              <div className="login-field">
+                <label htmlFor="login-newpw2">새 비밀번호 확인</label>
+                <input
+                  id="login-newpw2"
+                  type="password"
+                  value={newPw2}
+                  onChange={(e) => setNewPw2(e.target.value)}
+                  placeholder="한 번 더"
+                  autoComplete="new-password"
+                />
+              </div>
+            </>
+          ) : (
+            <div className="login-field">
+              <label>비밀번호</label>
+              <input
+                aria-label="비밀번호"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="비밀번호를 입력하세요"
+              />
+            </div>
+          )}
           <button type="submit" className="login-submit" disabled={loading}>
-            {loading ? '로그인 중...' : '로그인'}
+            {loading ? '처리 중...' : newPwStep ? '비밀번호 정하고 로그인' : '로그인'}
           </button>
         </form>
 

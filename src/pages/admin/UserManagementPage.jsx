@@ -6,6 +6,8 @@ import { initLeaveBalance, getLeaveBalance, setLeaveRemaining } from '../../serv
 import { isRealStaff } from '../../utils/workspace';
 import { trashGeneric } from '../../services/trashService';
 import { setUserResigned } from '../../services/userService';
+import { isServer } from '../../config/data';
+import { adminSetPassword } from '../../services/serverAuth';
 import { POSITIONS } from '../../utils/constants';
 import { useAuth } from '../../contexts/useAuth';
 import Modal from '../../components/common/Modal';
@@ -244,8 +246,10 @@ export default function UserManagementPage() {
           vehiclePlate: form.usesVehicle ? (form.vehiclePlate || '').trim() : '',
           vehicleMonthlyCost: form.usesVehicle ? Number(String(form.vehicleMonthlyCost).replace(/[^\d]/g, '')) || 0 : 0,
         };
-        if (form.password !== '') updateData.password = form.password;
+        if (form.password !== '' && !isServer) updateData.password = form.password;
         await updateUser(editUser.uid, updateData);
+        // 사내 서버 — 비밀번호는 로그인 계정과 직원 기록을 함께 바꾼다
+        if (form.password !== '' && isServer) await adminSetPassword(form.code || editUser.code, form.password);
         // 현장 공용 아이디는 연차가 없다 — 입사일도 안 받는다
         if (form.joinDate && !form.productionDefectOnly) await initLeaveBalance(editUser.uid, form.joinDate);
       } else {
@@ -271,8 +275,10 @@ export default function UserManagementPage() {
           usesVehicle: !!form.usesVehicle,
           vehiclePlate: form.usesVehicle ? (form.vehiclePlate || '').trim() : '',
           vehicleMonthlyCost: form.usesVehicle ? Number(String(form.vehicleMonthlyCost).replace(/[^\d]/g, '')) || 0 : 0,
-          ...(form.password !== '' && { password: form.password }),
+          ...(form.password !== '' && !isServer && { password: form.password }),
         });
+        // 사내 서버 — 로그인 계정을 만든다. 비밀번호를 비워 두면 초기화 상태로 만들어 직원이 아이디만으로 들어와 정한다
+        if (isServer) await adminSetPassword(form.code, form.password || '');
         if (form.joinDate && !form.productionDefectOnly) await initLeaveBalance(userId, form.joinDate);
       }
 
@@ -360,7 +366,9 @@ export default function UserManagementPage() {
     )
       return;
     try {
-      await updateUser(editUser.uid, { password: '' });
+      // 사내 서버는 로그인 계정 비밀번호도 함께 막고, 24시간 안에 아이디만으로 들어와 새로 정하게 한다
+      if (isServer) await adminSetPassword(editUser.code, '');
+      else await updateUser(editUser.uid, { password: '' });
       setForm((f) => ({ ...f, password: '' }));
       setEditUser((u) => (u ? { ...u, password: '' } : u));
       await loadData();
