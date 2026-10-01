@@ -25473,7 +25473,7 @@ body.has-editlock .main-content.expanded {
 }
 
 /* 답장 카드 「회신」 — 줄 오른쪽 끝 (작업 버튼은 우측 정렬 표준) (2026-10-01) */
-.mail-reply-btn {
+.mail-reply-answer {
   margin-left: auto;
 }
 .reply-mail-form textarea {
@@ -25506,4 +25506,14 @@ body.has-editlock .main-content.expanded {
 }
 .po-reply-head .po-reply-actions .btn {
   margin-left: 0;
+}
+
+/* 발주 상세 구매처 줄 작업 버튼 — 모두 「답장」 버튼 한 폭으로 (2026-10-01 대표님 「버튼 사이즈를 답장 사이즈로 통일」).
+   글자가 바뀌어도(발주 완료 표시 ↔ 발주 취소 · 메일 발송 ↔ 답장 N) 자리가 안 흔들린다 */
+.po-sup-table .purchase-sup-actions .btn {
+  width: 96px;
+  min-width: 96px;
+  flex: 0 0 96px;
+  padding-inline: 6px;
+  justify-content: center;
 }

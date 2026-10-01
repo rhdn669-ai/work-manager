@@ -1297,34 +1297,6 @@ export default function PurchaseDetailPage() {
     await persistPO();
   }
 
-  // 특정 업체 품목만 PDF 출력 (발주완료도 함께 표시)
-  // PDF 출력은 발주완료 표시를 하지 않는다 (발주완료는 메일 발송 시에만)
-  // 업체별 「PDF 출력」 — 메일 첨부와 같은 서버 렌더로 만든다.
-  // 브라우저 인쇄로 뽑으면 만드는 엔진·폰트·최종 처리가 달라 같은 내용인데도
-  // 셀 높이·글자 두께가 미세하게 어긋난다 (2026-08-20 대표님).
-  // 미리 구워 둔 것이 있으면 그대로 열어 기다림이 없다.
-  async function printForSupplier(supName, contact = null) {
-    const fileName = `${['발주서', purchase?.title, supName]
-      .filter(Boolean)
-      .map((x) => String(x).trim())
-      .join('_')}.pdf`.replace(/[/\\]/g, '_');
-    const hit = poCacheRef.current.get(poCacheKey(supName, contact, 'inner'));
-    if (hit && hit.sig === poSigOf(supName, contact, 'inner')) {
-      window.open(hit.url, '_blank');
-      return;
-    }
-    // 클릭 순간에 창을 열어 둔다 — 다 만든 뒤에 열면 팝업 차단에 걸린다
-    const win = window.open('', '_blank');
-    try {
-      const made = await ensurePoPdf(supName, contact, fileName, true, 'inner');
-      if (win) win.location = made.url;
-      else window.open(made.url, '_blank');
-    } catch (err) {
-      if (win) win.close();
-      toast(`발주서를 만들지 못했습니다: ${err?.message || err}`, 'error');
-    }
-  }
-
   // 「PDF 출력」 — 옵션(금액 표기 등) 선택 모달을 먼저 연다.
   function handlePdfOutput() {
     setPdfShowAmount(true); // 매번 기본값(금액 표기)으로 리셋
@@ -3328,16 +3300,9 @@ export default function PurchaseDetailPage() {
                           />
                         </td>
                         <td data-label="작업" className="col-action">
+                          {/* 업체별 「PDF 출력」은 뺐다 — 버튼이 많아 줄이 잘렸고, 같은 파일이 메일 미리보기에 붙는다
+                              (2026-10-01 대표님 「PDF 출력 버튼을 삭제하고 버튼 사이즈를 답장 사이즈로 통일」) */}
                           <div className="row-actions purchase-sup-actions">
-                            <button
-                              type="button"
-                              className="btn btn-sm po-act-btn"
-                              onClick={() => printForSupplier(sup.name, sup.contact ?? null)}
-                              title={`${sup.label || sup.name} 품목만 발주서 PDF 출력`}
-                            >
-                              <Icon name="download" className="btn-ic" />
-                              PDF 출력
-                            </button>
                             {(() => {
                               // 메일 보내기 — 답장 상자의 「메일 다시 발송」도 이걸 부른다
                               const openMail = () => {

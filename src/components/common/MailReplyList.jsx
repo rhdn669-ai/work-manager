@@ -47,7 +47,7 @@ export default function MailReplyList({ replies = [], compact = false }) {
             <strong className="mail-reply-from">{r.from || r.vendor || '업체'}</strong>
             <span className="mail-reply-at">{fmt(r.receivedAt)}</span>
             {/* 앱에서 바로 회신 — 업체 메일함에서도 같은 대화로 이어진다 (2026-10-01 대표님) */}
-            <button type="button" className="btn btn-sm btn-outline mail-reply-btn" onClick={() => setReplyTo(r)}>
+            <button type="button" className="btn btn-sm btn-outline mail-reply-answer" onClick={() => setReplyTo(r)}>
               <Icon name="mail" className="btn-ic" />
               회신
             </button>
