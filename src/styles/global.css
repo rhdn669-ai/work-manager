@@ -25497,3 +25497,13 @@ body.has-editlock .main-content.expanded {
   background: var(--bg-subtle, #f6f7f9);
   font: inherit;
 }
+
+/* 답장 상자 머리 — 「메일 다시 발송」·「닫기」를 우측 끝에 한 묶음으로 (2026-10-01) */
+.po-reply-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+.po-reply-head .po-reply-actions .btn {
+  margin-left: 0;
+}

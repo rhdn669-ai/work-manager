@@ -411,6 +411,7 @@ export default function PurchaseDetailPage() {
   // 업체가 보낸 답장 — 5분마다 도는 수집기가 담아 둔 것 (2026-09-01 대표님)
   const [replies, setReplies] = useState([]);
   const [openReply, setOpenReply] = useState(''); // 답장을 펼쳐 둔 업체
+  const mailOpenRef = useRef({}); // 업체별 「메일 발송」 열기 — 답장 상자의 「메일 다시 발송」이 부른다
   // 메일 발송 진행 상태 — 업체별 맵 { [업체명]: 진행률% } (동시 발송 각각 추적)
   const [mailSending, setMailSending] = useState({});
   // 백그라운드 PDF 캡처 시 현장명 표시 모드 (null=실제 현장명, 'hidden'=미공개, 'blank'=공백)
@@ -3337,11 +3338,9 @@ export default function PurchaseDetailPage() {
                               <Icon name="download" className="btn-ic" />
                               PDF 출력
                             </button>
-                            <button
-                              type="button"
-                              className={`btn btn-sm btn-outline purchase-sup-mail${sup.email ? '' : ' is-no-email'}${sendingPct != null ? ' is-sending' : ''}`}
-                              disabled={sendingPct != null}
-                              onClick={() => {
+                            {(() => {
+                              // 메일 보내기 — 답장 상자의 「메일 다시 발송」도 이걸 부른다
+                              const openMail = () => {
                                 if (!sup.email) {
                                   toast(
                                     `"${sup.name}"에 등록된 이메일이 없습니다.\n구매처 관리에서 이메일을 먼저 등록해주세요.`,
@@ -3363,11 +3362,35 @@ export default function PurchaseDetailPage() {
                                   sup.contactName || '',
                                   bodyText, // 늘 쓰는 문구 — 모달에 채워 두고 이 건만 고쳐 보낸다
                                 );
-                              }}
-                              title={sup.email ? '발주서 메일 발송' : '이메일 미등록 — 구매처 관리에서 등록하세요'}
-                            >
-                              {sendingPct != null ? `발송 중 ${sendingPct}%` : '메일 발송'}
-                            </button>
+                              };
+                              mailOpenRef.current[sup.name] = openMail;
+                              const nReply = supReplies(sup.name).length;
+                              // 답장이 왔으면 「메일 발송」 자리를 「답장 N」이 쓴다 — 버튼이 늘어 줄이 잘렸다
+                              // (2026-10-01 대표님). 다시 보낼 때는 펼친 답장 상자의 「메일 다시 발송」
+                              if (nReply > 0 && sendingPct == null)
+                                return (
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm purchase-sup-mail po-act-reply"
+                                    onClick={() => setOpenReply((v) => (v === sup.name ? '' : sup.name))}
+                                    title="업체가 보낸 답장 — 눌러서 읽기 · 회신"
+                                  >
+                                    <Icon name="inbox" className="btn-ic" />
+                                    답장 {nReply}
+                                  </button>
+                                );
+                              return (
+                                <button
+                                  type="button"
+                                  className={`btn btn-sm btn-outline purchase-sup-mail${sup.email ? '' : ' is-no-email'}${sendingPct != null ? ' is-sending' : ''}`}
+                                  disabled={sendingPct != null}
+                                  onClick={openMail}
+                                  title={sup.email ? '발주서 메일 발송' : '이메일 미등록 — 구매처 관리에서 등록하세요'}
+                                >
+                                  {sendingPct != null ? `발송 중 ${sendingPct}%` : '메일 발송'}
+                                </button>
+                              );
+                            })()}
                             {sent ? (
                               <button
                                 type="button"
@@ -3383,19 +3406,6 @@ export default function PurchaseDetailPage() {
                                 onClick={() => handleMarkSupplierSent(sup.name, sup.contact ?? null)}
                               >
                                 발주 완료 표시
-                              </button>
-                            )}
-                            {/* 업체가 실제로 보낸 답장 — 손으로 누르는 「회신 확인」과 달리
-                                메일함에서 저절로 들어온 것이다 (2026-09-01 대표님) */}
-                            {supReplies(sup.name).length > 0 && (
-                              <button
-                                type="button"
-                                className="btn btn-sm purchase-sup-toggle po-act-reply"
-                                onClick={() => setOpenReply((v) => (v === sup.name ? '' : sup.name))}
-                                title="업체가 보낸 답장 — 눌러서 읽기"
-                              >
-                                <Icon name="inbox" className="btn-ic" />
-                                답장 {supReplies(sup.name).length}
                               </button>
                             )}
                             {replied ? (
@@ -3470,9 +3480,20 @@ export default function PurchaseDetailPage() {
                         <div className="po-reply-box">
                           <div className="po-reply-head">
                             <strong>{openReply}</strong> 답장
-                            <button type="button" className="btn btn-sm btn-outline" onClick={() => setOpenReply('')}>
-                              닫기
-                            </button>
+                            <span className="po-reply-actions">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline"
+                                onClick={() => mailOpenRef.current[openReply]?.()}
+                                title="발주서 메일을 다시 보냅니다"
+                              >
+                                <Icon name="mail" className="btn-ic" />
+                                메일 다시 발송
+                              </button>
+                              <button type="button" className="btn btn-sm btn-outline" onClick={() => setOpenReply('')}>
+                                닫기
+                              </button>
+                            </span>
                           </div>
                           <MailReplyList replies={supReplies(openReply)} />
                         </div>
