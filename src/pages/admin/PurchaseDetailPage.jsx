@@ -76,7 +76,7 @@ import { paidList, payButtonLabel, unpaidAmount } from '../../domain/payment';
 import { poFingerprint } from '../../utils/poFingerprint';
 import { mergeSetLots, setLotsLabel, totalSetCount } from '../../utils/setLots';
 import { mergeBomLinks, bomLinksLabel } from '../../domain/purchaseBom';
-import { PO_COLS } from '../../domain/tableWidths';
+import { PO_COLS, PO_COLS_NO_DRAWBOX } from '../../domain/tableWidths';
 import {
   PO_DEFAULTS,
   poDateStr,
@@ -1108,6 +1108,14 @@ export default function PurchaseDetailPage() {
   // 잠금은 칸 수정도 막는다 — 수량·품목 변경·재고 반영. 입고·출력 같은 «작업»은 잠금과 무관
   // (2026-09-05 대표님 「잠금 상태인데 수량 변경이 됨」). 다른 화면(생산현황·BOM 상세)과 같은 규칙.
   const cellsLocked = !editMode || isReadOnly;
+  // 도번·BOX 가 하나라도 적힌 발주서만 두 칸을 세운다 — 없는 발주서에 「-」 칸 둘이 자리만 차지했다
+  // (2026-10-01 대표님). 품목에 적힌 도번도 본다(발주 줄에 없어도 발주서에 찍히는 값).
+  const showDrawBox = (form.items || []).some(
+    (ln) =>
+      (ln.box || '').trim() ||
+      (ln.drawingNo || '').trim() ||
+      (itemMaster.find((m) => m.id === ln.itemId)?.drawingNo || '').trim(),
+  );
 
   // 발주 종결 — 보드에서 내려 종결 목록으로 옮긴다. 삭제가 아니라 이동이다.
   async function handleClosePurchase() {
@@ -2641,7 +2649,7 @@ export default function PurchaseDetailPage() {
                         도번 열을 늘리며 여기를 안 늘려, 규격이 받을 몫을 메이커가 가져가고
                         규격이 눌려 있었다 (2026-09-02). */}
                     <colgroup>
-                      {PO_COLS.map((pct, i) => (
+                      {(showDrawBox ? PO_COLS : PO_COLS_NO_DRAWBOX).map((pct, i) => (
                         // No 칸(i=0)은 「순서·삭제」를 켜면 체크박스+손잡이+번호가 함께 들어가 2%로는 좁다 — 그때만 넓힌다
                         <col key={i} style={{ width: i === 0 && editMode ? '76px' : `${pct}%` }} />
                       ))}
@@ -2651,8 +2659,8 @@ export default function PurchaseDetailPage() {
                         <th scope="col" className="bom-no-col" style={editMode ? { width: 76 } : undefined}>
                           No
                         </th>
-                        <th scope="col">도번</th>
-                        <th scope="col">BOX</th>
+                        {showDrawBox && <th scope="col">도번</th>}
+                        {showDrawBox && <th scope="col">BOX</th>}
                         <th scope="col">품명</th>
                         <th scope="col">메이커</th>
                         <th scope="col">규격</th>
@@ -2723,35 +2731,39 @@ export default function PurchaseDetailPage() {
                             onCheck={() => togglePickLine(idx)}
                             no={idx + 1}
                           >
-                            {/* 도번 — 품목에 적힌 것을 보여 준다. 발주서는 이미 나간 문서라
+                            {showDrawBox && (
+                              <>
+                                {/* 도번 — 품목에 적힌 것을 보여 준다. 발주서는 이미 나간 문서라
                                 여기서는 고치지 않는다. 고치는 곳은 품목과 BOM 이다. */}
-                            <td data-label="도번" title={master?.drawingNo || ln.drawingNo || ''}>
-                              <input
-                                type="text"
-                                className="bom-readonly-input"
-                                value={master?.drawingNo || ln.drawingNo || ''}
-                                title={
-                                  master?.drawingNo || ln.drawingNo
-                                    ? `${master?.drawingNo || ln.drawingNo} — 품목·BOM 에서 고칩니다`
-                                    : '품목이나 BOM 에서 도번을 입력하세요'
-                                }
-                                placeholder="-"
-                                aria-label="도번"
-                                readOnly
-                                tabIndex={-1}
-                              />
-                            </td>
-                            <td data-label="BOX" title={ln.box || ''}>
-                              <input
-                                type="text"
-                                className="bom-readonly-input"
-                                value={ln.box || ''}
-                                title={ln.box || ''}
-                                placeholder="-"
-                                readOnly
-                                tabIndex={-1}
-                              />
-                            </td>
+                                <td data-label="도번" title={master?.drawingNo || ln.drawingNo || ''}>
+                                  <input
+                                    type="text"
+                                    className="bom-readonly-input"
+                                    value={master?.drawingNo || ln.drawingNo || ''}
+                                    title={
+                                      master?.drawingNo || ln.drawingNo
+                                        ? `${master?.drawingNo || ln.drawingNo} — 품목·BOM 에서 고칩니다`
+                                        : '품목이나 BOM 에서 도번을 입력하세요'
+                                    }
+                                    placeholder="-"
+                                    aria-label="도번"
+                                    readOnly
+                                    tabIndex={-1}
+                                  />
+                                </td>
+                                <td data-label="BOX" title={ln.box || ''}>
+                                  <input
+                                    type="text"
+                                    className="bom-readonly-input"
+                                    value={ln.box || ''}
+                                    title={ln.box || ''}
+                                    placeholder="-"
+                                    readOnly
+                                    tabIndex={-1}
+                                  />
+                                </td>
+                              </>
+                            )}
                             <td
                               data-label="품명"
                               title={ln.itemId && master ? master.name : ln.name || ''}
@@ -3038,7 +3050,7 @@ export default function PurchaseDetailPage() {
               </span>
             </label>
             <p className="field-hint">
-              각 업체별로 「PDF 출력」하면 그 업체 품목만 발주서가 만들어집니다. 메일 발송 시 발주완료로 표시됩니다.
+              「메일 발송」을 누르면 그 업체 품목만 담은 발주서가 첨부됩니다. 메일을 보내면 발주완료로 표시됩니다.
             </p>
             {!isReadOnly && (
               <div className="form-group" style={{ marginBottom: 12 }}>
