@@ -56,6 +56,26 @@ export function deriveSupplier(lines, itemMaster, suppliers) {
 }
 
 // 라인을 마스터와 매칭해 출력용 명칭·규격·구매처 부여
+// 분류에 쉼표로 적힌 고르기 — 「BU, BK, OR, RD, G/Y」처럼 같은 품목의 색상 등. 발주 줄마다 하나를 고른다
+// (2026-10-01 대표님 「분류에 , 로 구분 되어있는건 발주서에서 선택 가능하게 … 색상이 다달라서」).
+// 괄호 안 쉼표는 나누지 않는다 — 「히터하 밑판(SMPS,부스바)고정」은 설명이지 고르기가 아니다.
+export function categoryChoices(category) {
+  const out = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of String(category || '')) {
+    if (ch === '(' || ch === '[') depth += 1;
+    else if ((ch === ')' || ch === ']') && depth > 0) depth -= 1;
+    if (ch === ',' && depth === 0) {
+      out.push(cur.trim());
+      cur = '';
+    } else cur += ch;
+  }
+  out.push(cur.trim());
+  const list = out.filter(Boolean);
+  return list.length >= 2 ? list : [];
+}
+
 export function mapPrintItems(items, itemMaster, suppliers) {
   return (items || []).map((ln, idx) => {
     const mst = itemMaster.find((x) => x.id === ln.itemId);
@@ -67,7 +87,8 @@ export function mapPrintItems(items, itemMaster, suppliers) {
       // 같은 업체라도 취급 제품에 따라 받는 사람이 다르다 — 품목에 박아 둔 담당자
       _contact: resolveEmail(sup, mst?.contactEmail),
       _name: mst?.name || ln.name,
-      _spec: mst?.spec || ln.spec,
+      // 줄에서 고른 분류(케이블 색상 등)는 규격 뒤에 붙여 찍는다 — 업체가 무엇을 보낼지 알아야 한다
+      _spec: [mst?.spec || ln.spec, ln.pick].filter(Boolean).join(' / '),
       // 도번은 품목에 적힌 것이 먼저 — 품목에서 고치면 발주서도 따라 바뀐다.
       // 발주 줄에 따로 적힌 값(BOM 에서 온 일회성 도번)이 있으면 그것을 쓴다 (2026-09-02 대표님)
       drawingNo: mst?.drawingNo || ln.drawingNo || '',

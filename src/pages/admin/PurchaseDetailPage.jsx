@@ -82,6 +82,7 @@ import {
   poDateStr,
   deriveSupplier,
   computeSupplierList as computeSupplierListPure,
+  categoryChoices,
 } from '../../utils/purchaseOrder';
 
 // 발주서 미리 만들기 — 위 useEffect 주석 참고. 출력 경로 직렬화가 끝나면 다시 켠다.
@@ -106,7 +107,9 @@ const EMPTY_LINE = { itemId: '', name: '', spec: '', unit: '', qty: 1, unitPrice
 // 같은 자재가 여러 줄로 흩어지면 몇 개를 사는지 한눈에 안 보이고, 입고 처리도 나뉜다.
 // 품목과 BOX가 모두 같을 때만 한 줄로 본다 — BOX가 다르면 현장에서 쓰이는 자리가 다르다.
 // ※ 「품목 불러오기」로 낱개를 담을 때는 합치지 않고 새 줄로 넣는다.
-const lineKeyOf = (ln) => `${ln.itemId || `name:${(ln.name || '').trim()}|${(ln.spec || '').trim()}`}@@${ln.box || ''}`;
+// 줄에서 고른 분류(pick — 케이블 색상 등)가 다르면 다른 줄이다
+const lineKeyOf = (ln) =>
+  `${ln.itemId || `name:${(ln.name || '').trim()}|${(ln.spec || '').trim()}`}@@${ln.box || ''}@@${ln.pick || ''}`;
 
 function mergeLines(existing, incoming) {
   const kept = existing.filter((ln) => (ln.name || '').trim() || ln.itemId);
@@ -1605,7 +1608,10 @@ export default function PurchaseDetailPage() {
   }
 
   const preBuildSig = (form.items || [])
-    .map((ln) => `${ln.itemId || ''}:${ln.name || ''}:${ln.qty || 0}:${ln.unitPrice || 0}:${ln.box || ''}`)
+    .map(
+      (ln) =>
+        `${ln.itemId || ''}:${ln.name || ''}:${ln.qty || 0}:${ln.unitPrice || 0}:${ln.box || ''}:${ln.pick || ''}`,
+    )
     .join('~');
   useEffect(() => {
     // ★ 미리 만들기 일시 중지 (2026-08-20)
@@ -2812,13 +2818,27 @@ export default function PurchaseDetailPage() {
                               />
                             </td>
                             <td data-label="분류" title={master?.category || ''}>
-                              <input
-                                type="text"
-                                className="bom-readonly-input"
-                                value={master?.category || ''}
-                                readOnly
-                                tabIndex={-1}
-                              />
+                              {categoryChoices(master?.category).length > 0 ? (
+                                // 쉼표로 나뉜 분류 — 줄마다 하나를 고른다(케이블 색상 등). 고른 값은 발주서 규격 뒤에 찍힌다
+                                <Select
+                                  value={ln.pick || ''}
+                                  onChange={(v) => updateLine(idx, { pick: v })}
+                                  options={categoryChoices(master.category).map((c) => ({ value: c, label: c }))}
+                                  placeholder="선택"
+                                  ariaLabel={`${master?.name || ln.name || '품목'} 분류 선택`}
+                                  disabled={cellsLocked}
+                                  className={ln.pick ? '' : 'is-unpicked'}
+                                  native
+                                />
+                              ) : (
+                                <input
+                                  type="text"
+                                  className="bom-readonly-input"
+                                  value={master?.category || ''}
+                                  readOnly
+                                  tabIndex={-1}
+                                />
+                              )}
                             </td>
                             <td data-label="수량" className="qty-cell">
                               {/* 재고를 쓰는 줄은 두 줄로 — 위에 줄 그은 «원래 필요했던 수량»,

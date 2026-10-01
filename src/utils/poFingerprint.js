@@ -24,6 +24,7 @@ export function poFingerprint(items, meta = {}) {
         Number(ln.unitPrice) || 0,
         ln.box || '',
         ln.note || '',
+        ln.pick || '', // 줄에서 고른 분류(색상) — 바뀌면 발주서도 다시 만든다
       ].join(SEP),
     );
   const head = [

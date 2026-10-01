@@ -25465,3 +25465,9 @@ body.has-editlock .main-content.expanded {
   opacity: 0.72;
   letter-spacing: 0;
 }
+
+/* 발주 줄 분류 고르기(케이블 색상 등) — 아직 안 고른 줄은 테두리로 알린다 (2026-10-01) */
+.ds-select.is-unpicked .ds-select__native {
+  border-color: var(--warning);
+  background: var(--warning-tint);
+}
