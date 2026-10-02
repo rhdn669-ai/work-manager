@@ -1129,13 +1129,16 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   // (2026-09-16 대표님 「ㅇㅇ그게 이치에맞지」). 뒤 호기가 내 걸 가져갈 일은 없다.
   // 끝난 호기는 언제나 뺀다 (2026-09-15 대표님 「끝난호기는 미포함」).
   // dir: 'later' 가져온 호기 · 'earlier' 가져간 호기 · null 가리지 않음
+  // 끝난(출고된) 호기는 「가져온 호기」에서만 뺀다 — 나간 호기에서 가져올 수는 없다 (2026-09-15 대표님
+  // 「끝난호기는 미포함」). 「가져간 호기」에는 띄운다 — 출고된 앞호기가 뒷호기 자재를 가져가 나가는 일이
+  // 실제로 있고, 숨기면 상대를 못 골라 비고에만 남았다 (2026-10-02 대표님 289 → 209(출고완료) 「띄운다」)
+  const isShipped = (p) => p.overallStatus === '출고완료' || p.overallStatus === '출고숨김';
   const mateList = (row = null, dir = null) => {
     const mates = allPanels.filter(
       (p) =>
         (!p.회사 || p.회사 === company) &&
         p.bomLink?.projectId === link?.projectId &&
-        p.overallStatus !== '출고완료' &&
-        p.overallStatus !== '출고숨김',
+        (dir === 'earlier' || !isShipped(p)),
     );
     const myAt = mates.findIndex((p) => p.id === panelId);
     return mates
@@ -1161,18 +1164,12 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
         if (i < myAt) return false; // 앞 호기에서는 안 가져온다
         return !row || (Number(allMaterials[p.id]?.[boxOf(row)]?.[row.id]?.qty) || 0) > 0;
       })
-      .map((p) => ({ value: p.id, label: panelName(p) }));
+      .map((p) => ({ value: p.id, label: isShipped(p) ? `${panelName(p)} — 출고됨` : panelName(p) }));
   };
   // 「가져간 호기」 목록에서 앞 호기가 왜 빠졌는지 — 목록이 비면 이유를 한 줄로 보여 준다
   // (2026-10-02 대표님 「289 174b 빼기에 209가 안뜸」 — 화면이 무엇을 보고 뺐는지 드러나게)
   const earlierSkipped = (row) => {
-    const mates = allPanels.filter(
-      (p) =>
-        (!p.회사 || p.회사 === company) &&
-        p.bomLink?.projectId === link?.projectId &&
-        p.overallStatus !== '출고완료' &&
-        p.overallStatus !== '출고숨김',
-    );
+    const mates = allPanels.filter((p) => (!p.회사 || p.회사 === company) && p.bomLink?.projectId === link?.projectId);
     const myAt = mates.findIndex((p) => p.id === panelId);
     if (myAt <= 0 || !row) return null;
     const ks = Array.isArray(row?.variantKeys) ? row.variantKeys : [];
@@ -1183,9 +1180,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
       if (ks.length > 0 && !ks.includes(p.bomLink?.variantKey || '')) type += 1;
       else if (need > 0 && (Number(allMaterials[p.id]?.[boxOf(row)]?.[row.id]?.qty) || 0) >= need) full += 1;
     }
-    // 어느 호기를 앞으로 봤는지 이름까지 — 원인 추적용 (2026-10-02)
-    const names = mates.slice(0, myAt).map((p) => shortPanel(panelName(p)));
-    return { total: myAt, full, type, names, all: mates.length };
+    return { total: myAt, full, type };
   };
   const spareByItem = useMemo(() => {
     if (!link?.projectId) return {};
@@ -2258,10 +2253,9 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                     if (!sk || sk.full + sk.type === 0) return null;
                     return (
                       <p className="field-hint pmat-mate-skip">
-                        앞 호기 {sk.total}대({sk.names.join(' ')}) 중 {sk.full > 0 && `이미 채움 ${sk.full}대`}
+                        앞 호기 {sk.total}대 중 {sk.full > 0 && `이미 채움 ${sk.full}대`}
                         {sk.full > 0 && sk.type > 0 && ' · '}
-                        {sk.type > 0 && `이 자재를 안 쓰는 타입 ${sk.type}대`}는 목록에서 뺐습니다. (같은 BOM 호기{' '}
-                        {sk.all}대)
+                        {sk.type > 0 && `이 자재를 안 쓰는 타입 ${sk.type}대`}는 목록에서 뺐습니다.
                       </p>
                     );
                   })()}
