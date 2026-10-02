@@ -25543,3 +25543,14 @@ body.has-editlock .main-content.expanded {
   margin-right: 4px;
   font-weight: 800;
 }
+
+/* 발주 보드·목록 — 입고된 날을 눈에 띄게 (2026-10-02 대표님) */
+.po-recv-date {
+  color: var(--success);
+  font-weight: 700;
+}
+.po-recv-date.is-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+}

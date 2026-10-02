@@ -83,6 +83,20 @@ function fmtDate(ts) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+// 입고된 날 — 다 들어왔으면 그날(발주의 입고일), 덜 들어왔으면 가장 최근 줄 입고일
+// (2026-10-02 대표님 「입고 처리 된 날도 잘 보이게 표시」). 아직 하나도 안 들어왔으면 null
+function receivedInfo(p) {
+  if (p.receivedAt && ['received', 'settled', 'closed'].includes(p.status))
+    return { label: '입고일', at: p.receivedAt };
+  let last = null;
+  for (const ln of Array.isArray(p.items) ? p.items : []) {
+    if (!(Number(ln.receivedQty) > 0) || !ln.receivedAt) continue;
+    const d = ln.receivedAt.toDate ? ln.receivedAt.toDate() : new Date(ln.receivedAt);
+    if (!Number.isNaN(d.getTime()) && (!last || d > last)) last = d;
+  }
+  return last ? { label: '최근 입고', at: last } : null;
+}
+
 // 발주 건의 품목 수 + 개별 수량 합계
 function itemStats(p) {
   const items = Array.isArray(p.items) ? p.items : [];
@@ -155,6 +169,11 @@ function SortablePurchaseCard({ p, dragEnabled, onOpen, onEdit }) {
         <div className="po-card__dates">
           <span>작성일: {fmtDate(p.createdAt || p.orderedAt)}</span>
           <span>납기: {p.deliveryDue || '-'}</span>
+          {receivedInfo(p) && (
+            <span className="po-recv-date">
+              {receivedInfo(p).label}: {fmtDate(receivedInfo(p).at)}
+            </span>
+          )}
         </div>
         <div className="po-card__actions" onClick={(e) => e.stopPropagation()}>
           <button type="button" className="btn btn-sm btn-outline" onClick={(e) => onEdit(e, p)}>
@@ -256,6 +275,11 @@ function KanbanCard({ p, dragEnabled, editMode, checked, onCheck, onOpen, onEdit
         <div className="kb-card__dates">
           <span>작성일: {fmtDate(p.createdAt || p.orderedAt)}</span>
           <span>납기: {p.deliveryDue || '-'}</span>
+          {receivedInfo(p) && (
+            <span className="po-recv-date">
+              {receivedInfo(p).label}: {fmtDate(receivedInfo(p).at)}
+            </span>
+          )}
         </div>
         <div className="kb-card__actions" onClick={(e) => e.stopPropagation()}>
           {p.status === 'settled' && (
@@ -1043,6 +1067,12 @@ export default function PurchaseListPage() {
                           </td>
                           <td data-label="작성일" className="pur-c-date">
                             {fmtDate(p.createdAt || p.orderedAt)}
+                            {/* 입고된 날은 칸을 늘리지 않고 둘째 줄로 — 태블릿 폭(1340px) 기준 */}
+                            {receivedInfo(p) && (
+                              <span className="po-recv-date is-sub">
+                                {receivedInfo(p).label} {fmtDate(receivedInfo(p).at)}
+                              </span>
+                            )}
                           </td>
                           <td data-label="납기" className="pur-c-date">
                             {p.deliveryDue || '-'}
