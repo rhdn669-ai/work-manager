@@ -1150,25 +1150,18 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
           if (i >= myAt) return false;
           const ks = Array.isArray(row?.variantKeys) ? row.variantKeys : [];
           if (ks.length > 0 && !ks.includes(p.bomLink?.variantKey || '')) return false;
-          // 이미 다 채운 호기도 띄운다 — 먼저 채워 둔 뒤 «실은 뒤 호기 것을 가져갔다»고 적는 일이 있다.
-          // 숨기면 상대를 못 골라 비고에만 「209」가 남고 앞 호기엔 「가져옴」이 안 붙었다
-          // (2026-10-01 대표님 467 MP → 209). 목록 아래쪽에 「이미 채움 · 기록만」으로 둔다
-          // (9/17 「다 찬건 안뜨게」를 이렇게 바꿈).
-          return true;
+          // 이미 다 채운 호기는 뺀다 — 줄 까닭이 없다
+          // (2026-09-17 대표님 「앞 호기에 입고 수량이 다찬건 리스트에 안뜨게해」).
+          // 10/1 에 «이미 채움 · 기록만»으로 띄웠다가 10/02 대표님 「이미 채워진 호기는 목록안뜨게」로 되돌림
+          if (!row) return true;
+          const need = Number(row.qty) || 0;
+          const has = Number(allMaterials[p.id]?.[boxOf(row)]?.[row.id]?.qty) || 0;
+          return need <= 0 || has < need;
         }
         if (i < myAt) return false; // 앞 호기에서는 안 가져온다
         return !row || (Number(allMaterials[p.id]?.[boxOf(row)]?.[row.id]?.qty) || 0) > 0;
       })
-      .map((p) => {
-        // 가져간 호기인데 이미 다 채운 곳 — 고르면 양쪽 기록만 남고 그 호기 수량은 그대로
-        const full =
-          dir === 'earlier' &&
-          !!row &&
-          (Number(row.qty) || 0) > 0 &&
-          (Number(allMaterials[p.id]?.[boxOf(row)]?.[row.id]?.qty) || 0) >= (Number(row.qty) || 0);
-        return { value: p.id, label: full ? `${panelName(p)} — 이미 채움 · 기록만` : panelName(p), full };
-      })
-      .sort((a, b) => Number(a.full) - Number(b.full));
+      .map((p) => ({ value: p.id, label: panelName(p) }));
   };
   const spareByItem = useMemo(() => {
     if (!link?.projectId) return {};
@@ -2237,7 +2230,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                 />
                 <p className="field-hint">
                   {logForm.kind === 'out'
-                    ? '호기를 고르면 그 호기 줄이 그만큼 늘고 양쪽에 기록이 남습니다. 「이미 채움」 호기는 수량은 그대로 두고 기록만 남깁니다.'
+                    ? '호기를 고르면 그 호기 줄이 그만큼 늘고 양쪽에 기록이 남습니다.'
                     : logForm.kind === 'in'
                       ? '호기를 고르면 그 호기 줄이 그만큼 줄어(0 밑이면 빚) 부족 집계에 뜹니다.'
                       : '수량은 그대로 두고 양쪽에 기록만 남깁니다.'}{' '}
