@@ -8,6 +8,9 @@
 //    (「여기도 비율이 이상하네」 — 구매처 표가 넓은 화면에서 비고 칸으로 몰리던 것).
 // 생산현황 표(.mx-wrap)는 자기 스크립트가 있어 건드리지 않는다.
 const MIN_H = 320;
+// 상자가 아무리 좁아도 이만큼 줄은 보인다 — 태블릿(800dp 세로)에서 발주 품목이 5줄만 보여 답답했다
+// (2026-10-02 대표님 「품목 5개밖에 안보이는데 8개 보이게」). 모자라는 만큼은 화면이 넘어간다
+const MIN_ROWS = 8;
 const BOTTOM_GAP = 16;
 const CELL_SLACK = 6; // 칸마다 여유(px) — 글자 폭에 딱 맞추면 마지막 글자가 붙는다
 // 표본 줄 수 — 3,000칸짜리 표를 전부 재면 한 번에 1초가 걸려 화면이 굳었다(2026-09-05 실측).
@@ -180,7 +183,10 @@ export function fitTables() {
       el.style.maxHeight = '';
       return;
     }
-    el.style.maxHeight = `${Math.max(MIN_H, avail)}px`;
+    const headH = table.tHead ? table.tHead.offsetHeight : 0;
+    const rowH = table.tBodies[0].rows[0].offsetHeight || 40;
+    const minH = Math.max(MIN_H, headH + rowH * MIN_ROWS + 4);
+    el.style.maxHeight = `${Math.max(minH, avail)}px`;
   });
 }
 
