@@ -1171,7 +1171,7 @@
   max-height: calc(100dvh - 240px);
   min-height: 280px;
   overflow: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: auto; /* 표 가운데를 잡아도 화면이 넘어가게 — 태블릿 가로(1340px)도 (2026-10-02) */
   padding: 0;
   background: #fff;
   border: 1px solid var(--border, #e5e8eb);

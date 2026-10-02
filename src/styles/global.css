@@ -24615,7 +24615,9 @@ a.lib-row-name:hover {
    표 상자(.pmat-scroll)가 세로 스크롤 상자가 되고, 그 안에서 머리줄은 위에, 앞 두 열은 왼쪽에 붙는다 */
 .pmat-scroll {
   overflow: auto;
-  overscroll-behavior: contain;
+  /* 상자 끝에 닿으면 바깥 화면으로 넘긴다 — contain 이면 표 가운데를 잡고는 화면이 안 움직였다
+     (2026-10-02 대표님 「화면가운데잡고도 스크롤가능하게」) */
+  overscroll-behavior: auto;
 }
 .pmat-scroll .pmat-table thead th {
   position: sticky;

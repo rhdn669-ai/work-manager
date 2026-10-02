@@ -2294,7 +2294,7 @@ body {
   .table-scroll-x:has(> .table) {
     /* 높이 자체는 utils/fitTables.js 가 실제 위치로 잰다(maxHeight inline). 여기선 스크롤 방식만 */
     overflow: auto;
-    overscroll-behavior: contain;
+    overscroll-behavior: auto; /* 상자 끝에 닿으면 화면으로 넘긴다 (2026-10-02 대표님 「발주서 화면도」) */
     scrollbar-gutter: stable; /* 세로 스크롤바 폭 때문에 가로 스크롤이 헛으로 생기지 않게 */
   }
   .table-scroll-x > .table thead th {
