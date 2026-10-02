@@ -1183,7 +1183,9 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
       if (ks.length > 0 && !ks.includes(p.bomLink?.variantKey || '')) type += 1;
       else if (need > 0 && (Number(allMaterials[p.id]?.[boxOf(row)]?.[row.id]?.qty) || 0) >= need) full += 1;
     }
-    return { total: myAt, full, type };
+    // 어느 호기를 앞으로 봤는지 이름까지 — 원인 추적용 (2026-10-02)
+    const names = mates.slice(0, myAt).map((p) => shortPanel(panelName(p)));
+    return { total: myAt, full, type, names, all: mates.length };
   };
   const spareByItem = useMemo(() => {
     if (!link?.projectId) return {};
@@ -2256,9 +2258,10 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                     if (!sk || sk.full + sk.type === 0) return null;
                     return (
                       <p className="field-hint pmat-mate-skip">
-                        앞 호기 {sk.total}대 중 {sk.full > 0 && `이미 채움 ${sk.full}대`}
+                        앞 호기 {sk.total}대({sk.names.join(' ')}) 중 {sk.full > 0 && `이미 채움 ${sk.full}대`}
                         {sk.full > 0 && sk.type > 0 && ' · '}
-                        {sk.type > 0 && `이 자재를 안 쓰는 타입 ${sk.type}대`}는 목록에서 뺐습니다.
+                        {sk.type > 0 && `이 자재를 안 쓰는 타입 ${sk.type}대`}는 목록에서 뺐습니다. (같은 BOM 호기{' '}
+                        {sk.all}대)
                       </p>
                     );
                   })()}
