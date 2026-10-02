@@ -25537,3 +25537,9 @@ body.has-editlock .main-content.expanded {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* 발주서 규격 칸 앞 — 줄에서 고른 분류(케이블 색상 등). 잘리지 않게 맨 앞에 굵게 (2026-10-02) */
+.po-spec-pick {
+  margin-right: 4px;
+  font-weight: 800;
+}

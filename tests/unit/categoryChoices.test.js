@@ -10,14 +10,16 @@ describe('분류 고르기', () => {
     expect(categoryChoices('케이블')).toEqual([]);
     expect(categoryChoices('')).toEqual([]);
   });
-  it('고른 값은 발주서 규격 뒤에 찍힌다', () => {
+  it('고른 값은 발주서 규격과 따로 실려 규격 칸 앞에 찍힌다', () => {
     const [ln] = mapPrintItems(
       [{ itemId: 'i1', name: '케이블', pick: 'BK' }],
       [{ id: 'i1', spec: 'UL 1015 22 AWG x 2C' }],
       [],
     );
-    expect(ln._spec).toBe('UL 1015 22 AWG x 2C / BK');
+    expect(ln._spec).toBe('UL 1015 22 AWG x 2C');
+    expect(ln._pick).toBe('BK');
     const [plain] = mapPrintItems([{ itemId: 'i1', name: '케이블' }], [{ id: 'i1', spec: 'UL 1015 22 AWG x 2C' }], []);
     expect(plain._spec).toBe('UL 1015 22 AWG x 2C');
+    expect(plain._pick).toBe('');
   });
 });

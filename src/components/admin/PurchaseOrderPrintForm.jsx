@@ -342,7 +342,8 @@ const PurchaseOrderPrintForm = forwardRef(function PurchaseOrderPrintForm(
                     <td className="c-name" title={ln._name || ''}>
                       {ln._name || ''}
                     </td>
-                    <td className="c-spec" title={ln._spec || ''}>
+                    <td className="c-spec" title={[ln._pick, ln._spec].filter(Boolean).join(' · ')}>
+                      {ln._pick && <b className="po-spec-pick">[{ln._pick}]</b>}
                       {ln._spec || ''}
                     </td>
                     <td className="c-qty">{showQty ? showQty.toLocaleString() : ''}</td>

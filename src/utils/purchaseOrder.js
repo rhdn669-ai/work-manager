@@ -87,8 +87,10 @@ export function mapPrintItems(items, itemMaster, suppliers) {
       // 같은 업체라도 취급 제품에 따라 받는 사람이 다르다 — 품목에 박아 둔 담당자
       _contact: resolveEmail(sup, mst?.contactEmail),
       _name: mst?.name || ln.name,
-      // 줄에서 고른 분류(케이블 색상 등)는 규격 뒤에 붙여 찍는다 — 업체가 무엇을 보낼지 알아야 한다
-      _spec: [mst?.spec || ln.spec, ln.pick].filter(Boolean).join(' / '),
+      _spec: mst?.spec || ln.spec,
+      // 줄에서 고른 분류(케이블 색상 등) — 발주서 규격 칸 «맨 앞»에 굵게 찍는다. 뒤에 붙였더니 규격 칸이
+      // 한 줄·넘치면 잘림이라 긴 규격에서 「/ BK」가 잘려 안 보였다 (2026-10-02 대표님 「메일에 분류도 같이 보이게」)
+      _pick: ln.pick || '',
       // 도번은 품목에 적힌 것이 먼저 — 품목에서 고치면 발주서도 따라 바뀐다.
       // 발주 줄에 따로 적힌 값(BOM 에서 온 일회성 도번)이 있으면 그것을 쓴다 (2026-09-02 대표님)
       drawingNo: mst?.drawingNo || ln.drawingNo || '',
