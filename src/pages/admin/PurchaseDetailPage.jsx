@@ -2542,9 +2542,10 @@ export default function PurchaseDetailPage() {
             <em>등록자</em>
             {purchase.requesterName || '-'}
           </span>
-          <span title={fmtDate(purchase.orderedAt || purchase.createdAt)}>
+          {/* 발주서에 찍히는 발주일·발행번호와 같은 날 — 만든 날로 고정 (2026-10-02) */}
+          <span title={fmtDate(purchase.createdAt || purchase.orderedAt)}>
             <em>발주일</em>
-            {fmtDate(purchase.orderedAt || purchase.createdAt)}
+            {fmtDate(purchase.createdAt || purchase.orderedAt)}
           </span>
           <span title={derivedSupplier || ''}>
             <em>구매처</em>

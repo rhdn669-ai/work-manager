@@ -19,12 +19,18 @@ export const PO_DEFAULTS = {
 };
 
 // 발주일 기반 발행번호 접두 — IOPN{YYYYMMDD}
+// 발행번호 날짜는 «발주서를 만든 날»로 고정한다 — 확정일(orderedAt)을 먼저 보면, 메일을 다 보낸 뒤
+// 자동 확정이 다음 날 일어날 때 업체에 이미 나간 번호(0929)가 0930 으로 바뀌었다
+// (2026-10-02 대표님 「발행번호 발주서 생성 시에 고정 하기로 정하지 않았나?」). 실데이터로 확인한
+// 어긋난 3건(7월 1차·10월납품 1차·11월납품 2차)은 모두 «보낸 뒤 확정»이라 생성일 번호가 나갔다.
+export function poBaseDate(purchase) {
+  const v = purchase?.createdAt || purchase?.orderedAt;
+  const d = v?.toDate ? v.toDate() : v ? new Date(v) : new Date();
+  return Number.isNaN(d.getTime()) ? new Date() : d;
+}
+
 export function poDateStr(purchase) {
-  const d = purchase?.orderedAt?.toDate
-    ? purchase.orderedAt.toDate()
-    : purchase?.orderedAt
-      ? new Date(purchase.orderedAt)
-      : new Date(purchase?.createdAt?.toDate ? purchase.createdAt.toDate() : new Date());
+  const d = poBaseDate(purchase);
   const yyyy = d.getFullYear();
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const dd = String(d.getDate()).padStart(2, '0');

@@ -3,7 +3,14 @@ import { specFontClass } from '../../utils/printText';
 import { useCompanyInfo } from '../../contexts/useCompanyInfo';
 import IopnDocBrand from './IopnDocBrand';
 import IopnDocSeal from './IopnDocSeal';
-import { PO_DEFAULTS, poDateStr, deriveSupplier, mapPrintItems, computeSupplierList } from '../../utils/purchaseOrder';
+import {
+  PO_DEFAULTS,
+  poDateStr,
+  poBaseDate,
+  deriveSupplier,
+  mapPrintItems,
+  computeSupplierList,
+} from '../../utils/purchaseOrder';
 import { supplierKey } from '../../domain/supplierContacts';
 
 // 인쇄 전용 IOPN 구매발주서 양식 (PDF 캡처 대상).
@@ -48,13 +55,8 @@ const PurchaseOrderPrintForm = forwardRef(function PurchaseOrderPrintForm(
   const supplier = suppliers.find((s) => s.id === purchase.supplierId);
   const site = sites.find((s) => s.id === purchase.siteId);
   const derivedSupplier = purchase.supplierName || deriveSupplier(form.items, itemMaster, suppliers).supplierName;
-  const liveOrderDate = purchase.orderedAt?.toDate
-    ? purchase.orderedAt.toDate()
-    : purchase.orderedAt
-      ? new Date(purchase.orderedAt)
-      : purchase.createdAt?.toDate
-        ? purchase.createdAt.toDate()
-        : new Date();
+  // 발주일자도 발행번호와 같은 날 — 발주서를 만든 날로 고정 (2026-10-02)
+  const liveOrderDate = poBaseDate(purchase);
   const liveOrderDateKo = `${liveOrderDate.getFullYear()}년 ${liveOrderDate.getMonth() + 1}월 ${liveOrderDate.getDate()}일`;
   const liveSupplierTitle = supplier?.name ? `${supplier.name} 귀하` : derivedSupplier ? `${derivedSupplier} 귀하` : '';
 

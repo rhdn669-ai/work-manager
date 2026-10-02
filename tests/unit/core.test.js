@@ -121,6 +121,9 @@ describe('발주 — 발행번호·출력 매핑', () => {
   it('poNumber = IOPN + 발주일 yyyymmdd', () => {
     expect(poNumber({ orderedAt: '2026-07-07T09:00:00' })).toBe('IOPN20260707');
   });
+  it('발행번호는 만든 날로 고정 — 다음 날 확정돼도 안 바뀐다 (11월납품 2차 0929→0930 사고)', () => {
+    expect(poNumber({ createdAt: '2026-09-29T16:10:00', orderedAt: '2026-09-30T16:07:55' })).toBe('IOPN20260929');
+  });
   it('mapPrintItems — 순번(No)이 1부터 순서대로 (④ 정렬 회귀)', () => {
     const r = mapPrintItems([{ itemId: 'I1' }, { itemId: 'I2' }, { name: '수기' }], itemMaster, suppliers);
     expect(r.map((x) => x._globalNo)).toEqual([1, 2, 3]);
