@@ -4347,6 +4347,7 @@ body {
 .modal-actions {
   display: flex;
   align-items: stretch;
+  justify-content: flex-end; /* 저장·취소는 우측 끝 — 작업 버튼 우측 정렬 표준 (2026-10-02 대표님 「저장취소버튼 우측이동」) */
   gap: 8px;
   margin-top: 16px;
 }
