@@ -25554,3 +25554,9 @@ body.has-editlock .main-content.expanded {
   margin-top: 2px;
   font-size: 12px;
 }
+
+/* 가져간 호기 — 앞 호기가 목록에서 빠진 이유 한 줄 (2026-10-02) */
+.pmat-mate-skip {
+  margin: 6px 0 0;
+  color: var(--text-secondary, #6b7280);
+}

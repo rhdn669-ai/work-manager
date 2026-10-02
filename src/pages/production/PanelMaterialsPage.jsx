@@ -1163,6 +1163,28 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
       })
       .map((p) => ({ value: p.id, label: panelName(p) }));
   };
+  // 「가져간 호기」 목록에서 앞 호기가 왜 빠졌는지 — 목록이 비면 이유를 한 줄로 보여 준다
+  // (2026-10-02 대표님 「289 174b 빼기에 209가 안뜸」 — 화면이 무엇을 보고 뺐는지 드러나게)
+  const earlierSkipped = (row) => {
+    const mates = allPanels.filter(
+      (p) =>
+        (!p.회사 || p.회사 === company) &&
+        p.bomLink?.projectId === link?.projectId &&
+        p.overallStatus !== '출고완료' &&
+        p.overallStatus !== '출고숨김',
+    );
+    const myAt = mates.findIndex((p) => p.id === panelId);
+    if (myAt <= 0 || !row) return null;
+    const ks = Array.isArray(row?.variantKeys) ? row.variantKeys : [];
+    const need = Number(row.qty) || 0;
+    let full = 0;
+    let type = 0;
+    for (const p of mates.slice(0, myAt)) {
+      if (ks.length > 0 && !ks.includes(p.bomLink?.variantKey || '')) type += 1;
+      else if (need > 0 && (Number(allMaterials[p.id]?.[boxOf(row)]?.[row.id]?.qty) || 0) >= need) full += 1;
+    }
+    return { total: myAt, full, type };
+  };
   const spareByItem = useMemo(() => {
     if (!link?.projectId) return {};
     const assigned = allPanels.filter((p) => p.paidSet && p.bomLink?.projectId === link.projectId);
@@ -2228,6 +2250,18 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                   ariaLabel="상대 호기"
                   native
                 />
+                {logForm.kind !== 'in' &&
+                  (() => {
+                    const sk = earlierSkipped(logForm.row);
+                    if (!sk || sk.full + sk.type === 0) return null;
+                    return (
+                      <p className="field-hint pmat-mate-skip">
+                        앞 호기 {sk.total}대 중 {sk.full > 0 && `이미 채움 ${sk.full}대`}
+                        {sk.full > 0 && sk.type > 0 && ' · '}
+                        {sk.type > 0 && `이 자재를 안 쓰는 타입 ${sk.type}대`}는 목록에서 뺐습니다.
+                      </p>
+                    );
+                  })()}
                 <p className="field-hint">
                   {logForm.kind === 'out'
                     ? '호기를 고르면 그 호기 줄이 그만큼 늘고 양쪽에 기록이 남습니다.'
