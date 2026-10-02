@@ -1662,6 +1662,9 @@ export default function PurchaseDetailPage() {
       const receivedQty = Number(ln.receivedQty) || 0;
       const full = savedQty > 0 && receivedQty >= savedQty;
       if (!map[key]) map[key] = { total: 0, full: 0, latest: null, recvAmount: 0, pendingCount: 0, pendingAmount: 0 };
+      // 수량 0 줄 = 재고로 다 채워 «발주하지 않은» 품목 — 들어올 것이 없으니 입고 집계에 안 센다.
+      // 세면 다 들어와도 「부분 24/27」로 남았다 (2026-10-02 대표님 M10월납품 1차 형제전기)
+      if (savedQty <= 0) continue;
       map[key].total += 1;
       if (full) map[key].full += 1;
       const price = Number(ln.unitPrice) || 0;
