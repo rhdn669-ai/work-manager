@@ -62,6 +62,7 @@ import Icon from '../../components/common/Icon';
 import EditModeButton from '../../components/common/EditModeButton';
 import { useEditLock } from '../../contexts/useEditLock';
 import Select from '../../components/common/Select';
+import ViewSwitch from '../../components/common/ViewSwitch';
 import ReceiptChip from '../../components/common/ReceiptChip';
 import Skeleton from '../../components/common/Skeleton';
 import { ensureProjectFolders, ensureFolder } from '../../services/fileLibraryService';
@@ -332,6 +333,8 @@ export default function PurchaseDetailPage() {
   const [itemSearch, setItemSearch] = useState('');
   // 품목 업체별 필터 (기본 구매처 기준 표시 필터)
   const [itemSupplierFilter, setItemSupplierFilter] = useState('all');
+  // 보기 — 전체 / 부족(덜 들어온 줄) / 완료(다 들어온 줄). 호기체크와 같은 세 칸 (2026-10-02 대표님 「발주서도 부족 필터」)
+  const [itemView, setItemView] = useState('all');
 
   // BOM 가져오기
   const [bomModalOpen, setBomModalOpen] = useState(false);
@@ -830,6 +833,23 @@ export default function PurchaseDetailPage() {
     setItemPickerOpen(false);
   }
 
+  // 줄의 입고 상태 — 'short' 덜 들어옴 · 'done' 다 들어옴 · '' 살 것이 없는 줄(재고로 채운 0 수량)
+  const lineRecvState = (ln) => {
+    const q = Number(ln.qty) || 0;
+    if (q <= 0) return '';
+    return (Number(ln.receivedQty) || 0) >= q ? 'done' : 'short';
+  };
+  const viewCounts = useMemo(() => {
+    const c = { all: 0, short: 0, done: 0 };
+    for (const ln of form.items || []) {
+      if (!(ln.name || '').trim() && !ln.itemId) continue;
+      c.all += 1;
+      const st = lineRecvState(ln);
+      if (st) c[st] += 1;
+    }
+    return c;
+  }, [form.items]);
+
   // 품목 검색·업체 매칭 (코드·품명·메이커·규격·분류·구매처·비고 + 기본 구매처 필터)
   function lineMatchesSearch(ln) {
     const master = ln.itemId ? itemMaster.find((m) => m.id === ln.itemId) : null;
@@ -838,6 +858,7 @@ export default function PurchaseDetailPage() {
       : '';
     // 업체별 필터 — 선택된 구매처와 다르면 숨김
     if (itemSupplierFilter !== 'all' && supName !== itemSupplierFilter) return false;
+    if (itemView !== 'all' && lineRecvState(ln) !== itemView) return false;
     const kw = itemSearch.trim().toLowerCase();
     if (!kw) return true;
     const dispName = ln.itemId && master ? master.name : ln.name;
@@ -1104,7 +1125,8 @@ export default function PurchaseDetailPage() {
 
   // 검색·업체 필터가 걸리면 일부만 보여 순서를 옮길 수 없다.
   // 「순서·삭제」를 켠 동안에만 끌 수 있다.
-  const canDragItems = editMode && !isReadOnly && !itemSearch.trim() && itemSupplierFilter === 'all';
+  const canDragItems =
+    editMode && !isReadOnly && !itemSearch.trim() && itemSupplierFilter === 'all' && itemView === 'all';
   // 잠금은 칸 수정도 막는다 — 수량·품목 변경·재고 반영. 입고·출력 같은 «작업»은 잠금과 무관
   // (2026-09-05 대표님 「잠금 상태인데 수량 변경이 됨」). 다른 화면(생산현황·BOM 상세)과 같은 규칙.
   const cellsLocked = !editMode || isReadOnly;
@@ -2621,6 +2643,16 @@ export default function PurchaseDetailPage() {
                 />
               </div>
             )}
+            <ViewSwitch
+              options={[
+                { value: 'all', label: `전체 ${viewCounts.all}` },
+                { value: 'short', label: `부족 ${viewCounts.short}` },
+                { value: 'done', label: `완료 ${viewCounts.done}` },
+              ]}
+              value={itemView}
+              onChange={setItemView}
+              ariaLabel="품목 보기"
+            />
           </div>
         )}
         {editMode && pickLines.size > 0 && (
@@ -2689,7 +2721,7 @@ export default function PurchaseDetailPage() {
                         </tr>
                       )}
                       {form.items.length > 0 &&
-                        (itemSearch.trim() || itemSupplierFilter !== 'all') &&
+                        (itemSearch.trim() || itemSupplierFilter !== 'all' || itemView !== 'all') &&
                         !form.items.some(lineMatchesSearch) && (
                           <tr>
                             <td
@@ -2697,9 +2729,13 @@ export default function PurchaseDetailPage() {
                               className="text-muted text-sm"
                               style={{ textAlign: 'center', padding: 16 }}
                             >
-                              {itemSupplierFilter !== 'all' && !itemSearch.trim()
-                                ? `"${itemSupplierFilter}" 업체 품목이 없습니다.`
-                                : `"${itemSearch}" 검색 결과가 없습니다.`}
+                              {itemView === 'short' && !itemSearch.trim() && itemSupplierFilter === 'all'
+                                ? '부족한 품목이 없습니다 — 모두 들어왔습니다.'
+                                : itemView === 'done' && !itemSearch.trim() && itemSupplierFilter === 'all'
+                                  ? '다 들어온 품목이 아직 없습니다.'
+                                  : itemSupplierFilter !== 'all' && !itemSearch.trim()
+                                    ? `"${itemSupplierFilter}" 업체 품목이 없습니다.`
+                                    : `"${itemSearch}" 검색 결과가 없습니다.`}
                             </td>
                           </tr>
                         )}
