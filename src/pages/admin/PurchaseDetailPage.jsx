@@ -67,6 +67,7 @@ import ReceiptChip from '../../components/common/ReceiptChip';
 import Skeleton from '../../components/common/Skeleton';
 import { ensureProjectFolders, ensureFolder } from '../../services/fileLibraryService';
 import { captureToPdfBlob, uploadPdfToLibrary } from '../../utils/pdfExport';
+import { savePoPdf, loadPoPdf, poFileKey } from '../../services/poPdfStore';
 import { ensureAnonymousAuth } from '../../config/firebase';
 import { sendTrackedMail, getRepliesByPurchase } from '../../services/mailThreadService';
 import { addMailLog } from '../../services/mailService';
@@ -1972,6 +1973,15 @@ export default function PurchaseDetailPage() {
     const sig = poSigOf(supplierName, contact, kind);
     const hit = poCacheRef.current.get(key);
     if (hit && hit.sig === sig) return hit;
+    // 서버에 보관한 것 — 내용이 그대로면 내려받기만 한다(렌더 7~13초 → 1초 안) (2026-10-02 대표님)
+    const fileKey = poFileKey(supplierKey(supplierName, contact), kind);
+    const stored = await loadPoPdf(purchaseRef.current || purchase, fileKey, sig).catch(() => null);
+    if (stored) {
+      if (hit?.url) URL.revokeObjectURL(hit.url);
+      const made = { sig, blob: stored.blob, url: URL.createObjectURL(stored.blob), name: fileName };
+      poCacheRef.current.set(key, made);
+      return made;
+    }
     await ensureAnonymousAuth();
     await flushAutoSave();
     let blob = null;
@@ -2004,6 +2014,13 @@ export default function PurchaseDetailPage() {
     if (hit?.url) URL.revokeObjectURL(hit.url);
     const made = { sig, blob, url: URL.createObjectURL(blob), name: fileName };
     poCacheRef.current.set(key, made);
+    // 보관은 뒤에서 — 실패해도 이번 발송·미리보기는 그대로 간다. 다음에 열 때 지문이 같으면 이걸 쓴다
+    savePoPdf(id, fileKey, blob, sig, fileName)
+      .then((meta) => {
+        const next = { ...(purchaseRef.current?.poFiles || {}), [fileKey]: meta };
+        purchaseRef.current = { ...(purchaseRef.current || {}), poFiles: next };
+      })
+      .catch((e) => console.warn('[발주서 PDF 보관 실패]', e?.message || e));
     return made;
   }
 
