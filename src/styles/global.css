@@ -20976,12 +20976,15 @@ a.lib-row-name:hover {
 }
 
 .stock-used-badge {
-  display: block;
-  width: 100%;
+  /* 글자만큼만 — 칸 폭을 꽉 채우던 것을 알약 크기로. 태블릿에서 칸이 넓어지면 알약도 같이 커져
+     「재고 33」이 손바닥만 했다 (2026-10-02 대표님 「태블릿에 재고칸이 너무크다」) */
+  display: inline-block;
+  width: auto;
+  min-width: 56px;
   /* 좁은 칸에서 글자가 알약 밖으로 삐져나왔다 — 칸을 넘으면 알약도 같이 줄인다
      (2026-09-22 대표님 「재고 버튼 글이 밖으로 벗어남」) */
-  min-width: 0;
   max-width: 100%;
+  text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
   padding: 3px 5px;
@@ -25560,4 +25563,9 @@ body.has-editlock .main-content.expanded {
 .pmat-mate-skip {
   margin: 6px 0 0;
   color: var(--text-secondary, #6b7280);
+}
+
+/* 발주 품목 표 재고 칸 — 알약이 가운데에 (2026-10-02) */
+.po-item-table td[data-label='재고'] {
+  text-align: center;
 }
