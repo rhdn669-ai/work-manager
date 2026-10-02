@@ -3546,16 +3546,6 @@ export default function PurchaseDetailPage() {
                         required
                       />
                     </div>
-                    <div className="form-group">
-                      <label>검수 메모</label>
-                      <textarea
-                        aria-label="검수 메모"
-                        value={bulkForm.note}
-                        onChange={(e) => setBulkForm({ ...bulkForm, note: e.target.value })}
-                        rows={2}
-                        placeholder="수량 확인 · 하자 여부 등"
-                      />
-                    </div>
                   </>
                 )}
 
@@ -3635,48 +3625,36 @@ export default function PurchaseDetailPage() {
               </span>
             </div>
 
-            <div className="form-group">
-              <label>입고 수량 *</label>
-              <input
-                aria-label="입고 수량"
-                type="number"
-                min="0"
-                max={Number(receiveModal.line.qty) || 0}
-                step="any"
-                value={receiveForm.qty}
-                onChange={(e) => setReceiveForm({ ...receiveForm, qty: e.target.value })}
-                required
-                autoFocus
-              />
-              <p className="field-hint">
-                전체 {Number(receiveModal.line.qty) || 0}
-                {receiveModal.line.unit || ''} 중 실제 입고된 수량을 입력하세요. 부분 입고 가능.
-              </p>
+            {/* 입고일만 고르고 바로 저장 — 수량은 남은 양이 미리 들어 있고, 메모는 품목 줄의 비고 칸에서
+                (2026-10-02 대표님 「입고일 선택만하고 바로저장가능하게 메모는 밖에 비고에서」) */}
+            <div className="form-row">
+              <div className="form-group">
+                <label htmlFor="recv-date">입고일 *</label>
+                <input
+                  id="recv-date"
+                  type="date"
+                  value={receiveForm.date}
+                  onChange={(e) => setReceiveForm({ ...receiveForm, date: e.target.value })}
+                  required
+                  autoFocus
+                />
+              </div>
+              <div className="form-group">
+                <label htmlFor="recv-qty">입고 수량</label>
+                <input
+                  id="recv-qty"
+                  type="number"
+                  min="0"
+                  max={Number(receiveModal.line.qty) || 0}
+                  step="any"
+                  inputMode="decimal"
+                  value={receiveForm.qty}
+                  onChange={(e) => setReceiveForm({ ...receiveForm, qty: e.target.value })}
+                  required
+                />
+              </div>
             </div>
-            <div className="form-group">
-              <label>입고일 *</label>
-              <input
-                aria-label="입고일"
-                type="date"
-                value={receiveForm.date}
-                onChange={(e) => setReceiveForm({ ...receiveForm, date: e.target.value })}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label>검수 메모</label>
-              <textarea
-                aria-label="검수 메모"
-                value={receiveForm.note}
-                onChange={(e) => setReceiveForm({ ...receiveForm, note: e.target.value })}
-                rows={2}
-                placeholder="수량 확인 · 하자 여부 등"
-              />
-            </div>
-            <p className="field-hint">
-              모든 라인이 발주 수량만큼 입고되면 전체 상태가 '입고완료'로 자동 전환됩니다. 일부만 입고되면 '부분입고'로
-              표시됩니다.
-            </p>
+            <p className="field-hint">일부만 들어왔으면 수량을 줄여 적으세요. 메모는 품목 줄의 비고 칸에 적습니다.</p>
             <div className="modal-actions">
               <button type="button" className="btn btn-outline" onClick={() => setReceiveModal(null)}>
                 취소
