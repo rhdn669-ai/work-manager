@@ -26,6 +26,7 @@ import {
   updatePurchase,
   settlePurchase,
   settleIfFullyPaid,
+  getPurchases,
   cancelSettlePurchase,
   receivePurchaseLine,
   bulkReceivePurchase,
@@ -49,7 +50,8 @@ import { trashPurchase, restoreTrashItem } from '../../services/trashService';
 import { getBomProjects, getBomBySite, bomItemsForVariant } from '../../services/bomService';
 import { kindOf } from '../../domain/itemKind';
 import { recordPurchaseIntake, resolvePurchaseTong } from '../../services/stockIntake';
-import { subscribeStock, takeStock, returnStock } from '../../services/stockService';
+import { subscribeStock } from '../../services/stockService';
+import { reservedByOthers, availableStock } from '../../domain/stockReserve';
 import { ledgerOn } from '../../domain/stockLedger';
 import {} from '../../services/productionService';
 import { useAuth } from '../../contexts/useAuth';
@@ -285,7 +287,10 @@ export default function PurchaseDetailPage() {
   /** 이 품목이 통을 세는 품목인가 — 회사가 걸려 있고 그 갈래의 통이 켜져 있을 때 */
   const tongTracked = (itemId) =>
     !!itemId && !!tong.company && !!tong.kindOfItem(itemId) && ledgerOn(tong.settings, tong.company, tongKind(itemId));
-  const haveOf = (itemId) => Math.max(0, Number(tongQty[itemId]?.qty) || 0);
+  // 다른 열린 발주서가 「재고 사용」으로 잡아 둔 양 — 통은 안 깎고 예약으로만 (2026-10-05 대표님, domain/stockReserve)
+  const [reserved, setReserved] = useState({});
+  const haveOf = (itemId) => availableStock(tongQty, reserved, itemId);
+  const reservedOf = (itemId) => Number(reserved[itemId]) || 0;
   const [factories, setFactories] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -465,6 +470,15 @@ export default function PurchaseDetailPage() {
       return undefined;
     }
     // 도급·판금은 한 통(paidStock)을 쓴다 — 구독 하나면 된다
+    // 다른 열린 발주서의 예약 — 같은 통(같은 BOM 프로젝트 또는 같은 현장)인 것만 센다
+    const cur = purchaseRef.current || purchase;
+    const pid = cur?.bomProjectId || cur?.bomLinks?.[0]?.projectId || '';
+    const sameTong = (p) =>
+      (pid && (p.bomProjectId === pid || (p.bomLinks || []).some((l) => l.projectId === pid))) ||
+      (!!cur?.siteId && p.siteId === cur.siteId);
+    getPurchases()
+      .then((list) => setReserved(reservedByOthers(list, id, sameTong)))
+      .catch(() => setReserved({}));
     return subscribeStock('paid', tong.company, setTongQty);
   }, [tong.company]);
   useEffect(() => {
@@ -639,32 +653,9 @@ export default function PurchaseDetailPage() {
     scheduleAutoSave();
   }
 
-  // 발주서가 가져다 쓴 만큼 창고 재고를 실제로 줄인다(되돌릴 땐 음수로 주면 되돌아온다).
-  // 이걸 안 하면 같은 재고를 여러 발주서가 각각 빼 써서 없는 자재를 있다고 계산하게 된다.
-  async function applyStockUse(lines, sign, note) {
-    const byItem = new Map();
-    for (const ln of lines) {
-      if (!ln.itemId) continue;
-      // 가져다 쓴 몫(stockUsed)과 모자라서 메운 몫(stockShort)은 방향이 반대다
-      const d = (Number(ln.stockUsed) || 0) - (Number(ln.stockShort) || 0);
-      if (d === 0) continue;
-      byItem.set(ln.itemId, (byItem.get(ln.itemId) || 0) + d * sign);
-    }
-    if (byItem.size === 0) return;
-    try {
-      const by = userProfile?.name || '';
-      await Promise.all(
-        [...byItem].map(([itemId, delta]) =>
-          delta > 0
-            ? takeStock(tongKind(itemId), tong.company, itemId, delta, { by, note })
-            : returnStock(tongKind(itemId), tong.company, itemId, -delta, { by, note }),
-        ),
-      );
-    } catch {
-      toast('재고 반영 중 오류가 발생했습니다 — 재고 화면에서 수량을 확인해 주세요', 'error', 0);
-    }
-  }
-
+  // 「재고 사용」은 통을 깎지 않는다 — 예약이다. 전에는 여기서 통을 바로 뺐는데, 그 줄은 발주를 안 해
+  // 입고 체크가 없고 호기체크에서 채울 때 또 빠져 같은 자재가 두 번 빠졌다(11개 품목 257개 증발).
+  // 통은 호기체크에서만 깎인다 (2026-10-05 대표님 「발주서는 안 깎고 예약만」, domain/stockReserve)
   // 재고를 쓸지 말지 한 버튼으로 오간다.
   //   쓰는 중 → 누르면 창고로 되돌리고 원래 필요 수량으로 발주
   //   안 쓰는 중 → 누르면 지금 창고에 남은 만큼 다시 가져다 쓴다
@@ -676,7 +667,6 @@ export default function PurchaseDetailPage() {
     if (need <= 0) return;
 
     if (used > 0) {
-      applyStockUse([ln], -1, `발주 되돌림 · ${formRef.current.title || ''}`);
       updateLine(idx, { qty: need, stockUsed: 0, stockNeed: need });
       return;
     }
@@ -687,7 +677,6 @@ export default function PurchaseDetailPage() {
       return;
     }
     const use = Math.min(have, need);
-    applyStockUse([{ ...ln, stockUsed: use }], 1, `발주 사용 · ${formRef.current.title || ''}`);
     updateLine(idx, { qty: need - use, stockUsed: use, stockNeed: need });
   }
 
@@ -879,8 +868,6 @@ export default function PurchaseDetailPage() {
         return;
     } else if (!skipConfirm && !(await confirm('이 품목 행을 삭제하시겠습니까?\n발주 휴지통에서 복원할 수 있습니다.')))
       return;
-    const gone = formRef.current.items[idx];
-    if (gone) applyStockUse([gone], -1, '발주 품목 삭제로 되돌림'); // 안 사게 됐으니 창고로 반환
     setForm((f) => {
       const removed = f.items[idx];
       const hasContent = (removed?.name || '').trim() || removed?.itemId;
@@ -896,8 +883,6 @@ export default function PurchaseDetailPage() {
 
   // 발주 품목 휴지통 — 복원 / 영구삭제
   function restoreDeletedItem(i) {
-    const back = (formRef.current.deletedItems || [])[i];
-    if (back) applyStockUse([back], 1, '발주 품목 복원'); // 되살렸으니 재고를 다시 쓴다
     setForm((f) => {
       const dl = (f.deletedItems || [])[i];
       if (!dl) return f;
@@ -940,7 +925,6 @@ export default function PurchaseDetailPage() {
     const count = form.items.filter((ln) => (ln.name || '').trim()).length;
     if (count === 0) return;
     if (!(await confirm(`품목 ${count}개를 모두 삭제하시겠습니까?\n저장하면 반영됩니다.`))) return;
-    applyStockUse(formRef.current.items, -1, '발주 품목 전체 삭제로 되돌림');
     setForm((f) => ({ ...f, items: [{ ...EMPTY_LINE }], setCount: 0, setLots: [] }));
     scheduleAutoSave();
   }
@@ -2944,8 +2928,8 @@ export default function PurchaseDetailPage() {
                                     cellsLocked
                                       ? '오른쪽 아래 「잠금」을 풀어야 바꿀 수 있습니다'
                                       : !canUseStock
-                                        ? `통에서 ${ln.stockUsed}개를 빼고 발주한 수량입니다 (발주 뒤에는 잠김)`
-                                        : `통에서 ${ln.stockUsed}개를 쓰는 중 — 눌러서 ${stockNeed.toLocaleString()}개 전부 발주로 되돌리기`
+                                        ? `통에서 ${ln.stockUsed}개를 쓰기로 잡고 발주한 수량입니다 (발주 뒤에는 잠김)`
+                                        : `통에서 ${ln.stockUsed}개를 쓰기로 잡아 둠(예약) — 눌러서 ${stockNeed.toLocaleString()}개 전부 발주로 되돌리기`
                                   }
                                 >
                                   {Number(ln.stockUsed).toLocaleString()} 사용
@@ -2961,13 +2945,20 @@ export default function PurchaseDetailPage() {
                                       ? '오른쪽 아래 「잠금」을 풀어야 바꿀 수 있습니다'
                                       : !canUseStock
                                         ? `통에 ${have}개 있습니다 (발주 뒤에는 쓸 수 없습니다)`
-                                        : `통에 ${have.toLocaleString()}개 있습니다 — 눌러서 그만큼 빼고 나머지만 발주`
+                                        : `통에 ${(have + reservedOf(ln.itemId)).toLocaleString()}개${reservedOf(ln.itemId) > 0 ? ` 중 다른 발주서 예약 ${reservedOf(ln.itemId)}개를 뺀 ${have.toLocaleString()}개` : ''}를 쓸 수 있습니다 — 눌러서 그만큼 잡고 나머지만 발주 (통은 호기체크에서 채울 때 빠집니다)`
                                   }
                                 >
                                   재고 {have.toLocaleString()}
                                 </button>
                               ) : (
-                                <span className="stock-used-badge is-empty" title="이 품목은 통에 남은 것이 없습니다">
+                                <span
+                                  className="stock-used-badge is-empty"
+                                  title={
+                                    reservedOf(ln.itemId) > 0
+                                      ? `통에 ${reservedOf(ln.itemId)}개 있지만 다른 발주서가 모두 예약해 두었습니다`
+                                      : '이 품목은 통에 남은 것이 없습니다'
+                                  }
+                                >
                                   없음
                                 </span>
                               )}
