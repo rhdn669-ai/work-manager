@@ -183,11 +183,23 @@ export function fitTables() {
       el.style.maxHeight = '';
       return;
     }
-    const headH = table.tHead ? table.tHead.offsetHeight : 0;
     // 줄 높이는 앞쪽 줄 가운데 «가장 높은 것» — 첫 줄이 BOX 묶음 머리줄(낮음)인 호기체크 표에서
     // 첫 줄 높이로 재니 품목이 5~6줄만 보였다 (2026-10-05 대표님 「호기체크에도 리스트 8개」)
-    const rowH = Math.max(40, ...[...table.tBodies[0].rows].slice(0, 12).map((r) => r.offsetHeight || 0));
-    const minH = Math.max(MIN_H, headH + rowH * MIN_ROWS + 4);
+    const measure = () => {
+      const headH = table.tHead ? table.tHead.offsetHeight : 0;
+      const rowH = Math.max(32, ...[...table.tBodies[0].rows].slice(0, 12).map((r) => r.offsetHeight || 0));
+      return { headH, rowH, need: headH + rowH * MIN_ROWS + 4 };
+    };
+    // 태블릿(터치 기기) — 화면 남는 높이에 8줄이 안 들어가면 줄을 촘촘하게(is-dense) 바꿔 넣는다.
+    // 상자만 8줄 높이로 키우면 화면 아래로 잘려 결국 5줄만 보였다 (2026-10-05 대표님 「태블릿에서 8개 보이게」)
+    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    table.classList.remove('is-dense');
+    let m = measure();
+    if (coarse && m.need > avail) {
+      table.classList.add('is-dense');
+      m = measure();
+    }
+    const minH = Math.max(MIN_H, m.need);
     el.style.maxHeight = `${Math.max(minH, avail)}px`;
   });
 }
