@@ -2948,7 +2948,7 @@ export default function PurchaseDetailPage() {
                                         : `통에 ${(have + reservedOf(ln.itemId)).toLocaleString()}개${reservedOf(ln.itemId) > 0 ? ` 중 다른 발주서 예약 ${reservedOf(ln.itemId)}개를 뺀 ${have.toLocaleString()}개` : ''}를 쓸 수 있습니다 — 눌러서 그만큼 잡고 나머지만 발주 (통은 호기체크에서 채울 때 빠집니다)`
                                   }
                                 >
-                                  재고 {have.toLocaleString()}
+                                  사용가능 {have.toLocaleString()}
                                 </button>
                               ) : (
                                 <span
@@ -2959,8 +2959,17 @@ export default function PurchaseDetailPage() {
                                       : '이 품목은 통에 남은 것이 없습니다'
                                   }
                                 >
-                                  없음
+                                  사용가능 0
                                 </span>
+                              )}
+                              {/* 실재고(통 그대로) — 사용가능은 다른 발주서 예약을 뺀 값이라 둘을 따로 보인다 */}
+                              {showStock && tongTracked(ln.itemId) && (
+                                <small
+                                  className="stock-real"
+                                  title="통에 실제로 있는 양 — 호기체크에서 채울 때만 줄어듭니다"
+                                >
+                                  실재고 {(Number(tongQty[ln.itemId]?.qty) || 0).toLocaleString()}
+                                </small>
                               )}
                             </td>
                             <td data-label="단가">

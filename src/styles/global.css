@@ -20706,13 +20706,28 @@ a.lib-row-name:hover {
     /* 태블릿에서는 화면 폭을 %로 나누면 칸마다 너무 좁아 글이 「…」로 잘렸다.
        최소 폭을 정해 두면 모자란 만큼만 상자 안에서 가로로 밀린다
        (2026-09-12 대표님 「글이짤려 가로스크롤 있는데」). */
-    min-width: 1480px;
+    /* 태블릿에서 메이커·분류·구매처·도번이 잘렸다 — 가로 스크롤이 있으니 더 넓게 (2026-10-05 대표님) */
+    min-width: 1640px;
   }
   .po-item-table th,
   .po-item-table td {
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+@media (min-width: 769px) and (pointer: coarse) {
+  .po-item-table {
+    min-width: 1800px;
+  }
+}
+/* 발주 품목 재고 칸 — 「사용가능 N」 알약 아래 「실재고 M」 (2026-10-05 대표님 「실재고, 사용가능재고로 표시」) */
+.stock-real {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 
 /* 업체별 발주 현황 — 결제 대상·미입고 금액 (금액 위, 부연 아래) */

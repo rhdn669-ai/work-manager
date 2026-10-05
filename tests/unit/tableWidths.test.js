@@ -54,6 +54,6 @@ describe('품목 표 칸 폭', () => {
     expect(BOM_COLS_WITH_VARIANT[3]).toBe(BOM_COLS_WITH_VARIANT[4]);
     expect(BOM_COLS_NO_VARIANT[3]).toBe(BOM_COLS_NO_VARIANT[4]);
     // 발주서: No 다음이 도번·BOX (코드 열 없음)
-    expect(PO_COLS[1]).toBe(PO_COLS[2]);
+    expect(PO_COLS[1]).toBeGreaterThanOrEqual(PO_COLS[2]); // 도번은 BOX 보다 좁지 않게 (2026-10-05 도번 잘림)
   });
 });
