@@ -184,7 +184,9 @@ export function fitTables() {
       return;
     }
     const headH = table.tHead ? table.tHead.offsetHeight : 0;
-    const rowH = table.tBodies[0].rows[0].offsetHeight || 40;
+    // 줄 높이는 앞쪽 줄 가운데 «가장 높은 것» — 첫 줄이 BOX 묶음 머리줄(낮음)인 호기체크 표에서
+    // 첫 줄 높이로 재니 품목이 5~6줄만 보였다 (2026-10-05 대표님 「호기체크에도 리스트 8개」)
+    const rowH = Math.max(40, ...[...table.tBodies[0].rows].slice(0, 12).map((r) => r.offsetHeight || 0));
     const minH = Math.max(MIN_H, headH + rowH * MIN_ROWS + 4);
     el.style.maxHeight = `${Math.max(minH, avail)}px`;
   });
