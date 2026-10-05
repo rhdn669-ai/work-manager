@@ -166,11 +166,32 @@ function fitWidth(el, table) {
   table.style.width = `${Math.max(box, need)}px`;
 }
 
+/** 태블릿(터치 기기)에서 상자 높이(avail)에 8줄이 안 들어가면 표를 촘촘하게(is-dense) 바꾼다.
+ *  한 번 촘촘해진 표는 보통 줄로도 넉넉히 들어갈 때(1.3배)만 되돌린다 — 재면서 왔다 갔다 하지 않게.
+ *  호기체크 상자(useFillHeight)와 일반 표 상자(아래 fitTables)가 함께 쓴다 (2026-10-05 대표님 「이전 칸 사이즈 잔상」) */
+export function applyDenseIfNeeded(table, avail, minRows = MIN_ROWS) {
+  if (!table || !table.tBodies?.[0] || table.tBodies[0].rows.length === 0) return;
+  if (!window.matchMedia('(pointer: coarse)').matches) {
+    table.classList.remove('is-dense');
+    return;
+  }
+  const need = () => {
+    const headH = table.tHead ? table.tHead.offsetHeight : 0;
+    const rowH = Math.max(32, ...[...table.tBodies[0].rows].slice(0, 12).map((r) => r.offsetHeight || 0));
+    return headH + rowH * minRows + 4;
+  };
+  if (!table.classList.contains('is-dense')) {
+    if (need() > avail) table.classList.add('is-dense');
+  } else if (need() * 1.3 <= avail) table.classList.remove('is-dense');
+}
+
 export function fitTables() {
   if (typeof window === 'undefined') return;
   if (window.innerWidth < 769) return; // 폰은 카드형·페이지 스크롤
   document.querySelectorAll('.table-scroll-x').forEach((el) => {
-    if (el.classList.contains('mx-wrap')) return;
+    // 자기 높이 장치가 있는 상자는 건너뛴다 — 생산현황(.mx-wrap)·호기체크(.pmat-scroll, useFillHeight).
+    // 둘이 같은 상자를 만지면 호기를 넘길 때 이전 크기가 잠깐 남았다 (2026-10-05 대표님)
+    if (el.classList.contains('mx-wrap') || el.classList.contains('pmat-scroll')) return;
     const table = el.querySelector(':scope > table');
     // 열 폭을 스스로 정한 표(.no-fit)는 «폭»만 건너뛴다 — 높이(내부 스크롤)는 다른 표와 같게
     // (2026-09-05 대표님 「사급 도급 리스트 사이즈가 다름」·「스크롤 규칙 이상」)
@@ -185,21 +206,12 @@ export function fitTables() {
     }
     // 줄 높이는 앞쪽 줄 가운데 «가장 높은 것» — 첫 줄이 BOX 묶음 머리줄(낮음)인 호기체크 표에서
     // 첫 줄 높이로 재니 품목이 5~6줄만 보였다 (2026-10-05 대표님 「호기체크에도 리스트 8개」)
-    const measure = () => {
-      const headH = table.tHead ? table.tHead.offsetHeight : 0;
-      const rowH = Math.max(32, ...[...table.tBodies[0].rows].slice(0, 12).map((r) => r.offsetHeight || 0));
-      return { headH, rowH, need: headH + rowH * MIN_ROWS + 4 };
-    };
     // 태블릿(터치 기기) — 화면 남는 높이에 8줄이 안 들어가면 줄을 촘촘하게(is-dense) 바꿔 넣는다.
     // 상자만 8줄 높이로 키우면 화면 아래로 잘려 결국 5줄만 보였다 (2026-10-05 대표님 「태블릿에서 8개 보이게」)
-    const coarse = window.matchMedia('(pointer: coarse)').matches;
-    table.classList.remove('is-dense');
-    let m = measure();
-    if (coarse && m.need > avail) {
-      table.classList.add('is-dense');
-      m = measure();
-    }
-    const minH = Math.max(MIN_H, m.need);
+    applyDenseIfNeeded(table, avail);
+    const headH = table.tHead ? table.tHead.offsetHeight : 0;
+    const rowH = Math.max(32, ...[...table.tBodies[0].rows].slice(0, 12).map((r) => r.offsetHeight || 0));
+    const minH = Math.max(MIN_H, headH + rowH * MIN_ROWS + 4);
     el.style.maxHeight = `${Math.max(minH, avail)}px`;
   });
 }

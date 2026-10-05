@@ -4,6 +4,7 @@
 // 쓰는 법: const scrollRef = useFillHeight();  →  <div ref={scrollRef}>
 // (상자가 자료를 받은 뒤에야 그려지는 화면이 많아, 상자가 «생기는 순간»을 잡아야 한다.)
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { applyDenseIfNeeded } from './fitTables';
 
 export function useFillHeight(bottomGap = 12) {
   const nodeRef = useRef(null);
@@ -30,6 +31,9 @@ export function useFillHeight(bottomGap = 12) {
       // 떠 있는 「잠금」은 상자를 줄이는 대신 «안쪽 여백»으로 피한다 — 상자를 줄이면 왼쪽
       // 호기 목록보다 표가 짧아진다 (2026-09-16 대표님)
       el.style.paddingBottom = 'var(--fab-clear, 0px)';
+      // 태블릿에서 이 높이에 8줄이 안 들어가면 표를 촘촘하게 — 상자가 생기는 즉시 정해, 나중에 바뀌며
+      // 이전 크기가 남아 보이지 않게 (2026-10-05 대표님)
+      applyDenseIfNeeded(el.querySelector(':scope > table'), el.clientHeight);
     };
     fit();
     window.addEventListener('resize', fit);
