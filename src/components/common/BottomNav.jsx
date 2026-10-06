@@ -48,6 +48,8 @@ export default function BottomNav() {
       <nav className="bottom-nav">
         <Tab to="/production" end label="생산현황" icon="grid" />
         <Tab to="/quality" end label="품질보증" icon="doc" />
+        {/* 취업규칙 — 전 직원 열람 (2026-10-06). 현장 공용 아이디는 생산현황만 쓰므로 뺀다 */}
+        {!userProfile?.productionDefectOnly && <Tab to="/rules" end label="취업규칙" icon="list" />}
       </nav>
     );
   }
@@ -62,6 +64,8 @@ export default function BottomNav() {
     { to: '/sites', end: true, label: '프로젝트', icon: 'building' },
     canApproveLeave && { to: '/manage/my-projects', end: true, label: '외주', icon: 'briefcase' },
     canViewArchive && { to: '/library', end: true, label: '자료실', icon: 'folder' },
+    // 취업규칙 — 전 직원 열람 (2026-10-06 대표님 「모바일에서 탭에 취업규칙이 안뜨는데」). 탭이 넘치면 「더보기」로
+    { to: '/rules', end: true, label: '취업규칙', icon: 'list' },
   ].filter(Boolean);
 
   // 7개 이하 → 전부 노출 / 초과 → 앞 6개 + 더보기(초과분, 중복 없음)
