@@ -25,7 +25,9 @@ const JWT_SECRET = clean(process.env.JWT_SECRET);
 const REST = clean(process.env.REST_URL) || 'http://rest:3000';
 const SERVICE_KEY = clean(process.env.SERVICE_ROLE_KEY);
 const PORT = Number(process.env.PORT || 3000);
-const FETCH_EVERY_MS = 5 * 60 * 1000;
+// 2분 — 5분이면 답장이 수집 직후에 오면 화면에 뜨기까지 5분 가까이 걸렸다(2026-10-06 성지티앤엠·상진미크론).
+// 1분은 네이버가 잦은 접속을 막으면 발송까지 같이 막힐 수 있어 2분으로 둔다
+const FETCH_EVERY_MS = 2 * 60 * 1000;
 
 const FROM_ADDR = NAVER_USER.includes('@') ? NAVER_USER : `${NAVER_USER}@naver.com`;
 
