@@ -9,7 +9,7 @@ import { getSuppliers, getPurchases, subscribePurchaseItems } from '../../servic
 import { getVendors } from '../../services/outsourceService';
 import { addMailLog, getMailLogs } from '../../services/mailService';
 import { ensureAnonymousAuth } from '../../config/firebase';
-import { sendTrackedMail, getRecentReplies } from '../../services/mailThreadService';
+import { sendTrackedMail, subscribeRecentReplies } from '../../services/mailThreadService';
 import MailReplyList from '../../components/common/MailReplyList';
 import { computeSupplierList } from '../../utils/purchaseOrder';
 import { buildMailHtml, cardAttachment } from '../../utils/mailTemplate';
@@ -101,10 +101,6 @@ export default function MailSendPage() {
     setLogsLoading(true);
     try {
       setLogs(await getMailLogs());
-      // 업체가 보낸 답장 — 없으면 배지가 안 뜰 뿐이라 화면을 막지 않는다
-      getRecentReplies()
-        .then(setReplies)
-        .catch(() => {});
     } catch {
       setLogs([]);
     } finally {
@@ -114,6 +110,8 @@ export default function MailSendPage() {
   useEffect(() => {
     if (mode === 'history') loadLogs();
   }, [mode, loadLogs]);
+  // 업체가 보낸 답장 — 이력 화면을 보는 동안 실시간으로 (2026-10-06)
+  useEffect(() => (mode === 'history' ? subscribeRecentReplies(setReplies) : undefined), [mode]);
 
   const list = targetType === 'supplier' ? suppliers : vendors;
   const filtered = useMemo(() => {

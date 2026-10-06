@@ -71,7 +71,7 @@ import { ensureProjectFolders, ensureFolder } from '../../services/fileLibrarySe
 import { captureToPdfBlob, uploadPdfToLibrary } from '../../utils/pdfExport';
 import { savePoPdf, loadPoPdf, poFileKey } from '../../services/poPdfStore';
 import { ensureAnonymousAuth } from '../../config/firebase';
-import { sendTrackedMail, getRepliesByPurchase } from '../../services/mailThreadService';
+import { sendTrackedMail, subscribeRepliesByPurchase } from '../../services/mailThreadService';
 import { addMailLog } from '../../services/mailService';
 import MailReplyList from '../../components/common/MailReplyList';
 import PurchaseOrderPrintForm from '../../components/admin/PurchaseOrderPrintForm';
@@ -436,19 +436,8 @@ export default function PurchaseDetailPage() {
   // 발주 수량 변경 모달 — { idx, name, receivedQty, value } | null (보유자재 반영 감량)
   const [qtyModal, setQtyModal] = useState(null);
 
-  // 답장 읽어오기 — 화면을 막지 않는다. 없으면 배지가 안 뜰 뿐이다
-  useEffect(() => {
-    let dead = false;
-    if (!id) return undefined;
-    getRepliesByPurchase(id)
-      .then((rows) => {
-        if (!dead) setReplies(rows);
-      })
-      .catch(() => {});
-    return () => {
-      dead = true;
-    };
-  }, [id]);
+  // 답장 — 실시간으로 받는다. 화면을 열어 둔 채 기다려도 수집되는 즉시 「답장 N」이 뜬다 (2026-10-06)
+  useEffect(() => subscribeRepliesByPurchase(id, setReplies), [id]);
 
   // 발주서가 걸린 BOM 이 바뀌면 통도 다시 찾는다
   const tongKey = `${form.bomProjectId || ''}|${form.siteId || ''}|${(form.bomLinks || []).map((l) => l.projectId).join(',')}`;

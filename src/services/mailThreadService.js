@@ -5,7 +5,7 @@
 // 제목을 고쳐 답장해도, 본문을 다 지워도 붙는다 (2026-08-28 대표님).
 //
 // 번호를 문서 ID 로 쓴다 — 답장이 오면 조회 한 번으로 끝난다.
-import { collection, doc, setDoc, getDoc, getDocs, query, where } from '../config/data';
+import { collection, doc, setDoc, getDoc, getDocs, query, where, onSnapshot } from '../config/data';
 import { db } from '../config/data';
 import { callSendEmail } from '../config/data';
 import { newMessageId, threadKeyOf } from '../utils/mailTemplate';
@@ -116,6 +116,55 @@ export async function getRecentReplies(max = 200) {
     .map((d) => ({ id: d.id, ...d.data() }))
     .sort((a, b) => at(b) - at(a))
     .slice(0, max);
+}
+
+// ── 실시간 — 수집기가 답장을 담으면 열어 둔 화면에도 곧바로 뜬다 ──
+// 한 번만 읽으면 화면을 열어 둔 채 기다리는 동안 들어온 답장이 새로고침 전까지 안 보였다
+// (2026-10-06 대표님 「성지티앤엠 답변 메일 왔는데 발주서에 체크가 안되고있는데」)
+const sortAsc = (rows) => rows.sort((a, b) => at(a) - at(b));
+
+/** 한 발주서의 답장 — 온 순서대로 */
+export function subscribeRepliesByPurchase(purchaseId, cb) {
+  if (!purchaseId) return () => {};
+  return onSnapshot(
+    query(repliesRef, where('purchaseId', '==', purchaseId)),
+    (snap) => cb(sortAsc(snap.docs.map((d) => ({ id: d.id, ...d.data() })))),
+    () => {},
+  );
+}
+
+/** 그달 마감내역 요청 답장 — { 업체명: [답장…] } */
+export function subscribeStatementReplies(monthKey, cb) {
+  if (!monthKey) return () => {};
+  return onSnapshot(
+    query(repliesRef, where('kind', '==', 'statement-request'), where('monthKey', '==', monthKey)),
+    (snap) => {
+      const out = {};
+      for (const d of snap.docs) {
+        const v = { id: d.id, ...d.data() };
+        if (!v.vendor) continue;
+        (out[v.vendor] ||= []).push(v);
+      }
+      for (const list of Object.values(out)) sortAsc(list);
+      cb(out);
+    },
+    () => {},
+  );
+}
+
+/** 최근 답장 — 메일 발송 이력 화면 */
+export function subscribeRecentReplies(cb, max = 200) {
+  return onSnapshot(
+    repliesRef,
+    (snap) =>
+      cb(
+        snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => at(b) - at(a))
+          .slice(0, max),
+      ),
+    () => {},
+  );
 }
 
 function at(v) {

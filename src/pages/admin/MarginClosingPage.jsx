@@ -15,7 +15,7 @@ import { useEditLock } from '../../contexts/useEditLock';
 import { getAllSites, getFinanceItems } from '../../services/siteService';
 import { getPurchases, getSuppliers, subscribePurchaseItems } from '../../services/purchaseService';
 import { addMailLog, getStatementRequests } from '../../services/mailService';
-import { sendTrackedMail, getStatementReplies } from '../../services/mailThreadService';
+import { sendTrackedMail, getStatementReplies, subscribeStatementReplies } from '../../services/mailThreadService';
 import { resolveEmail } from '../../domain/supplierContacts';
 import { buildMailHtml, mailSubject, senderLine, cardAttachment } from '../../utils/mailTemplate';
 import CardPicker from '../../components/common/CardPicker';
@@ -106,6 +106,8 @@ export default function MarginClosingPage() {
     setAsked(req);
     setReplies(rep);
   }, [year, month]);
+  // 답장은 실시간으로 — 화면을 열어 둔 채 기다려도 수집되는 즉시 「내역 도착」으로 바뀐다 (2026-10-06)
+  useEffect(() => subscribeStatementReplies(`${year}-${String(month).padStart(2, '0')}`, setReplies), [year, month]);
 
   useEffect(() => {
     let cancelled = false;
