@@ -25790,3 +25790,50 @@ body.has-editlock .main-content.expanded {
     padding: 12px 14px;
   }
 }
+
+/* 자재 이력 — 불량·대여 빼기의 「들어옴」 체크 · 꼬리물기 고리 창 (2026-10-06) */
+.mlog-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.mlog-back input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.mlog-back input:checked + span {
+  color: var(--text);
+  font-weight: 600;
+}
+.mlog-chain {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.mlog-chain li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+.mlog-chain li:first-child {
+  border-top: 0;
+}
+.mlog-chain-who {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mlog-chain-meta {
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: right;
+}

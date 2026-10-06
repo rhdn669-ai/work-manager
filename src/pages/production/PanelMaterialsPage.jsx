@@ -49,6 +49,7 @@ import {
   needsMate,
   rowSummary,
   shortPanel,
+  whyLabel,
 } from '../../domain/matLog';
 import { writeMatLog, resetMatRow } from '../../services/matLogService';
 import { undoPlan } from '../../domain/matUndo';
@@ -452,6 +453,9 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     e.preventDefault();
     const f = logForm;
     if (!f) return;
+    // 대여는 돌려받을 곳을 알아야 한다 — 비고 없이는 안 받는다 (2026-10-06 인터뷰)
+    if (f.kind === 'out' && f.why === '대여' && !String(f.note || '').trim())
+      return toast('어디에 빌려줬는지 비고에 적어 주세요', 'error');
     setLogSaving(true);
     try {
       await writeMatLog(panel, boxOf(f.row), f.row, {
@@ -1609,7 +1613,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                         {r._stray && (
                           <span
                             className="pmat-stray-tag"
-                            title="호기 타입이 바뀌어 지금 타입에는 없는 줄입니다. 「취소」로 재고 통에 돌려주거나 「빼기 → 가져감」으로 다른 호기에 넘기세요"
+                            title="호기 타입이 바뀌어 지금 타입에는 없는 줄입니다. 「취소」로 재고 통에 돌려주거나 「빼기 → 다른 호기로 빼기」로 넘기세요"
                           >
                             타입 바뀜 · 지금 타입에 없는 줄
                           </span>
@@ -2225,7 +2229,10 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
               <Select
                 value={logForm.why}
                 onChange={(v) => setLogForm((f) => ({ ...f, why: v, mate: needsMate(f.kind, v) ? f.mate : '' }))}
-                options={whyList(logForm.kind, logForm.row).map((w) => ({ value: w, label: w }))}
+                options={whyList(logForm.kind, logForm.row).map((w) => ({
+                  value: w,
+                  label: whyLabel(logForm.kind, w),
+                }))}
                 ariaLabel="사유"
                 native
               />
@@ -2233,7 +2240,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
             {needsMate(logForm.kind, logForm.why) && (
               <div className="form-group">
                 <label>
-                  {logForm.kind === 'in' ? '가져온 호기' : '가져간 호기'}
+                  {logForm.kind === 'in' ? '가져온 호기' : '받을 호기'}
                   <span className="pmat-opt"> (고르지 않아도 됩니다)</span>
                 </label>
                 <Select
@@ -2273,6 +2280,13 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
               <p className="field-hint">
                 이 줄을 <strong>이 호기 셈에서 뺍니다</strong> — 회색으로 바뀌고 부족에도 안 잡힙니다. 기본 BOM 은
                 그대로고, 되돌리려면 그 줄의 「포함」을 누르세요.
+              </p>
+            )}
+            {logForm.kind === 'out' && (logForm.why === '불량' || logForm.why === '대여') && (
+              <p className="field-hint">
+                밖으로 나간 것으로 남기고 <strong>재고 통에는 넣지 않습니다</strong>. 교환품이 오거나 빌려준 것이
+                돌아오면 「자재 이력」에서 그 줄의 「들어옴」을 체크하세요 — 그때 재고 통에 들어갑니다.
+                {logForm.why === '대여' && ' 어디에 빌려줬는지 비고에 꼭 적어 주세요.'}
               </p>
             )}
             {logForm.kind === 'out' && logForm.why === '미입고' && (

@@ -62,10 +62,10 @@ export async function writeMatLog(
   panel,
   box,
   row,
-  { kind, why, n = 1, mate = '', by = '', note = '', stockKind = 'paid', useStock = true, mateCap = null } = {},
+  { kind, why, n = 1, mate = '', by = '', note = '', stockKind = 'paid', useStock = true, mateCap = null, at } = {},
 ) {
   if (!panel?.id || !box || !row?.id || !kind || !why) throw new Error('호기·품목·사유가 필요합니다');
-  const log = newLog({ kind, why, n, mate, by, note });
+  const log = newLog({ kind, why, n, mate, by, note, at });
 
   // 같은 일을 양쪽에서 적으면 두 번 남는다 — 상대 호기에서 이미 적어 짝이 내 줄에 와 있으면 막는다
   // (2026-09-16 대표님 「209호기에서 468호기 차용했다고 걸었는데 468호기에서 209호기에 줬다고
@@ -228,4 +228,73 @@ export async function resetMatRow(panel, box, row, { by = '', stockKind = 'paid'
     { merge: true },
   );
   return plan;
+}
+
+/** 기록 한 줄에 칸을 더하거나 고친다 — 수량은 안 건드린다 */
+async function patchMatLog(panelId, box, rowId, logId, patch) {
+  const mats = await getPanelMaterials(panelId);
+  const list = mats?.[box]?.[rowId]?.log || [];
+  if (!list.some((x) => x.id === logId)) throw new Error('기록을 찾지 못했습니다 — 화면을 새로 고쳐 주세요');
+  await setDoc(
+    ref(panelId, box),
+    {
+      panelId,
+      box,
+      items: { [rowId]: { log: list.map((x) => (x.id === logId ? { ...x, ...patch } : x)) } },
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+}
+
+/**
+ * 「들어옴」 — 불량·대여로 밖에 나간 것이 돌아왔다. 그 수량을 재고 통에 넣고 기록에 날짜를 단다.
+ * 호기 수량은 그대로다 (2026-10-06 대표님 「따로 들어온 수량을 자재이력에서 체크하면 재고통으로」).
+ * on=false 는 잘못 누른 것을 되돌린다 — 통에서 그만큼 다시 꺼낸다(모자라면 막는다).
+ * useStock=false(굳히기 전 도급·판금)면 통은 안 건드리고 표시만 단다 — 그 통은 발주 입고로만 센다.
+ */
+export async function setMatLogBack(panel, box, row, log, on, { by = '', stockKind = 'paid', useStock = true } = {}) {
+  const n = Math.max(1, Number(log?.n) || 1);
+  const note = `${whyOf(log)} 들어옴 · ${panel.프로젝트 || panel.id} · ${box}`;
+  if (useStock) {
+    if (!row?.itemId) throw new Error('품목이 재고와 이어져 있지 않습니다');
+    if (on) await returnStock(stockKind, panel.회사 || '', row.itemId, n, { by, note });
+    else {
+      const { take } = await takeStock(stockKind, panel.회사 || '', row.itemId, n, { by, note: `${note} 취소` });
+      if (take < n) {
+        if (take > 0)
+          await returnStock(stockKind, panel.회사 || '', row.itemId, take, { by, note: `${note} 취소 되돌림` });
+        throw new Error(`재고에 ${take}개뿐이라 들어옴을 풀 수 없습니다 — 이미 쓴 것 같습니다`);
+      }
+    }
+  }
+  await patchMatLog(panel.id, box, row.id, log.id, {
+    back: on ? { at: new Date().toISOString().slice(0, 10), by, n } : null,
+  });
+}
+
+/**
+ * 꼬리물기 최종 입고 — 맨 끝 호기 줄을 채우고(통에서 꺼냄) 끝 마디에 종결 표시를 단다.
+ * 발주서 입고는 이미 통에 넣었으니 여기서는 통에서 꺼내 채운다 — 두 번 세지 않는다
+ * (2026-10-06 대표님 「재고통에서 빼서 채움」).
+ */
+export async function finalizeChain(
+  endPanel,
+  box,
+  row,
+  lastLog,
+  { n, at, by = '', stockKind = 'paid', useStock = true } = {},
+) {
+  const k = Math.max(1, Number(n) || 1);
+  await writeMatLog(endPanel, box, row, {
+    kind: 'in',
+    why: '구매',
+    n: k,
+    by,
+    at,
+    note: '꼬리물기 최종 입고',
+    stockKind,
+    useStock,
+  });
+  await patchMatLog(endPanel.id, box, row.id, lastLog.id, { final: { at, by, n: k } });
 }

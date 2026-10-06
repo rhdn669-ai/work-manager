@@ -23,7 +23,20 @@
 // 감소 창 선택지 — 사유 창과 같은 셋으로 통일 (2026-09-17 대표님 「선택지는 사유와 동일하게」).
 // 「미입고」 = 안 들어온 것을 채운 걸로 잘못 표시했던 것 → 실물은 통으로 돌아간다.
 // 옛 기록의 불량·파손·분실은 그 낱말 그대로 보인다(뜻이 다르니 바꾸지 않는다).
-export const OUT_WHYS = ['미입고', '가져감', '제외'];
+// 「불량」·「대여」 — 물건이 밖으로 나간 것. 재고 통에 안 돌아가고, 나중에 교환품이 오거나 빌려준 것이
+// 돌아오면 자재 이력에서 「들어옴」을 체크해 통에 넣는다 (2026-10-06 대표님 「빼기 사유에 불량, 대여 기록
+// 두가지를 추가하고 따로 들어온 수량을 자재이력에서 체크하면 재고통으로」).
+export const OUT_WHYS = ['미입고', '가져감', '제외', '불량', '대여'];
+export const BACK_WHYS = ['불량', '대여'];
+/** 「들어옴」 체크를 받을 수 있는 빼기인가 */
+export const canComeBack = (log) => log?.kind === 'out' && BACK_WHYS.includes(whyOf(log));
+
+// 빼는 쪽 「가져감」은 화면에 「다른 호기로 빼기」로 보인다. 저장 값은 그대로 「가져감」이다 — 옛 기록과
+// 셈(짝·취소)이 이 낱말로 묶여 있다 (2026-10-06 대표님 「가져감을 다른 호기로 빼기로 수정」 · 「빼는 쪽 표시 전부」).
+// 받는 쪽 「가져옴」은 그대로.
+const OUT_LABEL = { 가져감: '다른 호기로 빼기' };
+/** 사유 선택지에 보일 낱말 */
+export const whyLabel = (kind, why) => (kind === 'out' ? OUT_LABEL[why] || why : why);
 // 호기 타입이 바뀌어 지금 타입에 없어진 줄을 비울 때 — «보라 줄»에서만 고를 수 있다.
 // 「미입고」로 남기면 왜 빠졌는지 나중에 알 수 없어 자재 이력에서 못 거른다
 // (2026-09-17 대표님 「초과된 부분은 빼기 사유에 타입변경」).
@@ -139,9 +152,9 @@ export function mateDelta(log) {
 export function logLabel(log, name = (id) => id) {
   const who = log.mate ? name(log.mate) : '';
   const w = whyOf(log);
-  if (log.kind === 'out' && w === '가져감') return who ? `${who}가 가져감 ${log.n}` : `가져감 ${log.n}`;
+  if (log.kind === 'out' && w === '가져감') return who ? `${who}호기로 빼기 ${log.n}` : `다른 호기로 빼기 ${log.n}`;
   if (log.kind === 'in' && w === '가져옴') return who ? `${who}에서 가져옴 ${log.n}` : `가져옴 ${log.n}`;
-  if (log.kind === 'why' && w === '가져감') return who ? `${who}가 가져감` : '가져감';
+  if (log.kind === 'why' && w === '가져감') return who ? `${who}호기로 빼기` : '다른 호기로 빼기';
   if (log.kind === 'why' && w === '가져옴') return who ? `${who}에서 가져옴` : '가져옴';
   if (log.kind === 'why') return w;
   return `${w} ${log.n}`;

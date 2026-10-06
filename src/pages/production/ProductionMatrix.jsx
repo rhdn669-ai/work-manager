@@ -461,7 +461,7 @@ export default function ProductionMatrix({
           `${p.프로젝트 || '이 호기'} 의 타입을 「${cur}」 → 「${next}」 로 바꿉니다.\n\n` +
             `체크된 줄 ${plan.leaving.length}개(합 ${plan.leavingQty}개)가 지금 타입에서 빠집니다:\n${list}${more}\n\n` +
             `수량은 그대로 두고 자재 체크 화면에 보라색으로 표시됩니다. ` +
-            `거기서 「취소」로 재고 통에 돌려주거나 「빼기 → 가져감」으로 다른 호기에 넘기세요.\n\n계속할까요?`,
+            `거기서 「취소」로 재고 통에 돌려주거나 「빼기 → 다른 호기로 빼기」로 넘기세요.\n\n계속할까요?`,
         );
         if (!ok) return;
       }
