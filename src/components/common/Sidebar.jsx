@@ -25,6 +25,8 @@ function buildAllItems({ isAdmin, canApproveLeave, canCreateSite, canViewArchive
   return [
     { key: 'home', to: '/dashboard', label: '홈', icon: 'home', show: true, end: false },
     { key: 'library', to: '/library', label: '자료실', icon: 'folder', show: canViewArchive, end: true },
+    // 취업규칙 — 전 직원에게 (근로기준법 제14조 «자유롭게 열람») (2026-10-06 대표님)
+    { key: 'work-rules', to: '/rules', label: '취업규칙', icon: 'doc', show: true, end: true },
     { key: 'admin-users', to: '/admin/users', label: '직원', icon: 'users', show: isAdmin, end: false },
     { key: 'admin-reports', to: '/admin/reports', label: '잔업·연차', icon: 'clock', show: isAdmin },
     { key: 'admin-outsource', to: '/admin/outsource', label: '외주 관리', icon: 'briefcase', show: isAdmin },

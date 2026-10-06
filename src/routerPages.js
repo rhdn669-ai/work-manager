@@ -44,3 +44,4 @@ export const PaymentPage = lazyPage(() => import('./pages/admin/PaymentPage'));
 export const SiteListPage = lazyPage(() => import('./pages/site/SiteListPage'));
 export const SiteClosingPage = lazyPage(() => import('./pages/site/SiteClosingPage'));
 export const FileLibraryPage = lazyPage(() => import('./pages/library/FileLibraryPage'));
+export const WorkRulesPage = lazyPage(() => import('./pages/rules/WorkRulesPage'));

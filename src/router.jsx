@@ -50,6 +50,7 @@ import {
   SiteListPage,
   SiteClosingPage,
   FileLibraryPage,
+  WorkRulesPage,
 } from './routerPages';
 
 const router = createBrowserRouter([
@@ -76,6 +77,8 @@ const router = createBrowserRouter([
           { path: '/sites/:siteId/:year/:month', element: <SiteClosingPage /> },
           { path: '/manage/team', element: <ManageTeamPage /> },
           { path: '/library', element: <FileLibraryPage /> },
+          // 취업규칙 — 전 직원 열람 (2026-10-06 대표님)
+          { path: '/rules', element: <WorkRulesPage /> },
           { path: '/production', element: <ProductionPage /> },
           // 자재 허브 — 호기 체크·도급 배정·부족 집계 한 화면 (2026-09-05 안 B 2단계). 옛 주소는 넘긴다
           { path: '/production/materials', element: <MaterialsHubPage /> },
