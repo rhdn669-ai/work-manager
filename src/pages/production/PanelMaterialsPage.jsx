@@ -1166,7 +1166,13 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
           return need <= 0 || has < need;
         }
         if (i < myAt) return false; // 앞 호기에서는 안 가져온다
-        return !row || (Number(allMaterials[p.id]?.[boxOf(row)]?.[row.id]?.qty) || 0) > 0;
+        if (!row) return true;
+        // 그 호기에 «입고로 잡혀 있는» 줄만 — 수량이 있어도 그 호기 타입이 안 쓰는 줄(보라 줄)이나
+        // 「제외」한 줄은 입고가 아니다 (2026-10-06 대표님 「뒷호기중에 입고로 잡혀있는 품목의 호기만뜨게」)
+        const ks = Array.isArray(row?.variantKeys) ? row.variantKeys : [];
+        if (ks.length > 0 && !ks.includes(p.bomLink?.variantKey || '')) return false;
+        const rec = allMaterials[p.id]?.[boxOf(row)]?.[row.id];
+        return !rec?.skip && (Number(rec?.qty) || 0) > 0;
       })
       .map((p) => ({ value: p.id, label: isShipped(p) ? `${panelName(p)} — 출고됨` : panelName(p) }));
   };
