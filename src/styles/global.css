@@ -16842,33 +16842,82 @@ td.mx-dc {
 .pmat-print-table.is-merged tr.is-box-start td {
   border-top: 1.5px solid #333;
 }
-/* 부족 합계(발주용) — 모자란 품목만, 부족 호기 칸이 넓다. 부족 칸은 굵게(발주 수량).
-   합 100%: NO 5 · 갈래 6 · 품목명 18 · 도번 12 · 규격 20 · 필요/입고/부족 6×3 · 부족 호기 21 (갈래 없으면 품목명이 받음) */
+/* 부족 합계(발주용) — 모자란 품목만. 부족 칸은 굵게·옅은 바탕(발주 수량).
+   다듬기 (2026-10-07 대표님 「체크리스트 출력 물 좀 다듬어줘봐」):
+   · 도번이 「3802-/001904」로 두 줄로 꺾였다 → 한 줄 고정, 칸을 넓힘
+   · 품목명만 가운데라 규격(왼쪽)과 들쭉날쭉 → 글자 칸은 모두 왼쪽
+   · 부족 호기가 10px 로 작아 머리글까지 작았다 → 본문 크기, 호기마다 「467 ×1」 칩
+   · 맨 아래 합계 줄 — 몇 품목·몇 개를 발주할지
+   합 100%: NO 5 · 갈래 6 · 품목명 17 · 도번 14 · 규격 나머지 · 필요/입고/부족 6×3 · 부족 호기 18 */
 .pmat-print-table.is-short .c-kind {
   width: 6%;
   text-align: center;
 }
 .pmat-print-table.is-short .c-name {
-  width: 18%;
+  width: 17%;
+}
+.pmat-print-table.is-short td.c-name,
+.pmat-print-table.is-short td.c-spec {
+  text-align: left;
 }
 .pmat-print-table.is-short .c-drawing {
-  width: 12%;
+  width: 14%;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.pmat-print-table.is-short td.c-drawing {
+  text-align: center;
 }
 .pmat-print-table.is-short .c-spec {
-  width: 20%;
+  width: auto;
 }
 .pmat-print-table.is-short .c-qty {
   width: 6%;
 }
+.pmat-print-table.is-short .c-qty.is-zero {
+  color: #888;
+}
 .pmat-print-table.is-short .c-lack {
   font-weight: 800;
+  background: #f2f2f2;
 }
 .pmat-print-table.is-short .c-where {
-  width: 21%;
+  width: 18%;
   white-space: normal;
-  word-break: keep-all;
   line-height: 1.3;
-  font-size: 10px;
+}
+.pmat-where-chip {
+  display: inline-block;
+  margin: 1px 6px 1px 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pmat-where-chip b {
+  margin-left: 2px;
+  font-weight: 700;
+}
+.pmat-print-table.is-short tfoot td {
+  border-top: 1.5px solid #000;
+  font-weight: 700;
+  background: #f7f7f7;
+}
+.pmat-print-table.is-short tfoot .c-sum-label {
+  text-align: right;
+  padding-right: 3mm;
+}
+@media print {
+  .pmat-print-table.is-short .c-lack,
+  .pmat-print-table.is-short tfoot td {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .pmat-print-table.is-short .c-lack {
+    background: #f2f2f2 !important;
+  }
+  .pmat-print-table.is-short tfoot td {
+    background: #f7f7f7 !important;
+  }
 }
 /* 줄마다 갈래(도급·사급·판금) — 여러 갈래를 한 표에 모았을 때만 */
 .pmat-print-kind {

@@ -957,10 +957,15 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
         toast('고른 호기 범위에 부족한 자재가 없습니다', 'success');
         return;
       }
+      const total = rows.reduce(
+        (t, r) => ({ items: t.items + 1, need: t.need + r.need, got: t.got + r.got, lack: t.lack + r.lack }),
+        { items: 0, need: 0, got: 0, lack: 0 },
+      );
       for (let i = 0; i < rows.length; i += TALL_ROWS)
         jobs.push({
           key: `s|${i}`,
           short: true,
+          total,
           panels: picked,
           kinds: cfg.kinds,
           rows: rows.slice(i, i + TALL_ROWS),
@@ -1854,12 +1859,33 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                         <td className="c-drawing">{r.drawingNo}</td>
                         <td className="c-spec">{r.spec}</td>
                         <td className="c-qty">{r.need}</td>
-                        <td className="c-qty">{r.got || ''}</td>
+                        <td className={`c-qty${r.got ? '' : ' is-zero'}`}>{r.got || '–'}</td>
                         <td className="c-qty c-lack">{r.lack}</td>
-                        <td className="c-where">{r.per.map((x) => `${x.unit}(${x.lack})`).join(' ')}</td>
+                        <td className="c-where">
+                          {r.per.map((x) => (
+                            <span key={x.panelId} className="pmat-where-chip">
+                              {x.unit}
+                              <b>×{x.lack}</b>
+                            </span>
+                          ))}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
+                  {/* 합계 — 발주 수량을 한눈에. 여러 장으로 나뉘면 마지막 장에만 (2026-10-07 「출력물 다듬어」) */}
+                  {jn === arr.length - 1 && (
+                    <tfoot>
+                      <tr>
+                        <td colSpan={multi ? 5 : 4} className="c-sum-label">
+                          합계 · {job.total.items}품목
+                        </td>
+                        <td className="c-qty">{job.total.need}</td>
+                        <td className="c-qty">{job.total.got || '–'}</td>
+                        <td className="c-qty c-lack">{job.total.lack}</td>
+                        <td className="c-where" />
+                      </tr>
+                    </tfoot>
+                  )}
                 </table>
                 <div className="bom-print-footer">
                   <span>(주)아이오피엔 · 호기 자재 부족 합계 · {docNo}</span>
