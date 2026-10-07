@@ -1804,10 +1804,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
             const multi = [...(job.kinds || [])].length > 1;
             return (
               <div className="bom-print-page pmat-print-page" key={job.key}>
-                <IopnDocBrand
-                  title={`자재 부족 합계 · ${job.panels.length}대 (발주용)`}
-                  titleClass="bom-list-title is-long"
-                />
+                <IopnDocBrand title={`자재 부족 합계 · ${job.panels.length}대`} titleClass="bom-list-title is-long" />
                 <div className="bom-print-supplier-band">
                   호기 {units.join(' · ')} —{' '}
                   {['paid', 'free', 'made']
@@ -2157,7 +2154,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
             <label>묶음 방식</label>
             <ViewSwitch
               options={[
-                { value: 'short', label: '부족 합계 — 발주용' },
+                { value: 'short', label: '부족 합계' },
                 { value: 'wide', label: '한 장에 호기 칸으로 (가로)' },
                 { value: 'each', label: '호기마다 한 장 (세로)' },
               ]}
