@@ -17,6 +17,12 @@ export function useFillHeight(bottomGap = 12) {
   useEffect(() => {
     const el = nodeRef.current;
     if (!el) return undefined;
+    // 다시 잴 까닭이 있을 때만 — body 는 글자 하나만 바뀌어도 크기가 바뀌어, 그때마다 표 12줄 높이를
+    // 다시 재면(강제 레이아웃) 태블릿이 무거워졌다 (2026-10-08 대표님 「어플이 느려졌다 … 이전 속도만」).
+    // 상자 위치(top)·상자 높이·줄 수가 그대로면 할 일이 없다. 연달아 불리면 한 화면에 한 번만.
+    let last = '';
+    let lastTable = null;
+    let frame = 0;
     const fit = () => {
       const top = el.getBoundingClientRect().top + window.scrollY;
       // 떠 있는 「잠금」이 있으면 그만큼 더 줄인다 — 표 아래 스크롤바가 버튼에 가리지 않게.
@@ -26,6 +32,12 @@ export function useFillHeight(bottomGap = 12) {
       // 보이는 줄 수와 표 끝선이 달라졌다. 언제나 화면 아래까지 채워 한 기준으로 맞춘다
       // (2026-09-16 대표님 「박스마다 보여주는 리스트 갯수가 다름 최대 기준으로 통일」)
       const h = `max(220px, calc(100dvh - ${Math.round(top)}px - ${bottomGap}px))`;
+      const table = el.querySelector(':scope > table');
+      const sig = `${h}|${window.innerHeight}|${table?.tBodies?.[0]?.rows.length || 0}`;
+      // 표가 새로 그려졌으면(호기·BOX 전환) 크기가 같아도 다시 정한다 — 촘촘 표시는 표에 붙어 있다
+      if (sig === last && table === lastTable) return;
+      last = sig;
+      lastTable = table;
       el.style.maxHeight = h;
       el.style.height = h;
       // 떠 있는 「잠금」은 상자를 줄이는 대신 «안쪽 여백»으로 피한다 — 상자를 줄이면 왼쪽
@@ -33,14 +45,19 @@ export function useFillHeight(bottomGap = 12) {
       el.style.paddingBottom = 'var(--fab-clear, 0px)';
       // 태블릿에서 이 높이에 8줄이 안 들어가면 표를 촘촘하게 — 상자가 생기는 즉시 정해, 나중에 바뀌며
       // 이전 크기가 남아 보이지 않게 (2026-10-05 대표님)
-      applyDenseIfNeeded(el.querySelector(':scope > table'), el.clientHeight);
+      applyDenseIfNeeded(table, el.clientHeight);
     };
     fit();
-    window.addEventListener('resize', fit);
-    const ro = new ResizeObserver(fit);
+    const later = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    };
+    window.addEventListener('resize', later);
+    const ro = new ResizeObserver(later);
     ro.observe(document.body);
     return () => {
-      window.removeEventListener('resize', fit);
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', later);
       ro.disconnect();
     };
   }, [tick, bottomGap]);
