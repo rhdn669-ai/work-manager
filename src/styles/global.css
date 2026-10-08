@@ -23823,6 +23823,15 @@ a.lib-row-name:hover {
 .pstrip-st.is-none {
   display: none;
 }
+/* 사급을 당사 통에서 댄 호기 — 「사급」 알약 보라 (2026-10-08 대표님). 상태(초록·주황)보다 앞선다 */
+.pstrip-st.is-ours {
+  background: #ede5ff;
+  color: #6d28d9;
+}
+.pstrip-chip.on .pstrip-st.is-ours {
+  background: #a78bfa;
+  color: #fff;
+}
 .pstrip-chip.on {
   background: var(--primary);
   border-color: var(--primary);
@@ -25485,20 +25494,7 @@ body.has-editlock .main-content.expanded {
   font-weight: 700;
   white-space: nowrap;
 }
-/* 갈래 토글 「사급」 — 이 호기에 당사 몫을 쓴 줄이 있으면 보라 */
-.view-switch-item.is-ours {
-  color: #6d28d9;
-  box-shadow: inset 0 0 0 1.5px #a78bfa;
-}
-.view-switch-item.is-ours.on {
-  background: #7c3aed;
-  color: #fff;
-  box-shadow: none;
-}
-.view-switch-item.is-ours.on .view-switch-count,
-.view-switch-item.is-ours.on .view-switch-count .is-short {
-  color: #fff;
-}
+
 /* BOM 수량이 줄어 넘치게 체크된 줄 — 주황 띠. 보라(타입 바뀜)·파랑(당사 몫)과 뜻이 달라 색을 나눈다 */
 .pmat-table tr[data-over='1']:not(.is-stray) > td:first-child {
   box-shadow: inset 4px 0 0 #d97706;

@@ -222,6 +222,11 @@ export default function MaterialsHubPage() {
                       st && st !== 'loading'
                         ? [['도급', st.paid], ['사급', st.free], ...(st.made ? [[MADE, st.made]] : [])]
                         : [];
+                    // 사급을 당사 통에서 댄 줄이 있는 호기는 「사급」 알약을 보라로
+                    // (2026-10-08 대표님 「도급사급판금 토글도 당사껄 쓴게있으면 보라색」 — 호기 칩 쪽)
+                    const ours = Object.values(materials[p.id] || {}).some((bx) =>
+                      Object.values(bx || {}).some((x) => Number(x?.fromOurs) > 0),
+                    );
                     return (
                       <button
                         key={p.id}
@@ -245,7 +250,11 @@ export default function MaterialsHubPage() {
                             </span>
                           )}
                           {states.map(([kind, d]) => (
-                            <span key={kind} className={`pstrip-st ${d.cls}`} title={d.title}>
+                            <span
+                              key={kind}
+                              className={`pstrip-st ${d.cls}${kind === '사급' && ours ? ' is-ours' : ''}`}
+                              title={kind === '사급' && ours ? `${d.title} · 당사 사용` : d.title}
+                            >
                               {kind}
                               {d.cls === 'is-short' ? ` ${d.label}` : ''}
                             </span>

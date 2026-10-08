@@ -1357,13 +1357,6 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
             {
               value: 'free',
               label: '사급',
-              // 이 호기에 당사 통에서 댄 사급이 있으면 보라 (2026-10-08 대표님 「도급사급판금 토글도 당사껄
-              // 쓴게있으면 보라색 으로 토글표시」)
-              className: Object.values(allMaterials[panelId] || {}).some((bx) =>
-                Object.values(bx || {}).some((x) => Number(x?.fromOurs) > 0),
-              )
-                ? 'is-ours'
-                : '',
               count: (
                 <span className={summary.free.done < summary.free.total ? 'is-short' : ''}>
                   {summary.free.done}/{summary.free.total}
