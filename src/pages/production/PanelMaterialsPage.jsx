@@ -1357,6 +1357,13 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
             {
               value: 'free',
               label: '사급',
+              // 이 호기에 당사 통에서 댄 사급이 있으면 보라 (2026-10-08 대표님 「도급사급판금 토글도 당사껄
+              // 쓴게있으면 보라색 으로 토글표시」)
+              className: Object.values(allMaterials[panelId] || {}).some((bx) =>
+                Object.values(bx || {}).some((x) => Number(x?.fromOurs) > 0),
+              )
+                ? 'is-ours'
+                : '',
               count: (
                 <span className={summary.free.done < summary.free.total ? 'is-short' : ''}>
                   {summary.free.done}/{summary.free.total}
@@ -1518,15 +1525,19 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                             ? 'is-scope-out'
                             : skipped
                               ? 'is-skipped'
-                              : done
-                                ? 'is-done'
-                                : // 사유(미입고 말고)를 적었는데 아직 모자란 줄 — 줄 전체를 빨갛게
-                                  // (2026-09-15 대표님 「사유를 입력한 수량 부족은 1번처럼 … 1줄 전체에 칠해줘」)
-                                  (recOf(r)[r.id]?.log || []).some((l) => !(l.kind === 'why' && l.why === '미입고'))
-                                  ? 'is-flagged'
-                                  : short > 0 && got > 0
-                                    ? 'is-partial'
-                                    : ''
+                              : // 당사 몫으로 채운 줄은 초록 대신 보라 (2026-10-08 대표님 「사급재고 당사껄 사용한건
+                                // 초록색띄 말고 보라색으로 하고 당사사용 상태에 표시」)
+                                recOf(r)[r.id]?.fromOurs > 0
+                                ? 'is-ours'
+                                : done
+                                  ? 'is-done'
+                                  : // 사유(미입고 말고)를 적었는데 아직 모자란 줄 — 줄 전체를 빨갛게
+                                    // (2026-09-15 대표님 「사유를 입력한 수량 부족은 1번처럼 … 1줄 전체에 칠해줘」)
+                                    (recOf(r)[r.id]?.log || []).some((l) => !(l.kind === 'why' && l.why === '미입고'))
+                                    ? 'is-flagged'
+                                    : short > 0 && got > 0
+                                      ? 'is-partial'
+                                      : ''
                       }
                     >
                       <td className="col-no">{i + 1}</td>
@@ -1647,6 +1658,9 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                               재고 {stockOf(r)}
                             </span>
                           ))}
+                        {recOf(r)[r.id]?.fromOurs > 0 && (
+                          <span className="pmat-ours-tag">당사 사용 {recOf(r)[r.id].fromOurs}</span>
+                        )}
                         {/* 분실·파손 장부에 걸린 줄 — 「파손 1 · 수리 대기」 / 「207에 빌려줌 1」. 운용은
                           자재 허브의 「분실·파손」 탭에서 (2026-09-15 대표님 「글자만」) */}
                         {(() => {

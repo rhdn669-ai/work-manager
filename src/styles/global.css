@@ -24977,7 +24977,7 @@ body.has-editlock .main-content.expanded {
   font-weight: 800;
 }
 .pmat-table .pmat-got.is-ours {
-  color: #3f47b8;
+  color: #6d28d9;
   font-weight: 800;
 }
 .pmat-table .pmat-got.is-skip {
@@ -25465,7 +25465,39 @@ body.has-editlock .main-content.expanded {
    (2026-09-18 대표님 「사급재고 당사꺼 사용한 곳은 파란색 줄표기」).
    보라 띠(지금 타입에 없는 줄)가 있으면 그쪽이 먼저다 — 한 자리에 띠는 하나만 선다. */
 .pmat-table tr[data-ours='1']:not(.is-stray) > td:first-child {
-  box-shadow: inset 4px 0 0 #3f47b8;
+  box-shadow: inset 4px 0 0 #7c3aed;
+}
+/* 당사 몫으로 채운 줄 — 초록(다 참) 대신 보라 바탕 (2026-10-08 대표님 「초록색띄 말고 보라색으로」) */
+.pmat-table tr.is-ours > td {
+  background: #f3efff;
+}
+.pmat-table tr.is-ours:hover > td {
+  background: #ebe4ff;
+}
+.pmat-ours-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #ede5ff;
+  color: #5b21b6;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* 갈래 토글 「사급」 — 이 호기에 당사 몫을 쓴 줄이 있으면 보라 */
+.view-switch-item.is-ours {
+  color: #6d28d9;
+  box-shadow: inset 0 0 0 1.5px #a78bfa;
+}
+.view-switch-item.is-ours.on {
+  background: #7c3aed;
+  color: #fff;
+  box-shadow: none;
+}
+.view-switch-item.is-ours.on .view-switch-count,
+.view-switch-item.is-ours.on .view-switch-count .is-short {
+  color: #fff;
 }
 /* BOM 수량이 줄어 넘치게 체크된 줄 — 주황 띠. 보라(타입 바뀜)·파랑(당사 몫)과 뜻이 달라 색을 나눈다 */
 .pmat-table tr[data-over='1']:not(.is-stray) > td:first-child {

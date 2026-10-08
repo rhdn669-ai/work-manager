@@ -79,7 +79,7 @@ export async function writeMatLog(
   // 통에서 꺼내야 하는 까닭이면 «있는 만큼만» — 없으면 아무것도 안 한다
   if (useStock && needsStock(kind, why)) {
     if (!row.itemId) throw new Error('품목이 재고와 이어져 있지 않습니다');
-    const { take } = await takeStock(stockKind, panel.회사 || '', row.itemId, log.n, {
+    const { take, fromOurs } = await takeStock(stockKind, panel.회사 || '', row.itemId, log.n, {
       by,
       note: `${why} · ${panel.프로젝트 || panel.id} · ${box}`,
     });
@@ -94,6 +94,10 @@ export async function writeMatLog(
       }
       throw new Error(`재고에 ${take}개뿐이라 ${log.n}개를 채울 수 없습니다`);
     }
+    // 사급 «당사» 몫에서 나간 만큼을 줄에 적는다 — 안 적으면 「취소」 때 고객사 통으로 돌아갔다
+    // (2026-10-08 대표님 「당사껄 사용하고 취소를하면 고객사통으로 들어가버림」 — 호기 체크 칸은 적고 있었고
+    //  이 「입고 → 구매」 창만 빠져 있었다)
+    if (fromOurs > 0) await addFromOurs(panel.id, box, row.id, fromOurs);
     await addFromStock(
       panel.id,
       box,
