@@ -48,6 +48,23 @@ export async function setReceived(panelId, box, bomItemId, qty, by) {
   );
 }
 
+/** 한 줄의 «통에서 온 몫»·«당사 몫»을 한 번에 적는다 — 값을 이미 아는 쪽(호기 체크)이 부른다.
+ *  addFromStock·addFromOurs 를 따로 부르면 읽기·쓰기가 두 번씩, 네 번 오갔다 (2026-10-08) */
+export async function setRowTallies(panelId, box, bomItemId, { fromStock, fromOurs }) {
+  await setDoc(
+    doc(ref, materialsDocId(panelId, box)),
+    {
+      panelId,
+      box,
+      items: {
+        [bomItemId]: { fromStock: Math.max(0, Number(fromStock) || 0), fromOurs: Math.max(0, Number(fromOurs) || 0) },
+      },
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+}
+
 /** 이 호기에서만 그 줄을 일시 제외/복귀 — 개수는 그대로 두고 skip 표시만 */
 export async function setSkipped(panelId, box, bomItemId, skip, by) {
   const today = new Date().toISOString().slice(0, 10);

@@ -90,10 +90,12 @@ export async function receiveStock(kind, company, item, n, { by = '', note = '',
  * 사급은 고객사 것부터 나간다 (대표님 「고객사거 먼저」) — 우리 몫에서 나간 만큼을 fromOurs 로.
  * @returns { take, fromOurs }
  */
-export async function takeStock(kind, company, itemId, n, { by = '', note = '' } = {}) {
+export async function takeStock(kind, company, itemId, n, { by = '', note = '', split = null } = {}) {
   const want = Math.max(0, Number(n) || 0);
   if (!want || !itemId) return { take: 0, fromOurs: 0 };
-  const { qty, ours } = await getStockSplit(kind, company, itemId);
+  // split — 부르는 쪽이 방금(같은 줄 차례 안에서) 읽은 통 값. 있으면 다시 읽지 않는다 — 터널 너머라
+  // 한 번 더 읽는 데 0.3초가 든다 (2026-10-08 대표님 「어플이 느려졌다」)
+  const { qty, ours } = split || (await getStockSplit(kind, company, itemId));
   const { take, fromOurs } = takeOrder({ qty, ours, want });
   if (take <= 0) return { take: 0, fromOurs: 0 };
   await setDoc(

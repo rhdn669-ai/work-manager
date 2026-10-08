@@ -24,8 +24,7 @@ import {
   getPanelMaterials,
   setSkipped,
   setNote,
-  addFromStock,
-  addFromOurs,
+  setRowTallies,
 } from '../../services/panelMaterialsService';
 import { subscribeReceivedFor, subscribePaidSetSettings } from '../../services/paidSetService';
 import { subscribeAllMaterials } from '../../services/panelMaterialsService';
@@ -723,8 +722,10 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     const b = Math.max(0, Number(stored?.qty ?? before) || 0);
     let after = Math.max(0, Number(typeof want === 'function' ? want(b) : want) || 0);
     const kind = stockKindOf(r);
+    let split = null;
     if (ledger(r) && after > b) {
-      const { qty: have, ours } = await getStockSplit(kind, company, r.itemId);
+      split = await getStockSplit(kind, company, r.itemId);
+      const { qty: have, ours } = split;
       if (after - b > have) {
         const short = after - b - have;
         after = b + have;
@@ -741,7 +742,8 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     }
     if (after === b) return { before: b, after: b };
     await setReceived(panelId, boxOf(r), r.id, after, by());
-    const synced = await syncStock(r, b, after);
+    // 방금 읽은 줄·통 값을 넘긴다 — 같은 줄 차례 안이라 다시 읽을 까닭이 없다 (2026-10-08 느려짐)
+    const synced = await syncStock(r, b, after, { stored: stored || {}, split });
     if (synced === false) {
       // 통을 못 맞췄으면 줄도 되돌린다 — 한쪽만 움직이면 그만큼이 장부에서 어긋난다
       await setReceived(panelId, boxOf(r), r.id, b, by());
@@ -751,7 +753,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   };
 
   /** 통을 줄에 맞춘다 — 맞췄으면 true, 못 맞췄으면 false (부르는 쪽이 줄을 되돌린다) */
-  const syncStock = async (r, before, after) => {
+  const syncStock = async (r, before, after, ctx = {}) => {
     if (!ledger(r)) return true;
     const d = (Number(after) || 0) - (Number(before) || 0);
     if (d === 0) return true;
@@ -760,19 +762,24 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     const where = `${panel?.프로젝트 || ''} · ${boxOf(r)}`;
     try {
       // 통에서 온 누계는 «저장된 값»으로 — 화면 값은 되돌리기처럼 연달아 고칠 때 한 박자 늦다 (2026-09-16)
-      const stored = (await getPanelMaterials(panelId))?.[boxOf(r)]?.[r.id] || {};
+      // applyQtyNow 가 같은 차례 안에서 막 읽은 값을 쓴다 — 없으면(다른 곳에서 부를 때) 읽는다
+      const stored = ctx.stored || (await getPanelMaterials(panelId))?.[boxOf(r)]?.[r.id] || {};
       const kept = Math.max(0, Number(stored.fromStock) || 0);
       const keptOurs = Math.max(0, Number(stored.fromOurs) || 0); // 그중 「우리가 댄」 몫 (사급)
-      const have = d > 0 ? await getStockQty(kind, company, r.itemId) : 0;
+      const have = d > 0 ? (ctx.split ? ctx.split.qty : await getStockQty(kind, company, r.itemId)) : 0;
       const mv = stockMoves({ before, after, have, fromStock: kept });
       if (!mv) return true;
+      let fs = kept;
+      let fo = keptOurs;
       if (mv.take > 0) {
         // 사급은 고객사 것부터 나간다 — 우리 몫에서 나간 만큼만 따로 적어 둔다 (2026-09-12 대표님)
-        const { take, fromOurs } = await takeStock(kind, company, r.itemId, mv.take, { by: who, note: where });
-        if (take > 0) {
-          await addFromStock(panelId, boxOf(r), r.id, take, kept);
-          if (fromOurs > 0) await addFromOurs(panelId, boxOf(r), r.id, fromOurs, keptOurs);
-        }
+        const { take, fromOurs } = await takeStock(kind, company, r.itemId, mv.take, {
+          by: who,
+          note: where,
+          split: ctx.split,
+        });
+        fs += take;
+        fo += fromOurs;
       }
       if (mv.giveBack > 0) {
         await returnStock(kind, company, r.itemId, mv.giveBack, {
@@ -780,9 +787,11 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
           note: `${where} 되돌림`,
           tookOurs: keptOurs,
         });
-        await addFromStock(panelId, boxOf(r), r.id, -mv.giveBack, kept);
-        if (keptOurs > 0) await addFromOurs(panelId, boxOf(r), r.id, -Math.min(mv.giveBack, keptOurs), keptOurs);
+        fs = Math.max(0, fs - mv.giveBack);
+        if (keptOurs > 0) fo = Math.max(0, fo - Math.min(mv.giveBack, keptOurs));
       }
+      // 통에서 온 몫·당사 몫을 한 번에 적는다 (전에는 따로 읽고 따로 써 네 번 오갔다)
+      if (fs !== kept || fo !== keptOurs) await setRowTallies(panelId, boxOf(r), r.id, { fromStock: fs, fromOurs: fo });
       return true;
     } catch (err) {
       console.error('[재고] 맞추기 실패', err);

@@ -521,6 +521,30 @@ export async function setDoc(ref, data, opts = {}) {
   if (opts.merge) {
     // 「얹어 저장」은 «속 안까지» 얹어야 한다. 겉만 얹으면 items 같은 묶음이 통째로 갈려
     // 먼저 적어 둔 기록이 사라진다 (2026-09-08 대표님 「추가 입고 체크에 기존 것도 초기화」).
+    // 지우기·숫자 더하기·목록 넣기가 섞였으면 서버 한 번에 — 따로 보내면 3~4번 오가 터널 너머에서
+    // 저장 한 번이 1초를 넘겼다 (2026-10-08 대표님 「어플이 느려졌다」 · 서버 함수 doc_merge_ops)
+    if (dels.length || ops.length) {
+      if (Object.keys(plain).length) optimistic(ref.name, ref.id, (cur) => deepMerge(cur, plain));
+      const saved = await rpc(
+        'doc_merge_ops',
+        {
+          p_schema: 'wm',
+          p_table: tableOf(ref.name),
+          p_id: ref.id,
+          p_patch: plain,
+          p_dels: dels,
+          p_ops: ops.map((op) =>
+            op.kind === 'array'
+              ? { k: 'array', f: op.field, add: op.add, rm: op.remove }
+              : { k: 'inc', f: op.field, by: op.by },
+          ),
+        },
+        `${ref.name} 저장`,
+      );
+      if (saved) remember(ref.name, ref.id, saved);
+      refresh(ref.name);
+      return;
+    }
     if (Object.keys(plain).length) {
       optimistic(ref.name, ref.id, (cur) => deepMerge(cur, plain));
       const saved = await rpc(
