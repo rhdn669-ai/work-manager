@@ -9,6 +9,7 @@ import {
   getDoc,
   writeBatch,
   getDocs,
+  updateDocAtomic,
 } from '../config/data';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { isServer } from '../config/data';
@@ -193,78 +194,125 @@ export async function attachShipPhoto(panelId, { box, side, url, by, today }) {
 // 올라간 사진을 그 판넬의 불량 항목에 붙인다.
 // 모달이 닫힌 뒤에 끝나도 안전하도록, 화면의 상태가 아니라 저장된 최신 문서를 읽어 고친다.
 //   index == null 이면 불량 항목을 새로 만들고, 값이 있으면 그 항목의 kind 칸(사진/조치사진)에 넣는다.
+/**
+ * 판넬 «검수» 칸을 고친다 — 서버의 최신 값을 읽어 mut(insp, panel) 로 고치고, 그사이 아무도 안 고쳤을
+ * 때만 쓴다(바뀌었으면 새 값으로 다시). 불량을 만지는 모든 저장(판넬 창·조치 사진·확인/다시)이 여기로 온다.
+ * (2026-10-13 불량 흐름 점검 3·4번 — 화면 값으로 검수 전체를 덮어써, 그사이 작업자가 올린 조치 사진·
+ *  다른 검수자의 확인이 지워지던 것)
+ *   part     박스 상태(부품상태)를 다시 셀 BOX — 없으면 검수 칸만
+ *   checker  부품검수자 칸에 적을 이름 — null 이면 그 칸은 안 건드린다(작업자의 조치가 검수자를 덮지 않게)
+ * mut 이 false 를 돌려주면 저장하지 않고 false. 품질보증 부적합 실적도 updatePanel 처럼 맞춘다.
+ */
+export async function mutatePanelInsp(panelId, part, mut, { checker = null } = {}) {
+  const ok = await updateDocAtomic(doc(db, 'productionPanels', panelId), (data) => {
+    if (!data) return null;
+    const panel = { id: panelId, ...data };
+    const insp = structuredClone(panel.검수 || {});
+    if (mut(insp, panel) === false) return null;
+    const out = { 검수: insp, updatedAt: serverTimestamp() };
+    if (part) {
+      const st = deriveBoxStatus(panel, part, insp);
+      out.부품상태 = { ...(panel.부품상태 || {}), [part]: st };
+      if (checker != null) out.부품검수자 = { ...(panel.부품검수자 || {}), [part]: st === '대기' ? '' : checker };
+    }
+    return out;
+  });
+  if (!ok) return false;
+  try {
+    const snap = await getDoc(doc(db, 'productionPanels', panelId));
+    return snap.exists() ? (await syncPanelNcr({ id: panelId, ...snap.data() })) || true : true;
+  } catch (err) {
+    err.ncrSync = true;
+    throw err;
+  }
+}
+
+/** 불량 한 건을 지우기 전에 휴지통에 한 벌 담는다 — 생산현황 휴지통에서 그 자리로 되살린다
+ *  (2026-10-13 점검 9번 — 확인 없이 배열에서 잘려 나가 되살릴 길이 없었다) */
+export async function trashDefect(panel, { round, box, item, index }, by = '') {
+  if (!panel?.id || !box || !item) return null;
+  const ref = await addDoc(collection(db, 'trash'), {
+    type: 'defect',
+    refId: `${panel.id}__${round}__${box}__${item.id || index}`,
+    title: `${panel.프로젝트 || panel.id} · ${round}차 ${box} 불량`,
+    summary: item.내용 || item.유형 || (item.사진 ? '사진 불량' : ''),
+    payload: { panelId: panel.id, round, box, index, item },
+    deletedAt: new Date(),
+    deletedByName: by,
+  });
+  return ref.id;
+}
+
+/**
+ * 사진을 불량에 붙인다 — index 가 없으면 사진으로 새 불량을 만든다.
+ * 조치 사진은 «그 작업자가 맡은, 아직 안 끝난» 불량에만 붙는다 — 올리는 사이 담당이 바뀌었거나 검수자가
+ * 이미 끝냈으면 붙이지 않고 false (2026-10-13 점검 6번 — 남의 불량에 붙고 조치자가 바뀌던 것).
+ */
 export async function attachDefectPhoto(
   panelId,
-  { part, round, index, id = '', kind, url, checkerName, today, worker = '', sub = '' },
+  { part, round, index, id = '', kind, url, checkerName, today, worker = '', sub = '', expectWorker = '' },
 ) {
-  const snap = await getDoc(doc(db, 'productionPanels', panelId));
-  if (!snap.exists()) return;
-  const panel = { id: panelId, ...snap.data() };
-  const insp = structuredClone(panel.검수 || {});
-  if (!insp[`차${round}`]) insp[`차${round}`] = { 공정비고: {} };
-  if (!insp[`차${round}`].공정비고) insp[`차${round}`].공정비고 = {};
-  if (!insp[`차${round}`].공정비고[part]) insp[`차${round}`].공정비고[part] = { 항목: [] };
-  const sec = insp[`차${round}`].공정비고[part];
-  if (index == null)
-    // 작업자 — 검수자가 불량을 등록하며 고른 사람 (2026-09-28 대표님 「작업자 리스트를 고정 해놓고」)
-    sec.항목.push({
-      id: newDefectId(),
-      내용: '',
-      유형: '',
-      완료: false,
-      사진: url,
-      검수자: checkerName || '',
-      일자: today,
-      ...(worker ? { 작업자: worker } : {}),
-      // MP 하위 항목(PLC…) — 표의 그 칸이 자동으로 「문제」가 된다 (2026-09-28 A안)
-      ...(part === 'MP' ? { 하위: sub || '' } : {}),
-    });
-  else {
-    // 번호로 찾는다 — 사진이 올라가는 몇 초 사이에 앞 불량이 지워져도 제 불량에 붙는다 (D2)
-    const at = defectIndex(sec.항목, { id, index });
-    if (at < 0) return; // 그사이 그 불량이 지워졌다 — 엉뚱한 불량에 붙이지 않는다
-    sec.항목[at][kind] = url;
-    // 조치 사진을 올린 사람이 조치자다 — 등록자(검수자)는 건드리지 않는다
-    if (kind === '조치사진' && checkerName) sec.항목[at].조치자 = checkerName;
-    // 작업자에게 맡긴 불량은 조치 사진이 곧 «조치 완료» — 따로 누르지 않고 바로 검수자 확인 대기로
-    // (2026-09-28 대표님 「조치완료버튼 안누르고 사진만 작업자가 등록하면 조치완료자동」)
-    const it = sec.항목[at];
-    if (kind === '조치사진' && it.작업자 && !it.완료) markFixed(it, { worker: checkerName || it.작업자, today });
-  }
-
-  const st = deriveBoxStatus(panel, part, insp);
-  await updatePanel(panelId, {
-    검수: insp,
-    부품상태: { ...(panel.부품상태 || {}), [part]: st },
+  return mutatePanelInsp(
+    panelId,
+    part,
+    (insp) => {
+      if (!insp[`차${round}`]) insp[`차${round}`] = { 공정비고: {} };
+      if (!insp[`차${round}`].공정비고) insp[`차${round}`].공정비고 = {};
+      if (!insp[`차${round}`].공정비고[part]) insp[`차${round}`].공정비고[part] = { 항목: [] };
+      const sec = insp[`차${round}`].공정비고[part];
+      if (!Array.isArray(sec.항목)) sec.항목 = [];
+      if (index == null) {
+        // 작업자 — 검수자가 불량을 등록하며 고른 사람 (2026-09-28 대표님 「작업자 리스트를 고정 해놓고」)
+        sec.불량없음 = false; // 사진으로 불량을 올리면 「불량 없음」은 성립하지 않는다 (점검)
+        sec.항목.push({
+          id: newDefectId(),
+          내용: '',
+          유형: '',
+          완료: false,
+          사진: url,
+          검수자: checkerName || '',
+          일자: today,
+          ...(worker ? { 작업자: worker } : {}),
+          // MP 하위 항목(PLC…) — 표의 그 칸이 자동으로 「문제」가 된다 (2026-09-28 A안)
+          ...(part === 'MP' ? { 하위: sub || '' } : {}),
+        });
+        return true;
+      }
+      // 번호로 찾는다 — 사진이 올라가는 몇 초 사이에 앞 불량이 지워져도 제 불량에 붙는다 (D2)
+      const at = defectIndex(sec.항목, { id, index });
+      if (at < 0) return false; // 그사이 그 불량이 지워졌다 — 엉뚱한 불량에 붙이지 않는다
+      const it = sec.항목[at];
+      if (kind === '조치사진' && expectWorker && (it.완료 || it.작업자 !== expectWorker)) return false;
+      it[kind] = url;
+      // 조치 사진을 올린 사람이 조치자다 — 등록자(검수자)는 건드리지 않는다
+      if (kind === '조치사진' && checkerName) it.조치자 = checkerName;
+      // 작업자에게 맡긴 불량은 조치 사진이 곧 «조치 완료» — 따로 누르지 않고 바로 검수자 확인 대기로
+      // (2026-09-28 대표님 「조치완료버튼 안누르고 사진만 작업자가 등록하면 조치완료자동」)
+      if (kind === '조치사진' && it.작업자 && !it.완료) markFixed(it, { worker: checkerName || it.작업자, today });
+      return true;
+    },
     // 조치 사진은 검수자 칸을 바꾸지 않는다 — 작업자 이름이 품질 대장 「검사자」로 넘어가던 것 (C1)
-    ...(kind === '조치사진'
-      ? {}
-      : { 부품검수자: { ...(panel.부품검수자 || {}), [part]: st === '대기' ? '' : checkerName || '' } }),
-  });
+    { checker: kind === '조치사진' ? null : checkerName || '' },
+  );
 }
 
 /**
  * 불량 한 건을 고친다 — 작업자의 「조치 완료」, 검수자의 「확인」·「다시」 (2026-09-28 대표님 인터뷰).
- * 화면의 상태가 아니라 저장된 최신 문서를 읽어 고친다 — 여러 사람이 한 판넬을 동시에 만진다.
- * mut(item) 이 false 를 돌려주면 저장하지 않는다. 박스 상태는 같은 규칙(deriveBoxStatus)으로 다시 셈한다.
- * 검수자 칸(부품검수자)은 checker 를 줄 때만 바꾼다 — 작업자의 조치로 검수자가 덮이면 안 된다.
+ * mut(item) 이 false 를 돌려주면 저장하지 않고 false — 부르는 쪽은 false 면 «이미 처리됨»을 알린다.
  */
 export async function mutateDefect(panelId, { part, round, index, id = '' }, mut, { checker = '' } = {}) {
-  const snap = await getDoc(doc(db, 'productionPanels', panelId));
-  if (!snap.exists()) return false;
-  const panel = { id: panelId, ...snap.data() };
-  const insp = structuredClone(panel.검수 || {});
-  const list = insp[`차${round}`]?.공정비고?.[part]?.항목 || [];
-  const item = list[defectIndex(list, { id, index })];
-  if (!item) return false; // 그사이 지워졌다 — 다른 불량을 고치지 않는다 (D2)
-  if (mut(item) === false) return false;
-  const st = deriveBoxStatus(panel, part, insp);
-  await updatePanel(panelId, {
-    검수: insp,
-    부품상태: { ...(panel.부품상태 || {}), [part]: st },
-    ...(checker ? { 부품검수자: { ...(panel.부품검수자 || {}), [part]: st === '대기' ? '' : checker } } : {}),
-  });
-  return true;
+  const r = await mutatePanelInsp(
+    panelId,
+    part,
+    (insp) => {
+      const list = insp[`차${round}`]?.공정비고?.[part]?.항목 || [];
+      const item = list[defectIndex(list, { id, index })];
+      if (!item) return false; // 그사이 지워졌다 — 다른 불량을 고치지 않는다 (D2)
+      return mut(item) !== false;
+    },
+    { checker: checker || null },
+  );
+  return !!r;
 }
 
 // 삭제 = 휴지통 경유 (영구삭제 금지 규칙)

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   cleanRoster, activeWorkers, addWorker, toggleWorker,
-  fixStage, tasksFor, waitingChecks, markFixed, markChecked, markRedo,
+  fixStage, tasksFor, waitingChecks, markFixed, markChecked, markRedo, defectsOf,
 } from '../../src/domain/workers';
 
 describe('작업자 명단 (2026-09-28 대표님 인터뷰)', () => {
@@ -54,17 +54,27 @@ describe('불량 조치 흐름', () => {
     const panels = [{
       id: 'p',
       검수: { 차1: { 공정비고: { 'P/W BOX': { 항목: [
-        { 작업자: '홍', 일자: '2026-09-01' },
-        { 작업자: '홍', 일자: '2026-09-05', 다시: { 사유: 'x', 일자: '2026-09-06' } },
-        { 작업자: '김', 일자: '2026-09-02' },
-        { 일자: '2026-09-03' },
+        { 작업자: '홍', 일자: '2026-09-01', 내용: '단자 풀림' },
+        { 작업자: '홍', 일자: '2026-09-05', 내용: '케이블', 다시: { 사유: 'x', 일자: '2026-09-06' } },
+        { 작업자: '김', 일자: '2026-09-02', 내용: '라벨' },
+        { 일자: '2026-09-03', 내용: '옛 불량' },
         { 작업자: '홍', 확인대기: true, 조치사진: 'u' },
+        // 「사진 없이」를 누르고 아무것도 안 적은 칸 — 어디에서도 세지 않는다 (2026-10-13)
+        { 작업자: '홍', 일자: '2026-09-07' },
       ] } } } },
     }];
     const t = tasksFor(panels, '홍');
     expect(t.todo.map((d) => d.index)).toEqual([1, 0]);
     expect(t.wait.map((d) => d.index)).toEqual([4]);
     expect(waitingChecks(panels).map((d) => d.index)).toEqual([4]);
+  });
+
+  it('빈 불량이라도 조치 사진이 붙었으면 확인 대기 숫자와 목록에 똑같이 잡힌다 (283호기 MP, 2026-10-13)', () => {
+    const panels = [{ id: 'p', 검수: { 차1: { 공정비고: { MP: { 항목: [
+      { id: 'd1', 내용: '', 유형: '', 작업자: '엔비에이', 확인대기: true, 조치사진: 'u' },
+    ] } } } } }];
+    expect(waitingChecks(panels)).toHaveLength(1);
+    expect(defectsOf(panels)).toHaveLength(1);
   });
 });
 

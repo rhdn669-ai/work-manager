@@ -167,6 +167,23 @@ export async function restoreTrashItem(trashId) {
         );
       }
     }
+  } else if (t.type === 'defect') {
+    // 불량 한 건 — 그 호기·차수·BOX 의 원래 자리로 되살린다. 이미 같은 번호가 있으면 두지 않는다 (2026-10-13)
+    const { panelId, round, box, index, item } = t.payload || {};
+    if (panelId && round && box && item) {
+      const { mutatePanelInsp } = await import('./productionService');
+      await mutatePanelInsp(panelId, box, (insp) => {
+        if (!insp[`차${round}`]) insp[`차${round}`] = { 공정비고: {} };
+        if (!insp[`차${round}`].공정비고) insp[`차${round}`].공정비고 = {};
+        if (!insp[`차${round}`].공정비고[box]) insp[`차${round}`].공정비고[box] = { 항목: [] };
+        const sec = insp[`차${round}`].공정비고[box];
+        if (!Array.isArray(sec.항목)) sec.항목 = [];
+        if (item.id && sec.항목.some((x) => x?.id === item.id)) return false;
+        sec.항목.splice(Math.min(Number(index) || 0, sec.항목.length), 0, item);
+        sec.불량없음 = false;
+        return true;
+      });
+    }
   } else if (t.type === 'matLog') {
     // 자재 이력 한 줄 — 그 호기 줄의 기록으로 되살린다. 수량은 건드리지 않는다(지금 수량이 실물)
     const { panelId, box, rowId, log, mate } = t.payload || {};

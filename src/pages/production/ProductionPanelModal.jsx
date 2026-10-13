@@ -2,14 +2,21 @@ import { Fragment, useRef, useState, useMemo, useEffect } from 'react';
 import Modal from '../../components/common/Modal';
 import Icon from '../../components/common/Icon';
 import { useDialog } from '../../components/common/useDialog';
-import { updatePanel, uploadDefectPhoto, attachDefectPhoto } from '../../services/productionService';
+import {
+  updatePanel,
+  uploadDefectPhoto,
+  attachDefectPhoto,
+  mutatePanelInsp,
+  trashDefect,
+} from '../../services/productionService';
+import { getToday } from '../../utils/dateUtils';
 import FileImage from '../../components/common/FileImage';
 import { useUploads } from '../../contexts/useUploads';
 import ImageLightbox from '../../components/common/ImageLightbox';
 import Select from '../../components/common/Select';
 import { getBomProjects } from '../../services/bomService';
 import { makeBomLink, siblingsForCopy } from '../../domain/panelBom';
-import { GIGU_MAKERS, OVERALL_CFG, deriveBoxStatus, AFTER_TURNON, MP_SUBS } from '../../domain/production';
+import { GIGU_MAKERS, OVERALL_CFG, AFTER_TURNON, MP_SUBS } from '../../domain/production';
 import { allDefectTypes, setCustomDefectTypes } from '../../domain/defectTypes';
 import { syncDefectTypeFields } from '../../domain/qualityFormFields';
 import { useDefectTypes } from '../../hooks/useDefectTypes';
@@ -17,8 +24,10 @@ import { addDefectType } from '../../services/defectTypeService';
 import WorkerPicker from '../../components/production/WorkerPicker';
 import PhotoMarker from '../../components/production/PhotoMarker';
 import { fixStage, newDefectId, defectIndex } from '../../domain/workers';
+import { isDefect } from '../../domain/defectRule';
 
-const today = () => new Date().toISOString().slice(0, 10);
+// 한국 날짜 — toISOString 은 UTC 라 00~09시 작업이 전날로 남았다 (2026-10-13 점검 10번)
+const today = () => getToday();
 
 // 사진이 들어갈 자리에 그대로 얹히는 진행률. 창을 닫아도 업로드는 계속되니
 // 「기다리세요」가 아니라 「이 자리에 곧 들어옵니다」를 보여준다.
@@ -124,24 +133,40 @@ export default function ProductionPanelModal({
         ),
       );
   };
+  // 불량·검수 칸은 «서버의 최신 값»을 읽어 고치고, 그사이 누가 고쳤으면 새 값으로 다시 고친다.
+  // 전에는 화면이 들고 있던 값(최대 몇 초 늦은)으로 검수 전체를 덮어써, 그사이 작업자가 올린 조치 사진·
+  // 다른 검수자의 확인이 지워졌다 (2026-10-13 대표님 「조치하고 추가제안까지」 · 점검 3·4번)
+  const saveFresh = (part, mut, opts) =>
+    mutatePanelInsp(p.id, part, mut, opts)
+      .then((sync) => {
+        if (sync === 'created') toast('품질보증 「부적합 실적」에 등록되었습니다.', 'success', 0);
+      })
+      .catch((err) =>
+        toast(
+          err?.ncrSync
+            ? '저장은 됐지만 품질보증 연동에 실패했습니다. 품질보증 화면을 열면 다시 시도합니다.'
+            : err?.message || '저장 중 오류가 발생했습니다',
+          'error',
+          0,
+        ),
+      );
   const saveInsp = (mut) => {
     if (!canEdit) return;
-    const next = structuredClone(getInsp(p));
-    mut(next);
-    save({ 검수: next });
+    saveFresh(null, (n) => {
+      mut(n);
+    });
   };
   // 불량항목 변경 시 검수(insp) + 부품상태(자동 불량/완료) + 검수자를 함께 저장
   const saveInspDerive = (part, mut) => {
     if (!canDefect) return; // 불량·조치는 현장 공용 아이디도 쓸 수 있다
-    const next = structuredClone(getInsp(p));
-    mut(next);
-    // 박스 상태 = 자재입고+불량 종합 자동산출 (매트릭스와 동일 규칙)
-    const st = deriveBoxStatus(p, part, next);
-    save({
-      검수: next,
-      부품상태: { ...(p.부품상태 || {}), [part]: st },
-      부품검수자: { ...(p.부품검수자 || {}), [part]: st === '대기' ? '' : checkerName },
-    });
+    // 박스 상태 = 자재입고+불량 종합 자동산출 (매트릭스와 동일 규칙) — mutatePanelInsp 가 최신 값으로 센다
+    saveFresh(
+      part,
+      (n) => {
+        mut(n);
+      },
+      { checker: checkerName },
+    );
   };
 
   function openCamera(part, round, index = null, kind = '사진', worker = '', id = '') {
@@ -252,12 +277,15 @@ export default function ProductionPanelModal({
         const list = secOf(n).항목;
         const x = list[defectIndex(list, { id: f.id, index: f.index })];
         if (!x || x.작업자 === name) return;
+        // 번호 없는 옛 불량이면 지금 번호를 단다 — 이후 조치·확인이 순번이 아니라 번호로 찾게 (점검 8번)
+        if (!x.id) x.id = newDefectId();
         x.작업자 = name;
         // 사람이 바뀌면 앞사람의 조치 단계는 무효 — 새 사람이 처음부터
         x.확인대기 = false;
         delete x.다시;
         delete x.조치사진;
         delete x.조치자;
+        delete x.조치일;
       });
     }
   }
@@ -377,12 +405,12 @@ export default function ProductionPanelModal({
       <div key={round}>
         <div className="defect-round-label">
           {round}차 불량
-          {part === 'MP' && items.some((it) => (it.내용 || it.사진) && !it.하위 && !it.완료) && (
+          {part === 'MP' && items.some((it) => isDefect(it) && !it.하위 && !it.완료) && (
             <em className="defect-untyped-warn">
               항목(PLC·I/O…)을 고르지 않은 불량이 있습니다 — 표의 칸에 안 잡힙니다
             </em>
           )}
-          {items.some((it) => (it.내용 || it.사진) && !it.유형) && (
+          {items.some((it) => isDefect(it) && !it.유형) && (
             <em className="defect-untyped-warn">유형을 고르지 않은 건이 있습니다 — 분포 집계에서 빠집니다</em>
           )}
         </div>
@@ -473,12 +501,23 @@ export default function ProductionPanelModal({
                   <button
                     className="defect-del"
                     disabled={!canDefect}
-                    onClick={() =>
+                    onClick={async () => {
+                      // 묻고 지우고, 휴지통에 한 벌 담는다 — 생산현황 휴지통에서 되살릴 수 있다 (점검 9번)
+                      const what = it.내용 || it.유형 || (it.사진 ? '사진 불량' : '빈 불량');
+                      if (
+                        isDefect(it) &&
+                        !(await confirm(
+                          `${round}차 ${part} 불량 「${what}」을(를) 지울까요?\n휴지통에서 되살릴 수 있습니다.`,
+                        ))
+                      )
+                        return;
+                      if (isDefect(it))
+                        await trashDefect(p, { round, box: part, item: it, index: i }, checkerName).catch(() => null);
                       mutSec((s) => {
                         const k = at(s, it, i);
                         if (k >= 0) s.항목.splice(k, 1);
-                      })
-                    }
+                      });
+                    }}
                     aria-label="삭제"
                   >
                     <Icon name="trash" />
@@ -561,7 +600,16 @@ export default function ProductionPanelModal({
                           className="defect-photo-del"
                           aria-label="조치 사진 삭제"
                           title="사진 삭제"
-                          onClick={() => mutSec((x) => withItem(x, it, i, (y) => delete y.조치사진))}
+                          onClick={() =>
+                            mutSec((x) =>
+                              withItem(x, it, i, (y) => {
+                                // 사진만 지우고 「확인 대기」가 남으면 사진 없는 확인 대기가 된다 (점검 7번)
+                                delete y.조치사진;
+                                delete y.조치일;
+                                y.확인대기 = false;
+                              }),
+                            )
+                          }
                         >
                           <Icon name="close" />
                         </button>

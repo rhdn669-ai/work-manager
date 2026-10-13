@@ -1,4 +1,5 @@
 import { PANEL_BOXES, normalizeBoxKeys } from './boxes';
+import { isDefect } from './defectRule';
 // 판넬 생산현황 도메인 모델 — 기존 index.html의 검증된 로직을 이식.
 // 화면/DB와 독립. 상태 파생·상수는 전부 여기 한곳에서 관리.
 
@@ -132,7 +133,7 @@ export function projColorOf(allGroups, g) {
 export function unresolvedDefectParts(p, round) {
   const sec = p.검수?.[`차${round}`]?.공정비고;
   if (!sec) return [];
-  return BUPMOK.filter((b) => (sec[b]?.항목 || []).some((it) => (it.내용 || it.사진) && !it.완료));
+  return BUPMOK.filter((b) => (sec[b]?.항목 || []).some((it) => isDefect(it) && !it.완료));
 }
 
 /* ── 출고사진 (2026-08-22 대표님) ──
@@ -163,9 +164,7 @@ export function jaipRollup(p) {
 // 해당 박스에 미해결 불량이 있나 (검수 1·2차 공정비고 항목 중 내용 있고 미완료)
 export function boxHasDefect(insp, box) {
   // 사진만 등록(내용 빈값)한 불량도 인정 — 내용 또는 사진이 있고 미완료면 불량
-  return [1, 2].some((r) =>
-    (insp?.[`차${r}`]?.공정비고?.[box]?.항목 || []).some((it) => (it.내용 || it.사진) && !it.완료),
-  );
+  return [1, 2].some((r) => (insp?.[`차${r}`]?.공정비고?.[box]?.항목 || []).some((it) => isDefect(it) && !it.완료));
 }
 // MP 하위 항목(PLC·I/O…)마다 안 끝난 불량이 있나 — { PLC: '2026-09-28'(가장 이른 등록일), … }
 // 불량이 있는 동안 표의 그 하위 칸은 자동으로 「문제」, 조치·확인이 끝나면 저장된 상태로 돌아간다
@@ -174,7 +173,7 @@ export function mpSubDefects(insp) {
   const out = {};
   [1, 2].forEach((r) => {
     (insp?.[`차${r}`]?.공정비고?.MP?.항목 || []).forEach((it) => {
-      if (!it?.하위 || it.완료 || !(it.내용 || it.사진)) return;
+      if (!it?.하위 || it.완료 || !isDefect(it)) return;
       const d = it.일자 || '';
       if (!(it.하위 in out) || (d && (!out[it.하위] || d < out[it.하위]))) out[it.하위] = d;
     });
@@ -200,7 +199,7 @@ export function boxDefectDate(insp, box) {
   let earliest = '';
   [1, 2].forEach((r) => {
     (insp?.[`차${r}`]?.공정비고?.[box]?.항목 || []).forEach((it) => {
-      if ((it.내용 || it.사진) && !it.완료 && it.일자 && (!earliest || it.일자 < earliest)) earliest = it.일자;
+      if (isDefect(it) && !it.완료 && it.일자 && (!earliest || it.일자 < earliest)) earliest = it.일자;
     });
   });
   return earliest;
@@ -208,7 +207,7 @@ export function boxDefectDate(insp, box) {
 // 해당 박스의 불량이 모두 처리완료됐나 (과거 불량 있었고, 미해결 없음)
 export function boxDefectResolved(insp, box) {
   const items = [1, 2].flatMap((r) => insp?.[`차${r}`]?.공정비고?.[box]?.항목 || []);
-  const has = (it) => it.내용 || it.사진;
+  const has = isDefect;
   const resolved = items.some((it) => has(it) && it.완료);
   const unresolved = items.some((it) => has(it) && !it.완료);
   return resolved && !unresolved;

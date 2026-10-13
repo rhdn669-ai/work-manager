@@ -36,6 +36,18 @@ export const addDoc = impl.addDoc;
 export const setDoc = impl.setDoc;
 export const updateDoc = impl.updateDoc;
 export const writeBatch = impl.writeBatch;
+// 「그사이 아무도 안 고쳤을 때만」 쓰기 — compute(최신 data) → 바꿀 칸. 서버는 updated_at 비교,
+// 구글은 트랜잭션 (2026-10-13 불량 동시 수정)
+export const updateDocAtomic = isServer
+  ? server.updateDocAtomic
+  : (ref, compute) =>
+      fb.runTransaction(firebaseDb, async (tx) => {
+        const snap = await tx.get(ref);
+        const patch = compute(snap.exists() ? snap.data() : null);
+        if (!patch || !snap.exists()) return false;
+        tx.update(ref, patch);
+        return true;
+      });
 
 // 지우기 — 앱의 삭제는 늘 휴지통을 먼저 거치고, 여기까지 오는 건 관리자의 영구 삭제뿐이다.
 const removeOne = impl.deleteDoc;

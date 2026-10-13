@@ -638,6 +638,38 @@ const dropAt = (obj, path) => {
   if (o) delete o[path[path.length - 1]];
 };
 
+/**
+ * «그사이 아무도 안 고쳤을 때만» 쓴다 — 최신 값을 읽어 compute(data) 로 고칠 칸을 만들고, 읽을 때의
+ * 시각(updated_at)이 그대로일 때만 저장한다. 바뀌었으면 새 값으로 다시 (최대 4번).
+ * compute 가 null/false 를 돌려주면 쓰지 않고 false. 겉 칸만 바꾼다(표식은 서버시각만).
+ * (2026-10-13 불량 흐름 점검 — 조치 사진·확인·판넬 창 저장이 서로 지우던 것. 서버 함수 doc_patch_if)
+ */
+export async function updateDocAtomic(ref, compute) {
+  const table = tableOf(ref.name);
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const { data: row, error } = await sb.from(table).select('id,data,updated_at').eq('id', ref.id).maybeSingle();
+    if (error) throw new Error(`${ref.name} 조회 실패: ${error.message}`);
+    const patch = compute(row ? fromPlain(row.data || {}) : null);
+    if (!patch || !row) return false;
+    const { plain } = splitMarks(patch);
+    optimistic(ref.name, ref.id, (cur) => ({ ...cur, ...plain }));
+    const saved = await rpc(
+      'doc_patch_if',
+      { p_schema: 'wm', p_table: table, p_id: ref.id, p_patch: plain, p_expect: row.updated_at },
+      `${ref.name} 저장`,
+    );
+    if (saved) {
+      remember(ref.name, ref.id, saved);
+      refresh(ref.name);
+      return true;
+    }
+    // 그사이 누가 고쳤다 — 미리 보여 준 것을 걷고 새 값으로 다시
+    justWritten.delete(freshKey(ref.name, ref.id));
+  }
+  refresh(ref.name);
+  throw new Error('다른 사람이 같은 호기를 동시에 고치고 있습니다 — 잠시 뒤 다시 해 주세요');
+}
+
 export async function updateDoc(ref, patch) {
   const { plain, dels, ops } = splitMarks(patch || {});
   const { out: obj, nested } = expandPaths(plain);

@@ -1,3 +1,5 @@
+import { isDefect } from './defectRule';
+
 // 작업자 명단과 불량 «조치 흐름» — 화면과 떨어진 규칙만 모은다 (2026-09-28 대표님 인터뷰).
 //
 // 흐름
@@ -90,7 +92,8 @@ export function defectsOf(panels) {
       const byBox = insp[`차${round}`]?.공정비고 || {};
       for (const box of Object.keys(byBox)) {
         (byBox[box]?.항목 || []).forEach((item, index) => {
-          if (!item) return;
+          // 아무것도 안 적힌 줄은 불량이 아니다 — 확인 대기 숫자와 목록이 같은 기준으로 센다 (2026-10-13)
+          if (!isDefect(item)) return;
           out.push({ panel, round, box, index, item, stage: fixStage(item) });
         });
       }
@@ -153,6 +156,9 @@ export function markRedo(it, { checker, today, reason }) {
   it.완료 = false;
   it.다시 = { 사유: String(reason || '').trim(), 일자: today, 확인자: checker || '' };
   delete it.조치사진;
+  // 앞 조치의 흔적도 비운다 — 남아 있으면 다시 받은 건이 «조치함»으로 읽혔다 (2026-10-13 점검)
+  delete it.조치자;
+  delete it.조치일;
 }
 
 // ── 불량현황 탭 — 작업자별 집계 (2026-09-28 생산현황 점검 🔴) ──
@@ -175,7 +181,7 @@ export function defectStatsByWorker(panels, boxes) {
       const byBox = insp[`차${round}`]?.공정비고 || {};
       for (const b of Object.keys(byBox)) {
         for (const it of byBox[b]?.항목 || []) {
-          if (!it || (!it.내용 && !it.사진)) continue; // 빈 줄은 세지 않는다(사진만 있는 불량은 센다)
+          if (!isDefect(it)) continue; // 빈 줄은 세지 않는다 — 앱 전체 같은 규칙(domain/defectRule)
           const who = it.작업자 || boxWorker[b];
           if (!who) continue;
           const stage = fixStage(it);
@@ -184,7 +190,7 @@ export function defectStatsByWorker(panels, boxes) {
             box: b === 'MP' && it.하위 ? `MP · ${it.하위}` : b, // MP 하위 항목까지 (2026-09-28 A안)
             round,
             유형: it.유형 || '',
-            내용: it.내용 || '(사진 불량)',
+            내용: it.내용 || (it.사진 ? '(사진 불량)' : '(내용 없음)'),
             stage: stage === 'none' ? (it.완료 ? 'done' : 'none') : stage,
           });
         }

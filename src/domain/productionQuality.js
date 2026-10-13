@@ -1,6 +1,7 @@
 import { BUPMOK } from './production';
 import { normalizeBoxKeys } from './boxes';
 import { allDefectTypes, countByType, countUnclassified } from './defectTypes';
+import { isDefect } from './defectRule';
 
 // 생산현황 판넬 → 품질보증 「출하·부적합 > 부적합 실적」 연동 규칙 (2026-07-31 대표님 확정)
 //  · 판넬(호기) 1대 = 부적합 1건        · 처리 전(미완료)·후(완료) 불량 모두 대상
@@ -19,12 +20,12 @@ export function collectPanelDefects(panel) {
     BUPMOK.forEach((box) => {
       const items = insp[`차${n}`]?.공정비고?.[box]?.항목 || [];
       items.forEach((it) => {
-        if (!it.내용 && !it.사진) return; // 사진만 있는 불량도 집계 (불량현황과 같은 규칙)
+        if (!isDefect(it)) return; // 앱 전체 같은 규칙(domain/defectRule)
         out.push({
           차수: `${n}차`,
           부품: box,
           하위: box === 'MP' ? it.하위 || '' : '', // MP 하위 항목(PLC…) — 대장 내용에 「MP · PLC」 (2026-09-28)
-          내용: it.내용 || '(사진 불량)',
+          내용: it.내용 || (it.사진 ? '(사진 불량)' : '(내용 없음)'),
           유형: it.유형 || '',
           완료: !!it.완료,
         });

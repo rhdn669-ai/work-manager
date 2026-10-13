@@ -9,6 +9,7 @@
 //   emptyText : 비었을 때 문구
 
 const TRASH_TYPE_LABEL = {
+  defect: { label: '불량', cls: 'partial' },
   departments: { label: '부서', cls: 'ordered' },
   events: { label: '행사', cls: 'partial' },
   vendors: { label: '업체', cls: 'received' },

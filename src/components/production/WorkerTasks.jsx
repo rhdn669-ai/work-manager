@@ -7,6 +7,7 @@ import { useDialog } from '../common/useDialog';
 import { useUploads } from '../../contexts/useUploads';
 import { uploadDefectPhoto, attachDefectPhoto } from '../../services/productionService';
 import { tasksFor } from '../../domain/workers';
+import { getToday } from '../../utils/dateUtils';
 import { boxLabel } from '../../domain/production';
 
 // 작업자(공용 아이디) 첫 화면 — «내 불량만» 할 일 카드 (2026-09-28 대표님 인터뷰 「할 일 카드」).
@@ -17,7 +18,8 @@ import { boxLabel } from '../../domain/production';
 //     「사진 올리면 자동완료로하고 검수자 확인대기에 집계」). 카드는 곧장 「확인 대기」로 내려간다
 //   · 검수자가 「다시」로 돌려보낸 건은 빨간 띠와 사유를 달고 맨 위
 //   · 끝낸 것은 접어 두고, 검수자 확인을 기다리는 건 따로 모아 «내 손을 떠났다»가 보이게
-const today = () => new Date().toISOString().slice(0, 10);
+// 한국 날짜 — toISOString 은 UTC 라 00~09시 작업이 전날로 남았다 (2026-10-13 점검 10번)
+const today = () => getToday();
 const mmdd = (d) => (d ? String(d).slice(5, 10).replace('-', '.') : '');
 // 「YS-TEPS0926467」 → 「467」 — 현장은 호기를 끝 세 자리로 부른다
 const unitNo = (p) => {
@@ -72,9 +74,18 @@ export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
           url,
           checkerName: worker,
           today: today(),
+          expectWorker: worker,
         }),
       )
-      .then(() => toast(`${unitNo(d.panel)}호기 ${d.box} 조치 완료 — 검수자 확인을 기다립니다`, 'success'))
+      .then((ok) =>
+        ok
+          ? toast(`${unitNo(d.panel)}호기 ${d.box} 조치 완료 — 검수자 확인을 기다립니다`, 'success')
+          : toast(
+              `${unitNo(d.panel)}호기 ${d.box} — 그사이 담당이 바뀌었거나 검수자가 이미 끝낸 불량이라 사진을 붙이지 않았습니다`,
+              'error',
+              0,
+            ),
+      )
       .catch((err) =>
         err?.ncrSync
           ? toast('저장했습니다. 품질보증 연동만 늦어졌습니다 — 품질보증 화면을 열면 다시 맞춥니다.', 'success', 0)

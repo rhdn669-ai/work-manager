@@ -4,6 +4,7 @@ import FileImage from '../common/FileImage';
 import ImageLightbox from '../common/ImageLightbox';
 import { useDialog } from '../common/useDialog';
 import { mutateDefect } from '../../services/productionService';
+import { getToday } from '../../utils/dateUtils';
 import { defectsOf, markChecked, markRedo, STAGE_TEXT } from '../../domain/workers';
 import { boxLabel } from '../../domain/production';
 
@@ -16,7 +17,8 @@ import { boxLabel } from '../../domain/production';
 //   다시 조치  검수자가 돌려보낸 것
 //   미조치     작업자 없이 등록된 옛 불량 중 안 끝난 것
 //   최근 완료  끝난 것 최근 30건
-const today = () => new Date().toISOString().slice(0, 10);
+// 한국 날짜 — toISOString 은 UTC 라 00~09시 작업이 전날로 남았다 (2026-10-13 점검 10번)
+const today = () => getToday();
 const mmdd = (d) => (d ? String(d).slice(5, 10).replace('-', '.') : '');
 const unitNo = (p) => {
   const m = /(\d{3})\s*$/.exec(String(p?.프로젝트 || ''));
@@ -42,12 +44,9 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
   const [busy, setBusy] = useState('');
   const [viewer, setViewer] = useState(null);
 
-  // 빈 줄(내용도 사진도 없는 것)은 뺀다 — 불량현황·품질 연동과 같은 규칙
+  // 빈 줄은 defectsOf 가 이미 뺀다 — 머리 줄 숫자·불량현황·품질 연동과 같은 규칙(domain/defectRule)
   const all = useMemo(
-    () =>
-      defectsOf(panels)
-        .filter((d) => d.item.내용 || d.item.사진)
-        .map((d) => ({ ...d, stage: d.stage === 'none' && d.item.완료 ? 'done' : d.stage })),
+    () => defectsOf(panels).map((d) => ({ ...d, stage: d.stage === 'none' && d.item.완료 ? 'done' : d.stage })),
     [panels],
   );
   const counts = useMemo(() => {
@@ -75,7 +74,7 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
     }
     setBusy(k);
     try {
-      await mutateDefect(
+      const saved = await mutateDefect(
         d.panel.id,
         { part: d.box, round: d.round, index: d.index, id: d.item.id },
         (it) => {
@@ -85,6 +84,14 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
         },
         { checker },
       );
+      // 그사이 다른 검수자가 먼저 처리했거나 불량이 지워졌으면 저장되지 않는다 — 성공처럼 알리지 않는다
+      // (2026-10-13 점검 5번)
+      if (!saved) {
+        toast('그사이 다른 사람이 먼저 처리했습니다 — 목록을 다시 확인해 주세요', 'error');
+        setRedoOf('');
+        setReason('');
+        return;
+      }
       toast(
         kind === 'ok'
           ? `${unitNo(d.panel)}호기 ${d.box} 확인 — 완료했습니다`
