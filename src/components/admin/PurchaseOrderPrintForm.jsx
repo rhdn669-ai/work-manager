@@ -32,6 +32,7 @@ const PurchaseOrderPrintForm = forwardRef(function PurchaseOrderPrintForm(
     printAccountMode = false,
     printSiteNameMode = null,
     hideAmount = false,
+    orderDate = null, // 발주일자로 찍을 날 — 업체 메일 발주서는 보내는 날(2026-10-14). 없으면 만든 날
     showBox = false, // BOX 열 표시 — 「PDF 출력」(전체) 옵션에서만 켬. 업체별·메일·자료실 저장엔 미표시
     // 도번 — BOM 에서 따라온 도면 번호. 값이 있는 발주서에서만 열이 선다 (2026-09-02 대표님)
   },
@@ -55,8 +56,11 @@ const PurchaseOrderPrintForm = forwardRef(function PurchaseOrderPrintForm(
   const supplier = suppliers.find((s) => s.id === purchase.supplierId);
   const site = sites.find((s) => s.id === purchase.siteId);
   const derivedSupplier = purchase.supplierName || deriveSupplier(form.items, itemMaster, suppliers).supplierName;
-  // 발주일자도 발행번호와 같은 날 — 발주서를 만든 날로 고정 (2026-10-02)
-  const liveOrderDate = poBaseDate(purchase);
+  // 발주일자 — 업체에 메일로 나가는 발주서는 «보내는 날»(orderDate, 부르는 쪽이 넘김), 그 밖은 만든 날.
+  // 발행번호는 여전히 만든 날 고정이다(아래 poNum). 미리 써 두고 다른 날 보내면 옛 날짜가 발주일로
+  // 나가던 것 (2026-10-14 대표님 「업체별 메일 보내는 날 · 다시 보내면 다시 보낸 날」)
+  const liveOrderDate =
+    orderDate instanceof Date && !Number.isNaN(orderDate.getTime()) ? orderDate : poBaseDate(purchase);
   const liveOrderDateKo = `${liveOrderDate.getFullYear()}년 ${liveOrderDate.getMonth() + 1}월 ${liveOrderDate.getDate()}일`;
   const liveSupplierTitle = supplier?.name ? `${supplier.name} 귀하` : derivedSupplier ? `${derivedSupplier} 귀하` : '';
 

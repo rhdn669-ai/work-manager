@@ -81,6 +81,7 @@ import { poFingerprint } from '../../utils/poFingerprint';
 import { mergeSetLots, setLotsLabel, totalSetCount } from '../../utils/setLots';
 import { mergeBomLinks, bomLinksLabel } from '../../domain/purchaseBom';
 import { PO_COLS, PO_COLS_NO_DRAWBOX } from '../../domain/tableWidths';
+import { getToday } from '../../utils/dateUtils';
 import {
   PO_DEFAULTS,
   poDateStr,
@@ -1924,6 +1925,8 @@ export default function PurchaseDetailPage() {
       subtitle: cur?.subtitle,
       deliveryDue: cur?.deliveryDue,
       note: formRef.current?.supplierNotes?.[key] || formRef.current?.note || '',
+      // 발주일자(보내는 날)가 찍히므로 날이 바뀌면 다시 만든다 — 어제 만든 PDF 가 오늘 나가지 않게 (2026-10-14)
+      orderDay: getToday(),
     });
   }
 
@@ -2502,6 +2505,7 @@ export default function PurchaseDetailPage() {
         itemMaster={itemMaster}
         printSupplierFilter={printSupplierFilter}
         printContactFilter={printContactFilter}
+        orderDate={printSupplierFilter ? new Date() : null}
         printAccountMode={printAccountMode}
         printSiteNameMode={printSiteNameMode}
         printStamp={printStamp}
@@ -2523,6 +2527,7 @@ export default function PurchaseDetailPage() {
             itemMaster={itemMaster}
             printSupplierFilter={preTarget.supplierName}
             printContactFilter={preTarget.contact ?? null}
+            orderDate={new Date()}
             printAccountMode={preTarget.kind === 'inner'}
             printSiteNameMode={preTarget.kind === 'inner' ? null : 'blank'}
             printStamp=""
@@ -2557,9 +2562,10 @@ export default function PurchaseDetailPage() {
             <em>등록자</em>
             {purchase.requesterName || '-'}
           </span>
-          {/* 발주서에 찍히는 발주일·발행번호와 같은 날 — 만든 날로 고정 (2026-10-02) */}
+          {/* 발행번호의 날짜 — 만든 날로 고정 (2026-10-02). 업체에 나가는 발주서의 발주일자는 보내는 날이라
+            이 칸은 「작성일」이다 (2026-10-14). 업체별 보낸 날은 구매처 줄의 「발주완료 · 날짜」 */}
           <span title={fmtDate(purchase.createdAt || purchase.orderedAt)}>
-            <em>발주일</em>
+            <em>작성일</em>
             {fmtDate(purchase.createdAt || purchase.orderedAt)}
           </span>
           <span title={derivedSupplier || ''}>

@@ -11,7 +11,7 @@ const SEP = '|';
 const ROW = '~';
 
 export function poFingerprint(items, meta = {}) {
-  const { supplierName, contact, note, title, subtitle, deliveryDue, poNum } = meta;
+  const { supplierName, contact, note, title, subtitle, deliveryDue, poNum, orderDay } = meta;
   const lines = (items || [])
     .filter((ln) => (ln?.name || '').trim() || ln?.itemId)
     .map((ln) =>
@@ -35,6 +35,7 @@ export function poFingerprint(items, meta = {}) {
     deliveryDue || '',
     poNum || '',
     note || '',
+    orderDay || '', // 발주일자(보내는 날) — 날이 바뀌면 다시 만든다 (2026-10-14)
   ];
   return head.join(SEP) + ROW + lines.join(ROW);
 }
