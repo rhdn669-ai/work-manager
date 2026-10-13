@@ -67,12 +67,62 @@ export async function signOne(bucket, path) {
 }
 
 // 화면에 넘길 주소로 바꾼다. 예전 구글 주소는 그대로 두어 옮기기 전에도 열린다.
+// 사진 주소를 «한 번에 모아» 받고, 받은 것은 기억해 두고, 실패하면 다시 받는다.
+// 전에는 사진마다 따로 주소를 받아(작업자 할 일 카드 38장 → 38번) 터널이 느릴 때 몇 장이 실패하면
+// 그 사진은 빈칸으로 남고 다시 받지 않았다 (2026-10-13 대표님 「불량사진이 해당작업자 로그인에 안뜨는게
+// 있는것같아」 — 파일·권한·자료는 모두 정상, 주소 받기만 한 번 실패하면 끝이었다).
+const signed = new Map(); // 표시 → { url, at }
+const KEEP_MS = 3 * 60 * 60 * 1000; // 주소는 4시간 열린다 — 3시간까지만 다시 쓴다
+let queue = new Map(); // 표시 → [resolve, reject][]
+let flushTimer = 0;
+
+async function flush() {
+  const batch = queue;
+  queue = new Map();
+  flushTimer = 0;
+  const entries = [...batch.keys()].map((v) => {
+    const rest = v.slice(MARK.length);
+    const i = rest.indexOf('/');
+    return { value: v, bucket: rest.slice(0, i), path: rest.slice(i + 1) };
+  });
+  let got = new Map();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const want = entries.filter((e) => !got.has(`${e.bucket}/${e.path}`));
+      if (want.length === 0) break;
+      const m = await signMany(want);
+      got = new Map([...got, ...m]);
+      if (want.every((e) => got.has(`${e.bucket}/${e.path}`))) break;
+    } catch {
+      /* 아래에서 다시 */
+    }
+    await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+  }
+  for (const e of entries) {
+    const url = got.get(`${e.bucket}/${e.path}`);
+    if (url) signed.set(e.value, { url, at: Date.now() });
+    for (const [ok, fail] of batch.get(e.value) || []) {
+      if (url) ok(url);
+      else fail(new Error('파일 주소를 만들지 못했습니다'));
+    }
+  }
+}
+
+/** 받아 둔 주소를 버린다 — 그림이 안 열리면(만료 등) 다시 받게 */
+export function forgetUrl(value) {
+  signed.delete(value);
+}
+
 export async function resolveUrl(value) {
   if (!value) return value;
   if (!isMarked(value)) return value;
-  const rest = value.slice(MARK.length);
-  const i = rest.indexOf('/');
-  return signOne(rest.slice(0, i), rest.slice(i + 1));
+  const hit = signed.get(value);
+  if (hit && Date.now() - hit.at < KEEP_MS) return hit.url;
+  return new Promise((ok, fail) => {
+    if (!queue.has(value)) queue.set(value, []);
+    queue.get(value).push([ok, fail]);
+    if (!flushTimer) flushTimer = setTimeout(flush, 30);
+  });
 }
 
 // 올리기 — 올린 뒤에는 표시(wm-file://…)를 돌려준다

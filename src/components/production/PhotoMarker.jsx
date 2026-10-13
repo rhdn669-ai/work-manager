@@ -65,7 +65,7 @@ function paint(ctx, img, shapes, w, h) {
   }
 }
 
-export default function PhotoMarker({ file, onDone, onCancel }) {
+export default function PhotoMarker({ file, onDone, onCancel, title = '불량 자리 표시' }) {
   const canvasRef = useRef(null);
   const imgRef = useRef(null);
   const sizeRef = useRef({ w: 0, h: 0 });
@@ -174,7 +174,7 @@ export default function PhotoMarker({ file, onDone, onCancel }) {
   }
 
   return (
-    <Modal isOpen onClose={onCancel} title="불량 자리 표시" size="xl">
+    <Modal isOpen onClose={onCancel} title={title} size="xl">
       <div className="pm-marker">
         <div className="pm-marker-tools">
           <div className="pm-seg" role="radiogroup" aria-label="그리기 도구">

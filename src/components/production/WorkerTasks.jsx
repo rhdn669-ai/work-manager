@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import Icon from '../common/Icon';
 import FileImage from '../common/FileImage';
 import ImageLightbox from '../common/ImageLightbox';
+import PhotoMarker from './PhotoMarker';
 import { useDialog } from '../common/useDialog';
 import { useUploads } from '../../contexts/useUploads';
 import { uploadDefectPhoto, attachDefectPhoto } from '../../services/productionService';
@@ -32,6 +33,9 @@ export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
   const { todo, wait, done } = useMemo(() => tasksFor(panels, worker), [panels, worker]);
   const [uploading, setUploading] = useState({}); // key → 0~100
   const [viewer, setViewer] = useState(null); // { images, index }
+  // 찍은 조치 사진에 펜·동그라미로 표시한 뒤 올린다 — 불량 등록과 같은 표시 창
+  // (2026-10-13 대표님 「작업자가 등록하는 불량조치사진에도 펜으로 표시할수있게」)
+  const [marking, setMarking] = useState(null); // { file, d }
   const fileRef = useRef(null);
   const targetRef = useRef(null);
 
@@ -45,6 +49,10 @@ export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
     e.target.value = '';
     const d = targetRef.current;
     if (!file || !d) return;
+    setMarking({ file, d });
+  }
+
+  function startUpload(file, d) {
     const k = keyOf(d);
     setUploading((m) => ({ ...m, [k]: 0 }));
     // 화면을 나가도 끝까지 올라가고 스스로 붙는다(전역 업로드) — 기다리게 하지 않는다
@@ -113,7 +121,11 @@ export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
             aria-label="불량 사진 크게 보기"
             disabled={!it.사진}
           >
-            {it.사진 ? <FileImage src={it.사진} alt="불량 사진" loading="lazy" /> : <span>사진 없음</span>}
+            {it.사진 ? (
+              <FileImage src={it.사진} alt="불량 사진" loading="lazy" fallback={<span>사진 불러오는 중…</span>} />
+            ) : (
+              <span>사진 없음</span>
+            )}
           </button>
           <div className="wt-info">
             <div className="wt-where">
@@ -253,6 +265,19 @@ export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
           </summary>
           <div className="wt-grid">{done.slice(0, 30).map((d) => card(d, 'done'))}</div>
         </details>
+      )}
+
+      {marking && (
+        <PhotoMarker
+          file={marking.file}
+          title="조치 사진 표시"
+          onCancel={() => setMarking(null)}
+          onDone={(f) => {
+            const { d } = marking;
+            setMarking(null);
+            startUpload(f, d);
+          }}
+        />
       )}
 
       {viewer && (
