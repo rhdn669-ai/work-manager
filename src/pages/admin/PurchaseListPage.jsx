@@ -42,6 +42,7 @@ import { setLotsLabel, setLotsOf } from '../../utils/setLots';
 import Skeleton from '../../components/common/Skeleton';
 import RegenOrderPdfModal from '../../components/admin/RegenOrderPdfModal';
 import RegenOrderPdfRunner from '../../components/admin/RegenOrderPdfRunner';
+import PoMailTemplateModal from '../../components/admin/PoMailTemplateModal';
 import { isRealStaff } from '../../utils/workspace';
 
 const STATUS = {
@@ -346,6 +347,7 @@ export default function PurchaseListPage() {
   const [pick, setPick] = useState(() => new Set());
   const editMode = useEditLock({ onLock: () => setPick(new Set()) });
   const [trashOpen, setTrashOpen] = useState(false);
+  const [mailTplOpen, setMailTplOpen] = useState(false); // 발주 메일 공통 문구 (2026-10-14)
   const [regenOpen, setRegenOpen] = useState(false);
   const [regenTask, setRegenTask] = useState(null); // 백그라운드 재생성 잡 { jobs, suppliers, sites, itemMaster }
   const [purchases, setPurchases] = useState([]);
@@ -749,6 +751,15 @@ export default function PurchaseListPage() {
         <div className="page-actions no-print">
           <button type="button" className="btn btn-sm btn-outline" onClick={openFactoryModal}>
             공장 관리
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-outline"
+            onClick={() => setMailTplOpen(true)}
+            title="발주 요청 메일에 들어가는 공통 본문을 고칩니다"
+          >
+            <Icon name="mail" className="btn-ic" />
+            메일 공통 문구
           </button>
           <button
             type="button"
@@ -1278,6 +1289,10 @@ export default function PurchaseListPage() {
           </div>
         </form>
       </Modal>
+
+      {mailTplOpen && (
+        <PoMailTemplateModal isOpen onClose={() => setMailTplOpen(false)} byName={userProfile?.name || ''} />
+      )}
 
       <Modal isOpen={factoryModalOpen} onClose={() => setFactoryModalOpen(false)} title="공장 관리">
         <p className="field-hint">납품 장소 프리셋을 설정합니다. 발주서에서 공장을 선택하면 주소가 자동 입력됩니다.</p>

@@ -3,7 +3,7 @@ import { dirStateOf } from '../../domain/panelBom';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { calcPaymentDue, paymentTermLabel, isPrepaidTerm, prepaidBasisOf } from '../../utils/paymentTerms';
-import { buildMailHtml, senderLine, cardAttachment, mailSubject as withPrefix } from '../../utils/mailTemplate';
+import { buildMailHtml, cardAttachment, mailSubject as withPrefix } from '../../utils/mailTemplate';
 import {
   DndContext,
   closestCenter,
@@ -82,6 +82,8 @@ import { mergeSetLots, setLotsLabel, totalSetCount } from '../../utils/setLots';
 import { mergeBomLinks, bomLinksLabel } from '../../domain/purchaseBom';
 import { PO_COLS, PO_COLS_NO_DRAWBOX } from '../../domain/tableWidths';
 import { getToday } from '../../utils/dateUtils';
+import { renderPoMailBody, isAutoFilledBody } from '../../utils/poMailBody';
+import { subscribePoMailTemplate } from '../../services/poMailTemplateService';
 import {
   PO_DEFAULTS,
   poDateStr,
@@ -169,17 +171,8 @@ function withTimeout(promise, ms, what) {
 }
 
 // SELF_INFO / PO_DEFAULTS / poDateStr / poNumber / deriveSupplier 는 utils/purchaseOrder 로 이관(공용)
-// 발주서 메일 기본(공통) 본문 — 담당자명 동적. 발주별로 수정 가능, 비우면 이 문구 사용
-function buildDefaultMailBody(name) {
-  return [
-    '안녕하세요.',
-    senderLine(name),
-    '해당 건 관련하여 발주서 첨부드립니다.',
-    '',
-    '바쁘시겠지만 납기 및 특이사항 확인하신 후 회신 부탁드리겠습니다.',
-    '감사합니다.',
-  ].join('\n');
-}
+// 발주서 메일 공통 본문은 발주현황 「메일 공통 문구」에서 고친다(settings/poMailTemplate, 2026-10-14) —
+// 코드에 박혀 있던 기본 문구는 utils/poMailBody 로 옮겼다. 발주 건마다 고칠 수 있고, 비우면 공통 문구.
 
 // Firestore Timestamp 든 문자열이든 Date 로. 못 읽으면 null —
 // 「기준일이 없다」와 「1970년」은 다른 말이다.
@@ -321,6 +314,9 @@ export default function PurchaseDetailPage() {
 
   // 특정 업체 품목만 PDF 출력 (null = 전체 발주서)
   const [printSupplierFilter, setPrintSupplierFilter] = useState(null);
+  // 발주 메일 공통 문구 — 발주현황에서 고친 것 (2026-10-14)
+  const [mailTpl, setMailTpl] = useState('');
+  useEffect(() => subscribePoMailTemplate(setMailTpl), []);
   // 같은 업체라도 담당자별로 갈라 출력·발송한다 (예: COSEL 담당 / 델타 담당)
   const [printContactFilter, setPrintContactFilter] = useState(null);
   // 메일 모달에서 미리 떠 두는 첨부본 — 미리보기로 여는 파일이 그대로 첨부된다
@@ -543,7 +539,9 @@ export default function PurchaseDetailPage() {
         setLots: Array.isArray(p.setLots) ? p.setLots : [],
         // 비어 있으면 기본 공통 문구를 '실제 값'으로 채워 바로 편집 가능하게 (placeholder만 보여 수정 불가처럼 보이던 문제)
         mailBody:
-          p.mailBody && String(p.mailBody).trim() ? p.mailBody : buildDefaultMailBody(p.contactName || p.requesterName),
+          // 비어 있으면 비워 둔다 — 보낼 때 그때의 공통 문구가 들어간다. 전에는 열 때 기본 문구를 채워 저장해,
+          // 공통 문구를 고쳐도 이미 연 발주서에는 옛 글이 남았다 (2026-10-14)
+          isAutoFilledBody(p.mailBody, [p.contactName, p.requesterName]) ? '' : p.mailBody,
       });
     } catch (err) {
       console.error(err);
@@ -3115,12 +3113,12 @@ export default function PurchaseDetailPage() {
                     scheduleAutoSave();
                   }}
                   rows={6}
-                  placeholder={buildDefaultMailBody(purchase.contactName)}
+                  placeholder={renderPoMailBody(mailTpl, purchase.contactName)}
                   style={{ fontSize: 14, lineHeight: 1.6 }}
                 />
                 <p className="field-hint">
                   메일 발송 시 발신·수신·담당자 명함과 함께 이 문구가 본문으로 들어갑니다. 발주 건마다 수정·저장할 수
-                  있고, 비우면 기본 공통 문구가 사용됩니다.
+                  있고, 비우면 발주현황 「메일 공통 문구」에 등록한 글이 들어갑니다.
                 </p>
               </div>
             )}
@@ -3250,7 +3248,7 @@ export default function PurchaseDetailPage() {
                     const bodyText =
                       form.mailBody && form.mailBody.trim()
                         ? form.mailBody
-                        : buildDefaultMailBody(purchase.contactName);
+                        : renderPoMailBody(mailTpl, purchase.contactName);
                     // 발신·수신 줄과 담당자 명함은 공용 틀이 붙인다 (utils/mailTemplate)
                     const mailHtml = buildMailHtml({
                       to: sup.label || sup.name,

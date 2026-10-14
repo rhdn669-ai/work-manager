@@ -25914,3 +25914,17 @@ body.has-editlock .main-content.expanded {
   font-size: 13px;
   text-align: right;
 }
+
+/* 발주 메일 공통 문구 미리보기 — 실제 메일 글 그대로(줄바꿈 유지) (2026-10-14) */
+.po-mail-tpl-preview {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: keep-all;
+}
