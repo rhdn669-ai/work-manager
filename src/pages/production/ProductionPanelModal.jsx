@@ -425,15 +425,18 @@ export default function ProductionPanelModal({
                   type="checkbox"
                   checked={!!it.완료}
                   disabled={!canDefect}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    // 화면 값은 «누른 그 순간» 잡아 둔다 — 저장은 서버 최신 값을 읽은 뒤에 고치는데, 그사이
+                    // 화면이 옛 값으로 되돌아가 e.target 을 늦게 읽으면 빈 값이 저장됐다 (2026-10-14 「유형클릭이 안됨」)
+                    const checked = e.target.checked;
                     mutSec((s) => {
                       const x = s.항목[at(s, it, i)];
                       if (!x) return;
-                      x.완료 = e.target.checked;
+                      x.완료 = checked;
                       // 등록자(검수자)는 그대로 두고 조치한 사람을 따로 남긴다 —
                       // 예전에는 완료를 누르면 등록자 이름이 조치자로 덮여 누가 올렸는지 사라졌다.
                       // 작업자에게 맡긴 불량은 조치자 = 작업자 그대로, 체크 = 검수자 «확인» (2026-09-28)
-                      if (e.target.checked) {
+                      if (checked) {
                         if (!x.작업자 || !x.조치자) x.조치자 = checkerName;
                         if (x.작업자) {
                           x.확인대기 = false;
@@ -442,8 +445,8 @@ export default function ProductionPanelModal({
                           x.확인일 = today();
                         }
                       }
-                    })
-                  }
+                    });
+                  }}
                 />
                 {part === 'MP' && (
                   <select
@@ -451,7 +454,10 @@ export default function ProductionPanelModal({
                     value={it.하위 || ''}
                     disabled={!canDefect}
                     aria-label="MP 하위 항목"
-                    onChange={(e) => mutSec((s) => withItem(s, it, i, (x) => (x.하위 = e.target.value)))}
+                    onChange={(e) => {
+                      const v = e.target.value; // 누른 순간의 값 — 아래 유형과 같은 까닭
+                      mutSec((s) => withItem(s, it, i, (x) => (x.하위 = v)));
+                    }}
                   >
                     <option value="">항목 선택 *</option>
                     {MP_SUBS.map((k) => (
@@ -472,7 +478,8 @@ export default function ProductionPanelModal({
                       setAddTypeFor({ part, round, id: it.id, index: i });
                       return;
                     }
-                    mutSec((s) => withItem(s, it, i, (x) => (x.유형 = e.target.value)));
+                    const v = e.target.value; // 누른 순간의 값 — 저장이 서버를 다녀온 뒤 읽으면 빈 값이 됐다
+                    mutSec((s) => withItem(s, it, i, (x) => (x.유형 = v)));
                   }}
                 >
                   <option value="">유형 선택 *</option>
@@ -493,8 +500,8 @@ export default function ProductionPanelModal({
                   placeholder="불량 내용…"
                   disabled={!canDefect}
                   onBlur={(e) => {
-                    if (e.target.value !== (it.내용 || ''))
-                      mutSec((s) => withItem(s, it, i, (x) => (x.내용 = e.target.value)));
+                    const v = e.target.value;
+                    if (v !== (it.내용 || '')) mutSec((s) => withItem(s, it, i, (x) => (x.내용 = v)));
                   }}
                 />
                 {canEdit && (
@@ -679,15 +686,16 @@ export default function ProductionPanelModal({
                 type="checkbox"
                 checked={!!sec.불량없음 && items.length === 0}
                 disabled={!canNone || items.length > 0}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const checked = e.target.checked; // 누른 순간의 값
                   mutSec((x) => {
-                    x.불량없음 = e.target.checked;
-                    if (e.target.checked) {
+                    x.불량없음 = checked;
+                    if (checked) {
                       x.확인자 = checkerName;
                       x.확인일자 = today();
                     }
-                  })
-                }
+                  });
+                }}
               />
               <span>
                 불량 없음
