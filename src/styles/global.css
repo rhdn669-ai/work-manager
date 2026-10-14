@@ -25929,7 +25929,34 @@ body.has-editlock .main-content.expanded {
   word-break: keep-all;
 }
 
-/* 공수표 매출 추가 — 프로젝트 매출 목록 (2026-10-14). 업체 고르기 시트(.vendor-picker-list)에 「빼기」만 더한다 */
+/* 공수표 매출 추가 — 프로젝트 매출 목록 (2026-10-14, 같은 날 「디자인 다듬어줘」로 정리).
+   업체 고르기 시트(.vendor-picker-list)를 그대로 쓰고, 「빼기」와 아래 「새로 저장」 구역만 더한다.
+   입력칸은 앱 표준(.form-group) — 테두리·높이 44·포커스 링이 다른 창과 같다 */
+.rev-cat-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  letter-spacing: 0.01em;
+}
+.rev-cat-head em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.rev-cat-empty {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
 .vendor-picker-list li.rev-cat-row {
   display: flex;
   align-items: stretch;
@@ -25948,37 +25975,51 @@ body.has-editlock .main-content.expanded {
   color: var(--text-muted);
 }
 .rev-cat-add {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
 }
-.rev-cat-add input {
+.rev-cat-fields {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.rev-cat-fields .form-group {
   flex: 1 1 0;
   min-width: 0;
-  height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: 16px;
+  margin-bottom: 0;
 }
-.rev-cat-add input#rev-cat-price {
-  flex: 0 0 140px;
+.rev-cat-fields .rev-cat-price {
+  flex: 0 0 170px;
+}
+.rev-cat-money {
+  position: relative;
+}
+.rev-cat-money input {
+  padding-right: 34px;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.rev-cat-add .btn {
+.rev-cat-money span {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.rev-cat-save.btn {
   flex: 0 0 auto;
   height: 44px;
 }
 @media (max-width: 480px) {
-  .rev-cat-add {
+  .rev-cat-fields {
     flex-wrap: wrap;
   }
-  .rev-cat-add input,
-  .rev-cat-add input#rev-cat-price {
-    flex: 1 1 100%;
-  }
-  .rev-cat-add .btn {
+  .rev-cat-fields .form-group,
+  .rev-cat-fields .rev-cat-price,
+  .rev-cat-save.btn {
     flex: 1 1 100%;
   }
 }

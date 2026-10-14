@@ -3370,8 +3370,15 @@ export default function SiteClosingPage() {
       {/* 매출 추가 — 이 프로젝트의 매출 목록에서 고른다 (2026-10-14). 업체(프로젝트) 고르기와 같은 시트 */}
       {revPicker && (
         <Modal isOpen onClose={() => setRevPicker(false)} title={`매출 추가 — ${site?.name || ''}`}>
+          {/* 위: 저장된 목록에서 고르기 · 아래: 새 항목 저장 — 두 구역을 제목으로 가른다 (2026-10-14 「디자인 다듬어줘」) */}
+          <div className="rev-cat-head">
+            저장된 목록
+            {revenueCatalog.length > 0 && <em>{revenueCatalog.length}개</em>}
+          </div>
           {revenueCatalog.length === 0 ? (
-            <p className="empty-state">이 프로젝트에 저장된 매출 목록이 없습니다. 아래에서 추가하세요.</p>
+            <p className="rev-cat-empty">
+              아직 저장된 항목이 없습니다. 자주 쓰는 매출 항목을 아래에서 저장해 두면 다음부터 골라 넣을 수 있습니다.
+            </p>
           ) : (
             <ul className="vendor-picker-list">
               {revenueCatalog.map((c) => {
@@ -3401,6 +3408,7 @@ export default function SiteClosingPage() {
                         className="rev-cat-del"
                         onClick={() => removeRevenueCatalog(c)}
                         aria-label={`${c.name} 목록에서 빼기`}
+                        title="목록에서 빼기"
                       >
                         <Icon name="close" />
                       </button>
@@ -3412,26 +3420,36 @@ export default function SiteClosingPage() {
           )}
           {canEdit && (
             <form className="rev-cat-add" onSubmit={addRevenueCatalog}>
-              <input
-                id="rev-cat-name"
-                value={revNewName}
-                onChange={(e) => setRevNewName(e.target.value)}
-                placeholder="목록에 추가할 항목 (예: S/D BOX)"
-                aria-label="매출 목록 항목 이름"
-              />
-              {canViewSalary && (
-                <input
-                  id="rev-cat-price"
-                  inputMode="numeric"
-                  value={revNewPrice}
-                  onChange={(e) => setRevNewPrice(e.target.value.replace(/[^0-9,]/g, ''))}
-                  placeholder={isOnceProject ? '금액' : '1대당 단가'}
-                  aria-label="단가"
-                />
-              )}
-              <button type="submit" className="btn btn-outline">
-                목록에 추가
-              </button>
+              <div className="rev-cat-head">목록에 새로 저장</div>
+              <div className="rev-cat-fields">
+                <div className="form-group">
+                  <label htmlFor="rev-cat-name">항목명</label>
+                  <input
+                    id="rev-cat-name"
+                    value={revNewName}
+                    onChange={(e) => setRevNewName(e.target.value)}
+                    placeholder="예: S/D BOX"
+                    autoComplete="off"
+                  />
+                </div>
+                {canViewSalary && (
+                  <div className="form-group rev-cat-price">
+                    <label htmlFor="rev-cat-price">{isOnceProject ? '금액' : '1대당 단가'}</label>
+                    <div className="rev-cat-money">
+                      <MoneyInput
+                        value={Number(revNewPrice) || 0}
+                        onChange={(e) => setRevNewPrice(String(e.target.value).replace(/[^0-9]/g, ''))}
+                        placeholder="0"
+                      />
+                      <span>원</span>
+                    </div>
+                  </div>
+                )}
+                <button type="submit" className="btn btn-outline rev-cat-save">
+                  <Icon name="plus" className="btn-ic" />
+                  저장
+                </button>
+              </div>
             </form>
           )}
           <div className="modal-actions">
