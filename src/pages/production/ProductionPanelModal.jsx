@@ -444,6 +444,12 @@ export default function ProductionPanelModal({
                           x.확인자 = checkerName;
                           x.확인일 = today();
                         }
+                      } else {
+                        // 완료를 풀면 확인 흔적도 지운다 — 남으면 «확인됨»처럼 읽혔다. 작업자가 조치 사진을 올린
+                        // 불량이면 다시 검수자 확인 대기로 (2026-10-14 점검 23번)
+                        delete x.확인자;
+                        delete x.확인일;
+                        if (x.작업자 && x.조치사진) x.확인대기 = true;
                       }
                     });
                   }}
@@ -568,7 +574,18 @@ export default function ProductionPanelModal({
                           className="defect-photo-del"
                           aria-label="등록 사진 삭제"
                           title="사진 삭제"
-                          onClick={() => mutSec((x) => withItem(x, it, i, (y) => delete y.사진))}
+                          onClick={async () => {
+                            // 내용·유형 없이 사진만 있던 불량이면, 지우는 순간 «빈 칸»이 되어 집계·작업자 할 일에서
+                            // 빠진다 — 그냥 사라진 줄로 보이지 않게 먼저 알린다 (점검 3번)
+                            if (
+                              !isDefect({ ...it, 사진: '' }) &&
+                              !(await confirm(
+                                '이 불량은 내용·유형이 없어 사진을 지우면 빈 칸이 됩니다.\n불량현황·작업자 할 일에서 빠집니다. 지울까요?',
+                              ))
+                            )
+                              return;
+                            mutSec((x) => withItem(x, it, i, (y) => delete y.사진));
+                          }}
                         >
                           <Icon name="close" />
                         </button>
@@ -676,6 +693,10 @@ export default function ProductionPanelModal({
                 사진 없이
               </button>
             </div>
+          )}
+          {/* 사진으로 새 불량을 올리는 중 — 현장 회선이 느리면 몇 초 걸려, 눌렀는지 모르고 또 찍었다 (점검 18번) */}
+          {upSlots[slotKey(part, round, null, '사진')] !== undefined && (
+            <PhotoProgress pct={upSlots[slotKey(part, round, null, '사진')]} />
           )}
           {/* 「불량 없음」 — 들여다봤고 불량이 없다는 표시.
               이걸 체크해야 박스가 완료로 넘어간다. 자재만 들어온 상태는 완료가 아니다.

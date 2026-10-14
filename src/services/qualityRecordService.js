@@ -117,13 +117,22 @@ async function syncOne(panel, formKey, facts, title) {
     await updateRecord(existing.id, facts);
     return 'updated';
   }
-  await addRecord(formKey, {
-    ...facts,
-    recordNo: '', // 사내 문서번호 규칙대로 품질팀이 채운다 (임의 채번하지 않음)
-    inspectionDate: todayStr(), // 최초 생성일만 기록 — 이후 동기화는 건드리지 않는다
-    sourcePanelId: panel.id,
-    sourceType: 'production',
-  });
+  // 자동 기록은 «호기·대장마다 정해진 번호»로 만든다 — 두 기기가 거의 같이 연동을 돌려도 같은 자리에
+  // 써서 기록이 2건 생기지 않는다 (2026-10-14 불량 흐름 점검 13번). 이미 있던 옛 기록(무작위 번호)은
+  // 위 findByPanel 이 찾아 그대로 쓴다.
+  await setDoc(
+    doc(db, 'qualityRecords', `auto-${formKey}-${panel.id}`),
+    {
+      ...facts,
+      formKey,
+      recordNo: '', // 사내 문서번호 규칙대로 품질팀이 채운다 (임의 채번하지 않음)
+      inspectionDate: todayStr(), // 최초 생성일만 기록 — 이후 동기화는 건드리지 않는다
+      sourcePanelId: panel.id,
+      sourceType: 'production',
+      createdAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
   return 'created';
 }
 
@@ -132,8 +141,22 @@ async function syncOne(panel, formKey, facts, title) {
 //
 // 판넬 불량은 출하 전 최종 검사에서 잡히므로 발생공정이 「출하검사」다.
 // 그래서 부적합 실적과 출하검사 실적 두 대장에 함께 올린다 (2026-08-10 대표님).
-export async function syncPanelNcr(panel) {
-  if (!panel?.id) return 'noop';
+// 같은 호기 연동은 한 번에 하나씩 — 저장을 빠르게 두 번 하면 둘 다 «기록 없음»을 보고 둘 다 만들었다
+const syncChain = new Map(); // 호기 id → 진행 중인 연동
+export function syncPanelNcr(panel) {
+  if (!panel?.id) return Promise.resolve('noop');
+  const prev = syncChain.get(panel.id) || Promise.resolve();
+  const run = prev.catch(() => {}).then(() => syncPanelNcrNow(panel));
+  syncChain.set(panel.id, run);
+  run
+    .finally(() => {
+      if (syncChain.get(panel.id) === run) syncChain.delete(panel.id);
+    })
+    .catch(() => {});
+  return run;
+}
+
+async function syncPanelNcrNow(panel) {
   const r1 = await syncOne(panel, NCR_FORM_KEY, panelToNcrFacts(panel), '부적합 실적');
   const r2 = await syncOne(panel, SHIPMENT_FORM_KEY, panelToShipmentFacts(panel), '출하검사 실적');
   // 한 곳이라도 바뀌었으면 바뀐 것으로 알린다
