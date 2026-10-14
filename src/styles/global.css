@@ -11844,8 +11844,9 @@ tr.is-newly-added > td {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 12px;
+  /* 오른쪽 108px 자리는 줄마다 있던 「항목 삭제」 버튼 몫이었다 — 버튼을 «잠금 풀고 체크 → 선택 삭제»로 바꾸며
+     없어졌는데 자리만 남아, 폰에서는 카드 오른쪽이 비고 칸이 밀렸다 (2026-10-14 대표님 「모바일에서 매출 삭제가 안됨」) */
   padding: 14px 16px;
-  padding-right: 108px; /* 우상단 「항목 삭제」 버튼이 금액을 가리지 않도록 */
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -23422,6 +23423,27 @@ a.lib-row-name:hover {
   border: 1px solid var(--primary);
   border-radius: var(--radius-sm, 10px);
   background: var(--primary-softer, #f0f3f8);
+}
+/* 폰 — 「선택 삭제」 줄이 목록 위에만 있어, 아래 카드를 체크하고 나면 그 줄이 화면 밖이라 지울 길이 안 보였다.
+   고른 것이 있으면 줄이 화면 위에 붙어 따라온다 (2026-10-14 대표님 「모바일에서 매출 삭제가 안됨」) */
+@media (max-width: 768px) {
+  .sel-bar {
+    position: sticky;
+    /* 머리줄이 화면 위에 붙어 있어 그 바로 아래에 붙인다 */
+    top: calc(var(--header-height) + env(safe-area-inset-top) + 8px);
+    z-index: 30;
+    flex-wrap: wrap;
+    box-shadow: 0 6px 16px rgba(15, 40, 95, 0.16);
+  }
+}
+/* 손가락 기기 — 고르기 체크칸 15px 는 장갑 낀 손으로 못 누른다 */
+@media (pointer: coarse) {
+  .sel-check,
+  .table td input[type='checkbox'].sel-check,
+  .table th input[type='checkbox'].sel-check {
+    width: 22px;
+    height: 22px;
+  }
 }
 .sel-count {
   margin-right: 2px;
