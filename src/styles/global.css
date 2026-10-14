@@ -25928,3 +25928,57 @@ body.has-editlock .main-content.expanded {
   white-space: pre-wrap;
   word-break: keep-all;
 }
+
+/* 공수표 매출 추가 — 프로젝트 매출 목록 (2026-10-14). 업체 고르기 시트(.vendor-picker-list)에 「빼기」만 더한다 */
+.vendor-picker-list li.rev-cat-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.vendor-picker-list li.rev-cat-row > button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.vendor-picker-list .rev-cat-del {
+  flex: 0 0 44px;
+  width: 44px;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  color: var(--text-muted);
+}
+.rev-cat-add {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.rev-cat-add input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 16px;
+}
+.rev-cat-add input#rev-cat-price {
+  flex: 0 0 140px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.rev-cat-add .btn {
+  flex: 0 0 auto;
+  height: 44px;
+}
+@media (max-width: 480px) {
+  .rev-cat-add {
+    flex-wrap: wrap;
+  }
+  .rev-cat-add input,
+  .rev-cat-add input#rev-cat-price {
+    flex: 1 1 100%;
+  }
+  .rev-cat-add .btn {
+    flex: 1 1 100%;
+  }
+}

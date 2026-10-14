@@ -327,6 +327,12 @@ export default function SiteClosingPage() {
     },
   });
   const [copying, setCopying] = useState(false);
+  // 매출 목록 — 프로젝트(현장)마다 자주 쓰는 매출 항목과 1대당 단가를 저장해 두고 골라 넣는다
+  // (2026-10-14 대표님 「프로젝트에 매출 추가 할때도 사진처럼 목록 저장 · 금액 열람 권한자는 단가까지」).
+  // 업체(프로젝트) 고르기와 같은 시트 모양. 단가는 금액 열람 권한자(canViewSalary)만 적고 본다.
+  const [revPicker, setRevPicker] = useState(false);
+  const [revNewName, setRevNewName] = useState('');
+  const [revNewPrice, setRevNewPrice] = useState('');
   const [clearing, setClearing] = useState(false);
 
   useEffect(() => {
@@ -1325,7 +1331,7 @@ export default function SiteClosingPage() {
   }
 
   // --- 지출/매출 ---
-  async function handleAddFinance(type, description = '') {
+  async function handleAddFinance(type, description = '', extra = {}) {
     const list = finances.filter((f) => f.type === type);
     const nextOrder = list.length ? Math.max(...list.map((f) => f.order || 0)) + 1 : 1;
     // 지출은 발생일 기본값을 설정 — 오늘이 현재 마감월 안이면 오늘, 아니면 마감월 1일
@@ -1340,7 +1346,7 @@ export default function SiteClosingPage() {
         date = `${y}-${String(m).padStart(2, '0')}-01`;
       }
     }
-    await addFinanceItem(siteId, y, m, { type, description, amount: 0, note: '', order: nextOrder, date });
+    await addFinanceItem(siteId, y, m, { type, description, amount: 0, note: '', order: nextOrder, date, ...extra });
     await loadAll({ silent: true });
   }
 
@@ -1436,6 +1442,46 @@ export default function SiteClosingPage() {
         <span className="expense-won">원</span>
         {/* 행별 삭제는 뺐다 — 「잠금」 풀고 체크 → 선택 삭제 (2026-09-04 대표님 「잠금」 통일) */}
       </div>
+    );
+  }
+
+  const revenueCatalog = Array.isArray(site?.revenueCatalog) ? site.revenueCatalog : [];
+  async function saveRevenueCatalog(next) {
+    await updateSite(siteId, { revenueCatalog: next });
+    setSite((s) => (s ? { ...s, revenueCatalog: next } : s));
+  }
+  async function addRevenueCatalog(e) {
+    e.preventDefault();
+    const name = revNewName.trim();
+    if (!name) return toast('항목 이름을 적어 주세요', 'error');
+    if (revenueCatalog.some((c) => c.name === name)) return toast(`「${name}」은(는) 이미 목록에 있습니다`, 'error');
+    const unitPrice = canViewSalary ? Number(String(revNewPrice).replace(/[,\s]/g, '')) || 0 : 0;
+    try {
+      await saveRevenueCatalog([...revenueCatalog, { id: `rc${Date.now().toString(36)}`, name, unitPrice }]);
+      setRevNewName('');
+      setRevNewPrice('');
+    } catch (err) {
+      console.error(err);
+      toast('목록에 넣지 못했습니다', 'error', 0);
+    }
+  }
+  async function removeRevenueCatalog(c) {
+    if (!(await confirm(`매출 목록에서 「${c.name}」을(를) 뺄까요?\n이미 넣은 매출 항목은 그대로 남습니다.`))) return;
+    try {
+      await saveRevenueCatalog(revenueCatalog.filter((x) => x.id !== c.id));
+    } catch (err) {
+      console.error(err);
+      toast('목록에서 빼지 못했습니다', 'error', 0);
+    }
+  }
+  // 목록에서 골라 이 달 매출에 넣는다 — 이름·단가가 채워진 채로 생긴다
+  async function pickRevenueCatalog(c) {
+    setRevPicker(false);
+    const price = Number(c.unitPrice) || 0;
+    await handleAddFinance(
+      'revenue',
+      c.name,
+      isOnceProject ? { unitPrice: price, amount: price, quantity: 1 } : { unitPrice: price },
     );
   }
 
@@ -1888,11 +1934,7 @@ export default function SiteClosingPage() {
             </h3>
             {canEdit && (
               <div className="finance-actions">
-                <button
-                  className="btn btn-sm btn-outline"
-                  style={{ height: 36 }}
-                  onClick={() => handleAddFinance('revenue')}
-                >
+                <button className="btn btn-sm btn-outline" style={{ height: 36 }} onClick={() => setRevPicker(true)}>
                   <Icon name="plus" className="btn-ic" />
                   추가
                 </button>
@@ -3324,6 +3366,88 @@ export default function SiteClosingPage() {
             </Modal>
           );
         })()}
+
+      {/* 매출 추가 — 이 프로젝트의 매출 목록에서 고른다 (2026-10-14). 업체(프로젝트) 고르기와 같은 시트 */}
+      {revPicker && (
+        <Modal isOpen onClose={() => setRevPicker(false)} title={`매출 추가 — ${site?.name || ''}`}>
+          {revenueCatalog.length === 0 ? (
+            <p className="empty-state">이 프로젝트에 저장된 매출 목록이 없습니다. 아래에서 추가하세요.</p>
+          ) : (
+            <ul className="vendor-picker-list">
+              {revenueCatalog.map((c) => {
+                const already = revenueItems.some((f) => (f.description || '').trim() === c.name);
+                return (
+                  <li key={c.id} className="rev-cat-row" style={already ? { opacity: 0.4 } : undefined}>
+                    <button
+                      type="button"
+                      onClick={() => pickRevenueCatalog(c)}
+                      disabled={already}
+                      style={already ? { cursor: 'default' } : undefined}
+                    >
+                      <strong>{c.name}</strong>
+                      <span>
+                        {already
+                          ? '이미 등록됨'
+                          : canViewSalary
+                            ? Number(c.unitPrice) > 0
+                              ? `${isOnceProject ? '금액' : '1대당'} ${Number(c.unitPrice).toLocaleString()}원`
+                              : '단가 미입력'
+                            : ''}
+                      </span>
+                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        className="rev-cat-del"
+                        onClick={() => removeRevenueCatalog(c)}
+                        aria-label={`${c.name} 목록에서 빼기`}
+                      >
+                        <Icon name="close" />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {canEdit && (
+            <form className="rev-cat-add" onSubmit={addRevenueCatalog}>
+              <input
+                id="rev-cat-name"
+                value={revNewName}
+                onChange={(e) => setRevNewName(e.target.value)}
+                placeholder="목록에 추가할 항목 (예: S/D BOX)"
+                aria-label="매출 목록 항목 이름"
+              />
+              {canViewSalary && (
+                <input
+                  id="rev-cat-price"
+                  inputMode="numeric"
+                  value={revNewPrice}
+                  onChange={(e) => setRevNewPrice(e.target.value.replace(/[^0-9,]/g, ''))}
+                  placeholder={isOnceProject ? '금액' : '1대당 단가'}
+                  aria-label="단가"
+                />
+              )}
+              <button type="submit" className="btn btn-outline">
+                목록에 추가
+              </button>
+            </form>
+          )}
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => {
+                setRevPicker(false);
+                handleAddFinance('revenue');
+              }}
+            >
+              목록 없이 추가
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {/* 업체(공수/프로젝트) 추가 — 2단계 선택 모달 */}
       {vendorPickerMode &&
