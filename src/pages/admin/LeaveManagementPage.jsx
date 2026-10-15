@@ -114,6 +114,9 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
         setUsers(u);
         setDepartments(d);
         setHolidayEvents(evs.filter((e) => e.type === 'holiday'));
+        // 완료 프로젝트 규칙 (2026-10-15 「전부ㄱㄱ — 프로젝트 점검」): 이 화면은 이미 등록된 잔업을 거르고 고치는 곳이라
+        // 완료 프로젝트도 남긴다 — 빼면 완료 전에 쌓인 잔업이 「미지정」으로 보이고 필터에서도 못 고른다.
+        // 대신 선택지에 「(완료)」를 붙여 진행 중 프로젝트와 구분한다. (새 잔업 등록 화면은 진행 중만)
         setSites(s);
       })
       .catch((err) => console.error(err));
@@ -491,7 +494,7 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
               onChange={(v) => setOtSiteId(v)}
               options={[
                 { value: 'all', label: '전체 프로젝트' },
-                ...sites.map((s) => ({ value: s.id, label: s.name })),
+                ...sites.map((s) => ({ value: s.id, label: s.status === 'completed' ? `${s.name} (완료)` : s.name })),
                 { value: 'etc', label: '기타' },
               ]}
               ariaLabel="프로젝트 선택"
@@ -1055,7 +1058,10 @@ function OvertimeTab({
                             value={editForm.siteId}
                             onChange={(v) => setEditForm({ ...editForm, siteId: v })}
                             options={[
-                              ...sites.map((s) => ({ value: s.id, label: s.name })),
+                              ...sites.map((s) => ({
+                                value: s.id,
+                                label: s.status === 'completed' ? `${s.name} (완료)` : s.name,
+                              })),
                               { value: 'etc', label: '기타' },
                             ]}
                             placeholder="프로젝트 선택"

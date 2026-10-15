@@ -10,8 +10,10 @@ import {
   query,
   where,
   orderBy,
+  updateDocAtomic,
 } from '../config/data';
 import { planRosterCopy } from '../domain/rosterCopy';
+import { mergeClosingRow } from '../domain/closingMerge';
 import { db } from '../config/data';
 import { QUARTER_LEAVE_TYPES } from '../utils/constants';
 
@@ -151,6 +153,7 @@ export async function addClosingItem(siteId, year, month, data) {
     // 모달 선택으로 추가된 행의 수정 잠금 플래그
     vendorLocked: !!data.vendorLocked,
     detailLocked: !!data.detailLocked,
+    ...(data.autofillDisabled ? { autofillDisabled: true } : {}), // 전월 복사가 꺼 둔 자동채움을 넘긴다 (2026-10-15)
     createdAt: new Date(),
     updatedAt: new Date(),
   });
@@ -162,6 +165,21 @@ export async function updateClosingItem(itemId, data) {
     ...data,
     updatedAt: new Date(),
   });
+}
+
+/**
+ * 공수표 한 줄을 «내가 고친 칸만» 서버 최신 값에 얹어 저장한다 — 그사이 다른 사람·연차 동기화가 바꾼 칸을
+ * 지우지 않는다 (2026-10-15 대표님 「전부ㄱㄱ — 프로젝트 점검」). base = 화면이 마지막으로 받은 줄,
+ * edited = 지금 화면 값. 그사이 또 바뀌면 다시 읽어 다시 얹는다(updateDocAtomic). 실제로 남은 값을 돌려준다.
+ */
+export async function saveClosingItemMerged(itemId, base, edited) {
+  let merged = null;
+  const ok = await updateDocAtomic(doc(db, 'siteClosingItems', itemId), (fresh) => {
+    if (!fresh) return null;
+    merged = mergeClosingRow(fresh, base, edited);
+    return { ...merged, updatedAt: new Date() };
+  });
+  return ok ? merged : null;
 }
 
 export async function deleteClosingItem(itemId) {
@@ -307,6 +325,10 @@ export async function syncEmployeeLeaveDaysForMonth(userName, year, month, leave
 
       // 값이 있는 칸: 자동관리값(0.25/0.5/0.75/1)만 연차에 맞게 재계산
       if (!isAutoManaged) continue; // 수동 편집된 값 보호
+      // 연차가 없는 날은 건드리지 않는다 — 전에는 «연차 없음 = 1»로 셈해, 두 현장에 0.5씩 나눠 둔 날이
+      // 그 달 연차 한 건 승인에 모두 1로 바뀌어 하루 2공수가 됐다 (2026-10-15 대표님 「전부ㄱㄱ」 점검).
+      // 대신 반차를 취소해도 그날의 0.5 는 저절로 1로 돌아가지 않는다 — 손으로 고친다.
+      if (!leaveType) continue;
       const frac = _leaveWorkFraction(leaveType);
       if (frac > 0) newDq[d] = frac;
       else delete newDq[d];
@@ -352,7 +374,10 @@ export async function getAssignedEmployeeIds(year, month) {
 
 // 명단만 초기화 (매출/지출 제외, 수량 초기화)
 // existing: 이번 달에 이미 있는 줄 — 그 사람은 건너뛴다(domain/rosterCopy). 빈 달이면 전월 명단 전부
-export async function initRosterFromPreviousMonth(siteId, year, month, { existing = [] } = {}) {
+// rateOf(item) → { unitPrice, category } | null — 직원 단가를 «이번 달» 평일 수로 다시 셈한다. 전월 단가
+// (월급 ÷ 전월 평일)를 그대로 가져와 2월→3월이면 인건비가 110% 로 잡혔고, 직원 단가 칸은 고칠 수도 없었다
+// (2026-10-15 대표님 「전부ㄱㄱ — 프로젝트 점검」).
+export async function initRosterFromPreviousMonth(siteId, year, month, { existing = [], rateOf = null } = {}) {
   let prevYear = year;
   let prevMonth = month - 1;
   if (prevMonth < 1) {
@@ -365,13 +390,18 @@ export async function initRosterFromPreviousMonth(siteId, year, month, { existin
 
   let count = 0;
   for (const item of planRosterCopy(prevItems, existing).add) {
+    const rate = rateOf ? rateOf(item) : null;
     await addClosingItem(siteId, year, month, {
       no: item.no,
       vendor: item.vendor,
       detail: item.detail,
-      category: item.category,
+      category: rate?.category ?? item.category,
       itemType: item.itemType || 'freelancer',
-      unitPrice: item.unitPrice || 0,
+      unitPrice: rate?.unitPrice ?? (item.unitPrice || 0),
+      // 모달로 고른 업체·이름 잠금과 꺼 둔 자동채움도 함께 — 빠지면 다음 달엔 풀려 있었다 (같은 날 점검)
+      ...(item.vendorLocked ? { vendorLocked: true } : {}),
+      ...(item.detailLocked ? { detailLocked: true } : {}),
+      ...(item.autofillDisabled ? { autofillDisabled: true } : {}),
       dailyQuantities: {},
       quantity: 0,
       amount: 0,

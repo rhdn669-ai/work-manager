@@ -20,7 +20,7 @@ import {
 import { getConfirmedKeys } from './marginClosingService';
 import { readyToSettle } from '../domain/autoSettle';
 import { db } from '../config/data';
-import { addFinanceItem, deleteFinanceItem } from './siteService';
+
 import { getToday } from '../utils/dateUtils';
 import { groupLayoutUpdates } from '../domain/itemLayout';
 
@@ -851,19 +851,11 @@ export async function settlePurchase(purchase, settledBy) {
   const month = d.getMonth() + 1;
   const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-  // 지출 등록 — 이전 시도가 지출까지만 성공했으면(financeId 존재) 재사용해 중복 등록 방지
-  let financeId = cur.financeId || null;
-  if (!financeId) {
-    financeId = await addFinanceItem(siteId, year, month, {
-      type: 'expense',
-      description: `구매 - ${purchase.title}`,
-      amount: Number(purchase.totalAmount) || 0,
-      note: purchase.supplierName ? `구매처: ${purchase.supplierName}` : '',
-      date: dateStr,
-    });
-    // 지출 생성 직후 즉시 발주에 기록 → 이후 단계가 실패해도 재시도 시 중복 지출을 막음
-    await updateDoc(purchaseRef, { financeId, financeSiteId: siteId });
-  }
+  // 프로젝트 지출 줄은 더 만들지 않는다 — 자재비는 공수표·총마감이 «발주 입고»(줄마다 입고한 달)로 이미
+  // 센다. 정산 때 「구매 - 제목」 지출을 또 만들어 같은 돈이 두 번 잡혔다(메티스 프로버 10월 552만원)
+  // (2026-10-15 대표님 「전부ㄱㄱ — 프로젝트 점검」). 옛 정산이 만든 줄 2건은 같은 날 휴지통으로
+  // 옮겼다(scripts/sql/2026-10-15-project-fix.sql). financeId 는 옛 발주에만 남아 정산 취소가 정리한다.
+  const financeId = cur.financeId || null;
 
   // 각 품목의 실거래 단가를 priceHistory에 누적, standardPrice도 최신화
   const lineItems = Array.isArray(purchase.items) ? purchase.items : [];
@@ -915,13 +907,16 @@ export async function cancelSettlePurchase(purchase) {
   const cur = curSnap.exists() ? curSnap.data() : {};
   if (cur.status !== 'settled') return;
 
-  // 지출 항목 삭제 후 즉시 financeId 제거 → 재시도 시 유령 참조·중복 삭제 방지
+  // 옛 정산이 만든 지출 줄은 휴지통으로 — 영구 삭제하지 않는다(휴지통 원칙, 2026-10-15). 재시도 시
+  // 유령 참조·중복을 막으려고 곧바로 financeId 를 지운다
   if (cur.financeId) {
-    try {
-      await deleteFinanceItem(cur.financeId);
-    } catch {
-      /* 이미 삭제된 경우 무시 */
-    }
+    const { trashGeneric } = await import('./trashService');
+    await trashGeneric(
+      'siteFinances',
+      cur.financeId,
+      { title: `구매 - ${purchase.title || ''}`, summary: '정산 취소' },
+      '정산 취소',
+    ).catch(() => null);
     await updateDoc(purchaseRef, { financeId: null });
   }
   // 각 품목 priceHistory에서 이 purchaseId 매칭 항목 제거

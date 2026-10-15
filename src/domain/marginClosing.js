@@ -1,3 +1,4 @@
+import { revenueAmount } from './revenueQty';
 // 마감 리스트 — 그달 매출과, 업체에 줄 돈을 건별로 펼친다.
 //
 // 총 마감은 집계 숫자만 보여 주어 무엇이 담기고 무엇이 빠졌는지 알 수 없었다.
@@ -243,14 +244,18 @@ export function groupByVendor(rows) {
   return [...byVendor.values()].sort((a, b) => b.total - a.total);
 }
 
-// 매출 — 현장별 마감(finances)에 적힌 그달 매출. 총 마감과 같은 소스라야 숫자가 어긋나지 않는다.
+// 매출 — 현장별 마감(finances)에 적힌 그달 매출. 총 마감과 «같은 셈»이라야 숫자가 어긋나지 않는다
+// (2026-10-15 점검): 매출을 숨긴 프로젝트(본사 등)는 빼고, 금액은 1대당 × 호기 수(단발은 적은 금액),
+// 차감(음수) 매출도 남긴다 — 전에는 숨긴 프로젝트를 넣고 음수를 버려 총마감과 갈렸다.
 export function revenueRows(sites, financesBySite) {
   const out = [];
   for (const site of sites || []) {
+    if (site.hideRevenue) continue;
+    const isOnce = (site.projectType || 'recurring') === 'once';
     for (const f of financesBySite[site.id] || []) {
       if (f.type !== 'revenue') continue;
-      const amount = Number(f.amount) || 0;
-      if (amount <= 0) continue;
+      const amount = revenueAmount(f, isOnce);
+      if (amount === 0) continue;
       out.push({
         key: `rev:${f.id}`,
         siteId: site.id,

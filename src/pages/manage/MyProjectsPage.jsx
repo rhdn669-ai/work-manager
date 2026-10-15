@@ -1,13 +1,13 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/useAuth';
-import { getSitesByManager, getClosingItems } from '../../services/siteService';
+import { getAllSites, getSitesByManager, getClosingItems } from '../../services/siteService';
 import Select from '../../components/common/Select';
 import Icon from '../../components/common/Icon';
 import Skeleton from '../../components/common/Skeleton';
 
 export default function MyProjectsPage() {
-  const { userProfile } = useAuth();
+  const { userProfile, isAdmin } = useAuth();
   const [sites, setSites] = useState([]);
   const [year, setYear] = useState(new Date().getFullYear());
   const [month, setMonth] = useState(new Date().getMonth() + 1);
@@ -19,7 +19,7 @@ export default function MyProjectsPage() {
 
   useEffect(() => {
     if (userProfile?.uid) loadSites();
-  }, [userProfile?.uid]);
+  }, [userProfile?.uid, isAdmin]);
 
   useEffect(() => {
     if (sites.length > 0) loadMonthData();
@@ -32,8 +32,11 @@ export default function MyProjectsPage() {
   async function loadSites() {
     setLoading(true);
     try {
-      const mySites = await getSitesByManager(userProfile.uid);
-      setSites(mySites.filter((s) => s.status !== 'completed'));
+      // 관리자는 담당자 목록(managerIds)에 없으므로 프로젝트 목록 화면과 같게 전체를 본다 (2026-10-15 「전부ㄱㄱ — 프로젝트 점검」)
+      const mySites = isAdmin ? await getAllSites() : await getSitesByManager(userProfile.uid);
+      // 완료 프로젝트 규칙: 외주 화면은 «지금 진행 중»인 현장의 외주 현황판이라 완료 프로젝트는 뺀다
+      // (대시보드 「진행 중」 숫자·잔업 등록 선택지와 같은 기준)
+      setSites(mySites.filter((s) => (s.status || 'active') !== 'completed'));
     } catch (err) {
       console.error(err);
     } finally {
@@ -155,7 +158,10 @@ export default function MyProjectsPage() {
         <Select
           value={year}
           onChange={(v) => setYear(Number(v))}
-          options={[2024, 2025, 2026, 2027, 2028].map((y) => ({ value: y, label: `${y}년` }))}
+          options={Array.from({ length: new Date().getFullYear() + 3 - 2024 }, (_, i) => 2024 + i).map((y) => ({
+            value: y,
+            label: `${y}년`,
+          }))}
           ariaLabel="연도 선택"
         />
         <Select
@@ -170,7 +176,9 @@ export default function MyProjectsPage() {
 
       {!loading && rows.length === 0 && (
         <div className="card">
-          <div className="card-body empty-state">담당하는 활성 프로젝트가 없습니다.</div>
+          <div className="card-body empty-state">
+            {isAdmin ? '진행 중인 프로젝트가 없습니다.' : '담당하는 활성 프로젝트가 없습니다.'}
+          </div>
         </div>
       )}
 

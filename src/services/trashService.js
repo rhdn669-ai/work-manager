@@ -211,6 +211,25 @@ export async function restoreTrashItem(trashId) {
     } catch (err) {
       console.error('[품질] 호기 복원 뒤 연동 실패 — 품질보증 화면을 열면 다시 맞춘다', err);
     }
+  } else if (t.collection === 'overtimeRecords') {
+    // 잔업을 되살리면 함께 휴지통으로 갔던 프로젝트 지출도 되살린다 — 전에는 기록만 돌아와
+    // 승인된 잔업이 총마감 잔업에서 빠진 채 남았다 (2026-10-15 「전부ㄱㄱ — 프로젝트 점검」)
+    await setDoc(doc(db, 'overtimeRecords', t.refId), t.payload || {});
+    try {
+      const rec = t.payload || {};
+      if (rec.status === 'approved' && rec.siteId && rec.siteId !== 'etc') {
+        // 가장 최근에 내려간 연결 지출 한 줄을 원래 id 로 — 금액은 아래 동기화가 지금 시급으로 맞춘다
+        const linked = (await getTrashByType('siteFinances')).find((x) => x.payload?.overtimeRecordId === t.refId);
+        if (linked) {
+          await setDoc(doc(db, 'siteFinances', linked.refId), linked.payload || {});
+          await deleteDoc(doc(db, 'trash', linked.id));
+        }
+      }
+      const { syncOvertimeExpense } = await import('./attendanceService');
+      await syncOvertimeExpense(t.refId, rec);
+    } catch (err) {
+      console.error('[휴지통] 잔업 복원 뒤 지출 연동 실패 — 그 잔업을 한 번 수정·저장하면 다시 맞춘다', err);
+    }
   } else if (t.collection) {
     // 범용(trashGeneric) 복원 — 원래 컬렉션에 원래 id로 되살림
     await setDoc(doc(db, t.collection, t.refId), t.payload || {});

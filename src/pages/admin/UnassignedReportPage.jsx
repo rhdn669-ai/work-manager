@@ -74,6 +74,9 @@ export default function UnassignedReportPage() {
     (async () => {
       setLoading(true);
       try {
+        // 완료 프로젝트 규칙 (2026-10-15 「전부ㄱㄱ — 프로젝트 점검」): 이 화면은 «지난 기록»을 보는 리포트라
+        // 완료 프로젝트도 포함한다 — 완료 전 달에 배정된 공수가 미배정으로 잘못 잡히지 않도록.
+        // (새로 고르는 선택지 — 잔업 등록 등 — 만 진행 중 프로젝트로 좁힌다)
         const [u, s] = await Promise.all([getUsers(), getAllSites()]);
         // 활성 직원은 모두 포함 (대표·부사장·관리자 role도 — 본인 연차/배정도 보여줘야 함)
         // 'iopn' 계정은 시스템/회사 계정이므로 직원 배치현황에서 제외
@@ -126,7 +129,9 @@ export default function UnassignedReportPage() {
 
   const { rows, totalUnassignedAmount, totalUnassignedDays } = useMemo(() => {
     const totalDays = daysInMonth(year, month);
-    // assigned[userName][day] = { siteName: qty누적합, ... }
+    // assigned[userName][day] = { siteId: qty누적합, ... }
+    // (2026-10-15 「전부ㄱㄱ — 프로젝트 점검」) 이름이 아니라 프로젝트 id 로 묶는다 —
+    // 이름이 같은 프로젝트 둘이 한 칸에 합쳐지고, 「이동」이 엉뚱한 프로젝트로 가던 문제.
     const assigned = {};
     for (const it of allItems) {
       if (!it.detail) continue;
@@ -136,7 +141,7 @@ export default function UnassignedReportPage() {
         const qty = Number(q) || 0;
         if (qty <= 0) continue;
         if (!assigned[it.detail][d]) assigned[it.detail][d] = {};
-        assigned[it.detail][d][it.siteName] = (assigned[it.detail][d][it.siteName] || 0) + qty;
+        assigned[it.detail][d][it.siteId] = (assigned[it.detail][d][it.siteId] || 0) + qty;
       }
     }
 
@@ -197,7 +202,7 @@ export default function UnassignedReportPage() {
         const leaveType = nameToLeaveDay[u.name]?.[d];
         const projectsMap = assigned[u.name]?.[d] || {};
         const projects = Object.entries(projectsMap)
-          .map(([name, qty]) => ({ name, qty }))
+          .map(([id, qty]) => ({ id, name: siteIdToName[id] || '', qty }))
           .sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name));
         const otInfo = nameToOvertime[u.name]?.[d];
         const overtimeMin = otInfo?.minutes || 0;
@@ -260,7 +265,7 @@ export default function UnassignedReportPage() {
         b.unassignedCount + b.overlapCount - (a.unassignedCount + a.overlapCount) || a.name.localeCompare(b.name),
     );
     return { rows: sorted, topUnassigned: topU, topOvertime: topOT, totalUnassignedAmount, totalUnassignedDays };
-  }, [users, allItems, leaves, overtimes, year, month, holidaySet]);
+  }, [users, allItems, leaves, overtimes, year, month, holidaySet, sites]);
 
   const totalDays = daysInMonth(year, month);
   const dayHeaders = Array.from({ length: totalDays }, (_, i) => i + 1);
@@ -594,11 +599,11 @@ export default function UnassignedReportPage() {
                         </div>
                         <ul className="placement-detail-list">
                           {c.projects.map((p, i) => {
-                            const site = sites.find((s) => s.name === p.name);
+                            const site = sites.find((s) => s.id === p.id);
                             const canNavigate = !!site;
                             const qtyEl = <span className="placement-project-qty">{formatQty(p.qty)}공수</span>;
                             return (
-                              <li key={i}>
+                              <li key={p.id || i}>
                                 {canNavigate ? (
                                   <button
                                     type="button"

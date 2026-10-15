@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../contexts/useAuth';
 import { addOvertimeRecord } from '../../services/attendanceService';
 import { getAllSites } from '../../services/siteService';
+import { isSitePickableOn } from '../../utils/siteRules';
 import { getToday } from '../../utils/dateUtils';
 import AttendanceTabs from '../../components/common/AttendanceTabs';
 import Select from '../../components/common/Select';
@@ -35,14 +36,18 @@ export default function AttendancePage() {
   useEffect(() => {
     (async () => {
       try {
-        const list = await getAllSites();
-        // 마감된 프로젝트는 잔업 등록 선택지에서 제외
-        setSites(list.filter((s) => s.status !== 'completed'));
+        // 고르는 날짜에 따라 거르므로 전체를 들고 있는다 (아래 pickableSites)
+        setSites(await getAllSites());
       } catch (err) {
         console.error(err);
       }
     })();
   }, [userProfile]);
+
+  // 완료 프로젝트 규칙 (2026-10-15 「전부ㄱㄱ — 프로젝트 점검」): 새 잔업은 «진행 중»이고 고른 날짜가 프로젝트
+  // 기간(시작~종료 년월) 안인 프로젝트에만 건다 — 마감 끝난 프로젝트에 지출이 새로 붙지 않게, 종료 월 지난
+  // 프로젝트가 선택지에 계속 남지 않게. (등록된 잔업을 고치는 휴가관리·지난 달 리포트는 완료 프로젝트도 보여 준다)
+  const pickableSites = sites.filter((s) => isSitePickableOn(s, date));
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -51,7 +56,8 @@ export default function AttendancePage() {
       setMessage('잔업 시간을 입력해주세요.');
       return;
     }
-    if (!siteId) {
+    if (!siteId || !pickableSites.some((s) => s.id === siteId)) {
+      // 날짜를 바꿔 고른 프로젝트가 기간 밖이 된 경우도 여기서 막는다
       setMessage('프로젝트를 선택해주세요.');
       return;
     }
@@ -157,7 +163,7 @@ export default function AttendancePage() {
             <Select
               value={siteId}
               onChange={(v) => setSiteId(v)}
-              options={sites.map((s) => ({ value: s.id, label: s.name }))}
+              options={pickableSites.map((s) => ({ value: s.id, label: s.name }))}
               placeholder="프로젝트 선택"
               ariaLabel="프로젝트 선택"
             />

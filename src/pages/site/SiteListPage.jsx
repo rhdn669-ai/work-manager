@@ -23,6 +23,18 @@ import TrashModal from '../../components/common/TrashModal';
 import { trashGeneric, restoreTrashItem } from '../../services/trashService';
 import { useUndo } from '../../contexts/useUndo';
 import { ensureProjectFolders, organizeOrderHistory } from '../../services/fileLibraryService';
+import {
+  isBeforeStart,
+  isAfterEnd,
+  isSiteInTab,
+  countSiteTabs,
+  findDuplicateSiteName,
+  validateSitePeriod,
+  siteYearOptions,
+  buildSiteStats,
+  sumSiteTotals,
+} from '../../utils/siteRules';
+import '../../styles/sites.css';
 
 const TYPE_LABELS = { recurring: '양산', once: '단발' };
 const CS_BADGE_LABEL = 'CS';
@@ -53,6 +65,9 @@ export default function SiteListPage() {
   const [userMap, setUserMap] = useState({});
   const [departments, setDepartments] = useState([]);
   const [siteStats, setSiteStats] = useState({});
+  // 미러 합산 전 «자기» 숫자 — 합계 바가 미러 원본을 두 번 세지 않도록 따로 들고 있는다
+  const [rawStats, setRawStats] = useState({});
+  const [baseReady, setBaseReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const now = new Date();
   const urlY = Number(searchParams.get('y'));
@@ -102,12 +117,37 @@ export default function SiteListPage() {
   const [pick, setPick] = useState(() => new Set());
   const editMode = useEditLock({ enabled: isAdmin, onLock: () => setPick(new Set()) });
 
+  // (2026-10-15 「전부ㄱㄱ — 프로젝트 점검」) 목록·직원·부서는 처음 한 번만 읽고, 월을 바꿀 때는 통계만 다시 읽는다
+  // — 예전엔 월 전환마다 직원·부서까지 다시 읽었다.
   useEffect(() => {
     if (!userProfile) return;
     (async () => {
-      await loadData();
+      try {
+        const [list, userList, deptList] = await Promise.all([
+          isAdmin ? getAllSites() : getSitesByManager(userProfile.uid),
+          getUsers(),
+          getDepartments(),
+        ]);
+        setUsers(userList);
+        setUserMap(Object.fromEntries(userList.map((u) => [u.uid, u])));
+        setDepartments(deptList);
+        setSites(list);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setBaseReady(true);
+      }
     })();
-  }, [userProfile, year, month, isAdmin]);
+  }, [userProfile, isAdmin]);
+
+  useEffect(() => {
+    if (!baseReady) return;
+    let alive = true;
+    loadStats(sites, () => alive);
+    return () => {
+      alive = false;
+    };
+  }, [baseReady, sites, year, month, canViewSalary]);
 
   useEffect(() => {
     if (!openMenuId) return;
@@ -118,41 +158,44 @@ export default function SiteListPage() {
     return () => document.removeEventListener('click', close);
   }, [openMenuId]);
 
+  // 프로젝트 목록만 다시 읽는다 — 통계는 sites 가 바뀌면 위 effect 가 다시 읽는다
   async function loadData() {
+    try {
+      setSites(await (isAdmin ? getAllSites() : getSitesByManager(userProfile.uid)));
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function loadStats(list, isAlive) {
     setLoading(true);
     try {
-      const [list, userList, deptList] = await Promise.all([
-        isAdmin ? getAllSites() : getSitesByManager(userProfile.uid),
-        getUsers(),
-        getDepartments(),
-      ]);
-      setSites(list);
-      setUsers(userList);
-      setDepartments(deptList);
-      const uMap = Object.fromEntries(userList.map((u) => [u.uid, u]));
-      setUserMap(uMap);
-
       const isOvertimeItem = (f) => {
         const d = (f.description || '').trim();
         return d === '잔업' || d.startsWith('잔업 -') || d.startsWith('잔업-');
       };
 
-      // 미러 소스 중 list에 없는 사이트들도 통계용으로 추가 조회 (팀장이 담당하지 않는 합산 대상 포함)
-      const listIds = new Set(list.map((x) => x.id));
-      const missingMirrorIds = new Set();
-      for (const s of list) {
-        for (const srcId of s.mirrorFromSiteIds || []) {
-          if (!listIds.has(srcId)) missingMirrorIds.add(srcId);
-        }
+      // 통계가 필요한 사이트만 읽는다 — 시작 전이거나 종료 월이 지난 진행 중 프로젝트는 어느 탭에도 안 보인다.
+      // (단, 보이는 프로젝트가 미러하는 원본이면 합산용으로 읽는다)
+      const needsStats = (s) =>
+        !isBeforeStart(s, year, month) && !((s.status || 'active') === 'active' && isAfterEnd(s, year, month));
+      const shownList = list.filter(needsStats);
+      const byId = new Map(list.map((x) => [x.id, x]));
+      const statsMap = new Map(shownList.map((x) => [x.id, x]));
+      const missingMirrorIds = [];
+      for (const id of new Set(shownList.flatMap((s) => s.mirrorFromSiteIds || []))) {
+        if (statsMap.has(id)) continue;
+        if (byId.has(id)) statsMap.set(id, byId.get(id));
+        else missingMirrorIds.push(id);
       }
-      const extraMirrorSites =
-        missingMirrorIds.size > 0
-          ? (await Promise.all([...missingMirrorIds].map((id) => getSite(id).catch(() => null)))).filter(Boolean)
-          : [];
-      const statsList = [...list, ...extraMirrorSites];
+      // 미러 소스 중 list에 없는 사이트들도 통계용으로 추가 조회 (팀장이 담당하지 않는 합산 대상 포함)
+      const extraMirrorSites = (await Promise.all(missingMirrorIds.map((id) => getSite(id).catch(() => null)))).filter(
+        Boolean,
+      );
+      const statsList = [...statsMap.values(), ...extraMirrorSites];
 
-      // 1단계: 모든 대상 사이트(담당 + 미러 소스) 자체 finance/공수 집계
-      const rawStats = {};
+      // 1단계: 모든 대상 사이트(담당 + 미러 소스) 자체 finance/공수 집계 — 전부 동시에 읽는다
+      const raw = {};
       await Promise.all(
         statsList.map(async (s) => {
           const [fins, items] = await Promise.all([
@@ -167,26 +210,19 @@ export default function SiteListPage() {
             .filter((f) => f.type === 'expense' && isOvertimeItem(f))
             .reduce((sum, f) => sum + (Number(f.amount) || 0), 0);
           const labor = items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
-          rawStats[s.id] = { revenue, expense, overtime, labor };
+          raw[s.id] = { revenue, expense, overtime, labor };
         }),
       );
+      if (!isAlive()) return; // 월을 빠르게 넘기면 늦게 온 옛 달 숫자가 덮어쓰지 않게
 
-      // 2단계: mirrorFromSiteIds로 지출 합산 (미러 소스의 expense + overtime + labor 을 타겟의 expense에 추가)
-      const stats = {};
-      for (const s of list) {
-        const own = rawStats[s.id] || { revenue: 0, expense: 0, overtime: 0, labor: 0 };
-        let mirroredExpense = 0;
-        for (const srcId of s.mirrorFromSiteIds || []) {
-          const src = rawStats[srcId];
-          if (src) mirroredExpense += (src.expense || 0) + (src.overtime || 0) + (src.labor || 0);
-        }
-        stats[s.id] = { ...own, expense: own.expense + mirroredExpense };
-      }
-      setSiteStats(stats);
+      // 2단계: mirrorFromSiteIds로 지출 합산 — 미러 원본의 잔업·인건비는 canViewSalary 가 있을 때만 숫자로 보탠다
+      // (2026-10-15 점검: 급여 열람 권한 없는 계정에 원본 인건비가 «지출»로 새어 보이던 문제)
+      setRawStats(raw);
+      setSiteStats(buildSiteStats(list, raw, canViewSalary));
     } catch (err) {
       console.error(err);
     } finally {
-      setLoading(false);
+      if (isAlive()) setLoading(false);
     }
   }
 
@@ -194,66 +230,20 @@ export default function SiteListPage() {
   const hasMonthData = (s) => {
     const v = siteStats[s.id];
     if (!v) return false;
-    return (v.revenue || 0) > 0 || (v.expense || 0) > 0 || (v.overtime || 0) > 0 || (v.labor || 0) > 0;
+    return (
+      (v.revenue || 0) > 0 ||
+      (v.expense || 0) > 0 ||
+      (v.overtime || 0) > 0 ||
+      (v.labor || 0) > 0 ||
+      (v.mirroredHidden || 0) > 0
+    );
   };
 
-  // 선택한 년/월이 프로젝트 시작 월 이전인지
-  const isBeforeStart = (s) => {
-    if (!s.startYear || !s.startMonth) return false;
-    if (year < s.startYear) return true;
-    if (year === s.startYear && month < s.startMonth) return true;
-    return false;
-  };
-
-  // 선택한 년/월이 프로젝트 마감 월 이후인지
-  const isAfterEnd = (s) => {
-    if (!s.endYear || !s.endMonth) return false;
-    if (year > s.endYear) return true;
-    if (year === s.endYear && month > s.endMonth) return true;
-    return false;
-  };
-
-  // 필터링된 프로젝트
-  const filtered = sites.filter((s) => {
-    if (isBeforeStart(s)) return false;
-    const st = s.status || 'active';
-    const pt = s.projectType || 'recurring';
-
-    if (st === 'completed') {
-      if (isAfterEnd(s)) return false;
-      if (filter === 'completed') return true;
-      return filter === 'all' && hasMonthData(s);
-    }
-
-    // 활성 프로젝트: 마감 월 이후 숨김
-    if (isAfterEnd(s)) return false;
-    if (filter === 'completed') return false;
-    if (pt === 'once') return true;
-    if (filter === 'recurring') return pt === 'recurring';
-    if (filter === 'once') return pt === 'once';
-    return true;
-  });
-
-  const filterCounts = {
-    all: sites.filter((s) => {
-      if (isBeforeStart(s)) return false;
-      const st = s.status || 'active';
-      if (st === 'completed') return hasMonthData(s);
-      if (isAfterEnd(s)) return false;
-      return true;
-    }).length,
-    recurring: sites.filter(
-      (s) =>
-        !isBeforeStart(s) &&
-        !isAfterEnd(s) &&
-        (s.projectType || 'recurring') === 'recurring' &&
-        (s.status || 'active') === 'active',
-    ).length,
-    once: sites.filter(
-      (s) => !isBeforeStart(s) && !isAfterEnd(s) && s.projectType === 'once' && (s.status || 'active') === 'active',
-    ).length,
-    completed: sites.filter((s) => !isBeforeStart(s) && !isAfterEnd(s) && s.status === 'completed').length,
-  };
+  // 탭 규칙은 utils/siteRules.isSiteInTab 한 곳에 — 탭 숫자도 같은 함수로 세서 숫자와 목록이 늘 같다
+  // (2026-10-15 점검: 단발이 「양산」 탭에 끼고, 종료 월 지난 완료 프로젝트가 「완료」 탭에서 사라지던 문제)
+  const filtered = sites.filter((s) => isSiteInTab(s, filter, { year, month, hasData: hasMonthData(s) }));
+  const filterCounts = countSiteTabs(sites, { year, month, hasData: hasMonthData });
+  const yearOptions = siteYearOptions(year);
 
   function managerNameArr(site) {
     const ids = site.managerIds || [];
@@ -320,15 +310,37 @@ export default function SiteListPage() {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    // (2026-10-15 「전부ㄱㄱ — 프로젝트 점검」) 이름 앞뒤 공백 정리 + 같은 이름 막기 —
+    // 같은 이름이면 자료실 폴더가 겹치고 배치현황에서 다른 프로젝트로 이동했다
+    const name = form.name.trim();
+    if (!name) {
+      toast('프로젝트명을 입력하세요', 'error');
+      return;
+    }
+    const periodError = validateSitePeriod(form);
+    if (periodError) {
+      toast(periodError, 'error');
+      return;
+    }
     try {
+      // 담당 프로젝트만 보는 직원은 목록에 없는 프로젝트와 겹칠 수 있어 전체에서 찾는다
+      const pool = isAdmin ? sites : await getAllSites();
+      const dup = findDuplicateSiteName(pool, name, editSite?.id);
+      if (dup) {
+        toast(`같은 이름의 프로젝트가 이미 있습니다: ${dup.name}`, 'error');
+        return;
+      }
       if (editSite) {
-        await updateSite(editSite.id, { ...form });
+        await updateSite(editSite.id, { ...form, name });
       } else {
-        await createSite({ ...form });
+        // 관리자가 아닌 직원은 «담당 프로젝트»만 보이므로, 만든 사람을 담당자에 넣어야 만든 직후 목록에서 사라지지 않는다
+        const managerIds =
+          !isAdmin && !form.managerIds.includes(userProfile.uid)
+            ? [...form.managerIds, userProfile.uid]
+            : form.managerIds;
+        await createSite({ ...form, name, managerIds });
         // 신규 프로젝트 → 자료실에 표준 폴더(발주이력/자료/견적/BOM) 자동 생성
-        ensureProjectFolders(form.name, userProfile).catch((err) =>
-          console.warn('[자료실] 프로젝트 폴더 생성 실패:', err),
-        );
+        ensureProjectFolders(name, userProfile).catch((err) => console.warn('[자료실] 프로젝트 폴더 생성 실패:', err));
       }
       setShowModal(false);
       await loadData();
@@ -504,7 +516,7 @@ export default function SiteListPage() {
         <Select
           value={year}
           onChange={(v) => setYear(Number(v))}
-          options={[2024, 2025, 2026, 2027, 2028].map((y) => ({ value: y, label: `${y}년` }))}
+          options={yearOptions.map((y) => ({ value: y, label: `${y}년` }))}
           ariaLabel="년 선택"
         />
         <Select
@@ -518,32 +530,15 @@ export default function SiteListPage() {
       {(isAdmin || canViewSalary) &&
         filtered.length > 0 &&
         (() => {
-          const allRevenue = filtered.reduce((s, site) => {
-            if (site.hideRevenue) return s;
-            return s + ((siteStats[site.id] || {}).revenue || 0);
-          }, 0);
-          const allExpense = filtered.reduce((s, site) => {
-            const v = siteStats[site.id] || {};
-            const ov = canViewSalary ? v.overtime || 0 : 0;
-            const lb = canViewSalary ? v.labor || 0 : 0;
-            return s + (v.expense || 0) + ov + lb;
-          }, 0);
+          // 미러 원본과 대상이 함께 보이면 원본 지출을 한 번만 센다 (2026-10-15 점검)
+          const { revenue: allRevenue, expense: allExpense } = sumSiteTotals(filtered, rawStats, canViewSalary);
           const allBalance = allRevenue - allExpense;
           return (
-            <div
-              className="total-summary-bar"
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 4,
-                marginBottom: 8,
-                ...(typeof window !== 'undefined' && window.innerWidth <= 360
-                  ? { flexDirection: 'column', gap: 2 }
-                  : {}),
-              }}
-            >
+            // 좁은 화면 세로 쌓기는 sites.css 미디어쿼리로 — 렌더 시점 innerWidth 분기는 회전·폴더블 전개에 안 따라왔다
+            <div className="total-summary-bar site-total-bar">
               <div className="total-summary-item" style={{ flex: '1 1 auto' }}>
-                <span className="label">{filter === 'completed' ? '누적 매출' : '전체 매출'}</span>
+                {/* 값은 선택한 한 달 숫자다 — 「누적」이라 쓰여 있어 오해를 샀다 (2026-10-15 점검) */}
+                <span className="label">{filter === 'completed' ? `완료 ${month}월 매출` : '전체 매출'}</span>
                 <strong
                   className="stat-revenue"
                   style={{ color: 'var(--primary, #002050)', fontVariantNumeric: 'tabular-nums' }}
@@ -552,7 +547,7 @@ export default function SiteListPage() {
                 </strong>
               </div>
               <div className="total-summary-item" style={{ flex: '1 1 auto' }}>
-                <span className="label">{filter === 'completed' ? '누적 지출' : '전체 지출'}</span>
+                <span className="label">{filter === 'completed' ? `완료 ${month}월 지출` : '전체 지출'}</span>
                 <strong
                   className="stat-expense"
                   style={{ color: 'var(--primary, #002050)', fontVariantNumeric: 'tabular-nums' }}
@@ -618,7 +613,7 @@ export default function SiteListPage() {
               const hideRev = !!s.hideRevenue;
               const period = periodLabel(s);
 
-              // 단발성: 전체 누적 통계 / 양산: 선택 월 통계
+              // 양산·단발 모두 선택 월 통계 (expense 에는 미러 원본의 «보이는 몫»이 들어 있다)
               const raw = siteStats[s.id] || { revenue: 0, expense: 0, overtime: 0, labor: 0 };
               const overtimeShown = canViewSalary ? raw.overtime || 0 : 0;
               const laborShown = canViewSalary ? raw.labor : 0;
@@ -628,16 +623,15 @@ export default function SiteListPage() {
               const balance = revenueShown - totalExpense;
               // 흑자/적자 색 표식용은 권한 무관하게 전체 데이터로 계산 (숫자 자체는 비공개여도 부호는 표시)
               const fullBalance =
-                (hideRev ? 0 : raw.revenue || 0) - ((raw.expense || 0) + (raw.overtime || 0) + (raw.labor || 0));
+                (hideRev ? 0 : raw.revenue || 0) -
+                ((raw.expense || 0) + (raw.overtime || 0) + (raw.labor || 0) + (raw.mirroredHidden || 0));
 
               const checked = pick.has(s.id);
               return (
                 <div key={s.id} className={`site-row-wrapper${checked ? ' is-checked' : ''}`}>
                   {isAdmin && editMode && (
-                    <div
-                      style={{ position: 'absolute', top: 6, left: 6, zIndex: 3 }}
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                    // label 로 감싸 손가락 기기에서 체크칸 둘레까지 눌리게 (sites.css .site-row-pick)
+                    <label className="site-row-pick" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         className="sel-check"
@@ -645,7 +639,7 @@ export default function SiteListPage() {
                         onChange={() => togglePick(s.id)}
                         aria-label="삭제할 프로젝트 고르기"
                       />
-                    </div>
+                    </label>
                   )}
                   <Link
                     to={`/sites/${s.id}/${year}/${month}`}
@@ -852,17 +846,10 @@ export default function SiteListPage() {
                             e.stopPropagation();
                           }}
                         >
+                          {/* 높이는 sites.css — 손가락 기기 44px (2026-10-15 점검) */}
                           <button
                             type="button"
                             className="site-row-menu-item"
-                            style={{
-                              minHeight: 36,
-                              padding: '8px 12px',
-                              fontSize: 13,
-                              lineHeight: 1.2,
-                              display: 'flex',
-                              alignItems: 'center',
-                            }}
                             title={editMode ? undefined : '수정하려면 「잠금」을 푸세요'}
                             disabled={!editMode}
                             onClick={(e) => {
@@ -874,26 +861,20 @@ export default function SiteListPage() {
                           >
                             수정
                           </button>
-                          {st === 'completed' && (
-                            <button
-                              type="button"
-                              className="site-row-menu-item"
-                              style={{
-                                minHeight: 36,
-                                padding: '8px 12px',
-                                fontSize: 13,
-                                lineHeight: 1.2,
-                                display: 'flex',
-                                alignItems: 'center',
-                              }}
-                              onClick={(e) => {
-                                setOpenMenuId(null);
-                                handleToggleStatus(s, e);
-                              }}
-                            >
-                              재활성
-                            </button>
-                          )}
+                          {/* 완료 처리/재활성 — 목록에서도 바로 (예전엔 마감 화면에서만 완료할 수 있었다).
+                              상태를 바꾸는 일이라 「수정」과 같이 잠금을 풀어야 누를 수 있다 (2026-10-15 점검) */}
+                          <button
+                            type="button"
+                            className="site-row-menu-item"
+                            title={editMode ? undefined : '바꾸려면 「잠금」을 푸세요'}
+                            disabled={!editMode}
+                            onClick={(e) => {
+                              setOpenMenuId(null);
+                              handleToggleStatus(s, e);
+                            }}
+                          >
+                            {st === 'completed' ? '재활성' : '완료 처리'}
+                          </button>
                           {/* 행별 삭제는 뺐다 — 「잠금」 풀고 체크 → 선택 삭제 (2026-09-04 대표님 「잠금」 통일) */}
                         </div>
                       )}
@@ -1031,7 +1012,7 @@ export default function SiteListPage() {
                 <Select
                   value={form.startYear || ''}
                   onChange={(v) => setForm({ ...form, startYear: v ? Number(v) : null })}
-                  options={[2024, 2025, 2026, 2027, 2028].map((y) => ({ value: y, label: String(y) }))}
+                  options={siteYearOptions(form.startYear).map((y) => ({ value: y, label: String(y) }))}
                   placeholder="-"
                   ariaLabel="시작 년"
                 />
@@ -1052,7 +1033,7 @@ export default function SiteListPage() {
                 <Select
                   value={form.endYear || ''}
                   onChange={(v) => setForm({ ...form, endYear: v ? Number(v) : null })}
-                  options={[2024, 2025, 2026, 2027, 2028].map((y) => ({ value: y, label: String(y) }))}
+                  options={siteYearOptions(form.endYear).map((y) => ({ value: y, label: String(y) }))}
                   placeholder="미정"
                   ariaLabel="종료 년"
                 />

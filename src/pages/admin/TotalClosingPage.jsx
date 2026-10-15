@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/useAuth';
 import { getAllSites, getFinanceItems, getClosingItems } from '../../services/siteService';
+import { getPurchaseCostBySite } from '../../services/purchaseService';
+import { revenueAmount } from '../../domain/revenueQty';
 import { getFixedExpenses, saveFixedExpenses } from '../../services/fixedExpenseService';
 import FixedExpensePanel from '../../components/admin/FixedExpensePanel';
 import Select from '../../components/common/Select';
@@ -51,16 +53,23 @@ export default function TotalClosingPage() {
         const out = {};
         await Promise.all(
           allSites.map(async (s) => {
-            const [fins, items] = await Promise.all([
+            // 공수표와 같은 셈 (2026-10-15 대표님 「전부ㄱㄱ — 프로젝트 점검」):
+            //   매출 = 1대당 × 호기 수(단발은 적은 금액) — 저장된 amount 가 일부 저장으로 어긋난 줄이 있었다
+            //   지출 = 적은 지출 + 발주 입고 자재비(줄마다 입고한 달) — 전에는 자재비를 아예 안 읽어
+            //          공수표엔 있고 총마감엔 없었다
+            const [fins, items, purchaseCost] = await Promise.all([
               getFinanceItems(s.id, year, month),
               getClosingItems(s.id, year, month),
+              getPurchaseCostBySite(s.id, year, month).catch(() => ({ total: 0 })),
             ]);
+            const isOnce = (s.projectType || 'recurring') === 'once';
             const revenue = fins
               .filter((f) => f.type === 'revenue')
-              .reduce((sum, f) => sum + (Number(f.amount) || 0), 0);
-            const expense = fins
-              .filter((f) => f.type === 'expense' && !isOvertimeItem(f))
-              .reduce((sum, f) => sum + (Number(f.amount) || 0), 0);
+              .reduce((sum, f) => sum + revenueAmount(f, isOnce), 0);
+            const expense =
+              fins
+                .filter((f) => f.type === 'expense' && !isOvertimeItem(f))
+                .reduce((sum, f) => sum + (Number(f.amount) || 0), 0) + (Number(purchaseCost?.total) || 0);
             const overtime = fins
               .filter((f) => f.type === 'expense' && isOvertimeItem(f))
               .reduce((sum, f) => sum + (Number(f.amount) || 0), 0);
@@ -134,11 +143,13 @@ export default function TotalClosingPage() {
       overtime += o;
       labor += l;
     });
-    const fixed = fixedItems.reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
+    // 고정지출은 관리자에게만 보인다 — 안 보이는 사람의 합계에도 넣으면 보이는 칸을 다 더해도 합계가
+    // 안 맞았다 (2026-10-15 점검)
+    const fixed = isAdmin ? fixedItems.reduce((sum, it) => sum + (Number(it.amount) || 0), 0) : 0;
     const totalExpense = expense + overtime + labor + fixed;
     const balance = revenue - totalExpense;
     return { revenue, revenueAll, expense, overtime, labor, fixed, totalExpense, balance };
-  }, [visibleSites, stats, fixedItems]);
+  }, [visibleSites, stats, fixedItems, isAdmin]);
 
   // 프로젝트별 정렬: 매출 큰 순
   const sortedSites = useMemo(() => {
@@ -198,7 +209,8 @@ export default function TotalClosingPage() {
             <div className="closing-summary-item">
               <span className="label">지출</span>
               <strong style={{ color: 'var(--primary, #002050)', fontVariantNumeric: 'tabular-nums' }}>
-                {(totals.expense + totals.overtime).toLocaleString()}원
+                {/* 잔업은 옆 칸에 따로 — 여기 더하면 표의 「지출」 열 합과 달랐다 (2026-10-15) */}
+                {totals.expense.toLocaleString()}원
               </strong>
             </div>
             <div className="closing-summary-item closing-summary-total">

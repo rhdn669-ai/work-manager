@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../../contexts/useAuth';
 import { getUsers } from '../../services/userService';
@@ -12,6 +12,7 @@ import {
   approveOvertimeRecord,
   rejectOvertimeRecord,
   OVERTIME_MULTIPLIER,
+  recomputeAllOvertimeExpenses,
 } from '../../services/attendanceService';
 import { getApprovedLeavesByMonth, deleteLeaveById, updateLeaveRecord } from '../../services/leaveService';
 import { getMonthStart, getMonthEnd, formatMinutes } from '../../utils/dateUtils';
@@ -24,6 +25,30 @@ import LeaveManagementPage from './LeaveManagementPage';
 
 export default function ReportsPage() {
   const { confirm, toast } = useDialog();
+  const [recomputing, setRecomputing] = useState(false);
+  async function recomputeOvertime() {
+    if (
+      !(await confirm(
+        '승인된 잔업 전체의 프로젝트 지출 금액을 직원의 지금 시급으로 다시 계산합니다.\n시급을 바꾼 뒤에 누르세요. 계속할까요?',
+      ))
+    )
+      return;
+    setRecomputing(true);
+    try {
+      const r = await recomputeAllOvertimeExpenses();
+      const skipped = r?.skipped?.length || 0;
+      toast(
+        `잔업 ${r?.total || 0}건 중 ${r?.updated || 0}건 금액을 맞췄습니다${skipped ? ` · 건너뜀 ${skipped}건` : ''}`,
+        'success',
+        0,
+      );
+    } catch (err) {
+      console.error(err);
+      toast('잔업 금액을 다시 계산하지 못했습니다', 'error', 0);
+    } finally {
+      setRecomputing(false);
+    }
+  }
   const { isAdmin } = useAuth();
   const [viewMode, setViewMode] = useState('summary'); // 'summary'(직원별 집계) | 'requests'(신청 내역)
   const [users, setUsers] = useState([]);
@@ -39,6 +64,9 @@ export default function ReportsPage() {
   const [detailUser, setDetailUser] = useState(null);
   const [pendingList, setPendingList] = useState([]);
   const [pendingBusy, setPendingBusy] = useState(null);
+  // 잔업 건별 처리 중 표시 — state 는 다음 렌더까지 늦어 빠른 두 번 클릭이 둘 다 통과했다(승인 2회 → 지출 2줄).
+  // ref 는 즉시 반영되므로 같은 건의 두 번째 클릭을 바로 막는다 (2026-10-15 「전부ㄱㄱ — 프로젝트 점검」)
+  const pendingBusyRef = useRef(new Set());
 
   useEffect(() => {
     loadBase();
@@ -62,6 +90,8 @@ export default function ReportsPage() {
   }
 
   async function handleApprove(id) {
+    if (pendingBusyRef.current.has(id)) return;
+    pendingBusyRef.current.add(id);
     setPendingBusy(id);
     try {
       await approveOvertimeRecord(id);
@@ -69,19 +99,23 @@ export default function ReportsPage() {
     } catch {
       toast('승인 중 오류가 발생했습니다', 'error');
     } finally {
+      pendingBusyRef.current.delete(id);
       setPendingBusy(null);
     }
   }
 
   async function handleReject(id) {
-    if (!(await confirm('이 잔업 신청을 거절할까요?'))) return;
-    setPendingBusy(id);
+    if (pendingBusyRef.current.has(id)) return;
+    pendingBusyRef.current.add(id);
     try {
+      if (!(await confirm('이 잔업 신청을 거절할까요?'))) return;
+      setPendingBusy(id);
       await rejectOvertimeRecord(id);
       await loadPending();
     } catch {
       toast('거절 중 오류가 발생했습니다', 'error');
     } finally {
+      pendingBusyRef.current.delete(id);
       setPendingBusy(null);
     }
   }
@@ -195,7 +229,16 @@ export default function ReportsPage() {
 
       <div className="page-header">
         <h2>잔업 · 연차</h2>
-        <div className="page-actions"></div>
+        <div className="page-actions">
+          {/* 시급을 나중에 넣었거나 바꿨을 때 — 승인된 잔업의 프로젝트 지출 금액을 지금 시급으로 다시 맞춘다.
+              시급 0원으로 승인돼 「시급 미등록」 표시로 남은 줄도 여기서 채운다 (2026-10-15 점검) */}
+          {isAdmin && (
+            <button type="button" className="btn btn-sm btn-outline" onClick={recomputeOvertime} disabled={recomputing}>
+              <Icon name="restore" className="btn-ic" />
+              {recomputing ? '다시 계산 중…' : '잔업 금액 다시 계산'}
+            </button>
+          )}
+        </div>
       </div>
 
       {viewMode === 'requests' ? (

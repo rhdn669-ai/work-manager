@@ -6,6 +6,7 @@ import {
   getClosingItems,
   addClosingItem,
   updateClosingItem,
+  saveClosingItemMerged,
   getFinanceItems,
   addFinanceItem,
   updateFinanceItem,
@@ -24,6 +25,8 @@ import { getKoreanHolidayDates, getKoreanHolidaysMap } from '../../utils/koreanH
 import { getFreelancers, getVendors, getRateForDate, addFreelancer } from '../../services/outsourceService';
 import { QUARTER_LEAVE_TYPES } from '../../utils/constants';
 import MoneyInput from '../../components/common/MoneyInput';
+import { absorbMerged } from '../../domain/closingMerge';
+import { unitsCount, revenueQty, revenueAmount } from '../../domain/revenueQty';
 import Modal from '../../components/common/Modal';
 import Select from '../../components/common/Select';
 import Icon from '../../components/common/Icon';
@@ -312,6 +315,35 @@ export default function SiteClosingPage() {
   }, []);
 
   const timersRef = useRef({});
+  // 화면이 마지막으로 서버에서 받은 줄 — 저장 때 «내가 고친 칸»을 가려내는 기준 (2026-10-15 점검)
+  const baseRef = useRef({});
+  // 지금 서버로 나가는 중인 줄 — 그사이 다시 읽기가 와도 그 줄의 화면 값은 덮지 않는다
+  const savingRowsRef = useRef(new Set());
+  // 다시 읽기 차례 — 늦게 도착한 이전 달 응답이 지금 화면을 덮지 않게
+  const loadSeqRef = useRef(0);
+  // 추가 버튼 연타 막기 — 태블릿에서 두 번 탭하면 같은 사람이 두 줄 들어갔다
+  const addingRef = useRef(false);
+  const once = async (fn) => {
+    if (addingRef.current) return;
+    addingRef.current = true;
+    try {
+      await fn();
+    } finally {
+      addingRef.current = false;
+    }
+  };
+  const handleAddFinance = (...a) => once(() => handleAddFinanceNow(...a));
+  const handlePickFreelancer = (...a) => once(() => handlePickFreelancerNow(...a));
+  const handlePickMember = (...a) => once(() => handlePickMemberNow(...a));
+  const handlePickProject = (...a) => once(() => handlePickProjectNow(...a));
+  const handleAddEmployee = (...a) => once(() => handleAddEmployeeNow(...a));
+  // 잠금 중에는 줄을 만들지 않는다 — 잠금 중 생긴 마감·납기 줄은 입력칸이 막혀 채울 수도 지울 수도
+  // 없는 0대 줄로 남았다 (2026-10-15 점검). 「공수표 초기화」와 같은 규칙
+  const needUnlock = () => {
+    if (editMode) return false;
+    toast('오른쪽 아래 「잠금」을 푼 뒤에 할 수 있습니다', 'error');
+    return true;
+  };
 
   function canEditSite(s) {
     return s && (isAdmin || (s.managerIds || []).includes(userProfile?.uid));
@@ -349,6 +381,8 @@ export default function SiteClosingPage() {
   async function loadAll(opts = {}) {
     // silent 모드: 로딩 스피너 안 띄우고 백그라운드 동기화 → 현재 스크롤 위치 유지
     const silent = opts.silent === true;
+    const seq = ++loadSeqRef.current;
+    const stale = () => seq !== loadSeqRef.current; // 그사이 새로 읽기 시작했으면 이 결과는 버린다
     if (!silent) setLoading(true);
     try {
       const monthStart = `${y}-${String(m).padStart(2, '0')}-01`;
@@ -397,6 +431,7 @@ export default function SiteClosingPage() {
             cur.setDate(cur.getDate() + 1);
           }
         });
+      if (stale()) return;
       setHolidaySet(hSet);
       setHolidayNameMap(hNames);
 
@@ -452,6 +487,7 @@ export default function SiteClosingPage() {
           otherItemsByName[name].push({ id: it.id, siteName, total: itemTotal });
         }
       });
+      if (stale()) return;
       setOtherSitesEmployeeDaily(otherDaily);
       setEmployeesInOtherSites(inOtherSites);
       setOtherSitesEmployeeItems(otherItemsByName);
@@ -461,7 +497,7 @@ export default function SiteClosingPage() {
 
       // 이 프로젝트로 잡힌 발주 중 그 달에 입고된 금액 — 지출에 읽기 전용으로 얹는다
       getPurchaseCostBySite(siteId, y, m)
-        .then(setPurchaseCost)
+        .then((r) => !stale() && setPurchaseCost(r))
         .catch(() => setPurchaseCost({ total: 0, count: 0, rows: [] }));
 
       // 합산 대상 프로젝트들의 지출/공수를 읽기 전용으로 가져오기
@@ -524,7 +560,10 @@ export default function SiteClosingPage() {
 
       // 양산형 프로젝트: 직원 평일 빈 칸을 오늘까지 1로 자동 채움 (단발성은 제외)
       let finalItems = its;
-      if (s?.projectType === 'recurring') {
+      // 자동채움은 «고칠 수 있는 사람이 · 마감 안 된 프로젝트를» 열 때만 — 전에는 보기만 해도 저장돼,
+      // 「수정 불가」로 마감한 프로젝트도 매일 공수가 늘었다 (2026-10-15 점검)
+      const mayWrite = canEditSite(s) && s?.status !== 'completed';
+      if (s?.projectType === 'recurring' && mayWrite) {
         const upToDay = autofillUpToDayForSite(s, y, m);
         if (upToDay > 0) {
           const updates = [];
@@ -564,7 +603,7 @@ export default function SiteClosingPage() {
       // closings가 비어있고 dailyQuantities에 값이 있는 항목만 1회 변환 후 firestore 저장
       const migrationUpdates = [];
       finalItems = finalItems.map((it) => {
-        if (it.itemType !== 'vendor_case') return it;
+        if (it.itemType !== 'vendor_case' || !mayWrite) return it;
         const closings = Array.isArray(it.closings) ? it.closings : [];
         const dq = it.dailyQuantities || {};
         const hasDq = Object.values(dq).some((v) => Number(v) > 0);
@@ -592,21 +631,33 @@ export default function SiteClosingPage() {
         }
       }
 
+      if (stale()) return;
       setItems(finalItems);
-      const buf = {};
-      finalItems.forEach((it) => {
-        buf[it.id] = {
-          ...it,
-          dailyQuantities: { ...(it.dailyQuantities || {}) },
-          closings: Array.isArray(it.closings) ? it.closings.map((c) => ({ ...c })) : [],
-        };
+      baseRef.current = Object.fromEntries(finalItems.map((it) => [it.id, it]));
+      // 저장을 기다리거나 보내는 중인 줄은 화면 값을 그대로 둔다 — 서버 값으로 덮으면 방금 친 칸이
+      // 옛 값으로 돌아가고, 그 줄을 다시 고치면 앞 입력이 사라졌다 (2026-10-15 점검)
+      const pendingRow = (id) => !!timersRef.current[id] || savingRowsRef.current.has(id);
+      setEditBuf((prev) => {
+        const buf = {};
+        finalItems.forEach((it) => {
+          buf[it.id] =
+            pendingRow(it.id) && prev[it.id]
+              ? prev[it.id]
+              : {
+                  ...it,
+                  dailyQuantities: { ...(it.dailyQuantities || {}) },
+                  closings: Array.isArray(it.closings) ? it.closings.map((c) => ({ ...c })) : [],
+                };
+        });
+        return buf;
       });
-      setEditBuf(buf);
-      const fbuf = {};
-      fins.forEach((f) => {
-        fbuf[f.id] = { ...f };
+      setFinanceBuf((prev) => {
+        const fbuf = {};
+        fins.forEach((f) => {
+          fbuf[f.id] = timersRef.current['fin_' + f.id] && prev[f.id] ? prev[f.id] : { ...f };
+        });
+        return fbuf;
       });
-      setFinanceBuf(fbuf);
     } catch (err) {
       console.error(err);
     } finally {
@@ -617,6 +668,7 @@ export default function SiteClosingPage() {
   // 전월 복사 — 줄이 있는 달에서도 누를 수 있다. 이번 달에 이미 있는 사람은 건너뛴다
   // (2026-09-28 대표님 「전월 복사기능버튼이 사라졌네」 — 빈 달에만 보여서 한 줄만 넣어도 사라졌다)
   async function handleCopyPrevMonth() {
+    if (needUnlock()) return;
     const py = m === 1 ? y - 1 : y;
     const pm = m === 1 ? 12 : m - 1;
     let plan;
@@ -648,7 +700,19 @@ export default function SiteClosingPage() {
     if (!(await confirm(msg))) return;
     setCopying(true);
     try {
-      const count = await initRosterFromPreviousMonth(siteId, y, m, { existing: items });
+      // 직원 단가는 이번 달 평일 수로 다시 — 직원 추가(handleAddEmployee)와 같은 셈
+      const workingDays = getWorkingDaysInMonth(y, m);
+      const rateOf = (it) => {
+        if (it.itemType !== 'employee') return null;
+        const u = Object.values(userMap).find((x) => x.name === it.detail);
+        const monthlySalary = Number(u?.fixedCost) || 0;
+        if (!monthlySalary || workingDays <= 0) return null;
+        return {
+          unitPrice: Math.round(monthlySalary / workingDays),
+          category: `월급 ${monthlySalary.toLocaleString()} ÷ ${workingDays}일`,
+        };
+      };
+      const count = await initRosterFromPreviousMonth(siteId, y, m, { existing: items, rateOf });
       toast(`복사 완료: 명단 ${count}건`);
       await loadAll({ silent: true });
     } catch {
@@ -706,8 +770,9 @@ export default function SiteClosingPage() {
 
   async function persistRow(itemId, data) {
     setSavingCount((c) => c + 1);
+    savingRowsRef.current.add(itemId);
     try {
-      await updateClosingItem(itemId, {
+      const sent = {
         no: Number(data.no) || 0,
         vendor: data.vendor || '',
         detail: data.detail || '',
@@ -719,7 +784,16 @@ export default function SiteClosingPage() {
         closings: Array.isArray(data.closings) ? data.closings : [],
         quantity: Number(data.quantity) || 0,
         amount: Number(data.amount) || 0,
-      });
+      };
+      // 줄 전체를 덮어쓰지 않고 «내가 고친 칸만» 서버 최신 값에 얹는다 (2026-10-15 점검)
+      const base = baseRef.current[itemId] || sent;
+      const merged = await saveClosingItemMerged(itemId, base, sent);
+      if (merged) {
+        baseRef.current[itemId] = { ...base, ...merged };
+        setItems((prev) => prev.map((it) => (it.id === itemId ? { ...it, ...merged } : it)));
+        // 남이 바꾼 칸만 화면에 들인다 — 그사이 내가 더 친 칸은 그대로
+        setEditBuf((b) => (b[itemId] ? { ...b, [itemId]: absorbMerged(b[itemId], sent, merged) } : b));
+      }
       setLastSavedAt(new Date());
       setSaveError(null);
       // 프리랜서/일용직 직접입력 → 외주관리에 미등록 이름이면 자동 등록
@@ -728,6 +802,7 @@ export default function SiteClosingPage() {
       console.error('자동 저장 실패', err);
       setSaveError(err.message || '저장 실패');
     } finally {
+      savingRowsRef.current.delete(itemId);
       setSavingCount((c) => Math.max(0, c - 1));
     }
   }
@@ -839,7 +914,7 @@ export default function SiteClosingPage() {
   }
 
   // 프리랜서 선택 시 — 이름/업체/단가 자동 입력
-  async function handlePickFreelancer(f, itemType) {
+  async function handlePickFreelancerNow(f, itemType) {
     const alreadyExists = items.some((it) => it.itemType === itemType && it.detail === f.name);
     if (alreadyExists) {
       alert(`${f.name}은(는) 이미 추가되어 있습니다.`);
@@ -910,7 +985,7 @@ export default function SiteClosingPage() {
     }
   }
 
-  async function handlePickMember(f) {
+  async function handlePickMemberNow(f) {
     const dup = items.some(
       (it) =>
         it.itemType === 'vendor' &&
@@ -946,7 +1021,7 @@ export default function SiteClosingPage() {
     resetVendorPicker();
   }
 
-  async function handlePickProject(p) {
+  async function handlePickProjectNow(p) {
     const dup = items.some(
       (it) =>
         it.itemType === 'vendor_case' &&
@@ -981,15 +1056,18 @@ export default function SiteClosingPage() {
     resetVendorPicker();
   }
 
-  async function handleAddEmployee(user) {
+  // opts.seq — 일괄 추가에서 몇 번째인지. 같은 렌더의 items 로 번호를 세면 모두 같은 #번호가 됐다 (2026-10-15 점검)
+  // opts.reload=false — 일괄 추가는 끝에 한 번만 다시 읽는다
+  async function handleAddEmployeeNow(user, opts = {}) {
+    const { seq = 0, reload = true } = opts;
     const resolvedType = 'employee';
     const alreadyExists = items.some((it) => it.itemType === resolvedType && it.detail === user.name);
     if (alreadyExists) {
       alert(`${user.name}은(는) 이미 추가되어 있습니다.`);
       return;
     }
-    const nextOrder = items.length ? Math.max(...items.map((i) => i.order || 0)) + 1 : 1;
-    const nextNo = items.length ? Math.max(...items.map((i) => i.no || 0)) + 1 : 1;
+    const nextOrder = (items.length ? Math.max(...items.map((i) => i.order || 0)) + 1 : 1) + seq;
+    const nextNo = (items.length ? Math.max(...items.map((i) => i.no || 0)) + 1 : 1) + seq;
     const monthlySalary = Number(user.fixedCost) || 0;
     const workingDays = getWorkingDaysInMonth(y, m);
     const dailyRate = workingDays > 0 ? Math.round(monthlySalary / workingDays) : 0;
@@ -1039,7 +1117,7 @@ export default function SiteClosingPage() {
       detailLocked: true,
     });
     setShowEmployeeSelect(false);
-    await loadAll({ silent: true });
+    if (reload) await loadAll({ silent: true });
   }
 
   // 중복 배정 직원 추가 — disableOthers=true면 기존 프로젝트 항목의 자동채움만 끄고(값 유지) 추가
@@ -1272,6 +1350,7 @@ export default function SiteClosingPage() {
 
   // --- 업체(프로젝트) 납기일 행 추가/삭제/수정 ---
   function addRowClosing(itemId) {
+    if (needUnlock()) return;
     setEditBuf((b) => {
       const cur = { ...b[itemId] };
       const closings = Array.isArray(cur.closings) ? [...cur.closings] : [];
@@ -1316,10 +1395,7 @@ export default function SiteClosingPage() {
       const row = { ...(closings[idx] || {}) };
       row[field] = value;
       // units 텍스트에서 콤마/공백/슬래시로 분리 → 자동 댓수 카운트
-      if (field === 'units') {
-        const tokens = (value || '').split(/[,\s/]+/).filter((x) => x.trim());
-        row.count = tokens.length;
-      }
+      if (field === 'units') row.count = unitsCount(value);
       closings[idx] = row;
       cur.closings = closings;
       const totalQty = closings.reduce((s, c) => s + (Number(c.count) || 0), 0);
@@ -1331,7 +1407,8 @@ export default function SiteClosingPage() {
   }
 
   // --- 지출/매출 ---
-  async function handleAddFinance(type, description = '', extra = {}) {
+  async function handleAddFinanceNow(type, description = '', extra = {}) {
+    if (needUnlock()) return;
     const list = finances.filter((f) => f.type === type);
     const nextOrder = list.length ? Math.max(...list.map((f) => f.order || 0)) + 1 : 1;
     // 지출은 발생일 기본값을 설정 — 오늘이 현재 마감월 안이면 오늘, 아니면 마감월 1일
@@ -1364,7 +1441,7 @@ export default function SiteClosingPage() {
       const cur = { ...b[id] };
       cur.unitPrice = Number(String(value).replace(/[,\s]/g, '')) || 0;
       const closings = Array.isArray(cur.closings) ? cur.closings : [];
-      const totalQty = closings.reduce((s, c) => s + (Number(c.count) || 0), 0);
+      const totalQty = revenueQty(closings);
       cur.quantity = totalQty;
       cur.amount = cur.unitPrice * totalQty;
       scheduleFinanceSave(id, cur);
@@ -1499,14 +1576,15 @@ export default function SiteClosingPage() {
 
   // 매출 마감행 추가/삭제/수정
   function addClosingRow(id) {
+    if (needUnlock()) return;
     setFinanceBuf((b) => {
       const cur = { ...b[id] };
       const closings = Array.isArray(cur.closings) ? [...cur.closings] : [];
+      // 보고 있는 달 안의 날짜로 — 지난 달을 마감하면 오늘(다른 달) 날짜가 들어갔다 (2026-10-15 점검)
       const today = new Date();
-      const yyyy = today.getFullYear();
-      const mm = String(today.getMonth() + 1).padStart(2, '0');
-      const dd = String(today.getDate()).padStart(2, '0');
-      closings.push({ id: `c-${Date.now()}`, date: `${yyyy}-${mm}-${dd}`, count: 0, units: '' });
+      const inMonth = today.getFullYear() === y && today.getMonth() + 1 === m;
+      const dd = String(inMonth ? today.getDate() : 1).padStart(2, '0');
+      closings.push({ id: `c-${Date.now()}`, date: `${y}-${String(m).padStart(2, '0')}-${dd}`, count: 0, units: '' });
       cur.closings = closings;
       scheduleFinanceSave(id, cur);
       return { ...b, [id]: cur };
@@ -1518,7 +1596,7 @@ export default function SiteClosingPage() {
       const closings = Array.isArray(cur.closings) ? [...cur.closings] : [];
       closings.splice(idx, 1);
       cur.closings = closings;
-      const totalQty = closings.reduce((s, c) => s + (Number(c.count) || 0), 0);
+      const totalQty = revenueQty(closings);
       cur.quantity = totalQty;
       cur.amount = (Number(cur.unitPrice) || 0) * totalQty;
       scheduleFinanceSave(id, cur);
@@ -1532,34 +1610,40 @@ export default function SiteClosingPage() {
       const row = { ...(closings[idx] || {}) };
       row[field] = value;
       // units 필드에서 자동으로 count 도출 (콤마/공백 구분)
-      if (field === 'units') {
-        const tokens = (value || '').split(/[,\s/]+/).filter((x) => x.trim());
-        row.count = tokens.length;
-      }
+      if (field === 'units') row.count = unitsCount(value);
       closings[idx] = row;
       cur.closings = closings;
-      const totalQty = closings.reduce((s, c) => s + (Number(c.count) || 0), 0);
+      const totalQty = revenueQty(closings);
       cur.quantity = totalQty;
       cur.amount = (Number(cur.unitPrice) || 0) * totalQty;
       scheduleFinanceSave(id, cur);
       return { ...b, [id]: cur };
     });
   }
+  // 지출·매출 한 줄의 저장 칸 — 자동 저장과 «손 뗄 때 저장»이 같은 칸을 보낸다. 전에는 손 뗄 때 저장이
+  // 4칸만 보내 1대당 단가·호기가 저장되지 않았고, 저장 금액과 화면 금액이 어긋났다 (2026-10-15 점검).
+  // 양산 매출은 금액·댓수를 보낼 때 한 셈(revenueQty)으로 다시 맞춘다.
+  function financePayload(cur) {
+    const closings = cur.closings || [];
+    const isRevenueQty = cur.type === 'revenue' && !isOnceProject && closings.length > 0;
+    const quantity = isRevenueQty ? revenueQty(closings) : cur.quantity || 0;
+    return {
+      description: cur.description,
+      amount: isRevenueQty ? (Number(cur.unitPrice) || 0) * quantity : cur.amount,
+      note: cur.note,
+      date: cur.date || '',
+      unitPrice: cur.unitPrice || 0,
+      quantity,
+      closings,
+      checked: cur.checked || false,
+    };
+  }
   function scheduleFinanceSave(id, cur) {
     if (timersRef.current['fin_' + id]) clearTimeout(timersRef.current['fin_' + id]);
     timersRef.current['fin_' + id] = setTimeout(async () => {
       setSavingCount((c) => c + 1);
       try {
-        await updateFinanceItem(id, {
-          description: cur.description,
-          amount: cur.amount,
-          note: cur.note,
-          date: cur.date || '',
-          unitPrice: cur.unitPrice || 0,
-          quantity: cur.quantity || 0,
-          closings: cur.closings || [],
-          checked: cur.checked || false,
-        });
+        await updateFinanceItem(id, financePayload(cur));
         setLastSavedAt(new Date());
         setSaveError(null);
         setDirtyFinances((s) => {
@@ -1586,15 +1670,15 @@ export default function SiteClosingPage() {
       delete timersRef.current[key];
       if (cur) {
         setSavingCount((c) => c + 1);
-        updateFinanceItem(id, {
-          description: cur.description,
-          amount: cur.amount,
-          note: cur.note,
-          date: cur.date || '',
-        })
+        updateFinanceItem(id, financePayload(cur))
           .then(() => {
             setLastSavedAt(new Date());
             setSaveError(null);
+            setDirtyFinances((s) => {
+              const n = new Set(s);
+              n.delete(id);
+              return n;
+            });
           })
           .catch((err) => setSaveError(err.message))
           .finally(() => setSavingCount((c) => Math.max(0, c - 1)));
@@ -1688,7 +1772,8 @@ export default function SiteClosingPage() {
   // 잔업 여부도 「저장된 값」으로 가른다. 편집 버퍼로 가르면 항목명에 「잔업」을 치는 순간
   // 그 줄이 지출 목록에서 잔업 칸으로 옮겨 가 입력칸이 사라진다 — 묶음과 같은 함정이다.
   const isOvertimeFinance = (f) => isOvertimeDesc(f.description);
-  const totalRevenue = revenueItems.reduce((s, f) => s + (Number(financeBuf[f.id]?.amount) || 0), 0);
+  // 매출 합 — 카드와 같은 셈. 저장된 amount 는 옛 일부 저장으로 어긋난 줄이 있었다 (2026-10-15 점검)
+  const totalRevenue = revenueItems.reduce((s, f) => s + revenueAmount(financeBuf[f.id] || f, isOnceProject), 0);
   const ownExpense = expenseItems
     .filter((f) => canViewSalary || !isOvertimeFinance(f))
     .reduce((s, f) => s + (Number(financeBuf[f.id]?.amount) || 0), 0);
@@ -1844,7 +1929,7 @@ export default function SiteClosingPage() {
       <TrashModal
         isOpen={trashOpen}
         onClose={() => setTrashOpen(false)}
-        types={['siteClosingItems']}
+        types={['siteClosingItems', 'siteFinances']}
         title="공수표 휴지통"
         onChange={() => loadAll({ silent: true })}
       />
@@ -1964,10 +2049,9 @@ export default function SiteClosingPage() {
               {revenueItems.map((f) => {
                 const buf = financeBuf[f.id] || f;
                 const closings = Array.isArray(buf.closings) ? buf.closings : [];
-                // 호기 문자열을 콤마/공백으로 split → 비어있지 않은 항목 수 = 댓수
-                const countUnits = (units) => (units || '').split(/[,\s/]+/).filter((x) => x.trim()).length;
-                const totalQty = closings.reduce((s, c) => s + countUnits(c.units), 0);
-                const totalAmount = isOnceProject ? Number(buf.amount) || 0 : (Number(buf.unitPrice) || 0) * totalQty;
+                // 댓수·매출액은 저장·합계·총마감과 같은 셈(domain/revenueQty) (2026-10-15 점검)
+                const totalQty = revenueQty(closings);
+                const totalAmount = revenueAmount(buf, isOnceProject);
                 return (
                   <div className={`revenue-card${pickRevenue.has(f.id) ? ' is-checked' : ''}`} key={f.id}>
                     <div className="revenue-card-head revenue-card-head-responsive">
@@ -3791,9 +3875,12 @@ export default function SiteClosingPage() {
             if (!(await confirm(`미배정 인원 ${unassigned.length}명을 일괄 추가하시겠습니까?`))) return;
             setAddingAll(true);
             try {
+              let seq = 0;
               for (const u of unassigned) {
-                await handleAddEmployee(u);
+                await handleAddEmployee(u, { seq, reload: false });
+                seq += 1;
               }
+              await loadAll({ silent: true });
               setShowEmployeeSelect(false);
             } finally {
               setAddingAll(false);

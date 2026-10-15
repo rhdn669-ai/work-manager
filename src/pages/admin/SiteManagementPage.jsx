@@ -9,6 +9,7 @@ import Icon from '../../components/common/Icon';
 import Skeleton from '../../components/common/Skeleton';
 import { useDialog } from '../../components/common/useDialog';
 import { isRealStaff } from '../../utils/workspace';
+import { findDuplicateSiteName } from '../../utils/siteRules';
 
 export default function SiteManagementPage() {
   const { confirm, toast } = useDialog();
@@ -38,6 +39,8 @@ export default function SiteManagementPage() {
       setUsers(u);
     } catch (err) {
       console.error(err);
+      // 실패하면 빈 표만 보여 «프로젝트가 없다»로 오해했다 (2026-10-15 점검)
+      toast('프로젝트 목록을 불러오지 못했습니다', 'error');
     } finally {
       setLoading(false);
     }
@@ -69,11 +72,23 @@ export default function SiteManagementPage() {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+    // (2026-10-15 「전부ㄱㄱ — 프로젝트 점검」) 이름 앞뒤 공백 정리 + 같은 이름 막기 — 프로젝트 목록 화면과 같은 규칙
+    // (같은 이름이면 자료실 폴더가 겹치고 배치현황에서 다른 프로젝트로 이동했다)
+    const name = form.name.trim();
+    if (!name) {
+      toast('프로젝트명을 입력하세요', 'error');
+      return;
+    }
+    const dup = findDuplicateSiteName(sites, name, editSite?.id);
+    if (dup) {
+      toast(`같은 이름의 프로젝트가 이미 있습니다: ${dup.name}`, 'error');
+      return;
+    }
     try {
       if (editSite) {
-        await updateSite(editSite.id, { ...form, defaultVendors });
+        await updateSite(editSite.id, { ...form, name, defaultVendors });
       } else {
-        await createSite({ ...form, defaultVendors });
+        await createSite({ ...form, name, defaultVendors });
       }
       setShowModal(false);
       await loadData();
@@ -148,6 +163,12 @@ export default function SiteManagementPage() {
               <tr key={s.id}>
                 <td data-label="프로젝트명" title={s.name} style={{ wordBreak: 'break-word', minWidth: 80 }}>
                   {s.name}
+                  {/* 완료 여부가 이 표에선 안 보여 목록 화면과 비교가 안 됐다 (2026-10-15 점검) */}
+                  {s.status === 'completed' && (
+                    <span className="site-status-badge site-status-completed" style={{ marginLeft: 6 }}>
+                      완료
+                    </span>
+                  )}
                 </td>
                 <td data-label="팀">{s.team || '-'}</td>
                 <td

@@ -51,7 +51,9 @@ export default function DashboardPage() {
       setMonthlyOvertime(activeRecords.reduce((sum, r) => sum + (r.minutes || 0), 0));
       setOvertimeCount(activeRecords.length);
       setLeaveBalance(balance);
-      setSiteCount(sites.length);
+      // 완료 프로젝트 규칙 (2026-10-15 「전부ㄱㄱ — 프로젝트 점검」): 대시보드 숫자는 «진행 중»만 센다 —
+      // 외주 화면·잔업 등록 선택지와 같은 기준이라 화면마다 프로젝트 개수가 달라 보이지 않게.
+      setSiteCount(sites.filter((s) => (s.status || 'active') !== 'completed').length);
       setNotices((events || []).slice(0, 4));
 
       if (isAdmin) {
@@ -246,7 +248,7 @@ export default function DashboardPage() {
                 {siteCount}
                 <span>개</span>
               </div>
-              <div className="tile-sub">등록 프로젝트</div>
+              <div className="tile-sub">진행 중</div>
             </div>
           </div>
         </div>
