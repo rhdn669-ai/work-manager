@@ -81,6 +81,8 @@ export default function MaterialsHubPage() {
   // 끝난 호기(출고완료·출고숨김)는 기본으로 감춘다 — 생산현황의 「출고 숨김」과 같은 기준
   // (2026-09-08 대표님 「종결된 호기는 호기 체크에서도 숨기기」)
   const [hideDone, setHideDone] = useState(true);
+  // 호기 체크의 「체크리스트 출력」이 들어올 자리 — 맨 윗줄 오른쪽 (2026-10-16 대표님 「출력버튼 위로 올려서 한줄 공간 확보」)
+  const [printSlot, setPrintSlot] = useState(null);
   const isDone = (p) => p.overallStatus === '출고완료' || p.overallStatus === '출고숨김';
   const doneCount = useMemo(
     () => panels.filter((p) => (!p.회사 || p.회사 === company) && isDone(p)).length,
@@ -188,6 +190,7 @@ export default function MaterialsHubPage() {
           </h2>
         </div>
         <div className="page-actions">
+          {tab === 'check' && <span ref={setPrintSlot} className="mhub-print-slot" />}
           {/* 탭이 하나뿐이면(공용 아이디) 줄 자체를 안 그린다 — 누를 것 없는 단추 하나는 군더더기 */}
           {tabs.length > 1 && (
             <ViewSwitch options={tabs} value={tab} onChange={(v) => patch({ tab: v })} ariaLabel="자재 보기" />
@@ -373,7 +376,7 @@ export default function MaterialsHubPage() {
           )}
           <div className="mhub-main">
             {panelId ? (
-              <PanelMaterialsPage key={panelId} embedded panelId={panelId} />
+              <PanelMaterialsPage key={panelId} embedded panelId={panelId} printSlot={printSlot} />
             ) : (
               <div className="card sht-empty">
                 <strong>호기를 고르세요</strong>

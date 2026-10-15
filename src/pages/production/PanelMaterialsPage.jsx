@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
 import { useFillHeight } from '../../utils/useFillHeight';
@@ -68,7 +69,7 @@ import { localStamp } from '../../utils/printText';
 // 화면 안에 담아 두면 같이 지워진다. 그래서 화면 밖(모듈)에 둔다 (2026-09-16 대표님).
 const keepScroll = { top: 0, left: 0, win: 0 };
 
-export default function PanelMaterialsPage({ embedded = false, panelId: panelIdProp = '' } = {}) {
+export default function PanelMaterialsPage({ embedded = false, panelId: panelIdProp = '', printSlot = null } = {}) {
   const params = useParams();
   const panelId = panelIdProp || params.panelId;
   const [sp, setSp] = useSearchParams();
@@ -1304,8 +1305,11 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     <div className="page pmat-page">
       {/* ── 화면 ── */}
       {/* 허브 안에서는 제목 줄을 따로 두지 않는다 — 어느 호기인지는 위 칩 줄이, 어느 BOX 인지는
-        바로 아래 탭이 이미 말해 준다. BOM 이름·타입과 「체크리스트 출력」만 BOX 탭 줄 오른쪽으로
-        옮겨 줄 하나를 통째로 아낍다 (2026-09-22 대표님 「아래 리스트 더 많이 보이게」) */}
+        바로 아래 탭이 이미 말해 준다 (2026-09-22 대표님 「아래 리스트 더 많이 보이게」).
+        BOM 이름·타입은 칩이 이미 말해 주어 뺐고, 「체크리스트 출력」은 허브 맨 윗줄로 올렸다 —
+        BOX 탭 줄 오른쪽에 두면 태블릿에서 넘쳐 줄이 하나 더 생겼다 (2026-10-16 대표님 「표시한곳 없애고
+        출력버튼 위로 올려서 한줄 공간 확보」) */}
+      {embedded && printSlot && createPortal(printBtn, printSlot)}
       {!embedded && (
         <div className="page-header no-print">
           <div>
@@ -1346,12 +1350,6 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
           ariaLabel="BOX"
           className="pmat-box-switch"
         />
-        {embedded && (
-          <div className="pmat-boxes-side">
-            {bomLabel}
-            {printBtn}
-          </div>
-        )}
       </div>
 
       {/* 타입을 안 정한 호기는 M7H·T5391 전용 자재를 «둘 다» 보게 된다 — 같은 품목이 두 줄로
