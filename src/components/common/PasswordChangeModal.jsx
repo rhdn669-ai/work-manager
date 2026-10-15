@@ -37,8 +37,8 @@ export default function PasswordChangeModal({ isOpen, onClose }) {
       setError('현재 비밀번호가 일치하지 않습니다.');
       return;
     }
-    if (next.length < 4) {
-      setError('새 비밀번호는 4자 이상이어야 합니다.');
+    if (next.length < 6) {
+      setError('새 비밀번호는 6자 이상이어야 합니다.');
       return;
     }
     if (next === current) {
@@ -92,7 +92,7 @@ export default function PasswordChangeModal({ isOpen, onClose }) {
             type="password"
             value={next}
             onChange={(e) => setNext(e.target.value)}
-            placeholder="4자 이상"
+            placeholder="6자 이상"
             autoComplete="new-password"
             disabled={loading}
             required

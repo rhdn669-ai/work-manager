@@ -96,8 +96,8 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
   const handleStep3 = async (e) => {
     e.preventDefault();
     setError('');
-    if (next.length < 4) {
-      setError('비밀번호는 4자 이상이어야 합니다.');
+    if (next.length < 6) {
+      setError('비밀번호는 6자 이상이어야 합니다.');
       return;
     }
     if (next !== confirm) {
@@ -200,7 +200,7 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
                 type="password"
                 value={next}
                 onChange={(e) => setNext(e.target.value)}
-                placeholder="4자 이상"
+                placeholder="6자 이상"
                 autoFocus
                 disabled={loading || !!success}
                 required

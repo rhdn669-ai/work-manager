@@ -17,8 +17,8 @@ export default function SetPasswordPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    if (pw.length < 4) {
-      setError('비밀번호는 4자 이상이어야 합니다.');
+    if (pw.length < 6) {
+      setError('비밀번호는 6자 이상이어야 합니다.');
       return;
     }
     if (pw !== pw2) {
@@ -75,7 +75,7 @@ export default function SetPasswordPage() {
               type="password"
               value={pw}
               onChange={(e) => setPw(e.target.value)}
-              placeholder="4자 이상 입력"
+              placeholder="6자 이상 입력"
               required
               autoFocus
             />

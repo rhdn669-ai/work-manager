@@ -68,7 +68,7 @@ export default function LoginPage() {
       return;
     }
     if (newPwStep) {
-      if (newPw.length < 4) return setError('비밀번호는 4자 이상이어야 합니다.');
+      if (newPw.length < 6) return setError('비밀번호는 6자 이상이어야 합니다.');
       if (newPw !== newPw2) return setError('비밀번호가 일치하지 않습니다.');
       setLoading(true);
       try {
@@ -146,7 +146,7 @@ export default function LoginPage() {
                   type="password"
                   value={newPw}
                   onChange={(e) => setNewPw(e.target.value)}
-                  placeholder="4자 이상"
+                  placeholder="6자 이상"
                   autoComplete="new-password"
                   autoFocus
                 />
