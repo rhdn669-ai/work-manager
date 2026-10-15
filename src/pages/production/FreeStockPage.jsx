@@ -18,6 +18,9 @@ import { withRunning } from '../../domain/stockRunning';
 import { logsForSide } from '../../domain/stockSide';
 import Modal from '../../components/common/Modal';
 import ViewSwitch from '../../components/common/ViewSwitch';
+import { StockSortGroup, StockSortRow } from '../../components/production/StockOrder';
+import { useStockOrder } from '../../hooks/useStockOrder';
+import { orderRows } from '../../domain/stockOrder';
 import { useAuth } from '../../contexts/useAuth';
 import { useDialog } from '../../components/common/useDialog';
 import { subscribePurchaseItems } from '../../services/purchaseService';
@@ -71,6 +74,11 @@ export default function FreeStockPage({ company }) {
   // 어느 BOX 를 볼지 — 품목이 여러 BOX 에 걸쳐 있어 한 통씩 세려면 갈라 봐야 한다
   // (2026-09-16 대표님 「사도급 재고에도 필터 걸어주고」)
   const [boxTab, setBoxTab] = useState(ALL_BOX);
+  // 줄 차례 바꾸기 — 켜 둔 동안 No 칸 손잡이로 끌어 옮긴다. 찾는 중에는 일부만 보여 끄고 둔다
+  // (2026-10-15 대표님 「재고 통 리스트 전체에서 리스트 순서 수정 가능하게」)
+  const [sorting, setSorting] = useState(false);
+  const { order, saveBox } = useStockOrder(company, 'free');
+  const canSort = sorting && !q.trim();
   // 잠금은 두지 않는다 — 이 화면에서 하는 일은 「들어온 개수 적기」와 「실제 개수로 맞추기」뿐이고,
   // 둘 다 잠가 둘 이유가 없다. 잠금 뒤에 숨겨 두었더니 수정하는 길을 못 찾으셨다 (2026-09-11 대표님).
   const [fixing, setFixing] = useState(null); // { row, to }
@@ -376,18 +384,30 @@ export default function FreeStockPage({ company }) {
 
       {/* BOX 탭 — 품목이 있는 BOX 만. 재고도 BOX 로 갈라 봐야 한 통씩 세기 좋다
         (2026-09-16 대표님 「사도급 재고에도 필터 걸어주고」). 자재 허브와 같은 탭이다 */}
-      {groups.length > 1 && (
+      {groups.length > 0 && (
         <div className="fstock-boxtabs no-print">
-          <ViewSwitch
-            options={[
-              { value: ALL_BOX, label: ALL_BOX, count: groups.reduce((a, g) => a + g.rows.length, 0) },
-              ...groups.map((g) => ({ value: g.box, label: g.box, count: g.rows.length })),
-            ]}
-            value={boxTab}
-            onChange={setBoxTab}
-            ariaLabel="BOX"
-            className="fstock-box-switch"
-          />
+          {groups.length > 1 && (
+            <ViewSwitch
+              options={[
+                { value: ALL_BOX, label: ALL_BOX, count: groups.reduce((a, g) => a + g.rows.length, 0) },
+                ...groups.map((g) => ({ value: g.box, label: g.box, count: g.rows.length })),
+              ]}
+              value={boxTab}
+              onChange={setBoxTab}
+              ariaLabel="BOX"
+              className="fstock-box-switch"
+            />
+          )}
+          <button
+            type="button"
+            className={`btn btn-sm ${sorting ? 'btn-primary' : 'btn-outline'} fstock-sort-btn`}
+            aria-pressed={sorting}
+            disabled={!!q.trim()}
+            onClick={() => setSorting((v) => !v)}
+            title={q.trim() ? '찾기를 지우면 순서를 바꿀 수 있습니다' : '줄 왼쪽 손잡이를 끌어 순서를 바꿉니다'}
+          >
+            {sorting ? '순서 바꾸기 끝' : '순서 바꾸기'}
+          </button>
         </div>
       )}
 
@@ -437,127 +457,146 @@ export default function FreeStockPage({ company }) {
               {/* BOX 마다 구분줄을 놓고 그 아래 그 BOX 품목을 늘어놓는다. 한 품목이 여러 BOX 에
                   쓰이면 여러 번 나온다 — 1대당·나감은 그 BOX 몫이고, 남음·가능 SET 은 품목
                   하나에 하나뿐이라 어느 줄에서나 같다 (2026-09-12 대표님 「구분선으로 박스명」). */}
-              {shownGroups.map((g) => (
-                <Fragment key={g.box}>
-                  <tr className="fstock-boxrow">
-                    <th scope="colgroup" colSpan={STOCK_COLS.length}>
-                      {g.box}
-                      <em>{g.rows.length}품목</em>
-                    </th>
-                  </tr>
-                  {g.rows.map((r, i) => (
-                    <tr key={r.itemId || r.code || i}>
-                      <td className="col-no">{i + 1}</td>
-                      <td className="pmat-drawing">{r.drawingNo}</td>
-                      <td className="u-wrap">
-                        {r.name}
-                        {/* 타입 전용 품목 — 자재 체크(그 호기 타입만)와 재고(전 타입)의 개수 차이가 여기서
+              {shownGroups.map((g) => {
+                const rows = orderRows(g.rows, order[g.box]);
+                const ids = rows.map((r) => r.itemId);
+                return (
+                  <Fragment key={g.box}>
+                    <tr className="fstock-boxrow">
+                      <th scope="colgroup" colSpan={STOCK_COLS.length}>
+                        {g.box}
+                        <em>{g.rows.length}품목</em>
+                      </th>
+                    </tr>
+                    <StockSortGroup
+                      ids={ids}
+                      enabled={canSort}
+                      onReorder={(next) =>
+                        saveBox(g.box, next).catch(() => toast('순서를 저장하지 못했습니다', 'error', 0))
+                      }
+                    >
+                      {rows.map((r, i) => (
+                        <StockSortRow key={`${g.box}-${r.itemId}`} id={r.itemId} enabled={canSort}>
+                          {(handle) => (
+                            <>
+                              <td className="col-no">
+                                {handle}
+                                {i + 1}
+                              </td>
+                              <td className="pmat-drawing">{r.drawingNo}</td>
+                              <td className="u-wrap">
+                                {r.name}
+                                {/* 타입 전용 품목 — 자재 체크(그 호기 타입만)와 재고(전 타입)의 개수 차이가 여기서
                           난다 (2026-09-17 대표님 「호기체크 MP 갯수와 사급재고 MP 갯수가 다름?」) */}
-                        {(r.variantKeys || []).map((k) => (
-                          <span key={k} className="stock-variant" title="이 타입 호기에만 쓰이는 품목">
-                            {variantLabel[k] || String(k).replace(/^v/, '')}
-                          </span>
-                        ))}
-                      </td>
-                      <td className="pmat-spec u-wrap" title={r.spec}>
-                        {r.spec}
-                      </td>
-                      <td className="col-num">{won(r.perOne)}</td>
-                      {/* 「나감」 = 이 갈래를 시작한 호기 수 SET, 그중 이 줄을 다 못 채운 대수를 「부족」
+                                {(r.variantKeys || []).map((k) => (
+                                  <span key={k} className="stock-variant" title="이 타입 호기에만 쓰이는 품목">
+                                    {variantLabel[k] || String(k).replace(/^v/, '')}
+                                  </span>
+                                ))}
+                              </td>
+                              <td className="pmat-spec u-wrap" title={r.spec}>
+                                {r.spec}
+                              </td>
+                              <td className="col-num">{won(r.perOne)}</td>
+                              {/* 「나감」 = 이 갈래를 시작한 호기 수 SET, 그중 이 줄을 다 못 채운 대수를 「부족」
                           으로 (2026-09-15 대표님 「9set 으로 가야겠지 부족이니까」). 개수는 툴팁에. */}
-                      <td
-                        className="col-num"
-                        title={`${won(r.got)}개 · 다 채운 ${r.outSets.full}대 · 부족 ${won(r.outSets.short)}개`}
-                      >
-                        {outSetsLabel(r.outSets)}
-                      </td>
-                      <td className="col-num">
-                        {/* 숫자를 누르면 오간 기록, 옆의 「수정」은 실물을 세어 맞출 때.
+                              <td
+                                className="col-num"
+                                title={`${won(r.got)}개 · 다 채운 ${r.outSets.full}대 · 부족 ${won(r.outSets.short)}개`}
+                              >
+                                {outSetsLabel(r.outSets)}
+                              </td>
+                              <td className="col-num">
+                                {/* 숫자를 누르면 오간 기록, 옆의 「수정」은 실물을 세어 맞출 때.
                         고치는 대상(남음) 바로 옆에 둔다 (2026-09-11 대표님) */}
-                        <div className="fstock-have-cell">
-                          <button
-                            type="button"
-                            className="fstock-have"
-                            onClick={() => setLogOf(r)}
-                            title={`${r.name || r.code} 들어오고 나간 기록 보기`}
-                          >
-                            {/* 여기는 «배정하지 않은» 실물만 적는다 — 호기에 들어가야 할 부족분은
+                                <div className="fstock-have-cell">
+                                  <button
+                                    type="button"
+                                    className="fstock-have"
+                                    onClick={() => setLogOf(r)}
+                                    title={`${r.name || r.code} 들어오고 나간 기록 보기`}
+                                  >
+                                    {/* 여기는 «배정하지 않은» 실물만 적는다 — 호기에 들어가야 할 부족분은
                                 「부족 집계」 탭에서 본다 (2026-09-14 대표님 「재고에는 배정안된
                                 실제 수량만 표시」) */}
-                            {/* 본 칸 = 고른 통, 아래 작은 글자 = 반대 통. 셈은 통마다 따로
+                                    {/* 본 칸 = 고른 통, 아래 작은 글자 = 반대 통. 셈은 통마다 따로
                                 (2026-09-15 대표님 「수량은 본 칸에 입력하고 아래글자를 반대통 수량」) */}
-                            <b>{won(r.main)}</b>
-                            <em className="fstock-ours">
-                              {inOurs ? '고객사' : '당사'} {won(r.other)}
-                            </em>
-                            {r.amount > 0 && <em className="fstock-amt">{won(r.amount)}원</em>}
-                          </button>
-                          {/* 남음이 0 이어도 눌러진다 — 실물을 세어 맞출 때는 0 인 줄이 오히려
+                                    <b>{won(r.main)}</b>
+                                    <em className="fstock-ours">
+                                      {inOurs ? '고객사' : '당사'} {won(r.other)}
+                                    </em>
+                                    {r.amount > 0 && <em className="fstock-amt">{won(r.amount)}원</em>}
+                                  </button>
+                                  {/* 남음이 0 이어도 눌러진다 — 실물을 세어 맞출 때는 0 인 줄이 오히려
                               더 자주 손이 간다. 도급 재고와 같은 자리·같은 모양으로 둔다
                               (2026-09-14 대표님 「사급 재고에는 수정버튼 왜없지」) */}
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline"
-                            onClick={() => setFixing({ row: r, to: String(r.main) })}
-                            title="실제 개수로 수정"
-                          >
-                            수정
-                          </button>
-                        </div>
-                      </td>
-                      <td className={`col-num${r.perOne > 0 && r.sets === 0 ? ' is-short' : ''}`}>
-                        {r.perOne > 0 ? `${won(r.sets)} SET` : ''}
-                      </td>
-                      {/* 비고 — 적는 동안 React 가 값을 안 흔들게 key 에 저장값을 넣는다 (호기 체크 비고와 같은 방식) */}
-                      <td className="pmat-note-cell">
-                        <MemoCell
-                          value={r.memo || ''}
-                          ariaLabel={`${r.name || r.code} 비고`}
-                          title={`${r.name || r.code} 비고`}
-                          onSave={(v) =>
-                            setStockMemo('free', company, r, v, { by: me }).catch(() =>
-                              toast('비고를 저장하지 못했습니다', 'error'),
-                            )
-                          }
-                        />
-                      </td>
-                      <td className="col-action">
-                        <div className="fstock-in-cell">
-                          {/* 들어온 개수를 칸에 바로 적는다 — 적고 Enter (창을 띄우지 않는다) */}
-                          <input
-                            className="num-input pmat-input"
-                            type="number"
-                            min="0"
-                            inputMode="numeric"
-                            placeholder="0"
-                            disabled={saving === r.itemId}
-                            value={draft[r.itemId] ?? ''}
-                            onChange={(e) => setDraft((d) => ({ ...d, [r.itemId]: e.target.value }))}
-                            onBlur={() => commitDraft(r)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') e.currentTarget.blur();
-                              if (e.key === 'Escape')
-                                setDraft((d) => {
-                                  const nd = { ...d };
-                                  delete nd[r.itemId];
-                                  return nd;
-                                });
-                            }}
-                            aria-label={`${r.name || r.code} 이번 입고 개수`}
-                          />
-                          {/* 누르기 전에 결과를 먼저 보여 준다 — 「더하기」인지 「맞추기」인지 헷갈려
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline"
+                                    onClick={() => setFixing({ row: r, to: String(r.main) })}
+                                    title="실제 개수로 수정"
+                                  >
+                                    수정
+                                  </button>
+                                </div>
+                              </td>
+                              <td className={`col-num${r.perOne > 0 && r.sets === 0 ? ' is-short' : ''}`}>
+                                {r.perOne > 0 ? `${won(r.sets)} SET` : ''}
+                              </td>
+                              {/* 비고 — 적는 동안 React 가 값을 안 흔들게 key 에 저장값을 넣는다 (호기 체크 비고와 같은 방식) */}
+                              <td className="pmat-note-cell">
+                                <MemoCell
+                                  value={r.memo || ''}
+                                  ariaLabel={`${r.name || r.code} 비고`}
+                                  title={`${r.name || r.code} 비고`}
+                                  onSave={(v) =>
+                                    setStockMemo('free', company, r, v, { by: me }).catch(() =>
+                                      toast('비고를 저장하지 못했습니다', 'error'),
+                                    )
+                                  }
+                                />
+                              </td>
+                              <td className="col-action">
+                                <div className="fstock-in-cell">
+                                  {/* 들어온 개수를 칸에 바로 적는다 — 적고 Enter (창을 띄우지 않는다) */}
+                                  <input
+                                    className="num-input pmat-input"
+                                    type="number"
+                                    min="0"
+                                    inputMode="numeric"
+                                    placeholder="0"
+                                    disabled={saving === r.itemId}
+                                    value={draft[r.itemId] ?? ''}
+                                    onChange={(e) => setDraft((d) => ({ ...d, [r.itemId]: e.target.value }))}
+                                    onBlur={() => commitDraft(r)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') e.currentTarget.blur();
+                                      if (e.key === 'Escape')
+                                        setDraft((d) => {
+                                          const nd = { ...d };
+                                          delete nd[r.itemId];
+                                          return nd;
+                                        });
+                                    }}
+                                    aria-label={`${r.name || r.code} 이번 입고 개수`}
+                                  />
+                                  {/* 누르기 전에 결과를 먼저 보여 준다 — 「더하기」인지 「맞추기」인지 헷갈려
                           재고가 두 배로 불어난 일이 있었다 (2026-09-11 대표님) */}
-                          {Number(draft[r.itemId]) > 0 && (
-                            <span className="fstock-preview">
-                              {won(r.main)} → <b>{won(r.main + Number(draft[r.itemId]))}</b>
-                            </span>
+                                  {Number(draft[r.itemId]) > 0 && (
+                                    <span className="fstock-preview">
+                                      {won(r.main)} → <b>{won(r.main + Number(draft[r.itemId]))}</b>
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                            </>
                           )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </Fragment>
-              ))}
+                        </StockSortRow>
+                      ))}
+                    </StockSortGroup>
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>
