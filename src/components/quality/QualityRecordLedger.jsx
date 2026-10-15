@@ -446,22 +446,26 @@ export default function QualityRecordLedger({ formKey, docNo }) {
                           삭제는 관리자만(2026-08-12 권한 구분 유지). 생산현황에서 온 행은 둘 다 없다 */}
                       {isLedger && r.sourceType !== 'production' && (
                         <span className="q-row-actions">
-                          <button
-                            type="button"
-                            className={`btn btn-sm ${rowEdit.has(r.id) ? 'btn-primary' : 'btn-outline'}`}
-                            onClick={() =>
-                              setRowEdit((prev) => {
-                                const next = new Set(prev);
-                                if (next.has(r.id)) next.delete(r.id);
-                                else next.add(r.id);
-                                return next;
-                              })
-                            }
-                            title={rowEdit.has(r.id) ? '고치기 끝' : '이 행 고치기'}
-                          >
-                            <Icon name="edit" className="btn-ic" />
-                            {rowEdit.has(r.id) ? '완료' : '수정'}
-                          </button>
+                          {/* 칸을 이미 고칠 수 있으면(관리자) 「수정」은 할 일이 없다 — 눌러도 아무 변화가 없던
+                              단추 (2026-10-15 대표님 「수정 버튼의 기능이 없는데」) */}
+                          {!editMode && (
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${rowEdit.has(r.id) ? 'btn-primary' : 'btn-outline'}`}
+                              onClick={() =>
+                                setRowEdit((prev) => {
+                                  const next = new Set(prev);
+                                  if (next.has(r.id)) next.delete(r.id);
+                                  else next.add(r.id);
+                                  return next;
+                                })
+                              }
+                              title={rowEdit.has(r.id) ? '고치기 끝' : '이 행 고치기'}
+                            >
+                              <Icon name="edit" className="btn-ic" />
+                              {rowEdit.has(r.id) ? '완료' : '수정'}
+                            </button>
+                          )}
                           {isAdmin && (
                             <button
                               type="button"

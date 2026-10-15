@@ -61,7 +61,6 @@ import Modal from '../../components/common/Modal';
 import MoneyInput from '../../components/common/MoneyInput';
 import MailSyncWarning from '../../components/admin/MailSyncWarning';
 import Icon from '../../components/common/Icon';
-import EditModeButton from '../../components/common/EditModeButton';
 import { useEditLock } from '../../contexts/useEditLock';
 import Select from '../../components/common/Select';
 import ViewSwitch from '../../components/common/ViewSwitch';
@@ -2389,7 +2388,7 @@ export default function PurchaseDetailPage() {
                 className="btn btn-sm btn-outline"
                 onClick={openItemPicker}
                 disabled={cellsLocked}
-                title={cellsLocked ? '오른쪽 아래 「잠금」을 풀어야 불러올 수 있습니다' : ''}
+                title={cellsLocked ? '정산완료·종결 발주서는 품목을 바꿀 수 없습니다' : ''}
               >
                 <Icon name="plus" className="btn-ic" />
                 품목 불러오기
@@ -2404,7 +2403,7 @@ export default function PurchaseDetailPage() {
                   disabled={cellsLocked}
                   title={
                     cellsLocked
-                      ? '오른쪽 아래 「잠금」을 풀어야 불러올 수 있습니다'
+                      ? '정산완료·종결 발주서는 품목을 바꿀 수 없습니다'
                       : '이 발주서를 BOM 에 걸고, 원하면 그 품목까지 불러옵니다'
                   }
                 >
@@ -2599,20 +2598,11 @@ export default function PurchaseDetailPage() {
                 className="btn btn-sm btn-danger"
                 onClick={clearAllLines}
                 disabled={cellsLocked}
-                title={cellsLocked ? '오른쪽 아래 「잠금」을 풀어야 지울 수 있습니다' : ''}
+                title={cellsLocked ? '정산완료·종결 발주서는 품목을 바꿀 수 없습니다' : ''}
               >
                 <Icon name="trash" className="btn-ic" />
                 전체 삭제
               </button>
-            )}
-            {/* 정산완료·종결 발주서는 줄을 지우지도 옮기지도 못한다(기존 규칙) — 잠금 자체를 쓰지 않고, 잠긴 모양만 보여준다 */}
-            {isReadOnly && (
-              <span
-                style={{ opacity: 0.45, cursor: 'not-allowed' }}
-                title="정산완료·종결 발주서는 품목 줄을 바꿀 수 없습니다"
-              >
-                <EditModeButton on={false} onToggle={() => {}} />
-              </span>
             )}
           </div>
         </div>
@@ -2919,7 +2909,7 @@ export default function PurchaseDetailPage() {
                                   onClick={!canUseStock || cellsLocked ? undefined : () => toggleStockLine(idx)}
                                   title={
                                     cellsLocked
-                                      ? '오른쪽 아래 「잠금」을 풀어야 바꿀 수 있습니다'
+                                      ? '정산완료·종결 발주서는 품목을 바꿀 수 없습니다'
                                       : !canUseStock
                                         ? `통에서 ${ln.stockUsed}개를 쓰기로 잡고 발주한 수량입니다 (발주 뒤에는 잠김)`
                                         : `통에서 ${ln.stockUsed}개를 쓰기로 잡아 둠(예약) — 눌러서 ${stockNeed.toLocaleString()}개 전부 발주로 되돌리기`
@@ -2935,7 +2925,7 @@ export default function PurchaseDetailPage() {
                                   onClick={!canUseStock || cellsLocked ? undefined : () => toggleStockLine(idx)}
                                   title={
                                     cellsLocked
-                                      ? '오른쪽 아래 「잠금」을 풀어야 바꿀 수 있습니다'
+                                      ? '정산완료·종결 발주서는 품목을 바꿀 수 없습니다'
                                       : !canUseStock
                                         ? `통에 ${have}개 있습니다 (발주 뒤에는 쓸 수 없습니다)`
                                         : `통에 ${(have + reservedOf(ln.itemId)).toLocaleString()}개${reservedOf(ln.itemId) > 0 ? ` 중 다른 발주서 예약 ${reservedOf(ln.itemId)}개를 뺀 ${have.toLocaleString()}개` : ''}를 쓸 수 있습니다 — 눌러서 그만큼 잡고 나머지만 발주 (통은 호기체크에서 채울 때 빠집니다)`
@@ -4324,7 +4314,7 @@ export default function PurchaseDetailPage() {
                             className="btn btn-sm btn-outline"
                             onClick={() => restoreDeletedItem(i)}
                             disabled={isReadOnly || cellsLocked}
-                            title={cellsLocked ? '오른쪽 아래 「잠금」을 풀어야 복원할 수 있습니다' : ''}
+                            title={cellsLocked ? '정산완료·종결 발주서는 품목을 바꿀 수 없습니다' : ''}
                           >
                             <Icon name="restore" className="btn-ic" />
                             복원
@@ -4334,7 +4324,7 @@ export default function PurchaseDetailPage() {
                             className="btn btn-sm btn-danger"
                             onClick={() => purgeDeletedItem(i)}
                             disabled={cellsLocked}
-                            title={cellsLocked ? '오른쪽 아래 「잠금」을 풀어야 지울 수 있습니다' : ''}
+                            title={cellsLocked ? '정산완료·종결 발주서는 품목을 바꿀 수 없습니다' : ''}
                           >
                             <Icon name="trash" className="btn-ic" />
                             영구삭제

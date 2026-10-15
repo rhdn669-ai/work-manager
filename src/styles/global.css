@@ -24828,70 +24828,6 @@ a.lib-row-name:hover {
   flex-wrap: nowrap;
 }
 
-/* ===== 「잠금」 떠 있는 버튼 — 표를 내려봐도 따라온다 (2026-09-11 대표님) =====
-   전에는 화면마다 위쪽 버튼 줄에 있었다. 표를 한참 내려보다 누르려면 다시 맨 위로
-   올라가야 해서 작은 화면에서 특히 불편했다. 잠금은 «수시로» 켜고 끄는 것이라
-   한 번 누르고 마는 출력 버튼과 달리 손 닿는 곳에 있어야 한다. */
-.editlock-fab {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 91; /* 출력 버튼(90) 위 */
-  min-height: 48px;
-  padding: 0 20px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border-radius: 999px;
-  border: none;
-  /* 흰 알약으로 두었더니 흰 표 위에서 묻혔다 (2026-09-11 대표님 「눈에 잘 안띄네」).
-     잠김은 앱 기본색 네이비, 풀림은 오렌지 — 멀리서도 지금 어느 쪽인지 바로 보인다. */
-  background: var(--primary);
-  color: #fff;
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  box-shadow:
-    0 8px 22px rgba(0, 32, 80, 0.32),
-    0 2px 6px rgba(0, 32, 80, 0.2);
-  cursor: pointer;
-  transition:
-    transform 0.12s,
-    box-shadow 0.12s,
-    background 0.12s;
-}
-/* 풀린 상태 = 활성 → 오렌지(디자인 규칙 §4 「활성 상태」) */
-.editlock-fab.on {
-  background: var(--accent);
-  box-shadow:
-    0 8px 22px rgba(240, 88, 25, 0.4),
-    0 2px 6px rgba(240, 88, 25, 0.25);
-}
-.editlock-fab:hover {
-  transform: translateY(-1px);
-}
-.editlock-fab:active {
-  transform: translateY(0);
-}
-.editlock-fab:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-.editlock-fab-ic {
-  width: 1em;
-  height: 1em;
-  flex: none;
-}
-
-/* 잠금이 뜨는 화면은 본문 아래를 버튼 높이만큼 비운다 — 맨 아래 버튼·스크롤바를 덮지 않게
-   (2026-09-11 대표님 「젤 하단 다른 버튼과 겹치는데 아래에 잠금 버튼만큼 공백을」) */
-body.has-editlock {
-  --fab-clear: 72px; /* 아래 24 + 버튼 48 */
-}
-body.has-editlock .main-content,
-body.has-editlock .main-content.expanded {
-  padding-bottom: calc(18px + var(--fab-clear));
-}
 /* 품질 대장 행별 수정·삭제 — 작업 칸 오른쪽 끝에 나란히 (작업컬럼 표준: 우측 정렬·gap 8px)
    (2026-09-22 품질팀 요청, 대표님 결정으로 부활) */
 .q-row-actions {
@@ -24900,54 +24836,6 @@ body.has-editlock .main-content.expanded {
   justify-content: flex-end;
 }
 
-/* 자재 체크 화면은 예외 — 표 상자 «안»에 이미 잠금 자리를 비워 둔다(useFillHeight).
-   본문 아래에 한 번 더 주면 화면이 78px 만큼 덤으로 굴러, 위에 붙여 둔 호기 줄이 들렸다
-   앤혀다 하며 잔상처럼 보였다 (2026-09-22 대표님 「상단 호기수 고정 … 잔상없이」) */
-@media (min-width: 769px) {
-  body.has-editlock .main-content:has(.pmat-page),
-  body.has-editlock .main-content.expanded:has(.pmat-page) {
-    padding-bottom: 18px;
-  }
-}
-@media (max-width: 768px) {
-  body.has-editlock {
-    --fab-clear: 124px; /* 아래 76(하단 네비 위) + 버튼 48 */
-  }
-  body.has-editlock .main-content,
-  body.has-editlock .main-content.expanded {
-    padding-bottom: calc(16px + var(--fab-clear) + env(safe-area-inset-bottom));
-  }
-}
-
-/* 인쇄물에는 나오지 않는다 */
-@media print {
-  .editlock-fab {
-    display: none !important;
-  }
-}
-
-/* 작은 화면 — 하단 네비(60px)와 홈 인디케이터를 피해 올린다 */
-@media (max-width: 768px) {
-  .editlock-fab {
-    right: 16px;
-    bottom: calc(76px + env(safe-area-inset-bottom));
-  }
-}
-/* 아주 좁으면 글자를 접고 자물쇠만 — 원형 48px */
-@media (max-width: 400px) {
-  .editlock-fab {
-    min-width: 48px;
-    padding: 0;
-    justify-content: center;
-    gap: 0;
-  }
-  .editlock-fab-text {
-    display: none;
-  }
-  .editlock-fab-ic {
-    font-size: 22px;
-  }
-}
 
 /* 사급 재고의 「재고」 숫자 — 누르면 오간 기록이 열린다 (2026-09-11 대표님) */
 .fstock-have {

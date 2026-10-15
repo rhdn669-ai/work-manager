@@ -20,7 +20,6 @@ import { useDialog } from '../../components/common/useDialog';
 import Select from '../../components/common/Select';
 import Icon from '../../components/common/Icon';
 import Skeleton from '../../components/common/Skeleton';
-import EditModeButton from '../../components/common/EditModeButton';
 import LeaveManagementPage from './LeaveManagementPage';
 
 export default function ReportsPage() {
@@ -486,10 +485,8 @@ export function EmployeeDetailModal({
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [busy, setBusy] = useState(false);
-  // 잠금 — 풀었을 때만 체크박스 + 「선택 삭제」 (2026-09-04 대표님 「잠금」 통일)
-  const [unlocked, setEditMode] = useState(false);
-  // 마우스 PC 에서는 늘 풀려 있다 — 떠 있는 자물쇠와 같은 기준 (2026-09-18 대표님 「pc 에서는 잠금버튼 없애자」)
-  const editMode = isFinePointer() || unlocked;
+  // 잠금은 없앴다 — 체크박스 + 「선택 삭제」가 늘 보인다 (2026-10-15 대표님 「잠금 버튼은 삭제 하자 전체로」)
+  const editMode = true;
   const [pick, setPick] = useState(() => new Set());
 
   function startEdit(row) {
@@ -546,13 +543,6 @@ export function EmployeeDetailModal({
     }
   }
 
-  function toggleEditMode() {
-    setEditMode((v) => {
-      if (v) setPick(new Set());
-      return !v;
-    });
-  }
-
   function togglePick(id) {
     setPick((prev) => {
       const next = new Set(prev);
@@ -598,7 +588,6 @@ export function EmployeeDetailModal({
             {user.name} · {year}년 {month}월 {tab === 'overtime' ? '잔업' : '연차'}
           </h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {canEdit && !isFinePointer() && <EditModeButton on={editMode} onToggle={toggleEditMode} />}
             <button className="modal-close" onClick={onClose}>
               ×
             </button>
@@ -886,7 +875,6 @@ export function EmployeeDetailModal({
 
 import { LEAVE_TYPE_LABELS } from '../../utils/constants';
 import { isRealStaff } from '../../utils/workspace';
-import { isFinePointer } from '../../utils/finePointer';
 
 function leaveTypeLabel(type) {
   return LEAVE_TYPE_LABELS[type] || type || '-';

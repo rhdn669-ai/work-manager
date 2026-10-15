@@ -92,9 +92,9 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
   // 어느 BOX 를 볼지 — 품목이 여러 BOX 에 걸쳐 있어 한 통씩 세려면 갈라 봐야 한다
   // (2026-09-16 대표님 「사도급 재고에도 필터 걸어주고」)
   const [boxTab, setBoxTab] = useState(ALL_BOX);
-  // 줄 차례 바꾸기 — 켜 둔 동안 No 칸 손잡이로 끌어 옮긴다. 찾는 중에는 일부만 보여 끄고 둔다
-  // (2026-10-15 대표님 「재고 통 리스트 전체에서 리스트 순서 수정 가능하게」)
-  const [sorting, setSorting] = useState(false);
+  // 줄 차례 바꾸기 — No 칸 손잡이로 끌어 옮긴다. 따로 켜는 단추는 없다(앱 공통 — 잠금도 없앴다).
+  // 찾는 중에는 일부만 보여 손잡이를 감춘다 (2026-10-15 대표님 「재고 통 리스트 전체에서 리스트 순서 수정 가능하게」)
+  const sorting = useEditLock();
   const { order, saveBox } = useStockOrder(company, kind);
   const canSort = sorting && !q.trim();
 
@@ -511,9 +511,9 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
 
       {/* BOX 탭 — 품목이 있는 BOX 만. 재고도 BOX 로 갈라 봐야 한 통씩 세기 좋다
         (2026-09-16 대표님 「사도급 재고에도 필터 걸어주고」). 자재 허브와 같은 탭이다 */}
-      {groups.length > 0 && (
+      {groups.length > 1 && (
         <div className="fstock-boxtabs no-print">
-          {groups.length > 1 && (
+          {
             <ViewSwitch
               options={[
                 { value: ALL_BOX, label: ALL_BOX, count: groups.reduce((a, g) => a + g.rows.length, 0) },
@@ -524,17 +524,7 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
               ariaLabel="BOX"
               className="fstock-box-switch"
             />
-          )}
-          <button
-            type="button"
-            className={`btn btn-sm ${sorting ? 'btn-primary' : 'btn-outline'} fstock-sort-btn`}
-            aria-pressed={sorting}
-            disabled={!!q.trim()}
-            onClick={() => setSorting((v) => !v)}
-            title={q.trim() ? '찾기를 지우면 순서를 바꿀 수 있습니다' : '줄 왼쪽 손잡이를 끌어 순서를 바꿉니다'}
-          >
-            {sorting ? '순서 바꾸기 끝' : '순서 바꾸기'}
-          </button>
+          }
         </div>
       )}
 
