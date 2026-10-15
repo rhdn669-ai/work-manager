@@ -858,7 +858,12 @@ export default function ManageTeamPage() {
           <div className="form-group">
             <label>팀원 선택</label>
             <button type="button" className="select-dropdown-toggle" onClick={() => setMemberListOpen(!memberListOpen)}>
-              <span>{form.memberIds.length > 0 ? `${form.memberIds.length}명 선택됨` : '팀원을 선택하세요'}</span>
+              {/* 팀장·부팀장도 이 팀 소속이라 memberIds 에 들어 있다 — 목록에는 안 나오므로 셈에서도 뺀다.
+                  안 빼면 「2명 선택됨」인데 체크는 1명만 보였다 (2026-10-15 대표님 팀 수정 화면) */}
+              {(() => {
+                const n = form.memberIds.filter((id) => id !== form.managerId && id !== form.subManagerId).length;
+                return <span>{n > 0 ? `${n}명 선택됨` : '팀원을 선택하세요'}</span>;
+              })()}
               <Icon
                 name="chevronDown"
                 className={`select-dropdown-arrow${memberListOpen ? ' open' : ''}`}
