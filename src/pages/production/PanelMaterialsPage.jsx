@@ -703,8 +703,8 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   // 그 전의 도급·판금은 예전대로 통을 안 건드린다.
   const ledger = (r) => !!company && !!r?.itemId && ledgerOn(settings, company, stockKindOf(r));
   // 「재고 없이 입고」 — 켜 둔 동안 사급 줄은 통을 거치지 않고 판금처럼 바로 체크된다.
-  // 늘릴 때만 통을 건너뛴다. 줄일 때는 예전처럼 통에서 꺼냈던 몫(fromStock)만큼 돌려준다 —
-  // 건너뛰면 통에서 온 물건이 사라진 채로 남는다 (2026-10-15 대표님 「통에 수량 입력 없이 바로 입고 체크」)
+  // 늘릴 때 통에서 꺼내지 않지만 «통에서 온 몫»에는 올려 둔다 — 줄이면 통에서 가져온 것과 똑같이
+  // 통으로 들어간다 (2026-10-15 대표님 「통에 수량 입력 없이 바로 입고 체크」 · 「빼면 재고통 가는것」)
   const [noStock, setNoStock] = useState(false);
   const noStockRef = useRef(false);
   noStockRef.current = noStock;
@@ -764,7 +764,6 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     if (!ledger(r)) return true;
     const d = (Number(after) || 0) - (Number(before) || 0);
     if (d === 0) return true;
-    if (d > 0 && skipTake(r)) return true; // 재고 없이 입고 — 통은 그대로
     const kind = stockKindOf(r);
     const who = by();
     const where = `${panel?.프로젝트 || ''} · ${boxOf(r)}`;
@@ -774,6 +773,13 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
       const stored = ctx.stored || (await getPanelMaterials(panelId))?.[boxOf(r)]?.[r.id] || {};
       const kept = Math.max(0, Number(stored.fromStock) || 0);
       const keptOurs = Math.max(0, Number(stored.fromOurs) || 0); // 그중 「우리가 댄」 몫 (사급)
+      // 재고 없이 입고 — 통은 그대로 두고 «통에서 온 몫»에만 올려 둔다. 그래야 나중에 빼면
+      // 통에서 가져온 것과 똑같이 통으로 들어간다 (2026-10-15 대표님 「재고없이 입고 넣은것도 빼면
+      // 재고통 가는것, 통에서 가져온것과 동일하게」)
+      if (d > 0 && skipTake(r)) {
+        await setRowTallies(panelId, boxOf(r), r.id, { fromStock: kept + d, fromOurs: keptOurs });
+        return true;
+      }
       const have = d > 0 ? (ctx.split ? ctx.split.qty : await getStockQty(kind, company, r.itemId)) : 0;
       const mv = stockMoves({ before, after, have, fromStock: kept });
       if (!mv) return true;
