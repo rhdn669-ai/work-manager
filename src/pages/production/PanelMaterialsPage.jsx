@@ -702,6 +702,13 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   // 이 규칙은 통이 실값인 갈래에만 켜진다: 사급은 늘, 도급·판금은 굳힌 뒤(ledgerOn).
   // 그 전의 도급·판금은 예전대로 통을 안 건드린다.
   const ledger = (r) => !!company && !!r?.itemId && ledgerOn(settings, company, stockKindOf(r));
+  // 「재고 없이 입고」 — 켜 둔 동안 사급 줄은 통을 거치지 않고 판금처럼 바로 체크된다.
+  // 늘릴 때만 통을 건너뛴다. 줄일 때는 예전처럼 통에서 꺼냈던 몫(fromStock)만큼 돌려준다 —
+  // 건너뛰면 통에서 온 물건이 사라진 채로 남는다 (2026-10-15 대표님 「통에 수량 입력 없이 바로 입고 체크」)
+  const [noStock, setNoStock] = useState(false);
+  const noStockRef = useRef(false);
+  noStockRef.current = noStock;
+  const skipTake = (r) => noStockRef.current && stockKindOf(r) === 'free';
 
   // 줄마다 한 번에 하나씩 — 빨리 누르면 앞 저장이 화면에 오기 전에 다음 클릭이 «옛 값»으로 계산돼
   // 통에서 두 번 꺼내고 한 번만 돌려줬다 (2026-09-16 대표님 「빠르게 누르다보면 수량이 점점 줄어드는데」).
@@ -723,7 +730,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     let after = Math.max(0, Number(typeof want === 'function' ? want(b) : want) || 0);
     const kind = stockKindOf(r);
     let split = null;
-    if (ledger(r) && after > b) {
+    if (ledger(r) && after > b && !skipTake(r)) {
       split = await getStockSplit(kind, company, r.itemId);
       const { qty: have, ours } = split;
       if (after - b > have) {
@@ -757,6 +764,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     if (!ledger(r)) return true;
     const d = (Number(after) || 0) - (Number(before) || 0);
     if (d === 0) return true;
+    if (d > 0 && skipTake(r)) return true; // 재고 없이 입고 — 통은 그대로
     const kind = stockKindOf(r);
     const who = by();
     const where = `${panel?.프로젝트 || ''} · ${boxOf(r)}`;
@@ -1399,6 +1407,22 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
           >
             ⓘ
           </span>
+        )}
+        {supplyTab === 'free' && (
+          <button
+            type="button"
+            className={`btn btn-sm ${noStock ? 'btn-primary' : 'btn-outline'}`}
+            aria-pressed={noStock}
+            onClick={() => setNoStock((v) => !v)}
+            title={
+              noStock
+                ? '켜짐 — 줄을 누르면 사급 재고를 거치지 않고 바로 입고됩니다. 다시 누르면 꺼집니다'
+                : '켜면 사급 재고(통)에 수량이 없어도 줄을 바로 입고 체크할 수 있습니다'
+            }
+          >
+            <Icon name="check" className="btn-ic" />
+            재고 없이 입고{noStock ? ' 켜짐' : ''}
+          </button>
         )}
         <div className="pmat-search-wrap">
           <input
