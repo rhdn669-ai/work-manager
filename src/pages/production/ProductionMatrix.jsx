@@ -31,8 +31,6 @@ import {
   JAIP,
   JAIP_GROUPS,
   GIGU_MAKERS,
-  MP_SUBS,
-  UI_TASK_STATES,
   OVERALL_CFG,
   getDday,
   boxMat,
@@ -41,11 +39,8 @@ import {
   boxDefectDate,
   boxHasDefect,
   boxDefectResolved,
-  mpSubDefects,
   deriveBoxStatus,
   shipPhotoCount,
-  deriveMpState,
-  normState,
   AFTER_TURNON,
   AFTER_TURNON_KEYS,
   emptyPanel,
@@ -525,14 +520,6 @@ export default function ProductionMatrix({
     });
   };
 
-  // MP 하위 종목 상태 순환(대기→완료→불량) — 진행률은 구독 recompute가 자동 반영
-  const cycleMpSub = (p, k) => {
-    if (!canEditCells) return;
-    const cur = normState((p.mp하위상태 || {})[k]);
-    const next = UI_TASK_STATES[(UI_TASK_STATES.indexOf(cur) + 1) % UI_TASK_STATES.length];
-    setField(p, { mp하위상태: { ...(p.mp하위상태 || {}), [k]: next } });
-  };
-
   // 엑셀에서 한 열을 긁어 붙여넣기 — 누른 칸부터 아래로 채운다.
   // 줄이 표의 행보다 많으면 그만큼 판넬을 새로 만들어 이어 붙인다 (2026-08-12 대표님).
   // 날짜로 다룰 열인지 — 나머지(프로젝트·호기·자재)는 글자 그대로 넣는다
@@ -596,7 +583,6 @@ export default function ProductionMatrix({
     startFill,
     fillCls,
     toggleBoxMat,
-    cycleMpSub,
     forceClose,
     pickVariant,
     gigusOf,
@@ -618,7 +604,6 @@ export default function ProductionMatrix({
       startFill: call('startFill'),
       fillCls: call('fillCls'),
       toggleBoxMat: call('toggleBoxMat'),
-      cycleMpSub: call('cycleMpSub'),
       forceClose: call('forceClose'),
       pickVariant: call('pickVariant'),
       gigusOf: call('gigusOf'),
@@ -671,7 +656,7 @@ export default function ProductionMatrix({
                 <th
                   scope="col"
                   key={b}
-                  colSpan={MATERIAL_ONLY_BOXES.includes(b) ? 1 : b === 'MP' ? MP_SUBS.length + 4 : JAIP.length + 3}
+                  colSpan={MATERIAL_ONLY_BOXES.includes(b) ? 1 : b === 'MP' ? JAIP.length + 2 : JAIP.length + 3}
                 >
                   {b}
                 </th>
@@ -712,27 +697,6 @@ export default function ProductionMatrix({
                     <span className="mx-sub-owner">{b === '준비작업' ? '준비' : b}</span>
                     자재 사급
                   </th>
-                ) : b === 'MP' ? (
-                  <Fragment key={b}>
-                    {/* 판금을 맨 앞, 뒤에 자재 사급 (2026-09-05 대표님) */}
-                    <th scope="col" className="mx-sub-th mx-box-start" rowSpan={2}>
-                      판금
-                    </th>
-                    {MP_SUBS.map((s) => (
-                      <th scope="col" key={s} className="mx-sub-th" rowSpan={2}>
-                        {s}
-                      </th>
-                    ))}
-                    <th scope="col" className="mx-sub-th mx-grp-start" rowSpan={2}>
-                      자재 사급
-                    </th>
-                    <th scope="col" className="mx-sub-th mx-grp-start" rowSpan={2}>
-                      불량
-                    </th>
-                    <th scope="col" className="mx-sub-th" rowSpan={2}>
-                      상태
-                    </th>
-                  </Fragment>
                 ) : (
                   <Fragment key={b}>
                     {JAIP_GROUPS.map((g, gi) =>
@@ -763,10 +727,13 @@ export default function ProductionMatrix({
                       상태
                     </th>
                     {/* 내보내기 전 다섯 면을 찍어 남긴다 (2026-08-22 대표님).
-                      「출고사진」 네 글자가 54px 을 넘어 옆 칸과 겹쳐 이 칸만 넓게 잡는다. */}
-                    <th scope="col" className="mx-sub-th mx-ship-th" rowSpan={2}>
-                      출고사진
-                    </th>
+                      「출고사진」 네 글자가 54px 을 넘어 옆 칸과 겹쳐 이 칸만 넓게 잡는다.
+                      MP 는 실물 BOX 가 아니라 출고사진이 없다 (2026-10-15 대표님) */}
+                    {b !== 'MP' && (
+                      <th scope="col" className="mx-sub-th mx-ship-th" rowSpan={2}>
+                        출고사진
+                      </th>
+                    )}
                   </Fragment>
                 ),
               )}
@@ -795,11 +762,11 @@ export default function ProductionMatrix({
                 </th>
               )}
             </tr>
-            {/* 3행: 하네스·자재 하위 leaf (non-MP만) */}
+            {/* 3행: 하네스·자재 하위 leaf — MP 도 같은 칸 (2026-10-15) */}
             <tr className="mx-sub-row mx-leaf-row">
               {MATRIX_BOXES.map((b) => (
                 <Fragment key={b}>
-                  {b === 'MP' || MATERIAL_ONLY_BOXES.includes(b)
+                  {MATERIAL_ONLY_BOXES.includes(b)
                     ? null
                     : JAIP_GROUPS.filter((g) => g.leaves.length > 1).flatMap((g, gi) =>
                         g.leaves.map((l, li) => (
@@ -1030,30 +997,6 @@ const MatrixRow = memo(function MatrixRow({
                 </td>
               );
             }
-            if (b === 'MP') {
-              const mpDefect = boxHasDefect(p.검수, b);
-              // 안 끝난 MP 불량이 있으면 MP 상태도 「불량」 — 다른 BOX 와 같은 규칙
-              const st = mpDefect ? '문제' : deriveMpState(p.mp하위상태 || {});
-              return (
-                <MpGroup
-                  key={b}
-                  p={p}
-                  st={st}
-                  defect={mpDefect}
-                  defectDone={!mpDefect && boxDefectResolved(p.검수, b)}
-                  defectDate={boxDefectDate(p.검수, b)}
-                  canDefect={canDefect}
-                  onDefect={() => api.onOpen(p.id, 'defect', b)}
-                  subDefects={mpSubDefects(p.검수)}
-                  onSubDefect={(k) => api.onOpen(p.id, 'defect', b, k)}
-                  canEdit={canEditCells}
-                  onToggle={(k) => api.cycleMpSub(p, k)}
-                  mat={boxMat(p, b)}
-                  matDate={boxMatDate(p, b)}
-                  onMat={(k) => api.toggleBoxMat(p, b, k)}
-                />
-              );
-            }
             const mat = boxMat(p, b);
             const matDate = boxMatDate(p, b);
             const defect = boxHasDefect(p.검수, b);
@@ -1074,6 +1017,7 @@ const MatrixRow = memo(function MatrixRow({
                 onMat={(k) => api.toggleBoxMat(p, b, k)}
                 canDefect={canDefect}
                 onDefect={() => api.onOpen(p.id, 'defect', b)}
+                noShip={b === 'MP'}
                 shipCount={shipPhotoCount(p, b)}
                 onShip={() => api.onOpen(p.id, 'ship', b)}
               />
@@ -1129,7 +1073,6 @@ const MatrixRow = memo(function MatrixRow({
   );
 });
 
-// MP 하위: 전장 9종 각 셀(대기→완료→불량 순환) + 종합상태(자동)
 // 불량 칸 — 모든 BOX 가 같은 한 벌을 쓴다(MP 포함, 2026-09-28 대표님 「Mp에 불량등록이 안됨」)
 function DefectCell({ defect, defectDone, defectDate, canDefect, onDefect }) {
   return (
@@ -1154,92 +1097,6 @@ function DefectCell({ defect, defectDone, defectDate, canDefect, onDefect }) {
   );
 }
 
-function MpGroup({
-  p,
-  st,
-  canEdit,
-  onToggle,
-  mat = {},
-  matDate = {},
-  onMat,
-  defect,
-  defectDone,
-  defectDate,
-  canDefect,
-  onDefect,
-  subDefects = {},
-  onSubDefect,
-}) {
-  const matCell = (k, cls) => (
-    <td
-      className={`mx-cell mx-boxmat${cls ? ` ${cls}` : ''}`}
-      style={{ cursor: canEdit ? 'pointer' : 'default' }}
-      onClick={() => onMat && onMat(k)}
-      title={k}
-    >
-      {mat[k] ? <span className="mx-tag is-done">{mmdd(matDate[k]) || <Icon name="check" />}</span> : ''}
-    </td>
-  );
-  return (
-    <>
-      {/* 판금 — MP 맨 앞 (2026-09-05 대표님) */}
-      {matCell('판금', 'mx-box-start')}
-      {MP_SUBS.map((k) => {
-        // 그 항목에 안 끝난 불량이 있으면 불량 기록을 따른다 — 칸은 「문제」, 누르면 그 항목 불량 창.
-        // 없으면 예전처럼 누를 때마다 대기 → 완료 → 문제 (2026-09-28 대표님 A안)
-        const openDefect = k in subDefects;
-        const s = openDefect ? '문제' : normState((p.mp하위상태 || {})[k]);
-
-        return (
-          <td
-            key={k}
-            className={`mx-cell mx-boxmat${openDefect ? ' mx-sub-defect' : ''}`}
-            style={{ cursor: canEdit || openDefect ? 'pointer' : 'default' }}
-            onClick={() => (openDefect ? onSubDefect?.(k) : onToggle(k))}
-            title={openDefect ? `${k} — 미해결 불량 (클릭: 불량 창)` : `${k} — ${s === '문제' ? '불량' : s}`}
-          >
-            {openDefect ? (
-              <span className="mx-tag is-defect">{mmdd(subDefects[k]) || <Icon name="close" />}</span>
-            ) : s === '완료' ? (
-              <span className="mx-tag is-done">
-                <Icon name="check" />
-              </span>
-            ) : s === '문제' ? (
-              <span className="mx-tag is-defect">
-                <Icon name="close" />
-              </span>
-            ) : (
-              ''
-            )}
-          </td>
-        );
-      })}
-      {matCell('자재_사급', 'mx-grp-start')}
-      {/* MP 도 불량을 등록한다 — 예전에는 「MP 는 자재 사급 한 칸만」이라 불량 칸이 없었다 (2026-09-28 대표님) */}
-      <DefectCell
-        defect={defect}
-        defectDone={defectDone}
-        defectDate={defectDate}
-        canDefect={canDefect}
-        onDefect={onDefect}
-      />
-      <td className="mx-cell mx-boxstate" title={st}>
-        {st === '완료' ? (
-          <span className="mx-tag is-done">
-            <Icon name="check" />
-          </span>
-        ) : st === '문제' ? (
-          <span className="mx-tag is-defect">
-            <Icon name="close" />
-          </span>
-        ) : (
-          ''
-        )}
-      </td>
-    </>
-  );
-}
-
 // 각 자재 그룹의 첫 leaf = 그룹 경계(좌측 구분선)
 const GRP_START = new Set(JAIP_GROUPS.map((g) => g.leaves[0].key));
 
@@ -1258,6 +1115,7 @@ function BoxGroup({
   onDefect,
   shipCount,
   onShip,
+  noShip,
 }) {
   return (
     <>
@@ -1294,18 +1152,22 @@ function BoxGroup({
           ''
         )}
       </td>
-      <td
-        className="mx-cell mx-boxship mx-dcell"
-        style={{ cursor: 'pointer' }}
-        onClick={onShip}
-        title={shipCount > 0 ? `출고사진 ${shipCount}/5 (클릭: 보기·등록)` : '출고사진 등록 (전면·후면·좌측·우측·상부)'}
-      >
-        {shipCount > 0 ? (
-          <span className="mx-tag is-done mx-ship-count">{shipCount}/5</span>
-        ) : (
-          <Icon name="image" className="mx-ship-empty" />
-        )}
-      </td>
+      {!noShip && (
+        <td
+          className="mx-cell mx-boxship mx-dcell"
+          style={{ cursor: 'pointer' }}
+          onClick={onShip}
+          title={
+            shipCount > 0 ? `출고사진 ${shipCount}/5 (클릭: 보기·등록)` : '출고사진 등록 (전면·후면·좌측·우측·상부)'
+          }
+        >
+          {shipCount > 0 ? (
+            <span className="mx-tag is-done mx-ship-count">{shipCount}/5</span>
+          ) : (
+            <Icon name="image" className="mx-ship-empty" />
+          )}
+        </td>
+      )}
     </>
   );
 }

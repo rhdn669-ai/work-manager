@@ -63,8 +63,11 @@ export const IPGO_GROUPS = [
 ];
 // 입고일 leaf 키 목록 (본문 셀 렌더 순서 = 헤더 컬럼 순서)
 export const IPGO_ITEMS = IPGO_GROUPS.flatMap((g) => g.leaves.map((l) => ({ key: l.key, label: l.label })));
-// MP 판넬 하위 10종
-export const MP_SUBS = ['PLC', 'I/O', '드라이브', 'INV', 'CN', 'BORAD', 'EMS', 'SWITCH', 'V메타']; // MAIN → 부품 'MP'로 승격 (2026-07-20)
+// MP 판넬 하위 9종 — 표의 칸은 없앴고(2026-10-15 대표님 「판금 하네스 자재 불량 상태만 남겨줘」),
+// 불량을 등록할 때 어느 항목의 것인지 고르는 목록으로만 쓴다
+export const MP_SUBS = ['PLC', 'I/O', '드라이브', 'INV', 'CN', 'BORAD', 'EMS', 'SWITCH', 'V메타'];
+// MP 불량 「항목」 선택지 — MAIN 을 맨 앞에 더한다 (2026-10-15 대표님)
+export const MP_DEFECT_ITEMS = ['MAIN', ...MP_SUBS];
 // 진행률에서 MP가 차지하는 고정 비중(12.5%). 하위 9종으로 다시 분할, 나머지 부품은 87.5% 균등.
 // 턴온 뒤 마무리 일정 — 표·상세 모달이 같은 정의를 쓴다.
 // 현장 흐름 순서 그대로: I/O CHECK → 조정 → 입고검수 → 고객검수 → 출하검수 → 포장 → 출하
@@ -255,12 +258,8 @@ export function deriveMpState(mp = {}) {
 // 저장값 정규화 — 표시라벨 '불량'이 잘못 저장된 경우 '문제'로
 export const normState = (s) => (s === '불량' ? '문제' : s || '대기');
 
-// 부품별 완성 분율(0~1): 일반 부품은 완료=1, MP는 하위 9종 완료율로 부분 반영
+// 부품별 완성 분율(0~1): 완료=1. MP 도 다른 BOX 와 같다 — 하위 9칸을 표에서 뺐다 (2026-10-15 대표님)
 export function boxFraction(p, box) {
-  if (box === 'MP') {
-    const done = MP_SUBS.filter((k) => normState((p.mp하위상태 || {})[k]) === '완료').length;
-    return MP_SUBS.length ? done / MP_SUBS.length : 0;
-  }
   return normState((p.부품상태 || {})[box]) === '완료' ? 1 : 0;
 }
 

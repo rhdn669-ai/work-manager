@@ -16,7 +16,7 @@ import ImageLightbox from '../../components/common/ImageLightbox';
 import Select from '../../components/common/Select';
 import { getBomProjects } from '../../services/bomService';
 import { makeBomLink, siblingsForCopy } from '../../domain/panelBom';
-import { GIGU_MAKERS, OVERALL_CFG, AFTER_TURNON, MP_SUBS } from '../../domain/production';
+import { GIGU_MAKERS, OVERALL_CFG, AFTER_TURNON, MP_DEFECT_ITEMS } from '../../domain/production';
 import { allDefectTypes, setCustomDefectTypes } from '../../domain/defectTypes';
 import { syncDefectTypeFields } from '../../domain/qualityFormFields';
 import { useDefectTypes } from '../../hooks/useDefectTypes';
@@ -85,7 +85,7 @@ export default function ProductionPanelModal({
   // 작업자 고르기 — 무엇을 위해 여는지: 새 불량(사진/사진 없이) · 이미 있는 불량의 작업자 바꾸기 · BOX 작업자
   // (2026-09-28 대표님 「검수자가 작업자 등록할때 모달로 선택」 · 「불량마다 직접 고름」)
   const [pickFor, setPickFor] = useState(null);
-  // MP 불량은 어느 하위 항목(PLC·I/O…)의 것인지 함께 적는다 — 표의 그 칸이 자동으로 「문제」가 된다
+  // MP 불량은 어느 항목(MAIN·PLC·I/O…)의 것인지 함께 적는다 — 대장·집계에 「MP · PLC」로 남는다
   const subOf = (part) => (part === 'MP' ? { 하위: sub || '' } : {});
   // 불량 유형 — 기본 12종 + 현장에서 더한 것. 검수자(생산 권한)는 목록 끝에서 새 유형을 더한다
   // (2026-09-28 대표님 「불량 유형 추가도 검수자가 가능하게 하고 집계랑 자동연동」)
@@ -407,7 +407,7 @@ export default function ProductionPanelModal({
           {round}차 불량
           {part === 'MP' && items.some((it) => isDefect(it) && !it.하위 && !it.완료) && (
             <em className="defect-untyped-warn">
-              항목(PLC·I/O…)을 고르지 않은 불량이 있습니다 — 표의 칸에 안 잡힙니다
+              항목(MAIN·PLC…)을 고르지 않은 불량이 있습니다 — 어느 부위 불량인지 남지 않습니다
             </em>
           )}
           {items.some((it) => isDefect(it) && !it.유형) && (
@@ -466,7 +466,7 @@ export default function ProductionPanelModal({
                     }}
                   >
                     <option value="">항목 선택 *</option>
-                    {MP_SUBS.map((k) => (
+                    {MP_DEFECT_ITEMS.map((k) => (
                       <option key={k} value={k}>
                         {k}
                       </option>

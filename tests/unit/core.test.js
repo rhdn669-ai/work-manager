@@ -36,6 +36,7 @@ import {
   JAIP,
   JAIP_GROUPS,
   MP_SUBS,
+  MP_DEFECT_ITEMS,
   SHIP_PHOTO_SIDES,
 } from '../../src/domain/production';
 import { isStockTracked } from '../../src/domain/stock';
@@ -656,8 +657,13 @@ describe('생산현황 표 — 머리글 폭과 본문 칸 수', () => {
     expect(그룹폭 + 3).toBe(실물박스칸);
   });
 
-  it('MP 는 실물 박스가 아니라 출고사진 칸이 없다 — 하위 9 + 상태 1', () => {
-    expect(MP_SUBS.length + 1).toBe(10);
+  it('MP 는 BOX 와 같은 칸에서 출고사진만 없다 — 자재 5 + 불량·상태 = 7칸 (2026-10-15)', () => {
+    expect(JAIP.length + 2).toBe(7);
+  });
+
+  it('MP 불량 항목은 MAIN 이 맨 앞', () => {
+    expect(MP_DEFECT_ITEMS[0]).toBe('MAIN');
+    expect(MP_DEFECT_ITEMS.slice(1)).toEqual(MP_SUBS);
   });
 
   it('출고사진은 다섯 면', () => {
