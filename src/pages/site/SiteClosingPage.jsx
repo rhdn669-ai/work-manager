@@ -633,10 +633,14 @@ export default function SiteClosingPage() {
 
       if (stale()) return;
       setItems(finalItems);
-      baseRef.current = Object.fromEntries(finalItems.map((it) => [it.id, it]));
       // 저장을 기다리거나 보내는 중인 줄은 화면 값을 그대로 둔다 — 서버 값으로 덮으면 방금 친 칸이
       // 옛 값으로 돌아가고, 그 줄을 다시 고치면 앞 입력이 사라졌다 (2026-10-15 점검)
       const pendingRow = (id) => !!timersRef.current[id] || savingRowsRef.current.has(id);
+      // 비교 기준(base)도 같은 규칙 — 화면 값은 옛 것인데 기준만 새 것이 되면, 그사이 남이 바꾼 칸이
+      // «내가 고친 칸»으로 잡혀 되돌려졌다 (2026-10-15 실수 점검 #2)
+      baseRef.current = Object.fromEntries(
+        finalItems.map((it) => [it.id, pendingRow(it.id) && baseRef.current[it.id] ? baseRef.current[it.id] : it]),
+      );
       setEditBuf((prev) => {
         const buf = {};
         finalItems.forEach((it) => {
@@ -1772,6 +1776,9 @@ export default function SiteClosingPage() {
   // 잔업 여부도 「저장된 값」으로 가른다. 편집 버퍼로 가르면 항목명에 「잔업」을 치는 순간
   // 그 줄이 지출 목록에서 잔업 칸으로 옮겨 가 입력칸이 사라진다 — 묶음과 같은 함정이다.
   const isOvertimeFinance = (f) => isOvertimeDesc(f.description);
+  // 단발 프로젝트인가 — 아래 매출 합이 쓰므로 그보다 먼저 둔다. 뒤에 두면 렌더 중 「초기화 전 접근」으로
+  // 매출이 있는 공수표가 통째로 깨졌다 (2026-10-15 v171.8 → v171.9 핫픽스)
+  const isOnceProject = site?.projectType === 'once';
   // 매출 합 — 카드와 같은 셈. 저장된 amount 는 옛 일부 저장으로 어긋난 줄이 있었다 (2026-10-15 점검)
   const totalRevenue = revenueItems.reduce((s, f) => s + revenueAmount(financeBuf[f.id] || f, isOnceProject), 0);
   const ownExpense = expenseItems
@@ -1785,7 +1792,6 @@ export default function SiteClosingPage() {
   const hideRevenue = !!site?.hideRevenue;
   // 단발 프로젝트(projectType: 'once')는 호기·댓수 개념이 없어 「1대당 × 댓수」가 맞지 않는다.
   // 금액을 직접 적게 하고 호기 줄은 감춘다. 프로젝트 만들 때 이미 고른 값을 그대로 쓴다.
-  const isOnceProject = site?.projectType === 'once';
   const effectiveRevenue = hideRevenue ? 0 : totalRevenue;
   const netTotal = effectiveRevenue - totalExpense - freelancerTotal - (canViewSalary ? employeeTotal : 0);
 

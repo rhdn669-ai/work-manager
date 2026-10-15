@@ -19,8 +19,10 @@ export function revenueQty(closings) {
   );
 }
 
-/** 매출 한 줄의 매출액 — 단발(once)은 적은 금액 그대로, 양산은 1대당 × 총 댓수 */
+/** 매출 한 줄의 매출액 — 단발(once)은 적은 금액 그대로, 양산은 1대당 × 총 댓수.
+ *  양산이라도 마감 줄이 하나도 없으면(단발에서 바뀐 프로젝트·옛 줄) 적힌 금액 그대로 — 저장 셈과 같게 */
 export function revenueAmount(f, isOnce) {
-  if (isOnce) return Number(f?.amount) || 0;
+  const hasClosings = Array.isArray(f?.closings) && f.closings.length > 0;
+  if (isOnce || !hasClosings) return Number(f?.amount) || 0;
   return (Number(f?.unitPrice) || 0) * revenueQty(f?.closings);
 }

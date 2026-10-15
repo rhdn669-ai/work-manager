@@ -35,6 +35,8 @@ import {
   sumSiteTotals,
 } from '../../utils/siteRules';
 import '../../styles/sites.css';
+import { getPurchaseCostBySite } from '../../services/purchaseService';
+import { revenueAmount } from '../../domain/revenueQty';
 
 const TYPE_LABELS = { recurring: '양산', once: '단발' };
 const CS_BADGE_LABEL = 'CS';
@@ -198,14 +200,20 @@ export default function SiteListPage() {
       const raw = {};
       await Promise.all(
         statsList.map(async (s) => {
-          const [fins, items] = await Promise.all([
+          // 공수표·총마감과 같은 셈 (2026-10-15 실수 점검 #4 — 총마감만 바뀌어 두 화면 숫자가 갈렸다)
+          const [fins, items, purchaseCost] = await Promise.all([
             getFinanceItems(s.id, year, month),
             getClosingItems(s.id, year, month),
+            getPurchaseCostBySite(s.id, year, month).catch(() => ({ total: 0 })),
           ]);
-          const revenue = fins.filter((f) => f.type === 'revenue').reduce((sum, f) => sum + (Number(f.amount) || 0), 0);
-          const expense = fins
-            .filter((f) => f.type === 'expense' && !isOvertimeItem(f))
-            .reduce((sum, f) => sum + (Number(f.amount) || 0), 0);
+          const isOnce = (s.projectType || 'recurring') === 'once';
+          const revenue = fins
+            .filter((f) => f.type === 'revenue')
+            .reduce((sum, f) => sum + revenueAmount(f, isOnce), 0);
+          const expense =
+            fins
+              .filter((f) => f.type === 'expense' && !isOvertimeItem(f))
+              .reduce((sum, f) => sum + (Number(f.amount) || 0), 0) + (Number(purchaseCost?.total) || 0);
           const overtime = fins
             .filter((f) => f.type === 'expense' && isOvertimeItem(f))
             .reduce((sum, f) => sum + (Number(f.amount) || 0), 0);

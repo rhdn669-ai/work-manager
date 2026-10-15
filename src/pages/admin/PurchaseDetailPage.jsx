@@ -1460,7 +1460,7 @@ export default function PurchaseDetailPage() {
     const where = purchase.siteName || '귀속 프로젝트';
     if (
       !(await confirm(
-        `"${purchase.title}" 건을 정산하시겠습니까?\n금액 ${Number(purchase.totalAmount || 0).toLocaleString()}원이 ${where} 지출로 자동 등록됩니다.`,
+        `"${purchase.title}" 건을 정산하시겠습니까?\n자재비는 입고한 달에 ${where} 지출(발주 입고)로 이미 잡혀 있습니다.`,
       ))
     )
       return;

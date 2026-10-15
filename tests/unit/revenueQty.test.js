@@ -16,3 +16,10 @@ describe('공수표 매출 댓수·매출액 (2026-10-15)', () => {
     expect(revenueAmount({ amount: 300000 }, true)).toBe(300000);
   });
 });
+
+describe('마감 줄 없는 양산 매출 (2026-10-15 실수 점검 #3)', () => {
+  it('마감 줄이 하나도 없으면 적힌 금액 그대로', () => {
+    expect(revenueAmount({ unitPrice: 0, amount: 1200000, closings: [] }, false)).toBe(1200000);
+    expect(revenueAmount({ amount: 500000 }, false)).toBe(500000);
+  });
+});
