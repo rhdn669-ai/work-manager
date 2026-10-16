@@ -58,6 +58,7 @@ import { shortageSummary, unitShort } from '../../domain/shortagePrint';
 import { stockMoves } from '../../domain/stockSync';
 import { MADE, MADE_TYPE, isMade, inKindTab } from '../../domain/itemKind';
 import { localStamp } from '../../utils/printText';
+import { getToday } from '../../utils/dateUtils';
 
 // 호기 자재 체크 — 이 호기, 이 BOX 의 BOM 구성품이 몇 개 들어왔는지
 // (2026-09-03 대표님 「호기별로 자재 사급 도급 리스트 … 구성품 체크 수량」).
@@ -600,7 +601,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     // 이 호기에 수량을 하나라도 적기 전에는 판정하지 않는다 — 방향이 안 맞아 줄이 다 빠진 BOX 가
     // 「다 들어옴」으로 켜지면 안 된다 (2026-09-15 대표님 「하나라도 체크가 시작 되었을때 시작」)
     if (!isMatStarted(received)) return;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getToday(); // 한국 날짜 — UTC 면 00~09시가 전날로 찍혔다 (2026-10-16)
     const 박스입고 = { ...(panel.박스입고 || {}) };
     const 박스입고일자 = { ...(panel.박스입고일자 || {}) };
     let changed = false;

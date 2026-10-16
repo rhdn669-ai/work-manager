@@ -199,7 +199,7 @@ describe('MP 불량 — 품질 검사 단위 (2026-09-28 「Mp에 불량등록�
 });
 
 describe('MP 하위 항목 불량 (2026-09-28 A안)', async () => {
-  const { mpSubDefects, boxLabel } = await import('../../src/domain/production');
+  const { mpSubDefects, mpSubResolved, boxLabel } = await import('../../src/domain/production');
   const insp = {
     차1: { 공정비고: { MP: { 항목: [
       { 하위: 'PLC', 내용: 'a', 일자: '2026-09-28' },
@@ -210,6 +210,10 @@ describe('MP 하위 항목 불량 (2026-09-28 A안)', async () => {
   };
   it('안 끝난 불량이 있는 하위 항목만, 가장 이른 날짜로', () => {
     expect(mpSubDefects(insp)).toEqual({ PLC: '2026-09-20' });
+  });
+  it('불량이 있었고 모두 끝난 항목만 초록 — 하나라도 남으면 아니다 (2026-10-16)', () => {
+    expect([...mpSubResolved(insp)]).toEqual(['INV']);
+    expect(mpSubResolved({}).size).toBe(0);
   });
   it('이름표 — MP 하위가 있으면 붙인다', () => {
     expect(boxLabel('MP', { 하위: 'PLC' })).toBe('MP · PLC');

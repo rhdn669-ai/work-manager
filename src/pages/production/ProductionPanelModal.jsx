@@ -415,245 +415,249 @@ export default function ProductionPanelModal({
           )}
         </div>
         <div className="defect-list">
-          {items.map((it, i) => (
-            // 카드는 불량 번호로 묶는다 — 순번으로 묶으면 앞 불량을 지웠을 때 다음 카드가 지운 불량의
-            // 입력칸을 이어받아 지운 글자가 남아 보이고, 눌렀다 떼면 그 글자가 저장됐다 (D1)
-            <div className={`defect-card ${it.완료 ? 'done' : ''}`} key={it.id || `i${i}`}>
-              {/* 상단: 완료 체크 + 내용 + 삭제 */}
-              <div className="defect-card-top">
-                <input
-                  type="checkbox"
-                  checked={!!it.완료}
-                  disabled={!canDefect}
-                  onChange={(e) => {
-                    // 화면 값은 «누른 그 순간» 잡아 둔다 — 저장은 서버 최신 값을 읽은 뒤에 고치는데, 그사이
-                    // 화면이 옛 값으로 되돌아가 e.target 을 늦게 읽으면 빈 값이 저장됐다 (2026-10-14 「유형클릭이 안됨」)
-                    const checked = e.target.checked;
-                    mutSec((s) => {
-                      const x = s.항목[at(s, it, i)];
-                      if (!x) return;
-                      x.완료 = checked;
-                      // 등록자(검수자)는 그대로 두고 조치한 사람을 따로 남긴다 —
-                      // 예전에는 완료를 누르면 등록자 이름이 조치자로 덮여 누가 올렸는지 사라졌다.
-                      // 작업자에게 맡긴 불량은 조치자 = 작업자 그대로, 체크 = 검수자 «확인» (2026-09-28)
-                      if (checked) {
-                        if (!x.작업자 || !x.조치자) x.조치자 = checkerName;
-                        if (x.작업자) {
-                          x.확인대기 = false;
-                          delete x.다시;
-                          x.확인자 = checkerName;
-                          x.확인일 = today();
-                        }
-                      } else {
-                        // 완료를 풀면 확인 흔적도 지운다 — 남으면 «확인됨»처럼 읽혔다. 작업자가 조치 사진을 올린
-                        // 불량이면 다시 검수자 확인 대기로 (2026-10-14 점검 23번)
-                        delete x.확인자;
-                        delete x.확인일;
-                        if (x.작업자 && x.조치사진) x.확인대기 = true;
-                      }
-                    });
-                  }}
-                />
-                {part === 'MP' && (
-                  <select
-                    className={`defect-type defect-sub ${it.하위 ? '' : 'is-empty'}`}
-                    value={it.하위 || ''}
+          {items.map((it, i) =>
+            // MP 항목 칸에서 열었으면 그 항목 불량(+ 항목을 아직 안 정한 옛 불량)만 — 원래 순번 i 는 그대로 쓴다
+            // (2026-10-16 대표님 「Mp 항목선택은 안에서 하지말고 밖으로 빼서」)
+            part === 'MP' && sub && it.하위 && it.하위 !== sub ? null : (
+              // 카드는 불량 번호로 묶는다 — 순번으로 묶으면 앞 불량을 지웠을 때 다음 카드가 지운 불량의
+              // 입력칸을 이어받아 지운 글자가 남아 보이고, 눌렀다 떼면 그 글자가 저장됐다 (D1)
+              <div className={`defect-card ${it.완료 ? 'done' : ''}`} key={it.id || `i${i}`}>
+                {/* 상단: 완료 체크 + 내용 + 삭제 */}
+                <div className="defect-card-top">
+                  <input
+                    type="checkbox"
+                    checked={!!it.완료}
                     disabled={!canDefect}
-                    aria-label="MP 하위 항목"
                     onChange={(e) => {
-                      const v = e.target.value; // 누른 순간의 값 — 아래 유형과 같은 까닭
-                      mutSec((s) => withItem(s, it, i, (x) => (x.하위 = v)));
-                    }}
-                  >
-                    <option value="">항목 선택 *</option>
-                    {MP_DEFECT_ITEMS.map((k) => (
-                      <option key={k} value={k}>
-                        {k}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                <select
-                  className={`defect-type ${it.유형 ? '' : 'is-empty'}`}
-                  value={it.유형 || ''}
-                  disabled={!canDefect}
-                  aria-label="불량 유형"
-                  onChange={(e) => {
-                    if (e.target.value === ADD_TYPE) {
-                      setTypeName('');
-                      setAddTypeFor({ part, round, id: it.id, index: i });
-                      return;
-                    }
-                    const v = e.target.value; // 누른 순간의 값 — 저장이 서버를 다녀온 뒤 읽으면 빈 값이 됐다
-                    mutSec((s) => withItem(s, it, i, (x) => (x.유형 = v)));
-                  }}
-                >
-                  <option value="">유형 선택 *</option>
-                  {defectTypes.map((t) => (
-                    <option key={t.key} value={t.label}>
-                      {t.label}
-                    </option>
-                  ))}
-                  {/* 목록에 없는 옛 이름으로 적힌 불량 — 고른 값이 빈칸으로 보이지 않게 */}
-                  {it.유형 && !defectTypes.some((t) => t.label === it.유형) && (
-                    <option value={it.유형}>{it.유형}</option>
-                  )}
-                  {canEdit && <option value={ADD_TYPE}>＋ 새 유형 추가…</option>}
-                </select>
-                <input
-                  type="text"
-                  defaultValue={it.내용 || ''}
-                  placeholder="불량 내용…"
-                  disabled={!canDefect}
-                  onBlur={(e) => {
-                    const v = e.target.value;
-                    if (v !== (it.내용 || '')) mutSec((s) => withItem(s, it, i, (x) => (x.내용 = v)));
-                  }}
-                />
-                {canEdit && (
-                  <button
-                    className="defect-del"
-                    disabled={!canDefect}
-                    onClick={async () => {
-                      // 묻고 지우고, 휴지통에 한 벌 담는다 — 생산현황 휴지통에서 되살릴 수 있다 (점검 9번)
-                      const what = it.내용 || it.유형 || (it.사진 ? '사진 불량' : '빈 불량');
-                      if (
-                        isDefect(it) &&
-                        !(await confirm(
-                          `${round}차 ${part} 불량 「${what}」을(를) 지울까요?\n휴지통에서 되살릴 수 있습니다.`,
-                        ))
-                      )
-                        return;
-                      if (isDefect(it))
-                        await trashDefect(p, { round, box: part, item: it, index: i }, checkerName).catch(() => null);
+                      // 화면 값은 «누른 그 순간» 잡아 둔다 — 저장은 서버 최신 값을 읽은 뒤에 고치는데, 그사이
+                      // 화면이 옛 값으로 되돌아가 e.target 을 늦게 읽으면 빈 값이 저장됐다 (2026-10-14 「유형클릭이 안됨」)
+                      const checked = e.target.checked;
                       mutSec((s) => {
-                        const k = at(s, it, i);
-                        if (k >= 0) s.항목.splice(k, 1);
+                        const x = s.항목[at(s, it, i)];
+                        if (!x) return;
+                        x.완료 = checked;
+                        // 등록자(검수자)는 그대로 두고 조치한 사람을 따로 남긴다 —
+                        // 예전에는 완료를 누르면 등록자 이름이 조치자로 덮여 누가 올렸는지 사라졌다.
+                        // 작업자에게 맡긴 불량은 조치자 = 작업자 그대로, 체크 = 검수자 «확인» (2026-09-28)
+                        if (checked) {
+                          if (!x.작업자 || !x.조치자) x.조치자 = checkerName;
+                          if (x.작업자) {
+                            x.확인대기 = false;
+                            delete x.다시;
+                            x.확인자 = checkerName;
+                            x.확인일 = today();
+                          }
+                        } else {
+                          // 완료를 풀면 확인 흔적도 지운다 — 남으면 «확인됨»처럼 읽혔다. 작업자가 조치 사진을 올린
+                          // 불량이면 다시 검수자 확인 대기로 (2026-10-14 점검 23번)
+                          delete x.확인자;
+                          delete x.확인일;
+                          if (x.작업자 && x.조치사진) x.확인대기 = true;
+                        }
                       });
                     }}
-                    aria-label="삭제"
-                  >
-                    <Icon name="trash" />
-                  </button>
-                )}
-              </div>
-              {/* 맡은 작업자와 조치 단계 — 작업자에게 맡긴 불량만 (옛 불량은 작업자가 없다) */}
-              {(it.작업자 || canDefect) && (
-                <div className="defect-owner">
-                  <button
-                    type="button"
-                    className={`defect-worker-chip${it.작업자 ? '' : ' is-empty'}`}
-                    disabled={!canDefect || it.완료}
-                    onClick={() => setPickFor({ type: 'item', part, round, index: i, id: it.id })}
-                    title={it.완료 ? '끝난 불량입니다' : '작업자 바꾸기'}
-                  >
-                    <Icon name="user" />
-                    {it.작업자 || '작업자 지정'}
-                  </button>
-                  {it.작업자 && <StageBadge it={it} />}
-                </div>
-              )}
-              {/* 하단 좌우 2칸: 등록(올린 사람) / 조치(처리한 사람) */}
-              <div className="defect-ba">
-                <div className="defect-ba-col before">
-                  <div className="defect-ba-head">등록{it.검수자 ? ` · ${it.검수자}` : ''}</div>
-                  {upSlots[slotKey(part, round, it.id || i, '사진')] !== undefined ? (
-                    <PhotoProgress pct={upSlots[slotKey(part, round, it.id || i, '사진')]} />
-                  ) : it.사진 ? (
-                    <div className="defect-ba-photo-wrap">
-                      <FileImage
-                        loading="lazy"
-                        className="defect-ba-photo"
-                        src={it.사진}
-                        alt="등록 사진"
-                        onClick={() => openPhoto(it.사진)}
-                      />
-                      {canDefect && (
-                        <button
-                          type="button"
-                          className="defect-photo-del"
-                          aria-label="등록 사진 삭제"
-                          title="사진 삭제"
-                          onClick={async () => {
-                            // 내용·유형 없이 사진만 있던 불량이면, 지우는 순간 «빈 칸»이 되어 집계·작업자 할 일에서
-                            // 빠진다 — 그냥 사라진 줄로 보이지 않게 먼저 알린다 (점검 3번)
-                            if (
-                              !isDefect({ ...it, 사진: '' }) &&
-                              !(await confirm(
-                                '이 불량은 내용·유형이 없어 사진을 지우면 빈 칸이 됩니다.\n불량현황·작업자 할 일에서 빠집니다. 지울까요?',
-                              ))
-                            )
-                              return;
-                            mutSec((x) => withItem(x, it, i, (y) => delete y.사진));
-                          }}
-                        >
-                          <Icon name="close" />
-                        </button>
-                      )}
-                    </div>
-                  ) : canDefect ? (
-                    <button
-                      className="defect-ba-add before"
-                      onClick={() => openCamera(part, round, i, '사진', '', it.id)}
+                  />
+                  {part === 'MP' && !(sub && it.하위 === sub) && (
+                    <select
+                      className={`defect-type defect-sub ${it.하위 ? '' : 'is-empty'}`}
+                      value={it.하위 || ''}
+                      disabled={!canDefect}
+                      aria-label="MP 하위 항목"
+                      onChange={(e) => {
+                        const v = e.target.value; // 누른 순간의 값 — 아래 유형과 같은 까닭
+                        mutSec((s) => withItem(s, it, i, (x) => (x.하위 = v)));
+                      }}
                     >
-                      <Icon name="image" className="btn-ic" />
-                      등록 사진
+                      <option value="">항목 선택 *</option>
+                      {MP_DEFECT_ITEMS.map((k) => (
+                        <option key={k} value={k}>
+                          {k}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <select
+                    className={`defect-type ${it.유형 ? '' : 'is-empty'}`}
+                    value={it.유형 || ''}
+                    disabled={!canDefect}
+                    aria-label="불량 유형"
+                    onChange={(e) => {
+                      if (e.target.value === ADD_TYPE) {
+                        setTypeName('');
+                        setAddTypeFor({ part, round, id: it.id, index: i });
+                        return;
+                      }
+                      const v = e.target.value; // 누른 순간의 값 — 저장이 서버를 다녀온 뒤 읽으면 빈 값이 됐다
+                      mutSec((s) => withItem(s, it, i, (x) => (x.유형 = v)));
+                    }}
+                  >
+                    <option value="">유형 선택 *</option>
+                    {defectTypes.map((t) => (
+                      <option key={t.key} value={t.label}>
+                        {t.label}
+                      </option>
+                    ))}
+                    {/* 목록에 없는 옛 이름으로 적힌 불량 — 고른 값이 빈칸으로 보이지 않게 */}
+                    {it.유형 && !defectTypes.some((t) => t.label === it.유형) && (
+                      <option value={it.유형}>{it.유형}</option>
+                    )}
+                    {canEdit && <option value={ADD_TYPE}>＋ 새 유형 추가…</option>}
+                  </select>
+                  <input
+                    type="text"
+                    defaultValue={it.내용 || ''}
+                    placeholder="불량 내용…"
+                    disabled={!canDefect}
+                    onBlur={(e) => {
+                      const v = e.target.value;
+                      if (v !== (it.내용 || '')) mutSec((s) => withItem(s, it, i, (x) => (x.내용 = v)));
+                    }}
+                  />
+                  {canEdit && (
+                    <button
+                      className="defect-del"
+                      disabled={!canDefect}
+                      onClick={async () => {
+                        // 묻고 지우고, 휴지통에 한 벌 담는다 — 생산현황 휴지통에서 되살릴 수 있다 (점검 9번)
+                        const what = it.내용 || it.유형 || (it.사진 ? '사진 불량' : '빈 불량');
+                        if (
+                          isDefect(it) &&
+                          !(await confirm(
+                            `${round}차 ${part} 불량 「${what}」을(를) 지울까요?\n휴지통에서 되살릴 수 있습니다.`,
+                          ))
+                        )
+                          return;
+                        if (isDefect(it))
+                          await trashDefect(p, { round, box: part, item: it, index: i }, checkerName).catch(() => null);
+                        mutSec((s) => {
+                          const k = at(s, it, i);
+                          if (k >= 0) s.항목.splice(k, 1);
+                        });
+                      }}
+                      aria-label="삭제"
+                    >
+                      <Icon name="trash" />
                     </button>
-                  ) : (
-                    <div className="defect-ba-empty">사진 없음</div>
                   )}
                 </div>
-                <div className="defect-ba-col after">
-                  <div className="defect-ba-head">
-                    조치{it.조치자 || (it.완료 && it.검수자) ? ` · ${it.조치자 || it.검수자}` : ''}
+                {/* 맡은 작업자와 조치 단계 — 작업자에게 맡긴 불량만 (옛 불량은 작업자가 없다) */}
+                {(it.작업자 || canDefect) && (
+                  <div className="defect-owner">
+                    <button
+                      type="button"
+                      className={`defect-worker-chip${it.작업자 ? '' : ' is-empty'}`}
+                      disabled={!canDefect || it.완료}
+                      onClick={() => setPickFor({ type: 'item', part, round, index: i, id: it.id })}
+                      title={it.완료 ? '끝난 불량입니다' : '작업자 바꾸기'}
+                    >
+                      <Icon name="user" />
+                      {it.작업자 || '작업자 지정'}
+                    </button>
+                    {it.작업자 && <StageBadge it={it} />}
                   </div>
-                  {upSlots[slotKey(part, round, it.id || i, '조치사진')] !== undefined ? (
-                    <PhotoProgress pct={upSlots[slotKey(part, round, it.id || i, '조치사진')]} />
-                  ) : it.조치사진 ? (
-                    <div className="defect-ba-photo-wrap">
-                      <FileImage
-                        loading="lazy"
-                        className="defect-ba-photo"
-                        src={it.조치사진}
-                        alt="조치 사진"
-                        onClick={() => openPhoto(it.조치사진)}
-                      />
-                      {canDefect && (
-                        <button
-                          type="button"
-                          className="defect-photo-del"
-                          aria-label="조치 사진 삭제"
-                          title="사진 삭제"
-                          onClick={() =>
-                            mutSec((x) =>
-                              withItem(x, it, i, (y) => {
-                                // 사진만 지우고 「확인 대기」가 남으면 사진 없는 확인 대기가 된다 (점검 7번)
-                                delete y.조치사진;
-                                delete y.조치일;
-                                y.확인대기 = false;
-                              }),
-                            )
-                          }
-                        >
-                          <Icon name="close" />
-                        </button>
-                      )}
+                )}
+                {/* 하단 좌우 2칸: 등록(올린 사람) / 조치(처리한 사람) */}
+                <div className="defect-ba">
+                  <div className="defect-ba-col before">
+                    <div className="defect-ba-head">등록{it.검수자 ? ` · ${it.검수자}` : ''}</div>
+                    {upSlots[slotKey(part, round, it.id || i, '사진')] !== undefined ? (
+                      <PhotoProgress pct={upSlots[slotKey(part, round, it.id || i, '사진')]} />
+                    ) : it.사진 ? (
+                      <div className="defect-ba-photo-wrap">
+                        <FileImage
+                          loading="lazy"
+                          className="defect-ba-photo"
+                          src={it.사진}
+                          alt="등록 사진"
+                          onClick={() => openPhoto(it.사진)}
+                        />
+                        {canDefect && (
+                          <button
+                            type="button"
+                            className="defect-photo-del"
+                            aria-label="등록 사진 삭제"
+                            title="사진 삭제"
+                            onClick={async () => {
+                              // 내용·유형 없이 사진만 있던 불량이면, 지우는 순간 «빈 칸»이 되어 집계·작업자 할 일에서
+                              // 빠진다 — 그냥 사라진 줄로 보이지 않게 먼저 알린다 (점검 3번)
+                              if (
+                                !isDefect({ ...it, 사진: '' }) &&
+                                !(await confirm(
+                                  '이 불량은 내용·유형이 없어 사진을 지우면 빈 칸이 됩니다.\n불량현황·작업자 할 일에서 빠집니다. 지울까요?',
+                                ))
+                              )
+                                return;
+                              mutSec((x) => withItem(x, it, i, (y) => delete y.사진));
+                            }}
+                          >
+                            <Icon name="close" />
+                          </button>
+                        )}
+                      </div>
+                    ) : canDefect ? (
+                      <button
+                        className="defect-ba-add before"
+                        onClick={() => openCamera(part, round, i, '사진', '', it.id)}
+                      >
+                        <Icon name="image" className="btn-ic" />
+                        등록 사진
+                      </button>
+                    ) : (
+                      <div className="defect-ba-empty">사진 없음</div>
+                    )}
+                  </div>
+                  <div className="defect-ba-col after">
+                    <div className="defect-ba-head">
+                      조치{it.조치자 || (it.완료 && it.검수자) ? ` · ${it.조치자 || it.검수자}` : ''}
                     </div>
-                  ) : canDefect ? (
-                    <button
-                      className="defect-ba-add after"
-                      onClick={() => openCamera(part, round, i, '조치사진', '', it.id)}
-                    >
-                      <Icon name="image" className="btn-ic" />
-                      조치 사진
-                    </button>
-                  ) : (
-                    <div className="defect-ba-empty">사진 없음</div>
-                  )}
+                    {upSlots[slotKey(part, round, it.id || i, '조치사진')] !== undefined ? (
+                      <PhotoProgress pct={upSlots[slotKey(part, round, it.id || i, '조치사진')]} />
+                    ) : it.조치사진 ? (
+                      <div className="defect-ba-photo-wrap">
+                        <FileImage
+                          loading="lazy"
+                          className="defect-ba-photo"
+                          src={it.조치사진}
+                          alt="조치 사진"
+                          onClick={() => openPhoto(it.조치사진)}
+                        />
+                        {canDefect && (
+                          <button
+                            type="button"
+                            className="defect-photo-del"
+                            aria-label="조치 사진 삭제"
+                            title="사진 삭제"
+                            onClick={() =>
+                              mutSec((x) =>
+                                withItem(x, it, i, (y) => {
+                                  // 사진만 지우고 「확인 대기」가 남으면 사진 없는 확인 대기가 된다 (점검 7번)
+                                  delete y.조치사진;
+                                  delete y.조치일;
+                                  y.확인대기 = false;
+                                }),
+                              )
+                            }
+                          >
+                            <Icon name="close" />
+                          </button>
+                        )}
+                      </div>
+                    ) : canDefect ? (
+                      <button
+                        className="defect-ba-add after"
+                        onClick={() => openCamera(part, round, i, '조치사진', '', it.id)}
+                      >
+                        <Icon name="image" className="btn-ic" />
+                        조치 사진
+                      </button>
+                    ) : (
+                      <div className="defect-ba-empty">사진 없음</div>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            ),
+          )}
           {canDefect && (
             <div className="defect-add-row">
               <button

@@ -40,12 +40,16 @@ import {
   boxHasDefect,
   boxDefectResolved,
   deriveBoxStatus,
+  MP_DEFECT_ITEMS,
+  mpSubDefects,
+  mpSubResolved,
   shipPhotoCount,
   AFTER_TURNON,
   AFTER_TURNON_KEYS,
   emptyPanel,
 } from '../../domain/production';
 import { splitPasted, mapPastedValues } from '../../utils/pasteColumn';
+import { getToday } from '../../utils/dateUtils';
 
 // 엑셀식 가로 매트릭스 — 호기(행) × BOX(그룹: 판금·하네스·사급·도급·불량·상태).
 // BOX 상태는 하위(자재입고4·불량)에서 자동 산출. 셀 직접 입력. MP 하위 상세는 상세모달.
@@ -57,7 +61,8 @@ const TOUCH_OPTS = { activationConstraint: { delay: 250, tolerance: 6 } };
 const KEY_OPTS = { coordinateGetter: sortableKeyboardCoordinates };
 // 이 폭 이하(태블릿 가로·세로, 폰)는 표를 자르지 않고 페이지 스크롤 — CSS 의 같은 값과 맞춘다
 const PAGE_SCROLL_MQ = '(max-width: 1180px)';
-const todayStr = () => new Date().toISOString().slice(0, 10);
+// 한국 날짜 — toISOString 은 UTC 라 00~09시 체크가 전날로 찍혔다 (2026-10-16)
+const todayStr = () => getToday();
 
 // 글자 칸 — 표 «밖»에 둔다.
 //
@@ -498,7 +503,7 @@ export default function ProductionMatrix({
   const gigusOf = (p) => GIGU_MAKERS[p.회사] || [...GIGU_MAKERS['메티스'], ...GIGU_MAKERS['디에이치']];
 
   // BOX 자재입고 항목 토글 → 박스입고 + 체크일자 갱신 + 박스 상태 자동 산출
-  const toggleBoxMat = (p, box, k) => {
+  const toggleBoxMat = async (p, box, k) => {
     if (!canEditCells) return;
     // 도급 자재는 손으로 켜지 않는다 — 발주서 입고·도급 배정이 채운다. 손으로 켜면 자재 체크 화면이
     // 계산값으로 도로 덮어써서 「켰는데 꺼져 있다」가 생겼다 (2026-09-05 대표님 안 B 0단계)
@@ -508,6 +513,18 @@ export default function ProductionMatrix({
     }
     const cur = boxMat(p, box);
     const on = !cur[k];
+    // 켜진 칸을 지우기 전에 한 번 묻는다 — 자재 체크가 자동으로 찍은 날짜가 스치는 손에 지워졌고,
+    // 다시 켜지면 그날 날짜로 새로 찍혀 원래 완료일이 사라졌다
+    // (2026-10-16 대표님 「일정 자동등록인데 누르면 지워져버림」)
+    if (!on) {
+      const d = boxMatDate(p, box)[k];
+      const label = k.replace('_', ' ');
+      const ok = await confirm({
+        title: '기록 지우기',
+        message: `${p.프로젝트 || '이 호기'} ${box} 「${label}」${d ? ` ${mmdd(d)}` : ''} 기록을 지울까요?`,
+      });
+      if (!ok) return;
+    }
     const nextMat = { ...cur, [k]: on };
     const nextBoxIn = { ...(p.박스입고 || {}), [box]: nextMat };
     const curDate = boxMatDate(p, box);
@@ -656,7 +673,13 @@ export default function ProductionMatrix({
                 <th
                   scope="col"
                   key={b}
-                  colSpan={MATERIAL_ONLY_BOXES.includes(b) ? 1 : b === 'MP' ? JAIP.length + 2 : JAIP.length + 3}
+                  colSpan={
+                    MATERIAL_ONLY_BOXES.includes(b)
+                      ? 1
+                      : b === 'MP'
+                        ? JAIP.length + MP_DEFECT_ITEMS.length + 1
+                        : JAIP.length + 3
+                  }
                 >
                   {b}
                 </th>
@@ -720,9 +743,24 @@ export default function ProductionMatrix({
                         </th>
                       ),
                     )}
-                    <th scope="col" className="mx-sub-th mx-grp-start" rowSpan={2}>
-                      불량
-                    </th>
+                    {/* MP 불량은 항목마다 칸을 둔다 — 창 안에서 항목을 고르지 않고 그 칸을 눌러 바로 등록
+                      (2026-10-16 대표님 「Mp 항목선택은 안에서 하지말고 이전처럼 밖으로 빼서 항목마다 눌러서 불량등록」) */}
+                    {b === 'MP' ? (
+                      MP_DEFECT_ITEMS.map((k, ki) => (
+                        <th
+                          scope="col"
+                          key={k}
+                          className={`mx-sub-th mx-mpitem-th${ki === 0 ? ' mx-grp-start' : ''}`}
+                          rowSpan={2}
+                        >
+                          {k}
+                        </th>
+                      ))
+                    ) : (
+                      <th scope="col" className="mx-sub-th mx-grp-start" rowSpan={2}>
+                        불량
+                      </th>
+                    )}
                     <th scope="col" className="mx-sub-th" rowSpan={2}>
                       상태
                     </th>
@@ -1018,6 +1056,8 @@ const MatrixRow = memo(function MatrixRow({
                 canDefect={canDefect}
                 onDefect={() => api.onOpen(p.id, 'defect', b)}
                 noShip={b === 'MP'}
+                mpItems={b === 'MP' ? { open: mpSubDefects(p.검수), done: mpSubResolved(p.검수) } : null}
+                onItemDefect={(k) => api.onOpen(p.id, 'defect', b, k)}
                 shipCount={shipPhotoCount(p, b)}
                 onShip={() => api.onOpen(p.id, 'ship', b)}
               />
@@ -1116,6 +1156,8 @@ function BoxGroup({
   shipCount,
   onShip,
   noShip,
+  mpItems,
+  onItemDefect,
 }) {
   return (
     <>
@@ -1134,13 +1176,39 @@ function BoxGroup({
           </td>
         );
       })}
-      <DefectCell
-        defect={defect}
-        defectDone={defectDone}
-        defectDate={defectDate}
-        canDefect={canDefect}
-        onDefect={onDefect}
-      />
+      {mpItems ? (
+        MP_DEFECT_ITEMS.map((k, ki) => {
+          const open = k in mpItems.open;
+          const done = !open && mpItems.done.has(k);
+          return (
+            <td
+              key={k}
+              className={`mx-cell mx-boxdefect mx-dcell${ki === 0 ? ' mx-grp-start' : ''}`}
+              style={{ cursor: canDefect ? 'pointer' : 'default' }}
+              onClick={canDefect ? () => onItemDefect(k) : undefined}
+              title={`MP · ${k} — ${open ? '미해결 불량' : done ? '불량 처리완료' : '불량 등록'} (클릭)`}
+            >
+              {open ? (
+                <span className="mx-tag is-defect">{mmdd(mpItems.open[k]) || <Icon name="close" />}</span>
+              ) : done ? (
+                <span className="mx-tag is-done">
+                  <Icon name="check" />
+                </span>
+              ) : (
+                ''
+              )}
+            </td>
+          );
+        })
+      ) : (
+        <DefectCell
+          defect={defect}
+          defectDone={defectDone}
+          defectDate={defectDate}
+          canDefect={canDefect}
+          onDefect={onDefect}
+        />
+      )}
       <td className="mx-cell mx-boxstate mx-dcell" title={st}>
         {st === '완료' ? (
           <span className="mx-tag is-done">{mmdd(doneDate) || <Icon name="check" />}</span>

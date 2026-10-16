@@ -1,5 +1,6 @@
 import { collection, doc, getDocs, onSnapshot, query, where, setDoc, serverTimestamp } from '../config/data';
 import { db } from '../config/data';
+import { getToday } from '../utils/dateUtils';
 
 // 호기 × BOX 의 구성품 입고 기록 (2026-09-03 대표님 「호기별로 자재 사급 도급 리스트」).
 //
@@ -35,7 +36,7 @@ export function subscribePanelMaterials(panelId, cb) {
  */
 export async function setReceived(panelId, box, bomItemId, qty, by) {
   const n = Math.max(0, Number(qty) || 0);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getToday(); // 한국 날짜 (2026-10-16)
   await setDoc(
     doc(ref, materialsDocId(panelId, box)),
     {
@@ -67,7 +68,7 @@ export async function setRowTallies(panelId, box, bomItemId, { fromStock, fromOu
 
 /** 이 호기에서만 그 줄을 일시 제외/복귀 — 개수는 그대로 두고 skip 표시만 */
 export async function setSkipped(panelId, box, bomItemId, skip, by) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getToday(); // 한국 날짜 (2026-10-16)
   await setDoc(
     doc(ref, materialsDocId(panelId, box)),
     {
@@ -93,7 +94,7 @@ export async function getPanelMaterials(panelId) {
 
 /** 한 BOX 의 여러 줄을 한 번에 — entries [{ id, qty }] (도급 세트 배정용) */
 export async function setReceivedMany(panelId, box, entries, by) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getToday(); // 한국 날짜 (2026-10-16)
   const items = {};
   for (const e of entries || []) {
     if (!e?.id) continue;

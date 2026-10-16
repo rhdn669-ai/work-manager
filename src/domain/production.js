@@ -184,6 +184,18 @@ export function mpSubDefects(insp) {
   return out;
 }
 
+// MP 항목마다 불량이 있었고 모두 끝났나 — 표의 그 항목 칸에 초록 체크 (2026-10-16 대표님 「항목마다 눌러서 불량등록」)
+export function mpSubResolved(insp) {
+  const seen = {};
+  [1, 2].forEach((r) => {
+    (insp?.[`차${r}`]?.공정비고?.MP?.항목 || []).forEach((it) => {
+      if (!it?.하위 || !isDefect(it)) return;
+      seen[it.하위] = (seen[it.하위] ?? true) && !!it.완료;
+    });
+  });
+  return new Set(Object.keys(seen).filter((k) => seen[k]));
+}
+
 /** 화면·대장에 적는 BOX 이름 — MP 하위 항목이 있으면 「MP · PLC」 */
 export const boxLabel = (box, item) => (box === 'MP' && item?.하위 ? `MP · ${item.하위}` : box);
 
