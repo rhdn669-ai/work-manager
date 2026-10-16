@@ -43,6 +43,10 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState('');
   const [viewer, setViewer] = useState(null);
+  // 호기별 묶음 — 기본은 접어 두고 눌러서 펼친다. 호기 번호로 찾으면 찾은 호기는 펼쳐 보인다
+  // (2026-10-16 대표님 「불량 목록에 호기수 별로 펼쳐서 볼수있게 해주고 호기수 검색 가능하게」)
+  const [q, setQ] = useState('');
+  const [openUnits, setOpenUnits] = useState(() => new Set());
 
   // 빈 줄은 defectsOf 가 이미 뺀다 — 머리 줄 숫자·불량현황·품질 연동과 같은 규칙(domain/defectRule)
   const all = useMemo(
@@ -65,6 +69,43 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
     // 오래 기다린 것부터, 미완료 전체는 단계 순
     return [...picked].sort((a, b) => ORDER[a.stage] - ORDER[b.stage] || when(a).localeCompare(when(b)));
   }, [all, filter, only]);
+
+  // 확인 대기 창(only)은 묶지 않고 예전처럼 카드만 늘어놓는다
+  const grouped = !only;
+  const needle = q.trim().toLowerCase();
+  const shown = useMemo(
+    () =>
+      needle
+        ? list.filter(
+            (d) =>
+              unitNo(d.panel).includes(needle) ||
+              String(d.panel?.프로젝트 || '')
+                .toLowerCase()
+                .includes(needle),
+          )
+        : list,
+    [list, needle],
+  );
+  const groups = useMemo(() => {
+    const m = new Map();
+    for (const d of shown) {
+      const id = d.panel.id;
+      if (!m.has(id)) m.set(id, { id, panel: d.panel, items: [] });
+      m.get(id).items.push(d);
+    }
+    return [...m.values()].sort((a, b) =>
+      String(a.panel?.프로젝트 || '').localeCompare(String(b.panel?.프로젝트 || ''), 'ko', { numeric: true }),
+    );
+  }, [shown]);
+  const isOpen = (id) => !!needle || openUnits.has(id);
+  const toggleUnit = (id) =>
+    setOpenUnits((prev) => {
+      const n = new Set(prev);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const allOpen = groups.length > 0 && groups.every((g) => openUnits.has(g.id));
 
   async function act(d, kind) {
     const k = keyOf(d);
@@ -117,6 +158,109 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
     ...(d.item.조치사진 ? [{ downloadURL: d.item.조치사진, name: '조치' }] : []),
   ];
 
+  const card = (d) => {
+    const k = keyOf(d);
+    const it = d.item;
+    return (
+      <article key={k} className={`cq-card db-card is-${d.stage}`}>
+        <div className="cq-head">
+          <b className="cq-unit">{unitNo(d.panel)}호기</b>
+          <span className="cq-box">{boxLabel(d.box, it)}</span>
+          {d.round === 2 && <span className="wt-round">2차</span>}
+          <span className={`defect-stage is-${d.stage}`}>{STAGE_TEXT[d.stage]}</span>
+          {it.유형 && <span className="wt-type">{it.유형}</span>}
+          <span className="cq-who">
+            {it.작업자 ? (
+              <>
+                <Icon name="user" /> {it.작업자}
+              </>
+            ) : null}
+            {it.검수자 ? ` · 검수 ${it.검수자}` : ''} · {mmdd(it.일자)}
+          </span>
+        </div>
+        {(it.내용 || d.stage === 'redo') && (
+          <p className="cq-desc">
+            {it.내용}
+            {d.stage === 'redo' && it.다시?.사유 && <em className="db-redo"> 다시: {it.다시.사유}</em>}
+          </p>
+        )}
+        <div className="cq-ba">
+          {[
+            ['불량', it.사진, 0],
+            ['조치', it.조치사진, it.사진 ? 1 : 0],
+          ].map(([label, src, idx]) => (
+            <figure key={label} className={`cq-shot is-${label === '불량' ? 'before' : 'after'}`}>
+              <figcaption>{label}</figcaption>
+              {src ? (
+                <button type="button" onClick={() => setViewer({ images: photos(d), index: idx })}>
+                  <FileImage src={src} alt={`${label} 사진`} loading="lazy" />
+                </button>
+              ) : (
+                <div className="cq-noshot">사진 없음</div>
+              )}
+            </figure>
+          ))}
+        </div>
+        {d.stage === 'wait' && redoOf === k ? (
+          <form
+            className="cq-redo"
+            onSubmit={(e) => {
+              e.preventDefault();
+              act(d, 'redo');
+            }}
+          >
+            <input
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="다시 할 내용 (예: 3번 단자 체결 안 됨)"
+              aria-label="다시 할 내용"
+              autoFocus
+              maxLength={80}
+            />
+            <button type="button" className="btn btn-sm btn-outline" onClick={() => setRedoOf('')}>
+              취소
+            </button>
+            <button type="submit" className="btn btn-sm btn-danger-outline" disabled={busy === k}>
+              다시 보내기
+            </button>
+          </form>
+        ) : (
+          <div className="cq-actions">
+            {onOpen && (
+              <button type="button" className="btn btn-sm btn-outline" onClick={() => onOpen(d)}>
+                열기
+              </button>
+            )}
+            {d.stage === 'wait' && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline"
+                  disabled={busy === k}
+                  onClick={() => {
+                    setRedoOf(k);
+                    setReason('');
+                  }}
+                >
+                  다시
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-pastel-green"
+                  disabled={busy === k}
+                  onClick={() => act(d, 'ok')}
+                >
+                  <Icon name="check" className="btn-ic" />
+                  확인
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </article>
+    );
+  };
+
   return (
     <div className="db-board">
       {!only && (
@@ -134,120 +278,74 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
               <b>{counts[v]}</b>
             </button>
           ))}
+          <input
+            className="fstock-search db-search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="호기 찾기 (예: 251)"
+            aria-label="호기 찾기"
+            inputMode="search"
+          />
+          {!needle && groups.length > 1 && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline db-openall"
+              onClick={() => setOpenUnits(allOpen ? new Set() : new Set(groups.map((g) => g.id)))}
+            >
+              {allOpen ? '모두 접기' : '모두 펼치기'}
+            </button>
+          )}
         </div>
       )}
 
-      {list.length === 0 ? (
+      {shown.length === 0 ? (
         <div className="cq-empty">
           <Icon name="check" />
-          <b>{(only || filter) === 'wait' ? '확인할 조치가 없습니다' : '해당하는 불량이 없습니다'}</b>
+          <b>
+            {needle
+              ? `「${q.trim()}」 호기의 불량이 없습니다`
+              : (only || filter) === 'wait'
+                ? '확인할 조치가 없습니다'
+                : '해당하는 불량이 없습니다'}
+          </b>
           {emptyNote && <span>{emptyNote}</span>}
         </div>
-      ) : (
-        <div className="cq-list db-list">
-          {list.map((d) => {
-            const k = keyOf(d);
-            const it = d.item;
+      ) : grouped ? (
+        <div className="db-units">
+          {groups.map((g) => {
+            const open = isOpen(g.id);
+            const by = {};
+            for (const d of g.items) by[d.stage] = (by[d.stage] || 0) + 1;
             return (
-              <article key={k} className={`cq-card db-card is-${d.stage}`}>
-                <div className="cq-head">
-                  <b className="cq-unit">{unitNo(d.panel)}호기</b>
-                  <span className="cq-box">{boxLabel(d.box, it)}</span>
-                  {d.round === 2 && <span className="wt-round">2차</span>}
-                  <span className={`defect-stage is-${d.stage}`}>{STAGE_TEXT[d.stage]}</span>
-                  {it.유형 && <span className="wt-type">{it.유형}</span>}
-                  <span className="cq-who">
-                    {it.작업자 ? (
-                      <>
-                        <Icon name="user" /> {it.작업자}
-                      </>
-                    ) : null}
-                    {it.검수자 ? ` · 검수 ${it.검수자}` : ''} · {mmdd(it.일자)}
+              <section key={g.id} className={`db-unit${open ? ' is-open' : ''}`}>
+                <button
+                  type="button"
+                  className="db-unit-head"
+                  aria-expanded={open}
+                  onClick={() => toggleUnit(g.id)}
+                  disabled={!!needle}
+                >
+                  <Icon name={open ? 'chevronUp' : 'chevronDown'} className="db-unit-chev" />
+                  <b className="db-unit-no">{unitNo(g.panel)}호기</b>
+                  <span className="db-unit-name">{g.panel?.프로젝트}</span>
+                  <span className="db-unit-stages">
+                    {Object.keys(ORDER)
+                      .filter((st) => by[st])
+                      .map((st) => (
+                        <span key={st} className={`defect-stage is-${st}`}>
+                          {STAGE_TEXT[st]} {by[st]}
+                        </span>
+                      ))}
                   </span>
-                </div>
-                {(it.내용 || d.stage === 'redo') && (
-                  <p className="cq-desc">
-                    {it.내용}
-                    {d.stage === 'redo' && it.다시?.사유 && <em className="db-redo"> 다시: {it.다시.사유}</em>}
-                  </p>
-                )}
-                <div className="cq-ba">
-                  {[
-                    ['불량', it.사진, 0],
-                    ['조치', it.조치사진, it.사진 ? 1 : 0],
-                  ].map(([label, src, idx]) => (
-                    <figure key={label} className={`cq-shot is-${label === '불량' ? 'before' : 'after'}`}>
-                      <figcaption>{label}</figcaption>
-                      {src ? (
-                        <button type="button" onClick={() => setViewer({ images: photos(d), index: idx })}>
-                          <FileImage src={src} alt={`${label} 사진`} loading="lazy" />
-                        </button>
-                      ) : (
-                        <div className="cq-noshot">사진 없음</div>
-                      )}
-                    </figure>
-                  ))}
-                </div>
-                {d.stage === 'wait' && redoOf === k ? (
-                  <form
-                    className="cq-redo"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      act(d, 'redo');
-                    }}
-                  >
-                    <input
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                      placeholder="다시 할 내용 (예: 3번 단자 체결 안 됨)"
-                      aria-label="다시 할 내용"
-                      autoFocus
-                      maxLength={80}
-                    />
-                    <button type="button" className="btn btn-sm btn-outline" onClick={() => setRedoOf('')}>
-                      취소
-                    </button>
-                    <button type="submit" className="btn btn-sm btn-danger-outline" disabled={busy === k}>
-                      다시 보내기
-                    </button>
-                  </form>
-                ) : (
-                  <div className="cq-actions">
-                    {onOpen && (
-                      <button type="button" className="btn btn-sm btn-outline" onClick={() => onOpen(d)}>
-                        열기
-                      </button>
-                    )}
-                    {d.stage === 'wait' && (
-                      <>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline"
-                          disabled={busy === k}
-                          onClick={() => {
-                            setRedoOf(k);
-                            setReason('');
-                          }}
-                        >
-                          다시
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-pastel-green"
-                          disabled={busy === k}
-                          onClick={() => act(d, 'ok')}
-                        >
-                          <Icon name="check" className="btn-ic" />
-                          확인
-                        </button>
-                      </>
-                    )}
-                  </div>
-                )}
-              </article>
+                  <span className="db-unit-count">{g.items.length}건</span>
+                </button>
+                {open && <div className="cq-list db-list">{g.items.map(card)}</div>}
+              </section>
             );
           })}
         </div>
+      ) : (
+        <div className="cq-list db-list">{shown.map(card)}</div>
       )}
       {viewer && (
         <ImageLightbox

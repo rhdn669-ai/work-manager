@@ -988,6 +988,72 @@
 .db-list .cq-noshot {
   max-height: 220px;
 }
+/* 호기별 묶음 (2026-10-16 대표님) */
+.db-search {
+  flex: 0 1 200px;
+  min-width: 140px;
+  margin-left: auto;
+}
+.db-units {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.db-unit {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+.db-unit-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: var(--text);
+}
+.db-unit-head:disabled {
+  cursor: default;
+}
+.db-unit-chev {
+  flex: none;
+  color: var(--text-light);
+}
+.db-unit-no {
+  flex: none;
+  font-size: var(--font-md, 15px);
+  font-variant-numeric: tabular-nums;
+}
+.db-unit-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-light);
+  font-size: var(--font-sm);
+}
+.db-unit-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+}
+.db-unit-count {
+  flex: none;
+  min-width: 36px;
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.db-unit .db-list {
+  padding: 0 var(--space-3) var(--space-3);
+}
 @media (min-width: 900px) {
   .db-list {
     display: grid;
