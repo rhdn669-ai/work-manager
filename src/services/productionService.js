@@ -243,6 +243,23 @@ export async function trashDefect(panel, { round, box, item, index }, by = '') {
   return ref.id;
 }
 
+/** 불량 한 건 지우기 — 휴지통에 한 벌 담고 목록에서 뺀다. 불량 창의 휴지통 단추와 같은 순서
+ *  (2026-10-16 대표님 「등록된 불량목록에서 바로 지우는 삭제 버튼」) */
+export async function deleteDefect(panel, { part, round, index, id = '', item }, by = '') {
+  await trashDefect(panel, { round, box: part, item, index }, by);
+  return mutatePanelInsp(
+    panel.id,
+    part,
+    (insp) => {
+      const list = insp[`차${round}`]?.공정비고?.[part]?.항목;
+      const k = list ? defectIndex(list, { id, index }) : -1;
+      if (k < 0) return false; // 그사이 지워졌다
+      list.splice(k, 1);
+    },
+    { checker: by || null },
+  );
+}
+
 /**
  * 사진을 불량에 붙인다 — index 가 없으면 사진으로 새 불량을 만든다.
  * 조치 사진은 «그 작업자가 맡은, 아직 안 끝난» 불량에만 붙는다 — 올리는 사이 담당이 바뀌었거나 검수자가

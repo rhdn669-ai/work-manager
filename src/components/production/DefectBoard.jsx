@@ -3,7 +3,7 @@ import Icon from '../common/Icon';
 import FileImage from '../common/FileImage';
 import ImageLightbox from '../common/ImageLightbox';
 import { useDialog } from '../common/useDialog';
-import { mutateDefect } from '../../services/productionService';
+import { mutateDefect, deleteDefect } from '../../services/productionService';
 import { getToday } from '../../utils/dateUtils';
 import { defectsOf, markChecked, markRedo, STAGE_TEXT } from '../../domain/workers';
 import { boxLabel } from '../../domain/production';
@@ -36,8 +36,8 @@ const FILTERS = [
 // 안 끝난 것 중 먼저 볼 순서 — 확인 대기가 맨 위
 const ORDER = { wait: 0, redo: 1, todo: 2, none: 3, done: 4 };
 
-export default function DefectBoard({ panels, checker, only = '', onOpen, emptyNote }) {
-  const { toast } = useDialog();
+export default function DefectBoard({ panels, checker, only = '', onOpen, emptyNote, canDelete = false }) {
+  const { toast, confirm } = useDialog();
   const [filter, setFilter] = useState(only || 'wait');
   const [redoOf, setRedoOf] = useState('');
   const [reason, setReason] = useState('');
@@ -153,6 +153,37 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
     }
   }
 
+  // 목록에서 바로 지우기 — 묻고, 휴지통에 담고 뺀다(생산현황 휴지통에서 되살림)
+  async function remove(d) {
+    const it = d.item;
+    const what = it.내용 || it.유형 || (it.사진 ? '사진 불량' : '불량');
+    const ok = await confirm({
+      title: '불량 삭제',
+      message: `${unitNo(d.panel)}호기 ${boxLabel(d.box, it)} 불량 「${what}」을(를) 지울까요?\n휴지통에서 되살릴 수 있습니다.`,
+    });
+    if (!ok) return;
+    const k = keyOf(d);
+    setBusy(k);
+    try {
+      const saved = await deleteDefect(
+        d.panel,
+        { part: d.box, round: d.round, index: d.index, id: it.id, item: it },
+        checker,
+      );
+      toast(
+        saved ? '삭제했습니다 — 휴지통에서 되살릴 수 있습니다' : '그사이 이미 지워졌습니다',
+        saved ? 'success' : 'error',
+      );
+    } catch (err) {
+      console.error(err);
+      if (err?.ncrSync)
+        toast('삭제했습니다. 품질보증 연동만 늦어졌습니다 — 품질보증 화면을 열면 다시 맞춥니다.', 'success', 0);
+      else toast('삭제하지 못했습니다', 'error', 0);
+    } finally {
+      setBusy('');
+    }
+  }
+
   const photos = (d) => [
     ...(d.item.사진 ? [{ downloadURL: d.item.사진, name: '불량' }] : []),
     ...(d.item.조치사진 ? [{ downloadURL: d.item.조치사진, name: '조치' }] : []),
@@ -226,6 +257,18 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
           </form>
         ) : (
           <div className="cq-actions">
+            {/* 삭제는 왼쪽 끝 — 확인·다시와 멀리 둬 잘못 누르지 않게 (2026-10-16 대표님 「삭제 버튼 좌측에」) */}
+            {canDelete && (
+              <button
+                type="button"
+                className="btn btn-sm btn-danger-outline db-del"
+                disabled={busy === k}
+                onClick={() => remove(d)}
+              >
+                <Icon name="trash" className="btn-ic" />
+                삭제
+              </button>
+            )}
             {onOpen && (
               <button type="button" className="btn btn-sm btn-outline" onClick={() => onOpen(d)}>
                 열기

@@ -662,6 +662,7 @@ export default function ProductionPage() {
           checker={workerName}
           onOpen={(d) => openModal(d.panel.id, 'defect', d.box, d.item.하위)}
           emptyNote="불량을 등록하면 여기에 모입니다."
+          canDelete={canEdit && allowed}
         />
       )}
 

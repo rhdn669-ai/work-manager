@@ -20,7 +20,7 @@ import { GIGU_MAKERS, OVERALL_CFG, AFTER_TURNON, MP_DEFECT_ITEMS } from '../../d
 import { allDefectTypes, setCustomDefectTypes } from '../../domain/defectTypes';
 import { syncDefectTypeFields } from '../../domain/qualityFormFields';
 import { useDefectTypes } from '../../hooks/useDefectTypes';
-import { addDefectType } from '../../services/defectTypeService';
+import { addDefectType, setDefectTypeHidden } from '../../services/defectTypeService';
 import WorkerPicker from '../../components/production/WorkerPicker';
 import PhotoMarker from '../../components/production/PhotoMarker';
 import { fixStage, newDefectId, defectIndex } from '../../domain/workers';
@@ -45,6 +45,7 @@ const mmddDot = (d) => (d ? String(d).slice(5).replace('-', '.') : '');
 
 // 유형 목록 끝의 「새 유형 추가」 — 실제 유형 이름과 겹치지 않는 값
 const ADD_TYPE = '__add_defect_type__';
+const MANAGE_TYPE = '__manage_defect_type__';
 
 // 조치 단계 배지 — 작업자에게 맡긴 불량이 지금 어디쯤인지 (2026-09-28 대표님 인터뷰)
 const STAGE_LABEL = { todo: '조치 중', redo: '다시 조치', wait: '확인 대기', done: '완료' };
@@ -92,7 +93,21 @@ export default function ProductionPanelModal({
   const defectTypes = useDefectTypes();
   const [addTypeFor, setAddTypeFor] = useState(null); // { part, round, id, index }
   const [typeName, setTypeName] = useState('');
-  const [addingType, setAddingType] = useState(false); // { type: 'add-photo'|'add-plain'|'item'|'box', part, round, index }
+  const [addingType, setAddingType] = useState(false);
+  // 유형 지우기 창 — 지운 유형은 고르는 목록에서만 빠지고 지난 불량·집계는 그대로 (2026-10-16 대표님)
+  const [manageTypes, setManageTypes] = useState(false);
+  const pickTypes = defectTypes.filter((t) => !t.hidden);
+  async function toggleTypeHidden(t, hide) {
+    try {
+      await setDefectTypeHidden(t.key, hide, checkerName);
+      toast(
+        hide ? `「${t.label}」 유형을 지웠습니다 — 아래에서 되살릴 수 있습니다` : `「${t.label}」 유형을 되살렸습니다`,
+        'success',
+      );
+    } catch {
+      toast('저장하지 못했습니다', 'error', 0);
+    }
+  } // { type: 'add-photo'|'add-plain'|'item'|'box', part, round, index }
 
   // 이 판넬에 달린 불량 사진을 차수·부품 순서대로 한 줄로 모은다.
   // 자료실과 같은 라이트박스를 쓰므로 { downloadURL, name } 모양으로 맞춘다.
@@ -482,6 +497,10 @@ export default function ProductionPanelModal({
                     disabled={!canDefect}
                     aria-label="불량 유형"
                     onChange={(e) => {
+                      if (e.target.value === MANAGE_TYPE) {
+                        setManageTypes(true);
+                        return;
+                      }
                       if (e.target.value === ADD_TYPE) {
                         setTypeName('');
                         setAddTypeFor({ part, round, id: it.id, index: i });
@@ -492,16 +511,17 @@ export default function ProductionPanelModal({
                     }}
                   >
                     <option value="">유형 선택 *</option>
-                    {defectTypes.map((t) => (
+                    {pickTypes.map((t) => (
                       <option key={t.key} value={t.label}>
                         {t.label}
                       </option>
                     ))}
                     {/* 목록에 없는 옛 이름으로 적힌 불량 — 고른 값이 빈칸으로 보이지 않게 */}
-                    {it.유형 && !defectTypes.some((t) => t.label === it.유형) && (
+                    {it.유형 && !pickTypes.some((t) => t.label === it.유형) && (
                       <option value={it.유형}>{it.유형}</option>
                     )}
                     {canEdit && <option value={ADD_TYPE}>＋ 새 유형 추가…</option>}
+                    {canEdit && <option value={MANAGE_TYPE}>－ 유형 삭제…</option>}
                   </select>
                   <input
                     type="text"
@@ -995,6 +1015,54 @@ export default function ProductionPanelModal({
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* 유형 지우기 — 고르는 목록에서만 뺀다. 그 유형으로 적힌 지난 불량과 품질 집계는 그대로 남는다 */}
+      <Modal isOpen={manageTypes} onClose={() => setManageTypes(false)} title="불량 유형 삭제">
+        <p className="wk-pick-lede">
+          지운 유형은 유형 목록에서만 빠집니다. 이미 그 유형으로 적힌 불량과 품질 집계는 그대로 남고, 아래에서 언제든
+          되살릴 수 있습니다.
+        </p>
+        <ul className="dtype-list">
+          {pickTypes.map((t) => (
+            <li key={t.key} className="dtype-row">
+              <span className="dtype-dot" style={{ background: t.color }} />
+              <span className="dtype-label">{t.label}</span>
+              <button type="button" className="btn btn-sm btn-danger-outline" onClick={() => toggleTypeHidden(t, true)}>
+                <Icon name="trash" className="btn-ic" />
+                삭제
+              </button>
+            </li>
+          ))}
+        </ul>
+        {defectTypes.some((t) => t.hidden) && (
+          <>
+            <div className="dtype-sub">지운 유형</div>
+            <ul className="dtype-list is-hidden">
+              {defectTypes
+                .filter((t) => t.hidden)
+                .map((t) => (
+                  <li key={t.key} className="dtype-row">
+                    <span className="dtype-dot" style={{ background: t.color }} />
+                    <span className="dtype-label">{t.label}</span>
+                    <button type="button" className="btn btn-sm btn-outline" onClick={() => toggleTypeHidden(t, false)}>
+                      되살리기
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          </>
+        )}
+        <div className="modal-actions">
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => setManageTypes(false)}
+            style={{ marginLeft: 'auto' }}
+          >
+            닫기
+          </button>
+        </div>
       </Modal>
 
       {/* 작업자 고르기 — 이름을 누르면 바로 반영(새 불량이면 카메라가 곧장 열린다) */}

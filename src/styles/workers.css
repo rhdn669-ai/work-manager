@@ -988,6 +988,10 @@
 .db-list .cq-noshot {
   max-height: 220px;
 }
+/* 목록에서 바로 지우기 — 작업 줄 왼쪽 끝 (2026-10-16 대표님) */
+.db-del {
+  margin-right: auto;
+}
 /* 호기별 묶음 (2026-10-16 대표님) */
 .db-search {
   flex: 0 1 200px;
@@ -1163,4 +1167,43 @@
   .defect-card-top .defect-sub + .defect-type {
     flex: 1 1 calc(50% - 4px);
   }
+}
+
+/* 불량 유형 삭제 창 (2026-10-16 대표님 「유형 삭제도 가능하게」) */
+.dtype-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.dtype-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  border-bottom: 1px solid var(--border);
+}
+.dtype-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.dtype-label {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-sm);
+}
+.dtype-list.is-hidden .dtype-label {
+  color: var(--text-light);
+  text-decoration: line-through;
+}
+.dtype-sub {
+  margin-top: var(--space-4);
+  font-size: var(--font-xs);
+  font-weight: 700;
+  color: var(--text-light);
 }
