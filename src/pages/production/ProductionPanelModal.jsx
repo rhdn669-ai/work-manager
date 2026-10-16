@@ -8,6 +8,8 @@ import {
   attachDefectPhoto,
   mutatePanelInsp,
   trashDefect,
+  countDefectTypeUse,
+  moveDefectType,
 } from '../../services/productionService';
 import { getToday } from '../../utils/dateUtils';
 import FileImage from '../../components/common/FileImage';
@@ -107,6 +109,41 @@ export default function ProductionPanelModal({
     } catch {
       toast('저장하지 못했습니다', 'error', 0);
     }
+  }
+  // 이미 불량에 쓰인 유형은 옮길 유형을 골라야 지운다 — 그 불량들을 고른 유형으로 바꾼 뒤 목록에서 뺀다
+  // (2026-10-16 대표님 「기존에 등록되어있는 불량 유형을 삭제하는경우 다른 유형을 선택해야 삭제가 가능하게」)
+  const [delType, setDelType] = useState(null); // { t, uses: null(세는 중)|숫자 }
+  const [moveTo, setMoveTo] = useState('');
+  async function askDeleteType(t) {
+    setMoveTo('');
+    setDelType({ t, uses: null });
+    try {
+      const uses = await countDefectTypeUse(t.label);
+      setDelType((cur) => (cur?.t.key === t.key ? { t, uses } : cur));
+    } catch {
+      setDelType(null);
+      toast('불량 기록을 읽지 못했습니다', 'error', 0);
+    }
+  }
+  function runDeleteType() {
+    const { t, uses } = delType;
+    const to = moveTo;
+    setDelType(null);
+    if (!uses) {
+      toggleTypeHidden(t, true);
+      return;
+    }
+    // 여러 호기를 고치니 창은 바로 닫고 뒤에서 — 끝나면 결과만 알린다
+    (async () => {
+      try {
+        const n = await moveDefectType(t.label, to);
+        await setDefectTypeHidden(t.key, true, checkerName);
+        toast(`「${t.label}」 불량 ${n}건을 「${to}」(으)로 옮기고 유형을 지웠습니다`, 'success', 0);
+      } catch (err) {
+        console.error(err);
+        toast(`「${t.label}」 유형을 지우지 못했습니다 — 옮기다 멈췄을 수 있으니 다시 해 주세요`, 'error', 0);
+      }
+    })();
   } // { type: 'add-photo'|'add-plain'|'item'|'box', part, round, index }
 
   // 이 판넬에 달린 불량 사진을 차수·부품 순서대로 한 줄로 모은다.
@@ -447,6 +484,12 @@ export default function ProductionPanelModal({
                       // 화면 값은 «누른 그 순간» 잡아 둔다 — 저장은 서버 최신 값을 읽은 뒤에 고치는데, 그사이
                       // 화면이 옛 값으로 되돌아가 e.target 을 늦게 읽으면 빈 값이 저장됐다 (2026-10-14 「유형클릭이 안됨」)
                       const checked = e.target.checked;
+                      // 유형을 안 고른 불량은 끝낼 수 없다 — 분포 집계에서 빠진다 (2026-10-16 대표님 「불량 유형 선택 안하면 안넘어가지게」)
+                      if (checked && isDefect(it) && !it.유형) {
+                        toast('불량 유형을 먼저 골라 주세요', 'error');
+                        e.target.closest('.defect-card-top')?.querySelector('.defect-type:not(.defect-sub)')?.focus();
+                        return;
+                      }
                       mutSec((s) => {
                         const x = s.항목[at(s, it, i)];
                         if (!x) return;
@@ -496,6 +539,7 @@ export default function ProductionPanelModal({
                     value={it.유형 || ''}
                     disabled={!canDefect}
                     aria-label="불량 유형"
+                    data-need-type={isDefect(it) && !it.유형 && it.일자 === today() ? '1' : undefined}
                     onChange={(e) => {
                       if (e.target.value === MANAGE_TYPE) {
                         setManageTypes(true);
@@ -764,8 +808,30 @@ export default function ProductionPanelModal({
       ? `${p.프로젝트 || '호기'} ${part || ''}${part === 'MP' && sub ? ` · ${sub}` : ''} · 불량`
       : `${p.프로젝트 || '호기'}${p.호기 ? ' ' + p.호기 : ''}`;
 
+  // 오늘 올린 불량에 유형이 비어 있으면 창이 닫히지 않는다 — 내용은 비워도 된다. 예전 불량은 막지 않는다
+  // (2026-10-16 대표님 「이전껀 어쩔수없고 불량 유형 선택 안하면 안넘어가지게 해줘 우측에 상세 내용은 안써도 상관없음」)
+  const untypedToday =
+    mode === 'defect' && canDefect && part
+      ? [1, 2].flatMap((r) =>
+          (insp[`차${r}`]?.공정비고?.[part]?.항목 || []).filter(
+            (it) =>
+              isDefect(it) && !it.유형 && it.일자 === today() && !(part === 'MP' && sub && it.하위 && it.하위 !== sub),
+          ),
+        ).length
+      : 0;
+  const closeGuarded = () => {
+    if (untypedToday > 0) {
+      toast(`유형을 고르지 않은 불량이 ${untypedToday}건 있습니다 — 유형을 골라야 닫힙니다`, 'error');
+      const el = document.querySelector('.defect-card-top [data-need-type="1"]');
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      el?.focus({ preventScroll: true });
+      return;
+    }
+    onClose();
+  };
+
   return (
-    <Modal isOpen onClose={onClose} title={title} size="lg">
+    <Modal isOpen onClose={closeGuarded} title={title} size="lg">
       {/* 불량 사진 촬영 — 모바일에서 후면 카메라 바로 열림 */}
       <input ref={photoInputRef} type="file" accept="image/*" capture="environment" hidden onChange={handlePhoto} />
 
@@ -1020,15 +1086,15 @@ export default function ProductionPanelModal({
       {/* 유형 지우기 — 고르는 목록에서만 뺀다. 그 유형으로 적힌 지난 불량과 품질 집계는 그대로 남는다 */}
       <Modal isOpen={manageTypes} onClose={() => setManageTypes(false)} title="불량 유형 삭제">
         <p className="wk-pick-lede">
-          지운 유형은 유형 목록에서만 빠집니다. 이미 그 유형으로 적힌 불량과 품질 집계는 그대로 남고, 아래에서 언제든
-          되살릴 수 있습니다.
+          이미 불량에 쓰인 유형은 옮길 유형을 골라야 지울 수 있습니다. 그 불량들은 고른 유형으로 바뀌고, 지운 유형은
+          아래에서 언제든 되살릴 수 있습니다.
         </p>
         <ul className="dtype-list">
           {pickTypes.map((t) => (
             <li key={t.key} className="dtype-row">
               <span className="dtype-dot" style={{ background: t.color }} />
               <span className="dtype-label">{t.label}</span>
-              <button type="button" className="btn btn-sm btn-danger-outline" onClick={() => toggleTypeHidden(t, true)}>
+              <button type="button" className="btn btn-sm btn-danger-outline" onClick={() => askDeleteType(t)}>
                 <Icon name="trash" className="btn-ic" />
                 삭제
               </button>
@@ -1063,6 +1129,56 @@ export default function ProductionPanelModal({
             닫기
           </button>
         </div>
+      </Modal>
+
+      {/* 유형 지우기 확인 — 쓰인 유형이면 옮길 유형을 골라야 「삭제」가 켜진다 */}
+      <Modal isOpen={!!delType} onClose={() => setDelType(null)} title="불량 유형 삭제">
+        {delType && (
+          <>
+            {delType.uses == null ? (
+              <p className="wk-pick-lede">「{delType.t.label}」(으)로 적힌 불량을 세는 중…</p>
+            ) : delType.uses === 0 ? (
+              <p className="wk-pick-lede">「{delType.t.label}」(으)로 적힌 불량이 없습니다. 바로 지웁니다.</p>
+            ) : (
+              <>
+                <p className="wk-pick-lede">
+                  「{delType.t.label}」(으)로 적힌 불량이 <b>{delType.uses}건</b> 있습니다. 이 불량들을 옮길 유형을
+                  골라야 지울 수 있습니다.
+                </p>
+                <div className="dtype-move">
+                  <span>옮길 유형</span>
+                  <Select
+                    value={moveTo}
+                    onChange={setMoveTo}
+                    placeholder="유형 선택"
+                    ariaLabel="옮길 유형"
+                    options={pickTypes
+                      .filter((x) => x.key !== delType.t.key)
+                      .map((x) => ({ value: x.label, label: x.label }))}
+                  />
+                </div>
+              </>
+            )}
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => setDelType(null)}
+                style={{ marginLeft: 'auto' }}
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={delType.uses == null || (delType.uses > 0 && !moveTo)}
+                onClick={runDeleteType}
+              >
+                {delType.uses > 0 ? '옮기고 삭제' : '삭제'}
+              </button>
+            </div>
+          </>
+        )}
       </Modal>
 
       {/* 작업자 고르기 — 이름을 누르면 바로 반영(새 불량이면 카메라가 곧장 열린다) */}

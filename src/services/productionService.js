@@ -20,6 +20,7 @@ import { trashGeneric } from './trashService';
 import { shrinkImage } from '../utils/imageResize';
 import { recompute, deriveBoxStatus, withAutoDir } from '../domain/production';
 import { newDefectId, defectIndex, markFixed } from '../domain/workers';
+import { retypeDefects } from '../domain/defectTypes';
 import { syncPanelNcr, removePanelNcr } from './qualityRecordService';
 
 // 판넬 생산현황 — Firestore 실시간 (전 직원 조회 · 관리자 편집).
@@ -225,6 +226,29 @@ export async function mutatePanelInsp(panelId, part, mut, { checker = null } = {
     err.ncrSync = true;
     throw err;
   }
+}
+
+/** 유형 label 로 적힌 불량 건수 — 전 호기 (유형 지우기 창에서 «옮길 유형»이 필요한지 본다) */
+export async function countDefectTypeUse(label) {
+  const snap = await getDocs(panelsRef);
+  return snap.docs.reduce((n, d) => n + retypeDefects(structuredClone(d.data()?.검수 || {}), label), 0);
+}
+
+/** 전 호기에서 유형 from 으로 적힌 불량을 to 로 옮긴다 — 바꾼 건수. 품질 대장도 호기마다 따라 맞춘다
+ *  (2026-10-16 대표님 「불량 유형을 삭제하는경우 다른 유형을 선택해야 삭제가 가능하게」) */
+export async function moveDefectType(from, to) {
+  const snap = await getDocs(panelsRef);
+  let total = 0;
+  for (const d of snap.docs) {
+    if (!retypeDefects(structuredClone(d.data()?.검수 || {}), from)) continue;
+    let n = 0;
+    await mutatePanelInsp(d.id, null, (insp) => {
+      n = retypeDefects(insp, from, to);
+      if (!n) return false;
+    });
+    total += n;
+  }
+  return total;
 }
 
 /** 불량 한 건을 지우기 전에 휴지통에 한 벌 담는다 — 생산현황 휴지통에서 그 자리로 되살린다

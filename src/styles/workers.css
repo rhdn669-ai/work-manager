@@ -1160,7 +1160,7 @@
 
 /* MP 불량 — 하위 항목(PLC…) 고르기. 유형 칸 옆, 폰에서는 둘이 반씩 한 줄 (2026-09-28 A안) */
 .defect-card-top .defect-sub {
-  flex: 0 0 96px;
+  flex: 0 0 104px;
 }
 @media (max-width: 480px) {
   .defect-card-top .defect-sub,
@@ -1206,4 +1206,13 @@
   font-size: var(--font-xs);
   font-weight: 700;
   color: var(--text-light);
+}
+
+/* 유형 지우기 — 옮길 유형 고르기 (2026-10-16 대표님) */
+.dtype-move {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--font-sm);
+  font-weight: 600;
 }

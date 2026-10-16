@@ -96,3 +96,21 @@ export function countByType(defects) {
   });
   return out;
 }
+
+// 검수 칸에서 유형이 from 인 불량을 to 로 바꾸고 바꾼 건수를 돌려준다(insp 를 그대로 고친다).
+// 쓰인 유형을 지울 때 그 불량들을 다른 유형으로 옮긴다 — to 가 비면 세기만 한다
+// (2026-10-16 대표님 「기존에 등록되어있는 불량 유형을 삭제하는경우 다른 유형을 선택해야 삭제가 가능하게」)
+export function retypeDefects(insp, from, to = null) {
+  let n = 0;
+  Object.keys(insp || {}).forEach((k) => {
+    if (!/^차\d+$/.test(k)) return;
+    Object.values(insp[k]?.공정비고 || {}).forEach((sec) => {
+      (Array.isArray(sec?.항목) ? sec.항목 : []).forEach((it) => {
+        if (!it || it.유형 !== from) return;
+        n += 1;
+        if (to) it.유형 = to;
+      });
+    });
+  });
+  return n;
+}
