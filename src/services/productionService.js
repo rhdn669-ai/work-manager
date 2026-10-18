@@ -107,12 +107,14 @@ export async function bulkWritePanels({ creates = [], updates = [] }) {
   if (creates.length === 0 && updates.length === 0) return [];
   const batch = writeBatch(db);
   const made = [];
-  for (const data of creates) {
+  for (const raw of creates) {
+    const data = withAutoDir(raw); // 정역은 번호 홀짝으로
     const ref = doc(panelsRef);
     batch.set(ref, { ...data, createdAt: serverTimestamp() });
     made.push({ id: ref.id, ...data });
   }
-  for (const { id, patch } of updates) {
+  for (const { id, patch: rawPatch } of updates) {
+    const patch = withAutoDir(rawPatch);
     batch.update(doc(db, 'productionPanels', id), { ...patch, updatedAt: serverTimestamp() });
   }
   await batch.commit();

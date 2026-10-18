@@ -18,7 +18,7 @@ import ImageLightbox from '../../components/common/ImageLightbox';
 import Select from '../../components/common/Select';
 import { getBomProjects } from '../../services/bomService';
 import { makeBomLink, siblingsForCopy } from '../../domain/panelBom';
-import { GIGU_MAKERS, OVERALL_CFG, AFTER_TURNON, MP_DEFECT_ITEMS } from '../../domain/production';
+import { GIGU_MAKERS, OVERALL_CFG, AFTER_TURNON, MP_DEFECT_ITEMS, dirLocked } from '../../domain/production';
 import { allDefectTypes, setCustomDefectTypes } from '../../domain/defectTypes';
 import { syncDefectTypeFields } from '../../domain/qualityFormFields';
 import { useDefectTypes } from '../../hooks/useDefectTypes';
@@ -952,7 +952,8 @@ export default function ProductionPanelModal({
                       key={v}
                       type="button"
                       className={`jaip-chip ${p.정역 === v ? 'on' : ''}`}
-                      disabled={!canEdit}
+                      disabled={!canEdit || dirLocked(p)}
+                      title={dirLocked(p) ? '호기 번호 홀짝으로 정해집니다' : undefined}
                       onClick={() => save({ 정역: p.정역 === v ? '' : v })}
                     >
                       {v}

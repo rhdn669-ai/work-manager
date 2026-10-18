@@ -295,7 +295,10 @@ export function recompute(raw) {
   else if (done === all.length) os = '검수대기';
   else if (hasProgress) os = '제작중';
   else os = '대기중';
-  return { ...p, mpState: mpS, progress, overallStatus: os };
+  // 정역은 호기 번호 홀짝이 정한다 — 저장된 값이 달라도(예전에 손으로 바꾼 것) 번호를 따른다
+  // (2026-10-19 대표님 「정 역은 호기수 홀짝에 맞게 자동 저장 되고나면 버튼 눌러도 안바뀌게해」)
+  const dir = autoDir(p.프로젝트) || p.정역 || '';
+  return { ...p, 정역: dir, mpState: mpS, progress, overallStatus: os };
 }
 
 // D-day 계산 (오늘 기준 남은 일수). today는 주입(테스트/결정성).
@@ -318,12 +321,16 @@ export function autoDir(name) {
   return Number(m[1]) % 2 === 0 ? '정' : '역';
 }
 
-// 프로젝트(호기) 이름이 들어오는 저장이면 정역을 자동으로 채운다 — 정역을 따로 준 경우(손으로 고름·사진 판독)는 그대로
+// 프로젝트(호기) 이름이 들어오는 저장이면 정역을 번호 홀짝으로 채운다 — 손으로 고른 값·사진 판독보다 번호가 먼저다.
+// 번호로 끝나지 않는 이름만 손으로 고른 정역이 남는다 (2026-10-19 대표님 「버튼 눌러도 안바뀌게」)
 export function withAutoDir(patch) {
-  if (!patch || patch.프로젝트 === undefined || patch.정역) return patch;
+  if (!patch || patch.프로젝트 === undefined) return patch;
   const dir = autoDir(patch.프로젝트);
   return dir ? { ...patch, 정역: dir } : patch;
 }
+
+/** 정역을 손으로 못 바꾸는 호기인가 — 이름이 번호로 끝나면 번호가 정한다 */
+export const dirLocked = (p) => !!autoDir(p?.프로젝트);
 
 // 새 판넬 레코드 기본 골격
 export function emptyPanel(overrides = {}) {

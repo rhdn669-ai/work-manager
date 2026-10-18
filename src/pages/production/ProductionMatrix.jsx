@@ -47,6 +47,7 @@ import {
   AFTER_TURNON,
   AFTER_TURNON_KEYS,
   emptyPanel,
+  dirLocked,
 } from '../../domain/production';
 import { splitPasted, mapPastedValues } from '../../utils/pasteColumn';
 import { getToday } from '../../utils/dateUtils';
@@ -100,7 +101,7 @@ function TextCell({ saved, className, placeholder, onCommit, onPaste }) {
 // ── 아래 넷은 표 컴포넌트 밖에 둔 칸들. 최신 핸들러는 api(고정 객체)로 받는다 ──
 
 // 눌러서 값을 돌리는 칸(정역·기구제작). 화면을 먼저 바꾸고 저장은 뒤에서.
-function CycleCell({ api, p, field, options, rowIndex, className, title, render }) {
+function CycleCell({ api, p, field, options, rowIndex, className, title, render, locked = false }) {
   const saved = p[field] || '';
   const [v, setV] = useState(saved);
   const [seen, setSeen] = useState(saved);
@@ -108,7 +109,7 @@ function CycleCell({ api, p, field, options, rowIndex, className, title, render 
     setSeen(saved);
     setV(saved);
   }
-  const canEdit = api.canEditCells; // 잠금을 푼 동안만 칸 수정
+  const canEdit = api.canEditCells && !locked; // locked — 값이 다른 데서 정해지는 칸(번호로 정하는 정역)
   const next = () => {
     if (!canEdit) return;
     const nv = options[(options.indexOf(v) + 1) % options.length];
@@ -563,6 +564,7 @@ export default function ProductionMatrix({
     for (const { index, value } of values) {
       const row = panels[startRow + index];
       const patch = toPatch ? toPatch(row || emptyPanel({ 회사: company }), value) : { [field]: value };
+      if (field === '정역' && dirLocked(row)) continue; // 번호로 정해지는 호기는 붙여넣어도 그대로
       if (row?.id) {
         updates.push({ id: row.id, patch });
       } else {
@@ -961,7 +963,10 @@ const MatrixRow = memo(function MatrixRow({
             options={DIR_CYCLE}
             rowIndex={idx}
             className="mx-cell mx-dir"
-            title="클릭: 정 / 역 전환 · 붙여넣기 가능"
+            locked={dirLocked(p)}
+            title={
+              dirLocked(p) ? '호기 번호 홀짝으로 정해집니다 (짝수 정 · 홀수 역)' : '클릭: 정 / 역 전환 · 붙여넣기 가능'
+            }
             render={(v) =>
               v ? (
                 <span className={`dir-badge ${v === '정' ? 'jung' : 'yeok'}`}>{v}</span>
