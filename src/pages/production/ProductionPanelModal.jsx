@@ -480,7 +480,7 @@ export default function ProductionPanelModal({
                     type="checkbox"
                     checked={!!it.완료}
                     disabled={!canDefect}
-                    onChange={(e) => {
+                    onChange={async (e) => {
                       // 화면 값은 «누른 그 순간» 잡아 둔다 — 저장은 서버 최신 값을 읽은 뒤에 고치는데, 그사이
                       // 화면이 옛 값으로 되돌아가 e.target 을 늦게 읽으면 빈 값이 저장됐다 (2026-10-14 「유형클릭이 안됨」)
                       const checked = e.target.checked;
@@ -490,6 +490,18 @@ export default function ProductionPanelModal({
                         e.target.closest('.defect-card-top')?.querySelector('.defect-type:not(.defect-sub)')?.focus();
                         return;
                       }
+                      // 작업자에게 맡긴 불량을 조치 사진 없이 끝내려 하면 한 번 묻는다 — 조치한 적 없는 불량이
+                      // 「완료」로 넘어가 작업자 목록에서 사라졌다 (2026-10-20 대표님 231호기 L/D 아이마킹)
+                      if (
+                        checked &&
+                        it.작업자 &&
+                        !it.조치사진 &&
+                        !(await confirm({
+                          title: '조치 사진 없음',
+                          message: `${it.작업자}의 조치 사진이 아직 없습니다. 그래도 완료로 넘길까요?`,
+                        }))
+                      )
+                        return;
                       mutSec((s) => {
                         const x = s.항목[at(s, it, i)];
                         if (!x) return;
@@ -698,6 +710,13 @@ export default function ProductionPanelModal({
                                   delete y.조치사진;
                                   delete y.조치일;
                                   y.확인대기 = false;
+                                  // 확인까지 끝난 불량이면 완료도 푼다 — 조치 근거 없이 「완료」로 남아
+                                  // 작업자 목록에서 사라졌다 (2026-10-20 대표님 231호기 L/D)
+                                  if (y.작업자 && y.완료) {
+                                    y.완료 = false;
+                                    delete y.확인자;
+                                    delete y.확인일;
+                                  }
                                 }),
                               )
                             }

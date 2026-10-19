@@ -16,7 +16,7 @@ import { boxLabel } from '../../domain/production';
 //   조치 중    작업자에게 맡겨져 아직 사진이 없는 것
 //   다시 조치  검수자가 돌려보낸 것
 //   미조치     작업자 없이 등록된 옛 불량 중 안 끝난 것
-//   최근 완료  끝난 것 최근 30건
+//   최근 완료  끝난 것 전부(최근 것부터)
 // 한국 날짜 — toISOString 은 UTC 라 00~09시 작업이 전날로 남았다 (2026-10-13 점검 10번)
 const today = () => getToday();
 const mmdd = (d) => (d ? String(d).slice(5, 10).replace('-', '.') : '');
@@ -65,7 +65,9 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
     const f = only || filter;
     const picked = f === 'open' ? all.filter((d) => d.stage !== 'done') : all.filter((d) => d.stage === f);
     const when = (d) => String(d.item.확인일 || d.item.조치일 || d.item.다시?.일자 || d.item.일자 || '');
-    if (f === 'done') return [...picked].sort((a, b) => when(b).localeCompare(when(a))).slice(0, 30);
+    // 끝난 것은 전부 — 30건에서 자르면 머리 숫자(120)와 목록이 달라 오래 전에 끝난 것을 찾을 수 없었다.
+    // 호기별로 접혀 있어 길어도 괜찮다 (2026-10-20 대표님 「완료 목록에도 안뜨고」)
+    if (f === 'done') return [...picked].sort((a, b) => when(b).localeCompare(when(a)));
     // 오래 기다린 것부터, 미완료 전체는 단계 순
     return [...picked].sort((a, b) => ORDER[a.stage] - ORDER[b.stage] || when(a).localeCompare(when(b)));
   }, [all, filter, only]);
