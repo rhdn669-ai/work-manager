@@ -59,6 +59,7 @@ import { stockMoves } from '../../domain/stockSync';
 import { MADE, MADE_TYPE, isMade, inKindTab } from '../../domain/itemKind';
 import { localStamp } from '../../utils/printText';
 import { getToday } from '../../utils/dateUtils';
+import { matOut, noMatOut } from '../../domain/production';
 
 // 호기 자재 체크 — 이 호기, 이 BOX 의 BOM 구성품이 몇 개 들어왔는지
 // (2026-09-03 대표님 「호기별로 자재 사급 도급 리스트 … 구성품 체크 수량」).
@@ -375,6 +376,21 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     return out;
   }, [bomRowsFull, link?.variantKey, received, inTab, inScope]);
 
+  // 자재 출고 때 모자란 종류 수 — 도급·사급·판금을 모두 센다(탭과 무관). 줄이 없는 BOX 는 세지 않는다
+  const outShortByBox = useMemo(() => {
+    const forVariant = bomItemsForVariant(bomRowsFull, link?.variantKey || '');
+    const out = {};
+    for (const b of CHECKABLE_BOXES) {
+      const list = bomRowsForBox(forVariant, b);
+      if (list.length === 0) continue;
+      const got = received[b] || {};
+      out[b] = list.filter(
+        (r) => inScope(r) && !isSkipped(got, r.id) && shortageOf(r.qty, receivedQty(got, r.id)) > 0,
+      ).length;
+    }
+    return out;
+  }, [bomRowsFull, link?.variantKey, received, inScope]);
+
   // 완료 / 부족만 보기 (2026-09-05 대표님 「완료 부족 토글」)
   // 보기(전체·부족·완료)도 같은 까닭으로 주소에 둔다
   // 도번·품명·규격으로 찾기 — 이 호기 «전체»에서 찾고, 고르면 그 BOX·갈래 탭으로 옮겨 간다
@@ -638,6 +654,41 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     updatePanel(panel.id, { 박스입고, 박스입고일자 }).catch(() => toast('자재 칸 갱신에 실패했습니다', 'error'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panel, rows, rec, received, box, toast, isMadeRow, inScope]);
+
+  // ── 자재 출고 (2026-10-20 대표님) ──
+  // 창고에서 이 BOX 자재를 작업자에게 내준 날. 생산현황 표의 「자재 출고」 칸과 같은 기록이다.
+  // 모두 체크해야 누를 수 있게 막지 않는다 — 모자란 채로 먼저 내보내는 일이 흔해서, 막으면 기록을 안 남기게 된다.
+  // 대신 그때 모자란 종류 수를 함께 적고, 이 화면에서 체크가 바뀌면 다시 센다 → 다 차면 표에서 초록이 된다.
+  const toggleMatOut = async (b) => {
+    if (!panel || noMatOut(panel, b)) return;
+    const cur = matOut(panel, b);
+    if (cur) {
+      const ok = await confirm({
+        title: '자재 출고 취소',
+        message: `${b} 자재 출고(${String(cur.at).slice(5)}) 기록을 지울까요?`,
+      });
+      if (!ok) return;
+    }
+    const next = cur ? null : { at: getToday(), by: by(), short: outShortByBox[b] || 0 };
+    updatePanel(panel.id, { 자재출고: { ...(panel.자재출고 || {}), [b]: next } }).catch(() =>
+      toast('자재 출고 저장에 실패했습니다', 'error', 0),
+    );
+  };
+  // 체크가 바뀌면 출고된 BOX 의 «모자란 종류 수»를 다시 맞춘다. BOM·체크 기록이 아직 안 왔으면 세지 않는다
+  // (빈 값으로 세면 0 이 되어 다 챙긴 것처럼 초록이 된다)
+  useEffect(() => {
+    if (!panel?.자재출고 || rows.length === 0) return;
+    if (!boxList.some((b) => Object.keys(received[b] || {}).length)) return;
+    const next = { ...panel.자재출고 };
+    let changed = false;
+    for (const [b, o] of Object.entries(panel.자재출고)) {
+      if (!o || !(b in outShortByBox) || o.short === outShortByBox[b]) continue;
+      next[b] = { ...o, short: outShortByBox[b] };
+      changed = true;
+    }
+    if (changed) updatePanel(panel.id, { 자재출고: next }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panel, outShortByBox, rows.length]);
 
   // ── 개수 저장 ──
   // 한 번 누르면 필요 수량만큼 채우고, 채워진 것을 다시 누르면 0 으로 되돌린다.
@@ -1340,17 +1391,59 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                 return n > 0 ? n : undefined;
               })(),
             },
-            ...(boxesWithRows.length ? boxesWithRows : CHECKABLE_BOXES).map((b) => ({
-              value: b,
-              label: b,
-              count: shortByBox[b] > 0 ? shortByBox[b] : undefined,
-            })),
+            ...(boxesWithRows.length ? boxesWithRows : CHECKABLE_BOXES).map((b) => {
+              // 자재 출고된 BOX 는 탭만 봐도 알게 — 초록 체크 + 날짜 (2026-10-20 대표님)
+              const o = panel ? matOut(panel, b) : null;
+              return {
+                value: b,
+                label: o ? (
+                  <>
+                    {b}
+                    <span className={`pmat-out-mark${o.short > 0 ? ' is-short' : ''}`} title="자재 출고">
+                      <Icon name="check" />
+                      {String(o.at).slice(5)}
+                    </span>
+                  </>
+                ) : (
+                  b
+                ),
+                count: shortByBox[b] > 0 ? shortByBox[b] : undefined,
+              };
+            }),
           ]}
           value={box}
           onChange={setBox}
           ariaLabel="BOX"
           className="pmat-box-switch"
         />
+        {/* 자재 출고 — BOX 하나를 볼 때만. 줄 오른쪽 끝 (액션은 우측 정렬) */}
+        {panel && box !== ALL_BOXES && box in outShortByBox && !noMatOut(panel, box) && (
+          <div className="pmat-out">
+            {matOut(panel, box) ? (
+              <span className={`pmat-out-done${matOut(panel, box).short > 0 ? ' is-short' : ''}`}>
+                {String(matOut(panel, box).at).slice(5)} 자재 출고
+                {matOut(panel, box).by ? ` · ${matOut(panel, box).by}` : ''}
+                {matOut(panel, box).short > 0 ? ` — ${matOut(panel, box).short}종 모자람` : ''}
+              </span>
+            ) : (
+              outShortByBox[box] > 0 && <span className="pmat-out-hint">{outShortByBox[box]}종 모자람</span>
+            )}
+            <button
+              type="button"
+              className={`btn btn-sm ${matOut(panel, box) ? 'btn-outline' : 'btn-primary'}`}
+              onClick={() => toggleMatOut(box)}
+            >
+              {matOut(panel, box) ? (
+                '출고 취소'
+              ) : (
+                <>
+                  <Icon name="check" className="btn-ic" />
+                  자재 출고
+                </>
+              )}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 타입을 안 정한 호기는 M7H·T5391 전용 자재를 «둘 다» 보게 된다 — 같은 품목이 두 줄로

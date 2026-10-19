@@ -24281,6 +24281,48 @@ a.lib-row-name:hover {
   gap: 8px;
   flex-wrap: wrap;
 }
+/* 자재 출고 (2026-10-20 대표님) — 탭 이름 옆 초록 체크+날짜, 모자란 채로 나갔으면 주황 */
+.pmat-out-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  padding: 0 6px;
+  height: 18px;
+  border-radius: 999px;
+  background: #e7f4ec;
+  color: #14713a;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pmat-out-mark svg {
+  width: 11px;
+  height: 11px;
+}
+.pmat-out-mark.is-short {
+  background: #fff4e5;
+  color: #b45309;
+}
+.pmat-out {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.pmat-out-done {
+  font-size: 13px;
+  font-weight: 700;
+  color: #14713a;
+}
+.pmat-out-done.is-short {
+  color: #b45309;
+}
+.pmat-out-hint {
+  font-size: 13px;
+  color: var(--text-muted);
+}
 .pmat-rowview {
   margin-left: 0;
 }

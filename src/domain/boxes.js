@@ -58,7 +58,7 @@ export function renameBoxKeys(obj) {
 }
 
 // 판넬 문서에서 BOX 이름을 키로 쓰는 자리
-const BOX_KEYED = ['박스입고', '박스입고일자', '부품상태', '부품검수자', '출고사진', '공정작업자'];
+const BOX_KEYED = ['박스입고', '박스입고일자', '부품상태', '부품검수자', '출고사진', '공정작업자', '자재출고'];
 
 /** 판넬 한 건의 옛 BOX 키를 전부 새 이름으로 — 읽을 때 한 번 거친다 */
 export function normalizeBoxKeys(p) {

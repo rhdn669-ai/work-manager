@@ -88,6 +88,20 @@ export const AFTER_TURNON_KEYS = AFTER_TURNON.map((f) => f.key);
 
 export const MP_WEIGHT = 0.125;
 
+/* ── 자재 출고 (2026-10-20 대표님) ──
+ * 창고에서 그 BOX 자재를 작업자에게 내준 날. 자재 현황 BOX 화면의 [자재 출고] 또는 생산현황 표의 칸으로 찍는다.
+ * p.자재출고 = { 'L/D BOX': { at: '2026-10-20', by: '하수연', short: 3 } } — short = 그때(와 그 뒤 자재 체크 때) 모자란 종류 수.
+ * BOX 상태(JAIP) 계산에는 넣지 않는다 — 넣으면 이미 「완료」인 BOX 가 되돌아간다.
+ * 모두 체크해야 출고하게 막지 않는다 — 모자란 채로 먼저 내보내는 일이 현장에 흔하다(검토 3종 2026-10-20). */
+export const matOut = (p, box) => (p?.자재출고 || {})[box] || null;
+
+// 메티스는 ROBOT·MP 에 불량·상태·출고사진·MP 하위 칸을 두지 않고, 진행률·종합상태에서도 뺀다
+// (2026-10-20 대표님 「메티스 한정 불량 상태 출고사진 mp 하위항목 삭제」). 기록은 지우지 않는다.
+export const LITE_BOXES = ['ROBOT', 'MP'];
+export const isLiteBox = (company, box) => company === '메티스' && LITE_BOXES.includes(box);
+// 메티스 짝수 호기(정)는 ROBOT·MP 자재 출고도 없다 (2026-10-20 대표님)
+export const noMatOut = (p, box) => isLiteBox(p?.회사, box) && autoDir(p?.프로젝트) === '정';
+
 /* ── 부품 작업 상태 4단계 ── */
 export const TASK_STATES = ['대기', '진행중', '완료', '문제'];
 // UI 입력용 3종 (2026-07-20 대표님: 대기·완료·불량) — 저장값 '문제'의 표시명은 '불량'
@@ -278,14 +292,17 @@ export function boxFraction(p, box) {
 export function recompute(raw) {
   const p = normalizeBoxKeys(raw); // 옛 BOX 키(H/T상 …)를 새 이름으로 읽는다
   const mpS = deriveMpState(p.mp하위상태 || {});
-  const all = BUPMOK.map((b) => normState((p.부품상태 || {})[b]));
+  // 메티스는 ROBOT·MP 를 세지 않는다 — 상태 칸이 없어 영영 「완료」가 못 돼 진행률이 100% 에 못 닿았다
+  const boxes = p.회사 === '메티스' ? BUPMOK.filter((b) => !LITE_BOXES.includes(b)) : BUPMOK;
+  const all = boxes.map((b) => normState((p.부품상태 || {})[b]));
   const done = all.filter((s) => s === '완료').length;
   const hasIssue = all.some((s) => s === '문제');
-  const hasProgress = all.some((s) => s === '진행중' || s === '완료') || boxFraction(p, 'MP') > 0;
+  const mpW = boxes.includes('MP') ? MP_WEIGHT : 0;
+  const hasProgress = all.some((s) => s === '진행중' || s === '완료') || (mpW > 0 && boxFraction(p, 'MP') > 0);
   // 진행률: MP는 전체의 12.5% 고정(하위 9종으로 분할), 나머지 부품이 87.5%를 균등 분할
-  const others = BUPMOK.filter((b) => b !== 'MP');
-  const otherW = others.length ? (1 - MP_WEIGHT) / others.length : 0;
-  const frac = others.reduce((a, b) => a + boxFraction(p, b) * otherW, 0) + boxFraction(p, 'MP') * MP_WEIGHT;
+  const others = boxes.filter((b) => b !== 'MP');
+  const otherW = others.length ? (1 - mpW) / others.length : 0;
+  const frac = others.reduce((a, b) => a + boxFraction(p, b) * otherW, 0) + boxFraction(p, 'MP') * mpW;
   const progress = Math.round(frac * 100);
   let os;
   if (p.insp2done) os = '출고숨김';
