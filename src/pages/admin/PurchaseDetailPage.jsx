@@ -536,6 +536,10 @@ export default function PurchaseDetailPage() {
         supplierMemos: p.supplierMemos || {},
         setCount: Number(p.setCount) || 0,
         setLots: Array.isArray(p.setLots) ? p.setLots : [],
+        // BOM 연결도 읽어 와야 한다 — 빠져 있어 「BOM 에 걸기」가 매번 다시 떴고, 무엇이든 고쳐 저장하면
+        // 연결이 빈 값으로 덮였다 (2026-10-19 대표님 「bom걸기를 해도 자꾸 다시 뜨는데」 — v127.6 부터)
+        bomProjectId: p.bomProjectId || '',
+        bomLinks: Array.isArray(p.bomLinks) ? p.bomLinks : [],
         // 비어 있으면 기본 공통 문구를 '실제 값'으로 채워 바로 편집 가능하게 (placeholder만 보여 수정 불가처럼 보이던 문제)
         mailBody:
           // 비어 있으면 비워 둔다 — 보낼 때 그때의 공통 문구가 들어간다. 전에는 열 때 기본 문구를 채워 저장해,
@@ -1245,6 +1249,8 @@ export default function PurchaseDetailPage() {
         supplierMemos: f.supplierMemos || {},
         setCount: Number(f.setCount) || 0,
         setLots: f.setLots || [],
+        bomLinks: f.bomLinks || [],
+        bomProjectId: f.bomProjectId || '',
         mailBody: f.mailBody || '',
         deletedItems: f.deletedItems || [],
         title: f.title.trim(),
