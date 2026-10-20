@@ -511,8 +511,9 @@ export default function ProductionMatrix({
     if (!canEditCells) return;
     // 도급 자재는 손으로 켜지 않는다 — 발주서 입고·도급 배정이 채운다. 손으로 켜면 자재 체크 화면이
     // 계산값으로 도로 덮어써서 「켰는데 꺼져 있다」가 생겼다 (2026-09-05 대표님 안 B 0단계)
-    if (k === '자재_도급') {
-      toast('도급 자재는 「도급 배정」에서 자동으로 채워집니다', 'error');
+    // 사급도 같다 — 자재 현황에서 체크가 다 차면 저절로 켜진다 (2026-10-20 대표님 「사급 도급은 직접 체크 하는거 아님」)
+    if (k === '자재_도급' || k === '자재_사급') {
+      toast(`${k === '자재_도급' ? '도급' : '사급'} 자재는 「자재 현황」에서 체크하면 자동으로 채워집니다`, 'error');
       return;
     }
     const cur = boxMat(p, box);
@@ -541,21 +542,11 @@ export default function ProductionMatrix({
     });
   };
 
-  // 자재 출고 — 자재 현황 BOX 화면의 [자재 출고]와 같은 기록. 표에서도 바로 찍고 지운다 (2026-10-20 대표님).
-  // 모자란 종류 수(short)는 자재 현황이 센다 — 표에서 찍으면 그 화면을 열 때 채워진다.
-  const toggleMatOut = async (p, box) => {
-    if (!canEditCells || noMatOut(p, box)) return;
-    const cur = matOut(p, box);
-    if (cur) {
-      const ok = await confirm({
-        title: '기록 지우기',
-        message: `${p.프로젝트 || '이 호기'} ${box} 「자재 출고」 ${mmdd(cur.at)} 기록을 지울까요?`,
-      });
-      if (!ok) return;
-    }
-    setField(p, {
-      자재출고: { ...(p.자재출고 || {}), [box]: cur ? null : { at: todayStr(), by: checkerName || '' } },
-    });
+  // 자재 출고 — 표에서는 보여 주기만. 찍고 지우는 것은 자재 현황 BOX 화면의 [자재 출고]
+  // (2026-10-20 대표님 「사급 도급은 직접 체크 하는거 아님」 — 출고도 같은 자재 칸이다)
+  const toggleMatOut = (p, box) => {
+    if (noMatOut(p, box)) return;
+    toast('자재 출고는 「자재 현황」의 BOX 화면에서 [자재 출고]로 찍습니다', 'error');
   };
 
   // 엑셀에서 한 열을 긁어 붙여넣기 — 누른 칸부터 아래로 채운다.
