@@ -425,7 +425,6 @@ async function fetchReplies() {
 // 서버 계정을 바꾸려면 관리 열쇠가 필요해 여기서 한다.
 const GOTRUE = clean(process.env.GOTRUE_URL) || 'http://auth:9999';
 const LOGIN_DOMAIN = 'iopn.local';
-const RESET_VALID_MS = 24 * 60 * 60 * 1000; // 초기화 뒤 아이디만으로 들어올 수 있는 시간
 
 async function userByCode(code) {
   const r = await fetch(
@@ -471,8 +470,8 @@ const randomPassword = () => crypto.randomBytes(24).toString('base64url');
 const okPassword = (pw) => typeof pw === 'string' && pw.length >= 4 && pw.length <= 72;
 
 // 관리자 — 직원 비밀번호를 정하거나(password) 초기화한다(password 가 빈 값).
-// 초기화하면 서버 계정은 아무도 모르는 값으로 바꿔 옛 비밀번호를 막고, 24시간 안에 그 직원이
-// 아이디만 넣고 들어와 새 비밀번호를 정하게 한다.
+// 초기화하면 서버 계정은 아무도 모르는 값으로 바꿔 옛 비밀번호를 막고, 그 직원이
+// 아이디만 넣고 들어와 새 비밀번호를 정하게 한다(기한 없음 — 2026-10-20).
 async function adminSetPassword(claims, { code, password }) {
   const callerCode = String(claims.email || '').split('@')[0];
   const caller = callerCode ? await userByCode(callerCode) : null;
@@ -491,20 +490,14 @@ async function adminSetPassword(claims, { code, password }) {
 }
 
 // 초기화된 직원 — 아이디만으로 들어와 새 비밀번호를 정한다. 로그인 전이라 표(JWT)가 없다.
-// 그래서 «관리자가 초기화했고 24시간이 안 지난» 직원만 받는다. 마구 두드리는 것은 막는다.
-const firstTries = new Map();
+// 관리자가 만들거나 초기화한(pwResetAt) 직원이 아직 비밀번호를 안 정했으면 언제든 받는다.
+// 24시간 제한·10분 10번 제한은 대표님 결정으로 뺐다 — 새 직원이 며칠 뒤 들어와 자꾸 막혔다
+// (2026-10-20 대표님 「시간제한 풀고 로그인 등록하는 인원 제한 풀어줘」, 위험 설명 뒤 A안 승인).
+// 한 번 정하면 pwResetAt 이 지워져 다시는 이 길로 못 들어온다.
 async function firstLoginSetPassword({ code, password }) {
   const k = String(code || '').toLowerCase();
-  const now = Date.now();
-  const t = firstTries.get(k) || { n: 0, at: now };
-  if (now - t.at > 10 * 60 * 1000) Object.assign(t, { n: 0, at: now });
-  t.n += 1;
-  firstTries.set(k, t);
-  if (t.n > 10) throw Object.assign(new Error('잠시 뒤에 다시 해 주세요.'), { status: 429 });
-
   const target = k ? await userByCode(String(code)) : null;
-  const at = Date.parse(target?.data?.pwResetAt || '');
-  const resetOpen = target && !target.data?.password && !Number.isNaN(at) && now - at < RESET_VALID_MS;
+  const resetOpen = target && !target.data?.password && !!target.data?.pwResetAt;
   // 없는 코드·초기화 안 된 직원은 같은 말로 거절한다 — 코드가 있는지 알려 주지 않는다
   if (!resetOpen)
     throw Object.assign(new Error('비밀번호를 입력해 주세요. (관리자가 초기화한 직원만 아이디로 들어올 수 있습니다)'), {
@@ -513,7 +506,6 @@ async function firstLoginSetPassword({ code, password }) {
   if (!okPassword(password)) throw Object.assign(new Error('비밀번호는 4자 이상으로 정해 주세요.'), { status: 400 });
   await setLoginPassword(code, password);
   await patchUser(target.id, { password, pwResetAt: null });
-  firstTries.delete(k);
   return { ok: true };
 }
 
