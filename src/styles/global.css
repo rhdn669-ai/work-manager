@@ -26016,3 +26016,75 @@ a.lib-row-name:hover {
     flex: 1 1 100%;
   }
 }
+
+/* 자재 BOX 칩 — 하나씩 떨어진 칩, 자재 출고 날짜는 이름 앞 (2026-10-20 대표님) */
+.pmat-box-chips {
+  display: flex;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+.pmat-box-chips::-webkit-scrollbar {
+  display: none;
+}
+.pmat-box-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 7px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text, #19222f);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pmat-box-chip:hover {
+  border-color: #b9c3d3;
+}
+.pmat-box-chip.on {
+  background: var(--primary, #002050);
+  border-color: var(--primary, #002050);
+  color: #fff;
+}
+.pmat-box-chip:focus-visible {
+  outline: 2px solid var(--primary, #002050);
+  outline-offset: 2px;
+}
+.pmat-box-out {
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: #e7f4ec;
+  color: #14713a;
+  font-size: 10.5px;
+  letter-spacing: -0.2px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pmat-box-out.is-short {
+  background: #fdebec;
+  color: #c42a38;
+}
+.pmat-box-chip.on .pmat-box-out {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.pmat-box-n {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #fdebec;
+  color: #c42a38;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}

@@ -2784,42 +2784,112 @@ body:has(.pr-page .mx-wrap) .main-content {
   font-size: 13px;
   color: var(--text-muted);
 }
-/* BOX 카드 — 이름 + 지금 단계. 화면 폭에 맞춰 칸을 채운다 */
+/* BOX 카드 — 한 줄에 고르게(BOX 수만큼 칸), 단계 색을 옅게 깐다 (2026-10-20 디자인 다듬기 2) */
 .dreg-boxes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(var(--dreg-cols, 5), minmax(0, 1fr));
   gap: 10px;
 }
+@media (max-width: 1100px) {
+  .dreg-boxes {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+}
 .dreg-box {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 84px;
-  padding: 14px 16px;
-  border: 1.5px solid var(--border);
+  gap: 6px;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--border);
   border-radius: 12px;
   background: #fff;
   cursor: pointer;
   text-align: left;
-  transition: border-color 0.12s, box-shadow 0.12s;
+  transition: border-color 0.12s, box-shadow 0.12s, transform 0.12s;
 }
 .dreg-box:hover {
   border-color: #b9c3d3;
+  transform: translateY(-1px);
 }
 .dreg-box-name {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
   color: var(--text);
+  letter-spacing: -0.2px;
 }
+.dreg-box-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.dreg-box-stage svg {
+  width: 15px;
+  height: 15px;
+}
+.dreg-box-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* 단계별 옅은 바탕·글자색 */
+.dreg-box.is-done {
+  background: #f4faf6;
+  border-color: #d3eadb;
+}
+.dreg-box.is-done .dreg-box-stage {
+  color: #14713a;
+}
+.dreg-box.is-bad {
+  background: #fff6f6;
+  border-color: #f2cdd0;
+}
+.dreg-box.is-bad .dreg-box-stage {
+  color: #c42a38;
+}
+.dreg-box.is-insp .dreg-box-stage {
+  color: #8a6100;
+}
+.dreg-box.is-mat .dreg-box-stage {
+  color: #1d4ed8;
+}
+.dreg-box.is-wait .dreg-box-stage {
+  color: #6b7684;
+}
+/* 고른 BOX — 네이비 테두리 + 오른쪽 위 체크 */
 .dreg-box.on {
   border-color: var(--primary);
-  box-shadow: 0 0 0 2px var(--primary) inset;
-  background: #f3f6fb;
+  box-shadow: 0 0 0 2px var(--primary) inset, 0 6px 16px rgba(0, 32, 80, 0.12);
+  background: #fff;
 }
 .dreg-box.on .dreg-box-name {
   color: var(--primary);
+}
+.dreg-box-picked {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+}
+.dreg-box-picked svg {
+  width: 13px;
+  height: 13px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dreg-box,
+  .dreg-box:hover {
+    transition: none;
+    transform: none;
+  }
 }
 .dreg-subs {
   display: flex;

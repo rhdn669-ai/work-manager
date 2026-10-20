@@ -55,6 +55,10 @@ function openCount(p, box = null, sub = null) {
   }
   return n;
 }
+// 등록된 불량 전체 수(끝난 것 포함)
+function totalCount(p, box) {
+  return [1, 2].reduce((a, r) => a + (p?.검수?.[`차${r}`]?.공정비고?.[box]?.항목 || []).filter(isDefect).length, 0);
+}
 const shippedOf = (p) => p.overallStatus === '출고완료' || p.overallStatus === '출고숨김';
 
 export default function DefectsPage() {
@@ -245,31 +249,43 @@ export default function DefectsPage() {
                     <b className="dreg-title-unit">{unitNo(picked)}호기</b>
                     <Icon name="chevronRight" className="dreg-title-sep" />
                     <b className={`dreg-title-box${box ? '' : ' is-empty'}`}>
-                      {box ? `${box}${box === 'MP' && sub ? ` · ${sub}` : ''}` : 'BOX 선택'}
+                      {box ? `${box}${box === 'MP' && sub ? ` · ${sub}` : ''}` : 'BOX를 고르세요'}
                     </b>
                   </div>
                   <span className="dreg-title-proj">
                     {picked.프로젝트} · {picked.자재 || '타입 미정'}
                   </span>
                 </div>
-                <div className="dreg-boxes" role="tablist" aria-label="BOX">
+                {/* BOX 카드 — 한 줄에 고르게 나눠 채운다. 단계 색을 카드 바탕에 옅게 깔고, 등록·확인 건수를 함께
+                    (2026-10-20 대표님 「여기 스타일도 좀 구린데」) */}
+                <div className="dreg-boxes" role="tablist" aria-label="BOX" style={{ '--dreg-cols': boxes.length }}>
                   {boxes.map((b) => {
                     const n = openCount(picked, b);
                     const st = boxStage(picked, b);
+                    const total = totalCount(picked, b);
+                    const tone = STAGE_TONE[st.key];
                     return (
                       <button
                         key={b}
                         type="button"
                         role="tab"
                         aria-selected={box === b}
-                        className={`dreg-box${box === b ? ' on' : ''}`}
+                        className={`dreg-box is-${tone}${box === b ? ' on' : ''}`}
                         onClick={() => patch({ box: b, sub: b === 'MP' ? 'MAIN' : '' })}
                       >
                         <span className="dreg-box-name">{b}</span>
-                        {/* BOX 마다 지금 단계 — 어디가 검수 차례인지 고르기 전에 보인다 */}
-                        <span className={`mx-tag mx-stage-tag is-${STAGE_TONE[st.key]}`}>
-                          {st.key === '불량' ? `불량 ${n}` : st.key}
+                        <span className="dreg-box-stage">
+                          <Icon name={tone === 'done' ? 'check' : tone === 'bad' ? 'alert' : 'clock'} />
+                          {st.key === '불량' ? `불량 ${n}건` : st.key}
                         </span>
+                        <span className="dreg-box-meta">
+                          {total > 0 ? `등록 ${total} · 확인 ${total - n}` : '등록한 불량 없음'}
+                        </span>
+                        {box === b && (
+                          <span className="dreg-box-picked" aria-hidden="true">
+                            <Icon name="check" />
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -292,12 +308,6 @@ export default function DefectsPage() {
                         </button>
                       );
                     })}
-                  </div>
-                )}
-                {!box && (
-                  <div className="dreg-hint">
-                    <Icon name="alert" />
-                    불량을 올릴 BOX를 위에서 고르세요. 고른 BOX 이름이 맨 위에 크게 나옵니다.
                   </div>
                 )}
                 {box && (

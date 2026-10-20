@@ -42,6 +42,8 @@ import {
   dirLocked,
   boxStage,
   STAGE_TONE,
+  noMatOut,
+  isLiteBox,
 } from '../../domain/production';
 import { splitPasted, mapPastedValues } from '../../utils/pasteColumn';
 import { getToday, fmtShort } from '../../utils/dateUtils';
@@ -668,7 +670,7 @@ export default function ProductionMatrix({
               </th>
               {/* BOX 는 단계 한 칸 — 자재·불량 세부는 자재·불량 메뉴와 BOX 요약 창으로 옮겼다
                   (2026-10-20 생산 메뉴 분리 · 명세 4-1). 준비작업·LOCAL 은 자재 사급 한 칸 그대로 */}
-              {MATRIX_BOXES.map((b) =>
+              {boxesOf(company).map((b) =>
                 MATERIAL_ONLY_BOXES.includes(b) ? (
                   <th scope="col" key={b}>
                     {b}
@@ -705,7 +707,7 @@ export default function ProductionMatrix({
               <th scope="col" rowSpan={2}>
                 CHUCK
               </th>
-              {MATRIX_BOXES.map((b) =>
+              {boxesOf(company).map((b) =>
                 MATERIAL_ONLY_BOXES.includes(b) ? (
                   // 준비작업·LOCAL — 자재 사급 한 칸만. 두 칸이 나란히 「자재 사급 · 자재 사급」으로 읽혀
                   // 어느 BOX 것인지 위에 작게 적는다 (2026-09-28 점검)
@@ -934,7 +936,14 @@ const MatrixRow = memo(function MatrixRow({
               p.CHUCK || ''
             )}
           </td>
-          {MATRIX_BOXES.map((b) => {
+          {boxesOf(api.company).map((b) => {
+            if (MATERIAL_ONLY_BOXES.includes(b) && noMatOut(p, b)) {
+              // 메티스 짝수 호기는 준비작업·LOCAL 을 하지 않는다 — 날짜가 있어도 감추고 못 누르게 빗금 칸
+              // (2026-10-20 대표님 「준비작업 로컬 체크 안하기로 한 호기가 체크 되어있고 … 비활성으로」)
+              return (
+                <td key={b} className="mx-cell mx-boxmat mx-box-start mx-matout is-off" title={`이 호기는 ${b} 없음`} />
+              );
+            }
             if (MATERIAL_ONLY_BOXES.includes(b)) {
               // 준비작업·LOCAL — 자재 사급 한 칸 (2026-09-05 대표님)
               const on = !!boxMat(p, b).자재_사급;
@@ -1005,6 +1014,10 @@ const MatrixRow = memo(function MatrixRow({
     </SortableTr>
   );
 });
+
+// 표에 그릴 BOX — 메티스는 ROBOT·MP 를 뺀다. 불량·검수가 없어 단계 칸이 늘 자재 이야기뿐이었다
+// (2026-10-20 대표님 「생산현황에서 제거」). 진행률에서도 이미 빠져 있다
+const boxesOf = (company) => MATRIX_BOXES.filter((b) => !isLiteBox(company, b));
 
 // BOX 단계 한 칸 — 누르면 BOX 요약 창 (2026-10-20 생산 메뉴 분리 · 명세 4-2·4-3)
 function StageCell({ stage, box, onOpen }) {

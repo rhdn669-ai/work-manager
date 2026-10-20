@@ -655,22 +655,6 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panel, rows, rec, received, box, toast, isMadeRow, inScope]);
 
-  // BOX 탭 — 이름 위에 자재 출고 날짜 자리를 늘 비워 둔다. 날짜가 생겨도 탭 폭·줄이 흔들리지 않는다
-  // (2026-10-20 대표님 「출고 일자 표시를 각 박스 상단에 자리를 아예 만들어 놓고 표시해」)
-  const tabLabel = (name, o) => (
-    <span className="pmat-tab">
-      <span className="pmat-tab-out">
-        {o && (
-          <span className={`pmat-out-mark${o.short > 0 ? ' is-short' : ''}`} title="자재 출고">
-            <Icon name="check" />
-            {fmtShort(o.at)}
-          </span>
-        )}
-      </span>
-      <span className="pmat-tab-name">{name}</span>
-    </span>
-  );
-
   // ── 자재 출고 (2026-10-20 대표님) ──
   // 창고에서 이 BOX 자재를 작업자에게 내준 날. 생산현황 표의 「자재 출고」 칸과 같은 기록이다.
   // 모두 체크해야 누를 수 있게 막지 않는다 — 모자란 채로 먼저 내보내는 일이 흔해서, 막으면 기록을 안 남기게 된다.
@@ -1415,30 +1399,39 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
 
       {/* BOX 탭 — 이 BOM 에 줄이 있는 BOX 만. 오른쪽 끝에 보기(전체·부족·완료) */}
       <div className="pmat-boxes no-print">
-        <ViewSwitch
-          options={[
-            {
-              value: ALL_BOXES,
-              label: tabLabel(ALL_BOXES, null),
-              count: (() => {
-                const n = boxesWithRows.reduce((a, b) => a + (shortByBox[b] || 0), 0);
-                return n > 0 ? n : undefined;
-              })(),
-            },
-            ...(boxesWithRows.length ? boxesWithRows : CHECKABLE_BOXES).map((b) => {
-              const o = panel ? matOut(panel, b) : null;
-              return {
-                value: b,
-                label: tabLabel(b, o),
-                count: shortByBox[b] > 0 ? shortByBox[b] : undefined,
-              };
-            }),
-          ]}
-          value={box}
-          onChange={setBox}
-          ariaLabel="BOX"
-          className="pmat-box-switch"
-        />
+        {/* BOX 칩 — 하나씩 떨어진 칩, 자재 출고 날짜는 이름 앞에 (2026-10-20 대표님 「전체를 한 테두리로
+            두지말고 출고 일자로 앞에 표기」). 넘치면 줄을 바꾸지 않고 옆으로 민다 */}
+        <div className="pmat-box-chips" role="tablist" aria-label="BOX">
+          {[ALL_BOXES, ...(boxesWithRows.length ? boxesWithRows : CHECKABLE_BOXES)].map((b) => {
+            const all = b === ALL_BOXES;
+            const o = !all && panel ? matOut(panel, b) : null;
+            const n = all ? boxesWithRows.reduce((a2, x) => a2 + (shortByBox[x] || 0), 0) : shortByBox[b] || 0;
+            return (
+              <button
+                key={b}
+                type="button"
+                role="tab"
+                aria-selected={box === b}
+                className={`pmat-box-chip${box === b ? ' on' : ''}`}
+                onClick={() => box !== b && setBox(b)}
+              >
+                {o && (
+                  <span
+                    className={`pmat-box-out${o.short > 0 ? ' is-short' : ''}`}
+                    title={`자재 출고${o.short > 0 ? ` — ${o.short}종 모자람` : ''}`}
+                  >
+                    {fmtShort(o.at)}
+                  </span>
+                )}
+                {/* 「BOX」는 뺀다 — 날짜가 앞에 붙으면 10개가 한 줄에 안 들었다 (P/W · H/T 상 · L/D …) */}
+                <span className="pmat-box-name" title={b}>
+                  {b.replace(' BOX', '')}
+                </span>
+                {n > 0 && <span className="pmat-box-n">{n}</span>}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* 타입을 안 정한 호기는 M7H·T5391 전용 자재를 «둘 다» 보게 된다 — 같은 품목이 두 줄로

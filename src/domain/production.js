@@ -265,8 +265,8 @@ export function deriveBoxStatus(p, box, inspOverride, matOverride) {
 
 /* ── 생산현황 BOX 단계 (2026-10-20 생산 메뉴 분리 · 명세 4-2) ──
  * 표의 BOX 칸 한 칸에 단계 한 마디만 보인다. 뒤 단계가 앞 단계를 덮고, 안 끝난 불량이 있으면 「불량 N」이 먼저다.
- *   대기 → 자재중 → 자재완료 → 출고 → 검수 → 완료   /  불량 N
- * 「완료」는 지금 BOX 상태 완료와 같은 기준(자재 + 불량 없음 또는 불량 모두 확인) — 출고를 안 눌러도 된다.
+ *   대기 → 자재중 → 자재완료 → 출고 → 검수 → 검수완료   /  불량 N
+ * 「검수완료」(그냥 「완료」라 하면 자재완료와 헷갈렸다 — 2026-10-20 대표님)는 지금 BOX 상태 완료와 같은 기준(자재 + 불량 없음 또는 불량 모두 확인) — 출고를 안 눌러도 된다.
  * 메티스 ROBOT·MP 는 불량·검수가 없다 — 출고가 있는 호기는 출고 = 완료, 출고가 없는 짝수 호기는 자재완료 = 완료. */
 export const STAGE_TONE = {
   대기: 'wait',
@@ -275,7 +275,7 @@ export const STAGE_TONE = {
   출고: 'mat',
   검수: 'insp',
   불량: 'bad',
-  완료: 'done',
+  검수완료: 'done',
 };
 function boxItems(insp, box) {
   return [1, 2].flatMap((r) => insp?.[`차${r}`]?.공정비고?.[box]?.항목 || []).filter(isDefect);
@@ -288,12 +288,12 @@ export function boxStage(p, box) {
   const matStage = matsDone ? '자재완료' : has ? '자재중' : '대기';
   if (isLiteBox(p?.회사, box)) {
     const done = noMatOut(p, box) ? matsDone : !!out;
-    return { key: done ? '완료' : matStage };
+    return { key: done ? '검수완료' : matStage };
   }
   const items = boxItems(p?.검수, box);
   const open = items.filter((it) => !it.완료).length;
   if (open > 0) return { key: '불량', n: open };
-  if (deriveBoxStatus(p, box) === '완료') return { key: '완료' };
+  if (deriveBoxStatus(p, box) === '완료') return { key: '검수완료' };
   if (out) {
     // 검수가 시작됐나 — 불량을 하나라도 올렸거나 「불량 없음」·검수자 기록이 있으면
     const started = items.length > 0 || boxNoDefectChecked(p?.검수, box) || !!(p?.부품검수자 || {})[box];

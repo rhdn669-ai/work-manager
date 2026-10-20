@@ -97,13 +97,13 @@ describe('생산현황 BOX 단계 (2026-10-20)', () => {
       P({ 박스입고: { 'P/W BOX': full }, 검수: { 차1: { 공정비고: { 'P/W BOX': { 항목: [], 불량없음: true } } } } }),
       'P/W BOX',
     );
-    expect(s.key).toBe('완료');
+    expect(s.key).toBe('검수완료');
   });
   it('메티스 ROBOT·MP — 홀수는 출고 = 완료, 짝수는 자재완료 = 완료', () => {
     const odd = { 회사: '메티스', 프로젝트: 'YS-TEPS0926471', 박스입고: { ROBOT: full } };
     expect(boxStage(odd, 'ROBOT').key).toBe('자재완료');
-    expect(boxStage({ ...odd, 자재출고: { ROBOT: { at: '2026-10-20' } } }, 'ROBOT').key).toBe('완료');
-    expect(boxStage({ ...odd, 프로젝트: 'YS-TEPS0926472' }, 'ROBOT').key).toBe('완료');
+    expect(boxStage({ ...odd, 자재출고: { ROBOT: { at: '2026-10-20' } } }, 'ROBOT').key).toBe('검수완료');
+    expect(boxStage({ ...odd, 프로젝트: 'YS-TEPS0926472' }, 'ROBOT').key).toBe('검수완료');
   });
 });
 
@@ -114,5 +114,14 @@ describe('생산 팀 첫 화면 (2026-10-20)', () => {
     expect(productionHome({ productionTeam: '품질' })).toBe('/production/defects?tab=register');
     expect(productionHome({ productionTeam: '생산관리' })).toBe('/production');
     expect(productionHome({})).toBe('/production');
+  });
+});
+
+describe('메티스 짝수 호기 준비작업·LOCAL (2026-10-20)', () => {
+  it('짝수는 없음, 홀수·디에이치는 있음', () => {
+    expect(noMatOut({ 회사: '메티스', 프로젝트: 'YS-TEPS0926472' }, '준비작업')).toBe(true);
+    expect(noMatOut({ 회사: '메티스', 프로젝트: 'YS-TEPS0926472' }, 'LOCAL')).toBe(true);
+    expect(noMatOut({ 회사: '메티스', 프로젝트: 'YS-TEPS0926471' }, '준비작업')).toBe(false);
+    expect(noMatOut({ 회사: '디에이치', 프로젝트: 'X-472' }, 'LOCAL')).toBe(false);
   });
 });
