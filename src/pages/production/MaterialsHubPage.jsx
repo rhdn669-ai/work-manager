@@ -32,7 +32,7 @@ import { isDefectOnly } from '../../utils/workspace';
 // (2026-09-14 대표님 「부족집계를 살려서 현재 체크 진행중인 호기의 배정된 부족수량을 표시하고
 // 재고에는 배정안된 실제 수량만 표시하자」)
 const TABS = [
-  { value: 'check', label: '호기 체크' },
+  { value: 'check', label: '호기 자재 체크' }, // 이름 (2026-10-20 대표님)
   { value: 'shortage', label: '부족 집계' },
   // 호기를 정하지 않고 들어온 사급을 모아 두는 곳 (2026-09-10 대표님 「사급 재고를 따로」)
   { value: 'freestock', label: '사급 재고' },
@@ -83,7 +83,9 @@ export default function MaterialsHubPage() {
   const [hideDone, setHideDone] = useState(true);
   // 호기 체크의 「체크리스트 출력」이 들어올 자리 — 맨 윗줄 오른쪽 (2026-10-16 대표님 「출력버튼 위로 올려서 한줄 공간 확보」)
   const [printSlot, setPrintSlot] = useState(null);
-  const isDone = (p) => p.overallStatus === '출고완료' || p.overallStatus === '출고숨김';
+  // 자재 출고가 다 끝난 호기도 «끝난 호기»로 감춘다 — 더 챙길 자재가 없다
+  // (2026-10-20 대표님 「자재 출고 전체 완료 되면 자재체크 화면에서는 숨김」)
+  const isDone = (p) => p.overallStatus === '출고완료' || p.overallStatus === '출고숨김' || !!p.자재출고완료;
   const doneCount = useMemo(
     () => panels.filter((p) => (!p.회사 || p.회사 === company) && isDone(p)).length,
     [panels, company],

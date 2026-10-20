@@ -686,10 +686,28 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
       if (!ok) return;
     }
     const next = cur ? null : { at: getToday(), by: by(), short: outShortByBox[b] || 0 };
-    updatePanel(panel.id, { 자재출고: { ...(panel.자재출고 || {}), [b]: next } }).catch(() =>
+    const map = { ...(panel.자재출고 || {}), [b]: next };
+    updatePanel(panel.id, { 자재출고: map, 자재출고완료: allOutDate(map) }).catch(() =>
       toast('자재 출고 저장에 실패했습니다', 'error', 0),
     );
   };
+  // 이 호기에서 자재 출고할 BOX(BOM 에 줄이 있고, 메티스 짝수의 ROBOT·MP·LOCAL·준비작업은 빼고)가 다 나갔으면
+  // 그날 — 호기 자재 체크 목록에서 숨기는 기준 (2026-10-20 대표님 「자재 출고 전체 완료 되면 자재체크 화면에서는 숨김」)
+  const allOutDate = (map) => {
+    const need = Object.keys(outShortByBox).filter((b) => !noMatOut(panel, b));
+    if (need.length === 0 || !need.every((b) => map[b])) return null;
+    return need
+      .map((b) => map[b].at)
+      .sort()
+      .slice(-1)[0];
+  };
+  // 예전에 다 나간 호기도 한 번 열면 표시가 맞춰진다. BOM 이 아직 안 왔으면 판정하지 않는다
+  useEffect(() => {
+    if (!panel || bomRowsFull.length === 0 || Object.keys(outShortByBox).length === 0) return;
+    const d = allOutDate(panel.자재출고 || {});
+    if ((panel.자재출고완료 || null) !== d) updatePanel(panel.id, { 자재출고완료: d }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panel, outShortByBox, bomRowsFull.length]);
   // 체크가 바뀌면 출고된 BOX 의 «모자란 종류 수»를 다시 맞춘다. BOM·체크 기록이 아직 안 왔으면 세지 않는다
   // (빈 값으로 세면 0 이 되어 다 챙긴 것처럼 초록이 된다)
   useEffect(() => {
