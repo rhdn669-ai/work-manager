@@ -2278,6 +2278,7 @@ export default function BomDetailPage() {
         isOpen={pickerOpen}
         onClose={closePicker}
         title={pickerTargetId ? '품목 변경 (다른 품목으로 교체)' : '품목 선택'}
+        size="lg" // 분류 칸이 들어가 가로를 넓혔다 — 발주서 품목 선택과 같은 폭 (2026-10-20)
       >
         <form onSubmit={handlePickerSubmit}>
           <p className="field-hint">
@@ -2391,9 +2392,13 @@ export default function BomDetailPage() {
                       {m.spec && <span className="bom-picker-spec"> ({m.spec})</span>}
                       {inBomIds.has(m.id) && <span className="bom-picker-already">이미 있음</span>}
                     </span>
-                    {m.standardPrice > 0 && (
-                      <span className="bom-picker-price">{Number(m.standardPrice).toLocaleString()}원</span>
-                    )}
+                    {/* 분류 — 구매 품목 관리의 「분류」 칸 그대로. 같은 품명끼리 어디 쓰는지 가른다 (2026-10-20 대표님) */}
+                    <span className="bom-picker-cat" title={m.category || ''}>
+                      {m.category || ''}
+                    </span>
+                    <span className="bom-picker-price">
+                      {m.standardPrice > 0 ? `${Number(m.standardPrice).toLocaleString()}원` : ''}
+                    </span>
                   </>
                 );
                 // 교체 모드 — 클릭 즉시 해당 행 품목 교체

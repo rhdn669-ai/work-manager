@@ -26129,3 +26129,22 @@ a.lib-row-name:hover {
   white-space: nowrap;
   box-sizing: border-box;
 }
+/* 품목 선택 — 분류 칸 · 단가 칸을 같은 폭으로 세워 줄마다 줄이 맞게 (2026-10-20) */
+.bom-picker-cat {
+  flex: 0 0 150px;
+  width: 150px;
+  font-size: 13px;
+  color: var(--text-secondary, #4e5968);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bom-picker-row .bom-picker-price {
+  flex: 0 0 96px;
+  text-align: right;
+}
+@media (max-width: 600px) {
+  .bom-picker-cat {
+    display: none;
+  }
+}

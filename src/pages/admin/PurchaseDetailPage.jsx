@@ -3942,6 +3942,7 @@ export default function PurchaseDetailPage() {
         isOpen={itemPickerOpen}
         onClose={closeItemPicker}
         title={itemPickerTargetIdx !== null ? `품목 변경 (${itemPickerTargetIdx + 1}번 행)` : '품목 선택'}
+        size="lg" // 분류 칸이 들어가 가로를 넓혔다 (2026-10-20 대표님)
       >
         <form onSubmit={addPickedToPO}>
           <p className="field-hint">
@@ -3988,9 +3989,13 @@ export default function PurchaseDetailPage() {
                       <strong>{m.name}</strong>
                       {m.spec && <span className="bom-picker-spec"> ({m.spec})</span>}
                     </span>
-                    {m.standardPrice > 0 && (
-                      <span className="bom-picker-price">{Number(m.standardPrice).toLocaleString()}원</span>
-                    )}
+                    {/* 분류 — 구매 품목 관리의 「분류」 칸 그대로. 같은 품명끼리 어디 쓰는지 가른다 (2026-10-20 대표님) */}
+                    <span className="bom-picker-cat" title={m.category || ''}>
+                      {m.category || ''}
+                    </span>
+                    <span className="bom-picker-price">
+                      {m.standardPrice > 0 ? `${Number(m.standardPrice).toLocaleString()}원` : ''}
+                    </span>
                   </>
                 );
                 // 교체 모드 — 클릭 즉시 해당 행 품목 교체
