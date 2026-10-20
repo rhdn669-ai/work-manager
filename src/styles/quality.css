@@ -680,7 +680,10 @@
 
 /* 인쇄 — 종이만 남기고 화면 UI 는 전부 숨긴다 */
 @media print {
-  body * {
+  /* 품질 양식(.q-print-area)이 있는 화면에서만 나머지를 숨긴다. 그냥 「body *」로 두면 품질보증을 한 번
+     연 뒤 이 CSS 가 앱 전체에 남아, 발주서 PDF·「PDF 출력」까지 통째로 숨겨져 빈 장이 나왔다
+     (2026-10-20 대표님 「메일 발송에 발주서가 이상하게 뜸」 — 화면 미리 받기 뒤로 매번) */
+  body:has(.q-print-area) * {
     visibility: hidden;
   }
   .q-print-area,
