@@ -714,7 +714,8 @@ export default function ProductionMatrix({
                   <Fragment key={b}>
                     <th scope="col" className="mx-sub-th mx-box-start" rowSpan={2}>
                       <span className="mx-sub-owner">{b === '준비작업' ? '준비' : b}</span>
-                      자재 사급
+                      {/* 이름만 「자재 출고일」 — 저장은 자재_사급 그대로 (2026-10-20 대표님 「자재 사급 말고 자재 출고 일로」) */}
+                      자재 출고일
                     </th>
                   </Fragment>
                 ) : (
@@ -960,7 +961,7 @@ const MatrixRow = memo(function MatrixRow({
                     className="mx-cell mx-boxmat mx-box-start"
                     style={{ cursor: canEditCells ? 'pointer' : 'default' }}
                     onClick={() => api.toggleBoxMat(p, b, '자재_사급')}
-                    title={`${b} 자재 사급`}
+                    title={`${b} 자재 출고일`}
                   >
                     {on ? <span className="mx-tag is-done">{mmdd(dt) || <Icon name="check" />}</span> : ''}
                   </td>
