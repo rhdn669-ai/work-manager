@@ -534,6 +534,22 @@ function readBody(req) {
   });
 }
 
+// 같은 기기(IP)에서 1분에 30번 넘게 첫 로그인을 두드리면 잠깐 막는다 — 직원 한 명은 절대 닿지 않는 수,
+// 코드를 0001부터 자동으로 넣어 보는 것만 걸린다 (2026-10-20 대표님 「진행」 — 시간·코드별 제한을 푼 대신)
+const ipTries = new Map();
+function tooManyTries(req) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim();
+  const now = Date.now();
+  const t = ipTries.get(ip);
+  if (!t || now - t.at > 60 * 1000) {
+    ipTries.set(ip, { n: 1, at: now });
+    if (ipTries.size > 5000) ipTries.clear(); // 기억이 끝없이 늘지 않게
+    return false;
+  }
+  t.n += 1;
+  return t.n > 30;
+}
+
 const server = http.createServer(async (req, res) => {
   const send = (code, obj) => {
     res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' });
@@ -558,6 +574,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (url === '/auth/first-login' && req.method === 'POST') {
+      if (tooManyTries(req)) return send(429, { error: '시도가 너무 많아요. 1분 뒤에 다시 해 주세요.' });
       return send(200, await firstLoginSetPassword(JSON.parse((await readBody(req)) || '{}')));
     }
 
