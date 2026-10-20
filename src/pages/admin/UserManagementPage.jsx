@@ -221,9 +221,9 @@ export default function UserManagementPage() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    // 사내 서버는 6자 미만 비밀번호를 받지 않는다 (2026-10-15 라혜림 새 비밀번호 오류)
-    if (form.password !== '' && form.password.length < 6) {
-      toast('비밀번호는 6자 이상이어야 합니다.', 'error');
+    // 사내 서버 최소 길이를 4로 맞췄다 (2026-10-20 대표님 「비밀번호는 4자리 이상이면 됨」 · GOTRUE_PASSWORD_MIN_LENGTH 4)
+    if (form.password !== '' && form.password.length < 4) {
+      toast('비밀번호는 4자 이상이어야 합니다.', 'error');
       return;
     }
     try {
@@ -750,7 +750,7 @@ export default function UserManagementPage() {
               type="text"
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
-              placeholder={editUser ? '변경 시에만 입력 (6자 이상)' : '비밀번호 입력 (6자 이상)'}
+              placeholder={editUser ? '변경 시에만 입력 (4자 이상)' : '비밀번호 입력 (4자 이상)'}
               autoComplete="new-password"
             />
           </div>
