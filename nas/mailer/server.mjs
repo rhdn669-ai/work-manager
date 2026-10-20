@@ -447,7 +447,11 @@ async function patchUser(id, patch) {
 const GT_HEAD = { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' };
 
 // 서버 로그인 계정의 비밀번호를 정한다 — 계정이 없으면 만든다(관리자 화면에서 새로 넣은 직원)
-async function setLoginPassword(code, password) {
+// 로그인 서버는 6자 미만을 받지 않는다 — 짧은 비밀번호에만 꼬리를 붙인다. 앱 serverAuth.toServerPw 와 같은 규칙
+const toServerPw = (pw) => (String(pw).length < 6 ? `${pw}·IOPN` : String(pw));
+
+async function setLoginPassword(code, rawPassword) {
+  const password = toServerPw(rawPassword);
   const email = `${String(code).toLowerCase()}@${LOGIN_DOMAIN}`;
   const list = await fetch(`${GOTRUE}/admin/users?per_page=1000`, { headers: GT_HEAD });
   if (!list.ok) throw new Error(`로그인 계정 목록 실패 ${list.status}`);

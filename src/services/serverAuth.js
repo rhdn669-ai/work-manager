@@ -4,6 +4,10 @@
 import { sb } from '../config/serverData';
 
 const DOMAIN = 'iopn.local';
+// 로그인 서버(GoTrue)는 6자 미만을 받지 않는다 — 최소 길이 설정을 4로 넣어도 6 밑으로는 안 내려간다.
+// 그래서 6자보다 짧은 비밀번호만 서버에 보낼 때 꼬리를 붙인다. 직원은 4자리 그대로 친다.
+// 6자 이상은 그대로라 기존 비밀번호는 바뀌지 않는다. NAS 메일 살림(setLoginPassword)도 같은 규칙 (2026-10-20 대표님 「4자리 이상」)
+export const toServerPw = (pw) => (String(pw).length < 6 ? `${pw}·IOPN` : String(pw));
 
 export async function signInToServer(code, password) {
   // 비밀번호가 없으면(지문 로그인) 이미 열려 있는 세션을 확인만 한다
@@ -13,7 +17,7 @@ export async function signInToServer(code, password) {
   }
   const { error } = await sb.auth.signInWithPassword({
     email: `${code}@${DOMAIN}`,
-    password,
+    password: toServerPw(password),
   });
   if (error) {
     // 서버가 거절한 이유를 그대로 보여 주지 않는다 — 사번이 있는지 없는지 알려 주지 않기 위해
@@ -75,6 +79,6 @@ export function firstLoginSetPassword(code, password) {
 
 /** 로그인한 직원 본인 — 서버 로그인 비밀번호를 바꾼다(앱 직원 기록은 부르는 쪽이 바꾼다) */
 export async function setOwnServerPassword(password) {
-  const { error } = await sb.auth.updateUser({ password });
+  const { error } = await sb.auth.updateUser({ password: toServerPw(password) });
   if (error) throw new Error('서버 비밀번호를 바꾸지 못했습니다.');
 }
