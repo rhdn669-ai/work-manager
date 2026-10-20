@@ -3115,3 +3115,9 @@ body:has(.pr-page .mx-wrap) .main-content {
   line-height: 1.2;
   word-break: keep-all; /* 「출고일」이 가운데서 끊기지 않게 */
 }
+/* 불량 호기 목록 「진행중」 — 단계 검수와 같은 노랑 */
+.mhub-item-state.is-prog,
+.pstrip-st.is-prog {
+  background: #fff6db;
+  color: #8a6100;
+}
