@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { recompute, matOut, isLiteBox, noMatOut, BUPMOK } from '../../src/domain/production';
+import { recompute, matOut, isLiteBox, noMatOut, BUPMOK, boxStage } from '../../src/domain/production';
 
 // 자재 출고 · 메티스 ROBOT·MP 정리 (2026-10-20 대표님)
 const allDone = (extra = {}) => ({
@@ -54,5 +54,55 @@ describe('하네스 뺀 뒤 BOX 상태 (2026-10-20)', () => {
   it('저장된 상태가 「대기」가 아니면 건드리지 않는다', () => {
     const p = recompute({ 회사: '디에이치', 부품상태: { 'P/W BOX': '완료' } });
     expect(p.부품상태['P/W BOX']).toBe('완료');
+  });
+});
+
+describe('생산현황 BOX 단계 (2026-10-20)', () => {
+  const full = { 판금: true, 자재_사급: true, 자재_도급: true };
+  const P = (extra) => ({ 회사: '디에이치', 프로젝트: 'X-231', ...extra });
+  it('대기 → 자재중 → 자재완료', () => {
+    expect(boxStage(P({}), 'P/W BOX').key).toBe('대기');
+    expect(boxStage(P({ 박스입고: { 'P/W BOX': { 판금: true } } }), 'P/W BOX').key).toBe('자재중');
+    expect(boxStage(P({ 박스입고: { 'P/W BOX': full } }), 'P/W BOX').key).toBe('자재완료');
+  });
+  it('출고 → 검수 (불량을 하나라도 올리면)', () => {
+    const base = { 박스입고: { 'P/W BOX': full }, 자재출고: { 'P/W BOX': { at: '2026-10-20', short: 2 } } };
+    const s1 = boxStage(P(base), 'P/W BOX');
+    expect(s1).toEqual({ key: '출고', short: 2 });
+    const item = { id: 'a', 사진: 'x', 완료: true };
+    expect(
+      boxStage(
+        P({
+          ...base,
+          박스입고: { 'P/W BOX': { 판금: true } },
+          검수: { 차1: { 공정비고: { 'P/W BOX': { 항목: [item] } } } },
+        }),
+        'P/W BOX',
+      ).key,
+    ).toBe('검수');
+  });
+  it('안 끝난 불량이 있으면 불량 N 이 먼저', () => {
+    const it2 = (완료) => ({ id: Math.random().toString(), 사진: 'x', 완료 });
+    const s = boxStage(
+      P({
+        박스입고: { 'P/W BOX': full },
+        검수: { 차1: { 공정비고: { 'P/W BOX': { 항목: [it2(false), it2(false), it2(true)] } } } },
+      }),
+      'P/W BOX',
+    );
+    expect(s).toEqual({ key: '불량', n: 2 });
+  });
+  it('불량 없음을 먼저 체크하면 출고 없이도 완료', () => {
+    const s = boxStage(
+      P({ 박스입고: { 'P/W BOX': full }, 검수: { 차1: { 공정비고: { 'P/W BOX': { 항목: [], 불량없음: true } } } } }),
+      'P/W BOX',
+    );
+    expect(s.key).toBe('완료');
+  });
+  it('메티스 ROBOT·MP — 홀수는 출고 = 완료, 짝수는 자재완료 = 완료', () => {
+    const odd = { 회사: '메티스', 프로젝트: 'YS-TEPS0926471', 박스입고: { ROBOT: full } };
+    expect(boxStage(odd, 'ROBOT').key).toBe('자재완료');
+    expect(boxStage({ ...odd, 자재출고: { ROBOT: { at: '2026-10-20' } } }, 'ROBOT').key).toBe('완료');
+    expect(boxStage({ ...odd, 프로젝트: 'YS-TEPS0926472' }, 'ROBOT').key).toBe('완료');
   });
 });

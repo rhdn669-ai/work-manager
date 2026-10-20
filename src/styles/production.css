@@ -1740,9 +1740,9 @@
 
 /* CHUCK — 자재 옆 짧은 값 */
 .mx-chuck {
-  width: 72px;
-  min-width: 72px;
-  max-width: 72px;
+  width: 56px;
+  min-width: 56px;
+  max-width: 56px;
 }
 
 /* 생산현황은 표가 화면을 꽉 채우는 화면이다.
@@ -2001,9 +2001,9 @@ body:has(.pr-page .mx-wrap) .main-content {
 /* 「자재」 칸 = BOM 타입 배지 (기구 배지와 같은 꼴). 연결 없이 글자만 있는 것은 회색 */
 .mx-jaje.mx-variant {
   /* 「T5391 / MT8311」(14자)이 잘리지 않게 */
-  width: 150px;
-  min-width: 150px;
-  max-width: 150px;
+  width: 142px;
+  min-width: 142px;
+  max-width: 142px;
 }
 .mx-variant-badge {
   display: inline-block;
@@ -2752,19 +2752,25 @@ body:has(.pr-page .mx-wrap) .main-content {
   text-align: left;
   cursor: pointer;
 }
-.dreg-unit b {
-  font-size: 17px;
+.dreg-unit-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 0;
+}
+.dreg-unit-text b {
+  font-size: 16px;
   font-weight: 800;
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.dreg-unit span {
-  flex: 1;
-  min-width: 0;
+.dreg-unit-text small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-muted);
 }
 .dreg-unit:hover {
@@ -2774,8 +2780,8 @@ body:has(.pr-page .mx-wrap) .main-content {
   background: var(--primary);
   border-color: var(--primary);
 }
-.dreg-unit.on b,
-.dreg-unit.on span {
+.dreg-unit.on .dreg-unit-text b,
+.dreg-unit.on .dreg-unit-text small {
   color: #fff;
 }
 .dreg-n {
@@ -2805,73 +2811,129 @@ body:has(.pr-page .mx-wrap) .main-content {
 .dreg-empty {
   padding: 60px 0;
 }
-/* 지금 올리는 자리 — 크게. BOX 를 아직 안 골랐으면 BOX 자리를 흐리게 비워 둔다 */
+/* 지금 올리는 자리 — 「불량 등록 › 231호기 › H/T BOX 상」. BOX 이름이 가장 크게 (2026-10-20 디자인 다듬기) */
 .dreg-title {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 14px 18px;
-  border-radius: 12px;
-  background: #eef2f9;
-  border: 2px solid var(--primary);
+  padding: 16px 20px;
 }
-.dreg-title b {
+.dreg-title-where {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.dreg-title-label {
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: #fdebec;
+  color: #c42a38;
+  font-size: 12px;
+  font-weight: 700;
+}
+.dreg-title-unit {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text);
+}
+.dreg-title-sep {
+  width: 18px;
+  height: 18px;
+  color: var(--text-light);
+}
+.dreg-title-box {
   font-size: 26px;
   font-weight: 800;
   color: var(--primary);
-  letter-spacing: -0.5px;
+  letter-spacing: -0.4px;
 }
-.dreg-proj {
-  font-size: 14px;
+.dreg-title-box.is-empty {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-light);
+}
+.dreg-title-proj {
+  font-size: 13px;
   color: var(--text-muted);
 }
-.dreg-arrow {
-  font-size: 22px;
-  color: var(--text-light);
+/* BOX 카드 — 이름 + 지금 단계. 화면 폭에 맞춰 칸을 채운다 */
+.dreg-boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
 }
-.dreg-title .dreg-boxname {
-  color: #c42a38;
+.dreg-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 84px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.12s, box-shadow 0.12s;
 }
-.dreg-title.is-wait {
-  border-style: dashed;
+.dreg-box:hover {
+  border-color: #b9c3d3;
 }
-.dreg-title.is-wait .dreg-boxname {
-  color: var(--text-light);
-  font-weight: 700;
-  font-size: 20px;
+.dreg-box-name {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text);
 }
-.dreg-boxes,
+.dreg-box.on {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary) inset;
+  background: #f3f6fb;
+}
+.dreg-box.on .dreg-box-name {
+  color: var(--primary);
+}
 .dreg-subs {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.dreg-box,
 .dreg-sub {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 48px;
-  padding: 0 18px;
+  min-height: 38px;
+  padding: 0 14px;
   border: 1.5px solid var(--border);
   border-radius: 10px;
   background: #fff;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--text);
   cursor: pointer;
 }
-.dreg-sub {
-  min-height: 38px;
-  padding: 0 14px;
-  font-size: 14px;
-}
-.dreg-box.on,
 .dreg-sub.on {
   background: var(--primary);
   border-color: var(--primary);
   color: #fff;
+}
+.dreg-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: #f6f7f9;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.dreg-hint svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
 }
 .dreg-box:focus-visible,
 .dreg-sub:focus-visible,
@@ -2886,6 +2948,18 @@ body:has(.pr-page .mx-wrap) .main-content {
   border-radius: 12px;
   padding: 14px;
 }
+/* 페이지 안(불량 등록)에서는 사진을 자르지 않고 통째로 — 84px 띠로 잘라 보여 불량 자리가 안 보였다
+   (2026-10-20 대표님 「등록된 사진이 안짤리게 보여줘」). 세로로 너무 길어지지 않게 높이만 막는다 */
+.ppm-inline .defect-ba-photo {
+  height: auto;
+  max-height: 340px;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: #1b2230;
+}
+.ppm-inline .defect-ba-add {
+  height: 120px;
+}
 .wk-roster-inline {
   max-width: 640px;
   padding: 18px;
@@ -2897,5 +2971,121 @@ body:has(.pr-page .mx-wrap) .main-content {
   .dreg-units {
     position: static;
     max-height: 240px;
+  }
+}
+
+/* ── 생산현황 BOX 단계 칸 (2026-10-20 생산 메뉴 분리 · 명세 4-2) ──
+   회색 대기 · 파랑 자재중·자재완료·출고 · 노랑 검수 · 빨강 불량 N · 초록 완료 */
+.mx-table th.mx-stage-th {
+  /* 1340px 태블릿에서 BOX 7칸이 일정 앞까지 한 화면에 들도록 — 84 → 66, CHUCK 72 → 56, 자재 150 → 142 (2026-10-20 실측) */
+  width: 66px;
+  min-width: 66px;
+  vertical-align: middle;
+  white-space: normal; /* 「H/T BOX 상」은 두 줄로 — 한 줄이면 칸이 71px 로 벌어진다 */
+  line-height: 1.25;
+  padding-left: 2px;
+  padding-right: 2px;
+}
+.mx-table td.mx-stage {
+  position: relative;
+  width: 66px;
+  min-width: 66px;
+  padding-left: 2px;
+  padding-right: 2px;
+  text-align: center;
+  cursor: pointer;
+}
+.mx-table td.mx-stage:hover {
+  background: #eef2f9;
+}
+.mx-stage-tag {
+  position: relative;
+  min-width: 0;
+  padding: 0 6px;
+  font-size: 12px;
+  justify-content: center;
+}
+.mx-tag.is-wait {
+  background: #f2f4f6;
+  color: #6b7684;
+}
+.mx-tag.is-mat {
+  background: #eaf1fb;
+  color: #1d4ed8;
+}
+.mx-tag.is-insp {
+  background: #fff6db;
+  color: #8a6100;
+}
+.mx-tag.is-bad {
+  background: #fdebec;
+  color: #c42a38;
+}
+.mx-stage-tag .mx-short-n {
+  top: -8px;
+  right: -8px;
+}
+/* BOX 요약 창 */
+.bsum {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.bsum-stage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.bsum-sec h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.bsum-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+  margin: 0;
+}
+.bsum-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f6f7f9;
+}
+.bsum-list dt {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.bsum-list dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-light);
+  font-variant-numeric: tabular-nums;
+}
+.bsum-list dd.is-on {
+  color: #14713a;
+}
+.bsum-list dd.is-short,
+.bsum-list dd.is-bad {
+  color: #c42a38;
+}
+.bsum-ship {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+.bsum-actions {
+  justify-content: flex-end;
+}
+@media (max-width: 480px) {
+  .bsum-list {
+    grid-template-columns: 1fr;
   }
 }

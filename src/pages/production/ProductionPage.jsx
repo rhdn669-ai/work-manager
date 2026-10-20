@@ -18,6 +18,7 @@ import { subscribePanels, addPanel, trashPanel } from '../../services/production
 import { backfillNcrFromPanels } from '../../services/qualityRecordService';
 import ProductionPanelModal from './ProductionPanelModal';
 import ShipPhotoModal from './ShipPhotoModal';
+import BoxSummaryModal from './BoxSummaryModal';
 import ScheduleSyncModal from './ScheduleSyncModal';
 import ProductionMatrix from './ProductionMatrix';
 import {
@@ -484,7 +485,6 @@ export default function ProductionPage() {
               <ProductionMatrix
                 panels={filtered}
                 canEdit={canEdit}
-                canDefect={allowed}
                 company={company}
                 checkerName={workerName}
                 onOpen={openModal}
@@ -639,7 +639,16 @@ export default function ProductionPage() {
           onClose={() => setOpenId(null)}
         />
       )}
-      {openPanel && openMode !== 'ship' && (
+      {/* BOX 요약 — 표의 BOX 단계 칸을 누르면 (2026-10-20 생산 메뉴 분리) */}
+      {openPanel && openMode === 'box' && (
+        <BoxSummaryModal
+          panel={openPanel}
+          box={openPart}
+          onClose={() => setOpenId(null)}
+          onShip={() => setOpenMode('ship')}
+        />
+      )}
+      {openPanel && openMode !== 'ship' && openMode !== 'box' && (
         <ProductionPanelModal
           panel={openPanel}
           panels={panels}

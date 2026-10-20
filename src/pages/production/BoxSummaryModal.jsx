@@ -1,0 +1,127 @@
+import { useNavigate } from 'react-router-dom';
+import Modal from '../../components/common/Modal';
+import Icon from '../../components/common/Icon';
+import {
+  boxMat,
+  boxMatDate,
+  boxStage,
+  matOut,
+  noMatOut,
+  isLiteBox,
+  shipPhotoCount,
+  boxNoDefectChecked,
+  STAGE_TONE,
+} from '../../domain/production';
+import { isDefect } from '../../domain/defectRule';
+import { fmtShort } from '../../utils/dateUtils';
+
+// BOX 요약 창 — 생산현황에서 BOX 단계 칸을 누르면 (2026-10-20 생산 메뉴 분리 · 명세 4-3).
+// 자재 날짜 · 자재 출고 · 불량 건수 · 출고사진을 한눈에 보고, 고칠 일은 자재·불량 메뉴로 넘긴다.
+const MAT_ROWS = [
+  ['판금', '판금'],
+  ['자재 사급', '자재_사급'],
+  ['자재 도급', '자재_도급'],
+];
+
+export default function BoxSummaryModal({ panel: p, box, onClose, onShip }) {
+  const navigate = useNavigate();
+  const stage = boxStage(p, box);
+  const mat = boxMat(p, box);
+  const dates = boxMatDate(p, box);
+  const out = matOut(p, box);
+  const lite = isLiteBox(p.회사, box);
+  const items = [1, 2].flatMap((r) => p.검수?.[`차${r}`]?.공정비고?.[box]?.항목 || []).filter(isDefect);
+  const open = items.filter((it) => !it.완료).length;
+  const ships = shipPhotoCount(p, box);
+  const go = (path) => {
+    onClose();
+    navigate(path);
+  };
+  const label = stage.key === '불량' ? `불량 ${stage.n}` : stage.key;
+
+  return (
+    <Modal isOpen onClose={onClose} title={`${p.프로젝트 || '호기'} · ${box}`}>
+      <div className="bsum">
+        <div className="bsum-stage">
+          단계 <span className={`mx-tag mx-stage-tag is-${STAGE_TONE[stage.key]}`}>{label}</span>
+        </div>
+        <section className="bsum-sec">
+          <h4>자재</h4>
+          <dl className="bsum-list">
+            {MAT_ROWS.map(([name, k]) => (
+              <div key={k}>
+                <dt>{name}</dt>
+                <dd className={mat[k] ? 'is-on' : ''}>{mat[k] ? fmtShort(dates[k]) || '완료' : '—'}</dd>
+              </div>
+            ))}
+            <div>
+              <dt>자재 출고</dt>
+              <dd className={out ? (out.short > 0 ? 'is-short' : 'is-on') : ''}>
+                {noMatOut(p, box)
+                  ? '이 호기는 없음'
+                  : out
+                    ? `${fmtShort(out.at)}${out.short > 0 ? ` · ${out.short}종 모자람` : ''}`
+                    : '—'}
+              </dd>
+            </div>
+          </dl>
+        </section>
+        {!lite && (
+          <section className="bsum-sec">
+            <h4>불량</h4>
+            <dl className="bsum-list">
+              <div>
+                <dt>안 끝난 불량</dt>
+                <dd className={open > 0 ? 'is-bad' : ''}>{open}건</dd>
+              </div>
+              <div>
+                <dt>전체 / 확인</dt>
+                <dd>
+                  {items.length}건 / {items.length - open}건
+                </dd>
+              </div>
+              <div>
+                <dt>불량 없음</dt>
+                <dd className={boxNoDefectChecked(p.검수, box) ? 'is-on' : ''}>
+                  {boxNoDefectChecked(p.검수, box) ? '체크함' : '—'}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        )}
+        {box !== 'MP' && !lite && (
+          <section className="bsum-sec">
+            <h4>출고사진</h4>
+            <div className="bsum-ship">
+              <span>{ships}/5</span>
+              <button type="button" className="btn btn-sm btn-outline" onClick={onShip}>
+                <Icon name="image" className="btn-ic" />
+                보기 · 등록
+              </button>
+            </div>
+          </section>
+        )}
+        <div className="modal-actions bsum-actions">
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => go(`/production/materials?tab=check&panel=${p.id}&box=${encodeURIComponent(box)}`)}
+          >
+            <Icon name="archive" className="btn-ic" />
+            자재 체크로
+          </button>
+          {!lite && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => go(`/production/defects?tab=register&panel=${p.id}&box=${encodeURIComponent(box)}`)}
+            >
+              <Icon name="alert" className="btn-ic" />
+              불량으로
+            </button>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}

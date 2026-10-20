@@ -34,22 +34,14 @@ import {
   getDday,
   boxMat,
   boxMatDate,
-  boxDoneDate,
-  boxDefectDate,
-  boxHasDefect,
-  boxDefectResolved,
   deriveBoxStatus,
   MP_DEFECT_ITEMS,
-  mpSubDefects,
-  mpSubResolved,
-  shipPhotoCount,
   AFTER_TURNON,
   AFTER_TURNON_KEYS,
   emptyPanel,
   dirLocked,
-  matOut,
-  isLiteBox,
-  noMatOut,
+  boxStage,
+  STAGE_TONE,
 } from '../../domain/production';
 import { splitPasted, mapPastedValues } from '../../utils/pasteColumn';
 import { getToday, fmtShort } from '../../utils/dateUtils';
@@ -226,7 +218,6 @@ function DateCell({ value, cellCls, canEdit, onEnter, onChange, onPaste, onFillS
 export default function ProductionMatrix({
   panels,
   canEdit,
-  canDefect = canEdit,
   onOpen,
   onRemove,
   onMaterials,
@@ -540,13 +531,6 @@ export default function ProductionMatrix({
     });
   };
 
-  // 자재 출고 — 표에서는 보여 주기만. 찍고 지우는 것은 자재 현황 BOX 화면의 [자재 출고]
-  // (2026-10-20 대표님 「사급 도급은 직접 체크 하는거 아님」 — 출고도 같은 자재 칸이다)
-  const toggleMatOut = (p, box) => {
-    if (noMatOut(p, box)) return;
-    toast('자재 출고는 「자재 현황」의 BOX 화면에서 [자재 출고]로 찍습니다', 'error');
-  };
-
   // 엑셀에서 한 열을 긁어 붙여넣기 — 누른 칸부터 아래로 채운다.
   // 줄이 표의 행보다 많으면 그만큼 판넬을 새로 만들어 이어 붙인다 (2026-08-12 대표님).
   // 날짜로 다룰 열인지 — 나머지(프로젝트·호기·자재)는 글자 그대로 넣는다
@@ -611,7 +595,6 @@ export default function ProductionMatrix({
     startFill,
     fillCls,
     toggleBoxMat,
-    toggleMatOut,
     company,
     forceClose,
     pickVariant,
@@ -633,7 +616,6 @@ export default function ProductionMatrix({
       startFill: call('startFill'),
       fillCls: call('fillCls'),
       toggleBoxMat: call('toggleBoxMat'),
-      toggleMatOut: call('toggleMatOut'),
       forceClose: call('forceClose'),
       pickVariant: call('pickVariant'),
       onOpen: call('onOpen'),
@@ -684,23 +666,19 @@ export default function ProductionMatrix({
               <th scope="col" className="mx-sticky" colSpan={5}>
                 기본
               </th>
-              {MATRIX_BOXES.map((b) => (
-                <th
-                  scope="col"
-                  key={b}
-                  colSpan={
-                    MATERIAL_ONLY_BOXES.includes(b)
-                      ? 1
-                      : isLiteBox(company, b)
-                        ? JAIP.length + 1 // 자재 + 자재 출고만 (메티스 ROBOT·MP)
-                        : b === 'MP'
-                          ? JAIP.length + 1 + MP_DEFECT_ITEMS.length + 1
-                          : JAIP.length + 1 + 3
-                  }
-                >
-                  {b}
-                </th>
-              ))}
+              {/* BOX 는 단계 한 칸 — 자재·불량 세부는 자재·불량 메뉴와 BOX 요약 창으로 옮겼다
+                  (2026-10-20 생산 메뉴 분리 · 명세 4-1). 준비작업·LOCAL 은 자재 사급 한 칸 그대로 */}
+              {MATRIX_BOXES.map((b) =>
+                MATERIAL_ONLY_BOXES.includes(b) ? (
+                  <th scope="col" key={b}>
+                    {b}
+                  </th>
+                ) : (
+                  <th scope="col" key={b} rowSpan={3} className="mx-stage-th">
+                    {b}
+                  </th>
+                ),
+              )}
               <th scope="col" colSpan={2 + AFTER_TURNON.length}>
                 일정
               </th>
@@ -737,62 +715,7 @@ export default function ProductionMatrix({
                       자재 사급
                     </th>
                   </Fragment>
-                ) : (
-                  <Fragment key={b}>
-                    {JAIP_GROUPS.map((g, gi) =>
-                      g.leaves.length === 1 ? (
-                        <th
-                          scope="col"
-                          key={g.key}
-                          className={`mx-sub-th ${gi === 0 ? 'mx-box-start' : 'mx-grp-start'}`}
-                          rowSpan={2}
-                        >
-                          {g.label}
-                        </th>
-                      ) : (
-                        <th
-                          scope="col"
-                          key={g.key}
-                          className={`mx-sub-th ${gi === 0 ? 'mx-box-start' : 'mx-grp-start'}`}
-                          colSpan={g.leaves.length + (g.key === '자재' ? 1 : 0)}
-                        >
-                          {g.label}
-                        </th>
-                      ),
-                    )}
-                    {/* MP 불량은 항목마다 칸을 둔다 — 창 안에서 항목을 고르지 않고 그 칸을 눌러 바로 등록
-                      (2026-10-16 대표님 「Mp 항목선택은 안에서 하지말고 이전처럼 밖으로 빼서 항목마다 눌러서 불량등록」) */}
-                    {isLiteBox(company, b) ? null : b === 'MP' ? (
-                      MP_DEFECT_ITEMS.map((k, ki) => (
-                        <th
-                          scope="col"
-                          key={k}
-                          className={`mx-sub-th mx-mpitem-th${ki === 0 ? ' mx-grp-start' : ''}`}
-                          rowSpan={2}
-                        >
-                          {k}
-                        </th>
-                      ))
-                    ) : (
-                      <th scope="col" className="mx-sub-th mx-grp-start" rowSpan={2}>
-                        불량
-                      </th>
-                    )}
-                    {!isLiteBox(company, b) && (
-                      <th scope="col" className="mx-sub-th" rowSpan={2}>
-                        상태
-                      </th>
-                    )}
-                    {/* 내보내기 전 다섯 면을 찍어 남긴다 (2026-08-22 대표님).
-                      「출고사진」 네 글자가 54px 을 넘어 옆 칸과 겹쳐 이 칸만 넓게 잡는다.
-                      MP 는 실물 BOX 가 아니라 출고사진이 없다 (2026-10-15 대표님) */}
-                    {b !== 'MP' && !isLiteBox(company, b) && (
-                      <th scope="col" className="mx-sub-th mx-ship-th" rowSpan={2}>
-                        출고사진
-                      </th>
-                    )}
-                  </Fragment>
-                ),
+                ) : null,
               )}
               {/* 자재 납기(발주)와 헷갈려 「판넬납기」로 부른다 — 저장 필드명은 납기 그대로 */}
               <th scope="col" rowSpan={2}>
@@ -820,34 +743,8 @@ export default function ProductionMatrix({
               )}
             </tr>
             {/* 3행: 자재 하위 leaf(사급·도급·출고) — MP 도 같은 칸 (2026-10-15) */}
-            <tr className="mx-sub-row mx-leaf-row">
-              {MATRIX_BOXES.map((b) => (
-                <Fragment key={b}>
-                  {MATERIAL_ONLY_BOXES.includes(b)
-                    ? null
-                    : JAIP_GROUPS.filter((g) => g.leaves.length > 1).flatMap((g, gi) => [
-                        ...g.leaves.map((l, li) => (
-                          <th
-                            scope="col"
-                            key={`${b}-${l.key}`}
-                            className={`mx-sub-th${gi === 0 && li === 0 ? ' mx-grp-start' : ''}`}
-                          >
-                            {l.label}
-                          </th>
-                        )),
-                        // 「자재」 묶음 끝에 「출고」 — 위 묶음 이름과 이어 「자재 출고」로 읽힌다.
-                        // 「출고사진」과 떨어뜨리려 자재 안에 둔다 (검토 3종 2026-10-20)
-                        ...(g.key === '자재'
-                          ? [
-                              <th scope="col" key={`${b}-matout`} className="mx-sub-th">
-                                출고
-                              </th>,
-                            ]
-                          : []),
-                      ])}
-                </Fragment>
-              ))}
-            </tr>
+            {/* 3행 — BOX 세부(사급·도급·출고)가 빠져 비어 있다. 1행 BOX·2행 칸들이 rowSpan 으로 덮는다 */}
+            <tr className="mx-sub-row mx-leaf-row" />
           </thead>
           <tbody>
             <SortableContext items={rowIds} strategy={verticalListSortingStrategy}>
@@ -865,7 +762,6 @@ export default function ProductionMatrix({
                     checked={sel.has(p.id)}
                     canEdit={canEdit}
                     canEditCells={canEditCells}
-                    canDefect={canDefect}
                     hasMaterials={!!onMaterials}
                     shortN={shortByPanel[p.id] || null}
                     bomProjects={bomProjects}
@@ -897,7 +793,6 @@ const MatrixRow = memo(function MatrixRow({
   checked, // 이 줄을 골랐는지 (Set 이 아니라 참·거짓만 넘겨 memo 를 지킨다)
   canEdit, // 작업 열(상세·종결)
   canEditCells, // 칸 수정 — 잠금을 푼 동안만
-  canDefect,
   hasMaterials,
   shortN = null, // { paid, free } — 도급·사급 부족 줄 수
   bomProjects,
@@ -1059,37 +954,7 @@ const MatrixRow = memo(function MatrixRow({
                 </Fragment>
               );
             }
-            const mat = boxMat(p, b);
-            const matDate = boxMatDate(p, b);
-            const defect = boxHasDefect(p.검수, b);
-            const defectDone = !defect && boxDefectResolved(p.검수, b);
-            const st = deriveBoxStatus(p, b);
-
-            return (
-              <BoxGroup
-                key={b}
-                mat={mat}
-                matDate={matDate}
-                defect={defect}
-                defectDone={defectDone}
-                defectDate={boxDefectDate(p.검수, b)}
-                doneDate={boxDoneDate(p, b)}
-                st={st}
-                canEdit={canEditCells}
-                onMat={(k) => api.toggleBoxMat(p, b, k)}
-                lite={isLiteBox(api.company, b)}
-                out={matOut(p, b)}
-                outOff={noMatOut(p, b)}
-                onOut={() => api.toggleMatOut(p, b)}
-                canDefect={canDefect}
-                onDefect={() => api.onOpen(p.id, 'defect', b)}
-                noShip={b === 'MP'}
-                mpItems={b === 'MP' ? { open: mpSubDefects(p.검수), done: mpSubResolved(p.검수) } : null}
-                onItemDefect={(k) => api.onOpen(p.id, 'defect', b, k)}
-                shipCount={shipPhotoCount(p, b)}
-                onShip={() => api.onOpen(p.id, 'ship', b)}
-              />
-            );
+            return <StageCell key={b} stage={boxStage(p, b)} box={b} onOpen={() => api.onOpen(p.id, 'box', b)} />;
           })}
           <Dt api={api} row={idx} p={p} field="납기" />
           <Dt api={api} row={idx} p={p} field="턴온" />
@@ -1141,166 +1006,18 @@ const MatrixRow = memo(function MatrixRow({
   );
 });
 
-// 불량 칸 — 모든 BOX 가 같은 한 벌을 쓴다(MP 포함, 2026-09-28 대표님 「Mp에 불량등록이 안됨」)
-function DefectCell({ defect, defectDone, defectDate, canDefect, onDefect }) {
+// BOX 단계 한 칸 — 누르면 BOX 요약 창 (2026-10-20 생산 메뉴 분리 · 명세 4-2·4-3)
+function StageCell({ stage, box, onOpen }) {
+  const label = stage.key === '불량' ? `불량 ${stage.n}` : stage.key;
   return (
-    <td
-      className="mx-cell mx-boxdefect mx-dcell mx-grp-start"
-      style={{ cursor: 'pointer' }}
-      onClick={canDefect ? onDefect : undefined}
-      title={
-        defect ? '미해결 불량 (클릭: 상세)' : defectDone ? '불량 처리완료 (클릭: 상세)' : '불량 기록/사진 (클릭: 상세)'
-      }
-    >
-      {defect ? (
-        <span className="mx-tag is-defect">{mmdd(defectDate) || <Icon name="close" />}</span>
-      ) : defectDone ? (
-        <span className="mx-tag is-done">
-          <Icon name="check" />
-        </span>
-      ) : (
-        ''
-      )}
-    </td>
-  );
-}
-
-// 자재 출고 — 초록: 다 챙겨 나감 · 주황 「·3」: 3종 모자란 채로 나감(자재 현황에서 체크하면 다시 센다).
-// 메티스 짝수 호기의 ROBOT·MP 는 자재 출고가 없어 빈칸으로 둔다 (2026-10-20 대표님)
-function MatOutCell({ out, off, canEdit, onOut }) {
-  if (off) return <td className="mx-cell mx-boxmat mx-dcell mx-matout is-off" title="이 호기는 자재 출고 없음" />;
-  const short = out?.short > 0 ? out.short : 0;
-  return (
-    <td
-      className="mx-cell mx-boxmat mx-dcell mx-matout"
-      style={{ cursor: canEdit ? 'pointer' : 'default' }}
-      onClick={onOut}
-      title={
-        out
-          ? `자재 출고 ${out.at}${out.by ? ` · ${out.by}` : ''}${short ? ` — ${short}종 모자란 채로 나감` : ''}`
-          : '자재 출고'
-      }
-    >
-      {out ? (
-        <span className={`mx-tag ${short ? 'is-short' : 'is-done'}`}>
-          {mmdd(out.at)}
-          {/* 54px 칸에 「10-20 ·3」은 넘친다 — 모자란 수는 꼬리표 위 작은 숫자로 */}
-          {short ? <b className="mx-short-n">{short}</b> : null}
-        </span>
-      ) : (
-        ''
-      )}
+    <td className="mx-cell mx-stage mx-box-start" onClick={onOpen} title={`${box} — 눌러서 자재·불량 요약 보기`}>
+      <span className={`mx-tag mx-stage-tag is-${STAGE_TONE[stage.key]}`}>
+        {label}
+        {stage.short > 0 && <b className="mx-short-n">{stage.short}</b>}
+      </span>
     </td>
   );
 }
 
 // 각 자재 그룹의 첫 leaf = 그룹 경계(좌측 구분선)
 const GRP_START = new Set(JAIP_GROUPS.map((g) => g.leaves[0].key));
-
-// BOX 하위: 판금 · 자재{사급·도급·출고} · 불량 · 상태 — 체크 시 일자(MM-DD)
-function BoxGroup({
-  canDefect,
-  mat,
-  matDate,
-  defect,
-  defectDone,
-  defectDate,
-  doneDate,
-  st,
-  canEdit,
-  onMat,
-  onDefect,
-  shipCount,
-  onShip,
-  noShip,
-  mpItems,
-  onItemDefect,
-  lite,
-  out,
-  outOff,
-  onOut,
-}) {
-  return (
-    <>
-      {JAIP.map((k, ki) => {
-        const on = !!mat[k];
-        return (
-          <td
-            key={k}
-            // BOX가 바뀌는 첫 칸은 굵게, BOX 안의 자재 그룹 경계는 얇게 — 두 단계로 구분한다
-            className={`mx-cell mx-boxmat mx-dcell${ki === 0 ? ' mx-box-start' : GRP_START.has(k) ? ' mx-grp-start' : ''}`}
-            style={{ cursor: canEdit ? 'pointer' : 'default' }}
-            onClick={() => onMat(k)}
-            title={k}
-          >
-            {on ? <span className="mx-tag is-done">{mmdd(matDate[k]) || <Icon name="check" />}</span> : ''}
-          </td>
-        );
-      })}
-      <MatOutCell out={out} off={outOff} canEdit={canEdit} onOut={onOut} />
-      {/* 메티스 ROBOT·MP 는 자재까지만 — 불량·상태·출고사진 칸이 없다 (2026-10-20 대표님) */}
-      {lite ? null : mpItems ? (
-        MP_DEFECT_ITEMS.map((k, ki) => {
-          const open = k in mpItems.open;
-          const done = !open && mpItems.done.has(k);
-          return (
-            <td
-              key={k}
-              className={`mx-cell mx-boxdefect mx-dcell${ki === 0 ? ' mx-grp-start' : ''}`}
-              style={{ cursor: canDefect ? 'pointer' : 'default' }}
-              onClick={canDefect ? () => onItemDefect(k) : undefined}
-              title={`MP · ${k} — ${open ? '미해결 불량' : done ? '불량 처리완료' : '불량 등록'} (클릭)`}
-            >
-              {open ? (
-                <span className="mx-tag is-defect">{mmdd(mpItems.open[k]) || <Icon name="close" />}</span>
-              ) : done ? (
-                <span className="mx-tag is-done">
-                  <Icon name="check" />
-                </span>
-              ) : (
-                ''
-              )}
-            </td>
-          );
-        })
-      ) : (
-        <DefectCell
-          defect={defect}
-          defectDone={defectDone}
-          defectDate={defectDate}
-          canDefect={canDefect}
-          onDefect={onDefect}
-        />
-      )}
-      {!lite && (
-        <td className="mx-cell mx-boxstate mx-dcell" title={st}>
-          {st === '완료' ? (
-            <span className="mx-tag is-done">{mmdd(doneDate) || <Icon name="check" />}</span>
-          ) : st === '문제' ? (
-            <span className="mx-tag is-defect">{mmdd(defectDate) || <Icon name="close" />}</span>
-          ) : st === '진행중' ? (
-            <span className="mx-tag is-progress">진행</span>
-          ) : (
-            ''
-          )}
-        </td>
-      )}
-      {!noShip && !lite && (
-        <td
-          className="mx-cell mx-boxship mx-dcell"
-          style={{ cursor: 'pointer' }}
-          onClick={onShip}
-          title={
-            shipCount > 0 ? `출고사진 ${shipCount}/5 (클릭: 보기·등록)` : '출고사진 등록 (전면·후면·좌측·우측·상부)'
-          }
-        >
-          {shipCount > 0 ? (
-            <span className="mx-tag is-done mx-ship-count">{shipCount}/5</span>
-          ) : (
-            <Icon name="image" className="mx-ship-empty" />
-          )}
-        </td>
-      )}
-    </>
-  );
-}

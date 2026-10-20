@@ -6,7 +6,7 @@ import { useAuth } from '../../contexts/useAuth';
 import { subscribePanels } from '../../services/productionService';
 import { subscribeWorkers } from '../../services/workerService';
 import { activeWorkers, waitingChecks, defectStatsByWorker, STAGE_TEXT } from '../../domain/workers';
-import { BUPMOK, MP_DEFECT_ITEMS, isLiteBox } from '../../domain/production';
+import { BUPMOK, MP_DEFECT_ITEMS, isLiteBox, boxStage, STAGE_TONE } from '../../domain/production';
 import { PANEL_BOXES } from '../../domain/boxes';
 import { isDefect } from '../../domain/defectRule';
 import DefectBoard from '../../components/production/DefectBoard';
@@ -162,8 +162,10 @@ export default function DefectsPage() {
                     className={`dreg-unit${p.id === panelId ? ' on' : ''}`}
                     onClick={() => patch({ panel: p.id, box: '', sub: '' })}
                   >
-                    <b>{unitNo(p)}</b>
-                    <span>{p.자재 || ''}</span>
+                    <span className="dreg-unit-text">
+                      <b>{unitNo(p)}호기</b>
+                      <small>{p.자재 || '타입 미정'}</small>
+                    </span>
                     {n > 0 && <em className="dreg-n">{n}</em>}
                   </button>
                 );
@@ -182,19 +184,23 @@ export default function DefectsPage() {
               <>
                 {/* 지금 어느 호기·어느 BOX 에 올리는지 크게 — H/T 불량을 S/D 에 올리는 일이 있었다
                     (2026-10-19 470·472호기) */}
-                <div className={`dreg-title${box ? '' : ' is-wait'}`}>
-                  <b>{unitNo(picked)}호기</b>
-                  <span className="dreg-proj">{picked.프로젝트}</span>
-                  <span className="dreg-arrow" aria-hidden="true">
-                    ·
+                <div className="dreg-title card">
+                  <div className="dreg-title-where">
+                    <span className="dreg-title-label">불량 등록</span>
+                    <b className="dreg-title-unit">{unitNo(picked)}호기</b>
+                    <Icon name="chevronRight" className="dreg-title-sep" />
+                    <b className={`dreg-title-box${box ? '' : ' is-empty'}`}>
+                      {box ? `${box}${box === 'MP' && sub ? ` · ${sub}` : ''}` : 'BOX 선택'}
+                    </b>
+                  </div>
+                  <span className="dreg-title-proj">
+                    {picked.프로젝트} · {picked.자재 || '타입 미정'}
                   </span>
-                  <b className="dreg-boxname">
-                    {box ? `${box}${box === 'MP' && sub ? ` · ${sub}` : ''}` : 'BOX를 고르세요'}
-                  </b>
                 </div>
                 <div className="dreg-boxes" role="tablist" aria-label="BOX">
                   {boxes.map((b) => {
                     const n = openCount(picked, b);
+                    const st = boxStage(picked, b);
                     return (
                       <button
                         key={b}
@@ -204,8 +210,11 @@ export default function DefectsPage() {
                         className={`dreg-box${box === b ? ' on' : ''}`}
                         onClick={() => patch({ box: b, sub: b === 'MP' ? 'MAIN' : '' })}
                       >
-                        {b}
-                        {n > 0 && <em className="dreg-n">{n}</em>}
+                        <span className="dreg-box-name">{b}</span>
+                        {/* BOX 마다 지금 단계 — 어디가 검수 차례인지 고르기 전에 보인다 */}
+                        <span className={`mx-tag mx-stage-tag is-${STAGE_TONE[st.key]}`}>
+                          {st.key === '불량' ? `불량 ${n}` : st.key}
+                        </span>
                       </button>
                     );
                   })}
@@ -228,6 +237,12 @@ export default function DefectsPage() {
                         </button>
                       );
                     })}
+                  </div>
+                )}
+                {!box && (
+                  <div className="dreg-hint">
+                    <Icon name="alert" />
+                    불량을 올릴 BOX를 위에서 고르세요. 고른 BOX 이름이 맨 위에 크게 나옵니다.
                   </div>
                 )}
                 {box && (
