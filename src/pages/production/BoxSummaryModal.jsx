@@ -23,9 +23,9 @@ const MAT_ROWS = [
   ['자재 도급', '자재_도급'],
 ];
 
-export default function BoxSummaryModal({ panel: p, box, onClose, onShip }) {
+export default function BoxSummaryModal({ panel: p, box, matItems = null, onClose, onShip }) {
   const navigate = useNavigate();
-  const stage = boxStage(p, box);
+  const stage = boxStage(p, box, matItems);
   const mat = boxMat(p, box);
   const dates = boxMatDate(p, box);
   const out = matOut(p, box);

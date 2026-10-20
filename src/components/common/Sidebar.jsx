@@ -87,7 +87,7 @@ function buildProductionItems() {
     // 생산현황 · 불량 · 자재를 팀 업무별로 나눴다 (2026-10-20 대표님 「본인 업무 별로 분리」).
     // 생산현황은 end — 안 그러면 /production/defects·materials 에서도 함께 켜진다
     { key: 'production', to: '/production', label: '생산현황', icon: 'grid', show: true, end: true },
-    { key: 'defects', to: '/production/defects', label: '불량', icon: 'alert', show: true, end: false },
+    { key: 'defects', to: '/production/defects', label: '품질검수', icon: 'alert', show: true, end: false },
     { key: 'materials', to: '/production/materials', label: '자재', icon: 'archive', show: true, end: false },
     { key: 'quality', to: '/quality', label: '품질보증', icon: 'doc', show: true, end: false },
   ];

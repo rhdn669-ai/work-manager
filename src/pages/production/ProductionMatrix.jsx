@@ -228,6 +228,7 @@ export default function ProductionMatrix({
   bomProjects = [], // BOM 프로젝트(타입 목록) — 「자재」 칸에서 타입을 고른다
   checkerName = '', // 종결 등 기록에 남길 이름
   editMode = false, // 「순서·삭제」 토글 — 켜야만 끌기 손잡이·고르기 체크박스가 나온다
+  materials = {}, // { panelId: { box: items } } — BOX 단계 「자재중」 판단용 (2026-10-20)
   shortByPanel = {}, // { panelId: 도급 부족 줄 수 } — 구성품 버튼에 빨간 숫자 (2026-09-05 대표님)
 }) {
   const { toast, confirm } = useDialog();
@@ -773,6 +774,7 @@ export default function ProductionMatrix({
                     canEditCells={canEditCells}
                     hasMaterials={!!onMaterials}
                     shortN={shortByPanel[p.id] || null}
+                    matByBox={materials[p.id]}
                     bomProjects={bomProjects}
                     defaultProjectId={defaultProjectId}
                     fillField={fillFieldFor(idx)}
@@ -804,6 +806,7 @@ const MatrixRow = memo(function MatrixRow({
   canEditCells, // 칸 수정 — 잠금을 푼 동안만
   hasMaterials,
   shortN = null, // { paid, free } — 도급·사급 부족 줄 수
+  matByBox = null, // 이 호기 BOX별 구성품 체크
   bomProjects,
   defaultProjectId,
   fillField, // 날짜 채우기 드래그 범위에 든 줄이면 그 열 이름 — 아니면 ''
@@ -970,7 +973,14 @@ const MatrixRow = memo(function MatrixRow({
                 </Fragment>
               );
             }
-            return <StageCell key={b} stage={boxStage(p, b)} box={b} onOpen={() => api.onOpen(p.id, 'box', b)} />;
+            return (
+              <StageCell
+                key={b}
+                stage={boxStage(p, b, matByBox?.[b])}
+                box={b}
+                onOpen={() => api.onOpen(p.id, 'box', b)}
+              />
+            );
           })}
           <Dt api={api} row={idx} p={p} field="납기" />
           <Dt api={api} row={idx} p={p} field="턴온" />

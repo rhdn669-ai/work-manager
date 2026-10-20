@@ -8,15 +8,15 @@ const allDone = (extra = {}) => ({
 });
 
 describe('메티스 ROBOT·MP', () => {
-  it('메티스는 ROBOT·MP 가 대기여도 나머지가 끝나면 100%·검수대기', () => {
+  it('메티스는 ROBOT·MP 가 대기여도 나머지가 끝나면 100%·검수완료', () => {
     const p = recompute(allDone({ 회사: '메티스', 부품상태: { ...allDone().부품상태, ROBOT: '대기', MP: '대기' } }));
     expect(p.progress).toBe(100);
-    expect(p.overallStatus).toBe('검수대기');
+    expect(p.overallStatus).toBe('검수완료');
   });
   it('디에이치는 그대로 ROBOT·MP 를 센다', () => {
     const p = recompute(allDone({ 회사: '디에이치', 부품상태: { ...allDone().부품상태, ROBOT: '대기', MP: '대기' } }));
     expect(p.progress).toBeLessThan(100);
-    expect(p.overallStatus).not.toBe('검수대기');
+    expect(p.overallStatus).not.toBe('검수완료');
   });
   it('isLiteBox — 메티스 ROBOT·MP 만', () => {
     expect(isLiteBox('메티스', 'ROBOT')).toBe(true);
@@ -123,5 +123,14 @@ describe('메티스 짝수 호기 준비작업·LOCAL (2026-10-20)', () => {
     expect(noMatOut({ 회사: '메티스', 프로젝트: 'YS-TEPS0926472' }, 'LOCAL')).toBe(true);
     expect(noMatOut({ 회사: '메티스', 프로젝트: 'YS-TEPS0926471' }, '준비작업')).toBe(false);
     expect(noMatOut({ 회사: '디에이치', 프로젝트: 'X-472' }, 'LOCAL')).toBe(false);
+  });
+});
+
+describe('boxStage 자재중 — 구성품을 하나라도 체크했으면 (2026-10-20 254호기)', () => {
+  it('판금·사급·도급이 다 안 찼어도 구성품 체크가 있으면 자재중, 없으면 대기', () => {
+    const p = { 회사: '메티스', 프로젝트: 'YS-TEPS0926254', 박스입고: {} };
+    expect(boxStage(p, 'S/D BOX').key).toBe('대기');
+    expect(boxStage(p, 'S/D BOX', { a: { qty: 1 } }).key).toBe('자재중');
+    expect(boxStage(p, 'S/D BOX', { a: { qty: 0 } }).key).toBe('대기');
   });
 });

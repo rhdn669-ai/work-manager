@@ -6,6 +6,7 @@ import { isFinePointer } from '../../utils/finePointer';
 import ViewSwitch from '../../components/common/ViewSwitch';
 import { useAuth } from '../../contexts/useAuth';
 import { subscribePanels } from '../../services/productionService';
+import { subscribeAllMaterials } from '../../services/panelMaterialsService';
 import { subscribeWorkers } from '../../services/workerService';
 import { activeWorkers, waitingChecks, defectStatsByWorker, STAGE_TEXT } from '../../domain/workers';
 import { BUPMOK, MP_DEFECT_ITEMS, isLiteBox, boxStage, STAGE_TONE } from '../../domain/production';
@@ -106,6 +107,9 @@ export default function DefectsPage() {
       setLoading(false);
     });
   }, [allowed]);
+  // BOX 카드 단계 「자재중」 판단용 구성품 체크 — 생산현황과 같은 단계가 나오게 (2026-10-20)
+  const [materials, setMaterials] = useState({});
+  useEffect(() => (allowed ? subscribeAllMaterials(setMaterials) : undefined), [allowed]);
   useEffect(() => subscribeWorkers(setRoster), []);
   const workers = useMemo(() => activeWorkers(roster || []), [roster]);
   const rosterNames = useMemo(() => new Set(workers.map((w) => w.name)), [workers]);
@@ -142,7 +146,7 @@ export default function DefectsPage() {
   return (
     <div className="pr-page dfx-page">
       <div className="page-header">
-        <h2>불량</h2>
+        <h2>품질검수</h2>
       </div>
       <CompanyTabs value={company} onChange={pickCompany} counts={counts}>
         <ViewSwitch
@@ -276,7 +280,7 @@ export default function DefectsPage() {
                 <div className="dreg-boxes" role="tablist" aria-label="BOX" style={{ '--dreg-cols': boxes.length }}>
                   {boxes.map((b) => {
                     const n = openCount(picked, b);
-                    const st = boxStage(picked, b);
+                    const st = boxStage(picked, b, materials[picked.id]?.[b]);
                     const total = totalCount(picked, b);
                     const tone = STAGE_TONE[st.key];
                     return (

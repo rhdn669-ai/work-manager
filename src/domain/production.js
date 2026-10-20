@@ -282,12 +282,15 @@ export const STAGE_TONE = {
 function boxItems(insp, box) {
   return [1, 2].flatMap((r) => insp?.[`차${r}`]?.공정비고?.[box]?.항목 || []).filter(isDefect);
 }
-export function boxStage(p, box) {
+// matItems — 그 BOX 의 구성품 체크(panelMaterials items). 판금·사급·도급이 하나도 «다 차지» 않았어도
+// 구성품을 한 개라도 체크했으면 자재중이다 — 없으면 대기로 보였다 (2026-10-20 대표님 254호기 S/D BOX)
+export function boxStage(p, box, matItems = null) {
   const mat = boxMat(p, box);
   const has = JAIP.filter((k) => mat[k]).length;
   const matsDone = has === JAIP.length;
   const out = matOut(p, box);
-  const matStage = matsDone ? '자재완료' : has ? '자재중' : '대기';
+  const started = has > 0 || Object.values(matItems || {}).some((it) => Number(it?.qty) > 0);
+  const matStage = matsDone ? '자재완료' : started ? '자재중' : '대기';
   // 판넬을 내보냈으면(출고완료 · 2차 검수 끝) 출하 — 안 끝난 불량은 그래도 빨강으로 남긴다
   const shipped = !!(p?.출고완료 || p?.insp2done);
   if (isLiteBox(p?.회사, box)) {
@@ -355,7 +358,8 @@ export function recompute(raw) {
   else if (p.출고완료) os = '출고완료';
   else if (p.검수완료) os = '검수완료';
   else if (hasIssue) os = '보류';
-  else if (done === all.length) os = '검수대기';
+  // BOX 가 모두 검수완료면 호기도 검수완료 — 「검수대기」로 한 번 더 누르게 하지 않는다 (2026-10-20 대표님)
+  else if (done === all.length) os = '검수완료';
   else if (hasProgress) os = '제작중';
   else os = '대기중';
   // 정역은 호기 번호 홀짝이 정한다 — 저장된 값이 달라도(예전에 손으로 바꾼 것) 번호를 따른다

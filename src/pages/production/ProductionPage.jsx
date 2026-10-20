@@ -498,6 +498,7 @@ export default function ProductionPage() {
                 bomProjects={bomProjects}
                 editMode={editMode}
                 shortByPanel={matStatus.shortByPanel}
+                materials={materials}
               />
 
               {/* 모바일 카드 */}
@@ -646,6 +647,7 @@ export default function ProductionPage() {
         <BoxSummaryModal
           panel={openPanel}
           box={openPart}
+          matItems={materials[openPanel.id]?.[openPart]}
           onClose={() => setOpenId(null)}
           onShip={() => setOpenMode('ship')}
         />
