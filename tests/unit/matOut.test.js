@@ -134,3 +134,16 @@ describe('boxStage 자재중 — 구성품을 하나라도 체크했으면 (2026
     expect(boxStage(p, 'S/D BOX', { a: { qty: 0 } }).key).toBe('대기');
   });
 });
+
+describe('boxStage 검수 — 자재출고를 안 눌러도 불량을 올렸으면 (2026-10-20 디에이치 080호기)', () => {
+  it('끝난 불량만 있고 자재가 덜 찼으면 대기가 아니라 검수', () => {
+    const p = {
+      회사: '디에이치',
+      프로젝트: 'YS-TEPS1026080',
+      박스입고: {},
+      검수: { 차1: { 공정비고: { 'P/W BOX': { 항목: [{ 내용: '마킹미흡', 완료: true }] } } } },
+    };
+    expect(boxStage(p, 'P/W BOX').key).toBe('검수');
+    expect(boxStage(p, 'S/D BOX').key).toBe('대기');
+  });
+});

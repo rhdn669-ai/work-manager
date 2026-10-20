@@ -303,11 +303,12 @@ export function boxStage(p, box, matItems = null) {
   if (open > 0) return { key: '불량', n: open };
   if (shipped) return { key: '출하' };
   if (deriveBoxStatus(p, box) === '완료') return { key: '검수완료' };
-  if (out) {
-    // 검수가 시작됐나 — 불량을 하나라도 올렸거나 「불량 없음」·검수자 기록이 있으면
-    const started = items.length > 0 || boxNoDefectChecked(p?.검수, box) || !!(p?.부품검수자 || {})[box];
-    return started ? { key: '검수' } : { key: '자재출고', short: out.short || 0 };
-  }
+  // 검수가 시작됐나 — 불량을 하나라도 올렸거나 「불량 없음」·검수자 기록이 있으면. 자재출고를 안 눌렀어도
+  // 검수를 했으면 검수다 — 불량을 다 올리고 확인까지 했는데 「대기」로 보여 기록이 없는 줄 알았다
+  // (2026-10-20 대표님 디에이치 080·081호기)
+  const inspected = items.length > 0 || boxNoDefectChecked(p?.검수, box) || !!(p?.부품검수자 || {})[box];
+  if (inspected) return { key: '검수' };
+  if (out) return { key: '자재출고', short: out.short || 0 };
   return { key: matStage };
 }
 
