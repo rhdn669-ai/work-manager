@@ -259,11 +259,11 @@ export default function QuotePage() {
                 <th scope="col">제목</th>
                 <th scope="col">거래처</th>
                 <th scope="col">현장</th>
-                <th scope="col" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-                  공급가액
+                <th scope="col" style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
+                  공급가
                 </th>
-                <th scope="col" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-                  합계
+                <th scope="col" style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
+                  VAT 포함
                 </th>
                 <th scope="col">작성일</th>
               </tr>
@@ -300,10 +300,10 @@ export default function QuotePage() {
                       {q.siteName || '-'}
                     </span>
                   </td>
-                  <td data-label="공급가액" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                  <td data-label="공급가" style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
                     {Number(q.totalAmount || 0).toLocaleString()}원
                   </td>
-                  <td data-label="합계" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                  <td data-label="VAT 포함" style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
                     <strong>{Number(q.grandTotal || 0).toLocaleString()}원</strong>
                   </td>
                   <td data-label="작성일">{fmtDateKo(q.createdAt)}</td>

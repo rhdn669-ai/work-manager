@@ -52,11 +52,12 @@ import {
   noMatOut,
 } from '../../domain/production';
 import { splitPasted, mapPastedValues } from '../../utils/pasteColumn';
-import { getToday } from '../../utils/dateUtils';
+import { getToday, fmtShort } from '../../utils/dateUtils';
 
 // 엑셀식 가로 매트릭스 — 호기(행) × BOX(그룹: 판금·자재{사급·도급·출고}·불량·상태).
 // BOX 상태는 하위(자재입고4·불량)에서 자동 산출. 셀 직접 입력. MP 하위 상세는 상세모달.
-const mmdd = (d) => (d ? String(d).slice(5) : '');
+// 좁은 칸 날짜는 앱 공통 짧은 표기 10.20 (2026-10-20 대표님)
+const mmdd = (d) => fmtShort(d).slice(-5); // 칸이 좁아 연도는 늘 뺀다
 // 정/역 인라인 토글 순서 (빈값 → 정 → 역 → 빈값)
 const DIR_CYCLE = ['', '정', '역'];
 const POINTER_OPTS = { activationConstraint: { distance: 6 } };

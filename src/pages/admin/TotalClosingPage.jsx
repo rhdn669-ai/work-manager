@@ -263,19 +263,19 @@ export default function TotalClosingPage() {
                       <th scope="col" style={{ minWidth: 80 }}>
                         프로젝트
                       </th>
-                      <th scope="col" style={{ textAlign: 'right', whiteSpace: 'nowrap' }} title="매출">
+                      <th scope="col" style={{ textAlign: 'center', whiteSpace: 'nowrap' }} title="매출">
                         매출
                       </th>
-                      <th scope="col" style={{ textAlign: 'right', whiteSpace: 'nowrap' }} title="지출">
+                      <th scope="col" style={{ textAlign: 'center', whiteSpace: 'nowrap' }} title="지출">
                         지출
                       </th>
-                      <th scope="col" style={{ textAlign: 'right', whiteSpace: 'nowrap' }} title="인건비">
+                      <th scope="col" style={{ textAlign: 'center', whiteSpace: 'nowrap' }} title="인건비">
                         인건비
                       </th>
-                      <th scope="col" style={{ textAlign: 'right', whiteSpace: 'nowrap' }} title="잔업">
+                      <th scope="col" style={{ textAlign: 'center', whiteSpace: 'nowrap' }} title="잔업">
                         잔업
                       </th>
-                      <th scope="col" style={{ textAlign: 'right', whiteSpace: 'nowrap' }} title="합계">
+                      <th scope="col" style={{ textAlign: 'center', whiteSpace: 'nowrap' }} title="합계">
                         합계
                       </th>
                     </tr>
@@ -303,22 +303,22 @@ export default function TotalClosingPage() {
                           <td data-label="프로젝트" title={s.name} style={{ fontWeight: 600, wordBreak: 'break-word' }}>
                             {s.name}
                           </td>
-                          <td data-label="매출" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                          <td data-label="매출" style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
                             {s.hideRevenue ? <span className="text-muted">-</span> : `${rev.toLocaleString()}원`}
                           </td>
-                          <td data-label="지출" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                          <td data-label="지출" style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
                             {(v.expense || 0).toLocaleString()}원
                           </td>
-                          <td data-label="인건비" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                          <td data-label="인건비" style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
                             {(v.labor || 0).toLocaleString()}원
                           </td>
-                          <td data-label="잔업" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                          <td data-label="잔업" style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
                             {(v.overtime || 0).toLocaleString()}원
                           </td>
                           <td
                             data-label="합계"
                             style={{
-                              textAlign: 'right',
+                              textAlign: 'center',
                               fontVariantNumeric: 'tabular-nums',
                               color: bal >= 0 ? 'var(--success)' : 'var(--danger)',
                               fontWeight: 700,

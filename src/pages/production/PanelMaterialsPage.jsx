@@ -58,7 +58,7 @@ import { shortageSummary, unitShort } from '../../domain/shortagePrint';
 import { stockMoves } from '../../domain/stockSync';
 import { MADE, MADE_TYPE, isMade, inKindTab } from '../../domain/itemKind';
 import { localStamp } from '../../utils/printText';
-import { getToday } from '../../utils/dateUtils';
+import { getToday, fmtShort } from '../../utils/dateUtils';
 import { matOut, noMatOut } from '../../domain/production';
 
 // 호기 자재 체크 — 이 호기, 이 BOX 의 BOM 구성품이 몇 개 들어왔는지
@@ -663,7 +663,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
         {o && (
           <span className={`pmat-out-mark${o.short > 0 ? ' is-short' : ''}`} title="자재 출고">
             <Icon name="check" />
-            {String(o.at).slice(5)}
+            {fmtShort(o.at)}
           </span>
         )}
       </span>
@@ -681,7 +681,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     if (cur) {
       const ok = await confirm({
         title: '자재 출고 취소',
-        message: `${b} 자재 출고(${String(cur.at).slice(5)}) 기록을 지울까요?`,
+        message: `${b} 자재 출고(${fmtShort(cur.at)}) 기록을 지울까요?`,
       });
       if (!ok) return;
     }
@@ -1444,7 +1444,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
           <div className="pmat-out">
             {matOut(panel, box) ? (
               <span className={`pmat-out-done${matOut(panel, box).short > 0 ? ' is-short' : ''}`}>
-                {String(matOut(panel, box).at).slice(5)} 자재 출고
+                {fmtShort(matOut(panel, box).at)} 자재 출고
                 {matOut(panel, box).by ? ` · ${matOut(panel, box).by}` : ''}
                 {matOut(panel, box).short > 0 ? ` — ${matOut(panel, box).short}종 모자람` : ''}
               </span>

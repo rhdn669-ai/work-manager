@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { fmtLong } from '../../utils/dateUtils';
 import {
   getConfirmedKeys,
   getAllManualItems,
@@ -27,12 +28,8 @@ import { mapPrintItems, computeSupplierList } from '../../utils/purchaseOrder';
 import { supplierKey } from '../../domain/supplierContacts';
 import { paidList, unpaidAmount } from '../../domain/payment';
 
-function fmtDate(ts) {
-  if (!ts) return '-';
-  const d = ts.toDate ? ts.toDate() : new Date(ts);
-  if (Number.isNaN(d.getTime())) return '-';
-  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
-}
+// 날짜 표기는 앱 공통(utils/dateUtils) — 2026.10.20 (2026-10-20)
+const fmtDate = (ts) => fmtLong(ts);
 function ms(ts) {
   if (!ts) return 0;
   return ts.toMillis ? ts.toMillis() : new Date(ts).getTime();
@@ -648,7 +645,9 @@ export default function PaymentPage() {
                           )
                         )}
                         {groupBy !== 'date' && f.nearestDue && (
-                          <span className={f.nearestDue < todayStr ? 'is-overdue' : ''}>~{f.nearestDue} 마감</span>
+                          <span className={f.nearestDue < todayStr ? 'is-overdue' : ''}>
+                            ~{fmtLong(f.nearestDue)} 마감
+                          </span>
                         )}
                       </span>
                     </span>
@@ -747,7 +746,7 @@ export default function PaymentPage() {
                               공급가
                             </th>
                             <th scope="col" style={{ width: 140 }}>
-                              결제금액(VAT포함)
+                              VAT 포함
                             </th>
                             <th scope="col" style={{ width: 120 }}>
                               미입고
@@ -833,7 +832,7 @@ export default function PaymentPage() {
                                     </span>
                                   )}
                                 </td>
-                                <td data-label="결제금액(VAT포함)" className="payment-amount-cell">
+                                <td data-label="VAT 포함" className="payment-amount-cell">
                                   {r.total.toLocaleString()}원
                                 </td>
                                 <td data-label="미입고" className="payment-amount-cell">

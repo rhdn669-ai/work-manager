@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { fmtShort } from '../../utils/dateUtils';
 import Icon from '../../components/common/Icon';
 import Modal from '../../components/common/Modal';
 import { useDialog } from '../../components/common/useDialog';
@@ -26,10 +27,7 @@ import { ledgerOn, stockKindOf } from '../../domain/stockLedger';
 //   · 꼬리물기(다른 호기로 빼기가 이어진 것) → 품목당 한 줄, 누르면 고리 창 + 「최종 입고」
 const nameOf = (p) => `${p?.프로젝트 || ''}${p?.호기 ? ` ${p.호기}` : ''}`.trim() || p?.id || '';
 const today = () => new Date().toISOString().slice(0, 10);
-const mmdd = (d) =>
-  String(d || '')
-    .slice(5)
-    .replace('-', '/');
+const mmdd = (d) => fmtShort(d).slice(-5); // 앱 공통 짧은 표기 10.20 — 칸이 좁아 연도는 늘 뺀다
 
 export default function MatLogPage({ company = '' }) {
   const { toast, confirm } = useDialog();

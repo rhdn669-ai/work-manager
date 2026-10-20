@@ -5160,7 +5160,7 @@ table.cards-sm td {
 }
 /* 결제 금액 — 헤더와 같은 위치에 정렬(우측 밀림 방지) */
 .payment-amount-cell {
-  text-align: left;
+  text-align: center; /* 표 안 금액은 가운데 — 앱 표준(DESIGN §16), 2026-10-20 통일 */
   white-space: nowrap;
   font-weight: 700;
 }
@@ -7608,16 +7608,16 @@ tr.is-newly-added > td {
   font-variant-numeric: tabular-nums;
 }
 .pur-c-amt {
-  text-align: right;
+  text-align: center; /* 표 안 금액은 가운데 (2026-10-20 통일) */
   white-space: nowrap;
 }
 .pur-amt {
-  color: var(--safety-orange, #f05819);
+  color: var(--text, #19222f); /* 주황은 주행동·선택 전용(§4) — 금액은 본문색 (2026-10-20) */
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .pur-c-vat {
-  text-align: right;
+  text-align: center;
   white-space: nowrap;
 }
 .pur-vat {
@@ -7639,7 +7639,7 @@ tr.is-newly-added > td {
 /* 금액·부가세·작업 헤더도 값과 같은 우측 정렬 (헤더-값 정렬 일치) */
 .pur-table thead th.pur-c-amt,
 .pur-table thead th.pur-c-vat {
-  text-align: right;
+  text-align: center;
 }
 .pur-table thead th.pur-c-act {
   text-align: right;

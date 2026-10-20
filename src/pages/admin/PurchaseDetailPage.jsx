@@ -80,7 +80,7 @@ import { poFingerprint } from '../../utils/poFingerprint';
 import { mergeSetLots, setLotsLabel, totalSetCount } from '../../utils/setLots';
 import { mergeBomLinks, bomLinksLabel } from '../../domain/purchaseBom';
 import { PO_COLS, PO_COLS_NO_DRAWBOX } from '../../domain/tableWidths';
-import { getToday } from '../../utils/dateUtils';
+import { getToday, fmtLong, fmtShort, fmtDateTimeDisplay } from '../../utils/dateUtils';
 import { renderPoMailBody, isAutoFilledBody } from '../../utils/poMailBody';
 import { subscribePoMailTemplate } from '../../services/poMailTemplateService';
 import {
@@ -181,34 +181,18 @@ function toDateOrNull(ts) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function fmtDate(ts) {
-  if (!ts) return '-';
-  const d = ts.toDate ? ts.toDate() : new Date(ts);
-  if (Number.isNaN(d.getTime())) return '-';
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+// 날짜 표기는 앱 공통(utils/dateUtils) — 2026.10.20 (2026-10-20)
+const fmtDate = (ts) => fmtLong(ts);
 
 // 입고 칸에 쓰는 짧은 날짜 — 올해 것은 「08-11」, 지난해 건만 「25-08-11」 (2026-09-05 대표님 「우측 공백 없애」)
-function fmtDateShort(ts) {
-  if (!ts) return '';
-  const d = ts.toDate ? ts.toDate() : new Date(ts);
-  if (Number.isNaN(d.getTime())) return '';
-  const md = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  return d.getFullYear() === new Date().getFullYear() ? md : `${String(d.getFullYear()).slice(2)}-${md}`;
-}
+const fmtDateShort = (ts) => fmtShort(ts);
 
 function todayStr() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function fmtDateTime(ts) {
-  if (!ts) return '-';
-  const d = ts.toDate ? ts.toDate() : new Date(ts);
-  if (Number.isNaN(d.getTime())) return '-';
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-}
+const fmtDateTime = (ts) => fmtDateTimeDisplay(ts);
 
 // 드래그로 순서를 바꾸는 품목 행 — BOM 상세와 같은 모양(핸들을 No 칸 안에 둔다).
 // 검색·업체 필터로 일부만 보일 때는 끌어봐야 어디에 놓이는지 알 수 없어 핸들을 숨긴다.

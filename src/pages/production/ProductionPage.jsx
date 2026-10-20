@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { fmtShort } from '../../utils/dateUtils';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { getBomProjects, getBomBySite } from '../../services/bomService';
 import { rowsForPanel } from '../../domain/panelBom';
@@ -100,7 +101,7 @@ function OverallBadge({ status }) {
     </span>
   );
 }
-const mmdd = (d) => (d ? String(d).slice(5) : '-');
+const mmdd = (d) => (d ? fmtShort(d).slice(-5) : '-'); // 앱 공통 짧은 표기 10.20
 
 // 「불량 목록」 — 확인 대기와 지금 등록된 불량을 모아 본다 (2026-09-28 대표님)
 const VIEWS = ['현황', '불량 목록', '불량현황', '통계'];

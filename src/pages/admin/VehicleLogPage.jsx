@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { fmtLong } from '../../utils/dateUtils';
 import { getUsers } from '../../services/userService';
 import { getMileagesByMonth, saveMileage } from '../../services/vehicleMileageService';
 import { trashGeneric } from '../../services/trashService';
@@ -29,16 +30,8 @@ function fmtDelta(d) {
   if (n === 0) return '±0';
   return (n > 0 ? '+' : '') + n.toLocaleString();
 }
-function fmtDate(ts) {
-  if (!ts) return '-';
-  try {
-    const d = ts.toDate ? ts.toDate() : new Date(ts.seconds ? ts.seconds * 1000 : ts);
-    if (isNaN(d.getTime())) return '-';
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  } catch {
-    return '-';
-  }
-}
+// 날짜 표기는 앱 공통(utils/dateUtils) — 2026.10.20 (2026-10-20)
+const fmtDate = (ts) => fmtLong(ts);
 
 function useViewportWidth() {
   const [vw, setVw] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1024));

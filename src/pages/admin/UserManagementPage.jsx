@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { fmtLong } from '../../utils/dateUtils';
 import { useNavigate } from 'react-router-dom';
 import { getUsers, updateUser, createUser, seedSiteCreatorsIfNeeded } from '../../services/userService';
 import { getDepartments } from '../../services/departmentService';
@@ -29,13 +30,8 @@ function useViewportWidth() {
   return vw;
 }
 
-function fmtDate(ts) {
-  if (!ts) return '-';
-  const d = ts.toDate ? ts.toDate() : new Date(ts);
-  if (Number.isNaN(d.getTime())) return '-';
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
+// 날짜 표기는 앱 공통(utils/dateUtils) — 2026.10.20 (2026-10-20)
+const fmtDate = (ts) => fmtLong(ts);
 
 // 권한 카드 — 머리(제목·권한자 수·누락 수)를 누르면 펼쳐지고, 권한자와 권한 없는 재직자를 나눠 보여 준다
 function PermCard({ title, hint, tone, viewers, missing, open, onToggle, onPick, compact }) {

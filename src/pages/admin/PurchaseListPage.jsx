@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, Fragment } from 'react';
+import { fmtLong } from '../../utils/dateUtils';
 import { useNavigate } from 'react-router-dom';
 import {
   DndContext,
@@ -77,12 +78,8 @@ const EMPTY_FORM = {
   deliveryPlace: '',
 };
 
-function fmtDate(ts) {
-  if (!ts) return '-';
-  const d = ts.toDate ? ts.toDate() : new Date(ts);
-  if (Number.isNaN(d.getTime())) return '-';
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+// 날짜 표기는 앱 공통(utils/dateUtils) — 2026.10.20 (2026-10-20)
+const fmtDate = (ts) => fmtLong(ts);
 
 // 입고된 날 — 다 들어왔으면 그날(발주의 입고일), 덜 들어왔으면 가장 최근 줄 입고일
 // (2026-10-02 대표님 「입고 처리 된 날도 잘 보이게 표시」). 아직 하나도 안 들어왔으면 null
@@ -995,10 +992,10 @@ export default function PurchaseListPage() {
                   품목/수량
                 </th>
                 <th scope="col" className="pur-c-amt">
-                  금액
+                  공급가
                 </th>
                 <th scope="col" className="pur-c-vat">
-                  부가세 포함
+                  VAT 포함
                 </th>
                 <th scope="col" className="pur-c-date">
                   작성일
@@ -1070,10 +1067,10 @@ export default function PurchaseListPage() {
                                 ? ` · ${p.setCount}세트`
                                 : ''}
                           </td>
-                          <td data-label="금액" className="pur-c-amt pur-amt">
+                          <td data-label="공급가" className="pur-c-amt pur-amt">
                             {amt.toLocaleString()}원
                           </td>
-                          <td data-label="부가세 포함" className="pur-c-vat pur-vat">
+                          <td data-label="VAT 포함" className="pur-c-vat pur-vat">
                             {Math.round(amt * 1.1).toLocaleString()}원
                           </td>
                           <td data-label="작성일" className="pur-c-date">

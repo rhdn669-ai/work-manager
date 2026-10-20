@@ -47,6 +47,36 @@ export function formatDisplayDate(v) {
   return s;
 }
 
+/* ── 화면 날짜 표기 앱 공통 (2026-10-20 대표님 확정) ──
+ *   긴 표기  2026.10.20          — 목록·상세 등 자리가 되는 곳
+ *   짧은 표기 10.20 (지난해면 25.10.20) — 생산현황 칸·꼬리표처럼 좁은 곳
+ *   시각까지 2026.10.20 14:05
+ * Firestore Timestamp·Date·'YYYY-MM-DD' 문자열을 모두 받는다. 파일마다 따로 두던 fmtDate 를 여기로 모았다. */
+function toDateObj(ts) {
+  if (!ts) return null;
+  if (typeof ts === 'string') {
+    const m = ts.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  const d = ts.toDate ? ts.toDate() : new Date(ts.seconds ? ts.seconds * 1000 : ts);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+const p2 = (n) => String(n).padStart(2, '0');
+export function fmtLong(ts, empty = '-') {
+  const d = toDateObj(ts);
+  return d ? `${d.getFullYear()}.${p2(d.getMonth() + 1)}.${p2(d.getDate())}` : empty;
+}
+export function fmtShort(ts, empty = '') {
+  const d = toDateObj(ts);
+  if (!d) return empty;
+  const md = `${p2(d.getMonth() + 1)}.${p2(d.getDate())}`;
+  return d.getFullYear() === new Date().getFullYear() ? md : `${String(d.getFullYear()).slice(2)}.${md}`;
+}
+export function fmtDateTimeDisplay(ts, empty = '-') {
+  const d = toDateObj(ts);
+  return d ? `${fmtLong(d)} ${p2(d.getHours())}:${p2(d.getMinutes())}` : empty;
+}
+
 // 해당 날짜가 속한 주의 월요일 반환
 export function getWeekStart(date) {
   const d = new Date(date);

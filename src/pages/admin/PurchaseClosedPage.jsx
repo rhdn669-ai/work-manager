@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { fmtLong } from '../../utils/dateUtils';
 import { useNavigate } from 'react-router-dom';
 import { getPurchases, setPurchaseStatus } from '../../services/purchaseService';
 import { useDialog } from '../../components/common/useDialog';
@@ -7,13 +8,8 @@ import Skeleton from '../../components/common/Skeleton';
 // 종결된 발주 목록 — 정산까지 끝나 보드에서 내린 건들을 모아 본다.
 // 삭제가 아니라 옮겨둔 것이므로 언제든 보드로 되돌릴 수 있다.
 
-function fmtDate(ts) {
-  if (!ts) return '-';
-  const d = ts.toDate ? ts.toDate() : new Date(ts);
-  if (Number.isNaN(d.getTime())) return '-';
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
+// 날짜 표기는 앱 공통(utils/dateUtils) — 2026.10.20 (2026-10-20)
+const fmtDate = (ts) => fmtLong(ts);
 
 function itemStats(p) {
   const items = Array.isArray(p.items) ? p.items : [];
@@ -127,10 +123,10 @@ export default function PurchaseClosedPage() {
                     품목/수량
                   </th>
                   <th scope="col" className="pur-c-amt">
-                    금액
+                    공급가
                   </th>
                   <th scope="col" className="pur-c-vat">
-                    부가세 포함
+                    VAT 포함
                   </th>
                   <th scope="col" className="pur-c-date">
                     작성일
@@ -170,10 +166,10 @@ export default function PurchaseClosedPage() {
                       <td data-label="품목/수량" className="pur-c-items pur-items">
                         품목 {itemStats(p).count} · 수량 {itemStats(p).qty}
                       </td>
-                      <td data-label="금액" className="pur-c-amt pur-amt">
+                      <td data-label="공급가" className="pur-c-amt pur-amt">
                         {amt.toLocaleString()}원
                       </td>
-                      <td data-label="부가세 포함" className="pur-c-vat pur-vat">
+                      <td data-label="VAT 포함" className="pur-c-vat pur-vat">
                         {Math.round(amt * 1.1).toLocaleString()}원
                       </td>
                       <td data-label="작성일" className="pur-c-date">
