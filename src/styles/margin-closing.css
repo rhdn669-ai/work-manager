@@ -401,3 +401,14 @@
   border-top: 1px solid var(--border);
   background: var(--bg-subtle, #f1f5f9);
 }
+
+/* 고르기 칸 — 표 맨 앞, 체크박스 하나 (2026-10-20 점검: 전에는 「확정」 칸 안에 있었다) */
+.mc-table th.mc-check-col,
+.mc-table td.mc-check-col {
+  width: 40px;
+  text-align: center;
+}
+/* 사용처가 없는 줄은 빈칸 대신 흐린 「—」 */
+.mc-none {
+  color: var(--text-light);
+}

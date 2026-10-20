@@ -438,20 +438,50 @@ export default function MarginClosingPage() {
     </td>
   );
 
-  const confirmCell = (row) => (
-    <td className="col-action">
-      <div className="row-actions">
-        {/* 행별 삭제는 뺐다 — 「잠금」 풀고 체크 → 선택 삭제 (2026-09-04 대표님 「잠금」 통일) */}
-        {editMode && row.manual && (
+  // 고르기 칸 — 다른 표처럼 맨 앞 칸에 둔다(전에는 「확정」 칸 안). 직접 적은 항목만 지울 수 있다
+  // (2026-10-20 점검 · No 열 표준)
+  const manualIdsOf = (rows) => rows.filter((r) => r.manual).map((r) => r.manualId);
+  const checkHead = (rows) => {
+    const ids = manualIdsOf(rows);
+    return (
+      <th scope="col" className="mc-check-col">
+        {ids.length > 0 && (
           <input
             type="checkbox"
             className="sel-check"
-            checked={pick.has(row.manualId)}
-            onChange={() => togglePick(row.manualId)}
+            checked={ids.every((id) => pick.has(id))}
+            onChange={(e) =>
+              setPick((prev) => {
+                const next = new Set(prev);
+                ids.forEach((id) => (e.target.checked ? next.add(id) : next.delete(id)));
+                return next;
+              })
+            }
             disabled={locked}
-            aria-label="삭제할 항목 고르기"
+            aria-label="직접 적은 항목 모두 고르기"
           />
         )}
+      </th>
+    );
+  };
+  const checkCell = (row) => (
+    <td className="mc-check-col">
+      {row.manual && (
+        <input
+          type="checkbox"
+          className="sel-check"
+          checked={pick.has(row.manualId)}
+          onChange={() => togglePick(row.manualId)}
+          disabled={locked}
+          aria-label="삭제할 항목 고르기"
+        />
+      )}
+    </td>
+  );
+
+  const confirmCell = (row) => (
+    <td className="col-action">
+      <div className="row-actions">
         <button
           type="button"
           className={`mc-chip ${row.confirmed ? 'is-done' : 'is-todo'}`}
@@ -634,12 +664,13 @@ export default function MarginClosingPage() {
                 <table className="table mc-table">
                   <thead>
                     <tr>
-                      <th style={{ width: 200 }}>사용처</th>
+                      {editMode && checkHead(revenue)}
+                      <th style={{ width: 180 }}>사용처</th>
                       <th>내역</th>
-                      <th className="col-unit" style={{ width: 100 }}>
+                      <th className="col-unit" style={{ width: 76 }}>
                         출처
                       </th>
-                      <th className="col-num" style={{ width: 220 }}>
+                      <th className="col-num" style={{ width: 190 }}>
                         금액
                       </th>
                       <th className="col-action">확정</th>
@@ -648,7 +679,8 @@ export default function MarginClosingPage() {
                   <tbody>
                     {revenue.map((r) => (
                       <tr key={r.key} className={r.confirmed ? '' : 'is-todo'}>
-                        <td className="mc-site">{r.siteName}</td>
+                        {editMode && checkCell(r)}
+                        <td className="mc-site">{r.siteName || <span className="mc-none">—</span>}</td>
                         <td className="mc-desc">
                           {r.itemName ? <strong className="mc-item">{r.itemName}</strong> : null}
                           {r.itemName && r.description ? ' · ' : ''}
@@ -809,10 +841,11 @@ export default function MarginClosingPage() {
                           <table className="table mc-table">
                             <thead>
                               <tr>
+                                {editMode && checkHead(g.lines)}
                                 <th style={{ width: 180 }}>사용처</th>
                                 <th style={{ width: 230 }}>발주서</th>
                                 <th>내역</th>
-                                <th className="col-unit" style={{ width: 100 }}>
+                                <th className="col-unit" style={{ width: 76 }}>
                                   출처
                                 </th>
                                 <th className="col-num" style={{ width: 190 }}>
@@ -827,7 +860,8 @@ export default function MarginClosingPage() {
                             <tbody>
                               {g.lines.map((r) => (
                                 <tr key={r.key} className={r.confirmed ? '' : 'is-todo'}>
-                                  <td className="mc-site">{r.siteName}</td>
+                                  {editMode && checkCell(r)}
+                                  <td className="mc-site">{r.siteName || <span className="mc-none">—</span>}</td>
                                   <td className="mc-po">
                                     {r.purchaseId ? (
                                       <button
