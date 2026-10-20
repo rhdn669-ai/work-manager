@@ -49,7 +49,7 @@ export default function QuoteFormPage() {
   const [pick, setPick] = useState(() => new Set());
   // 보기 모드에서는 고칠 칸이 없다 — 수정 중일 때만 자물쇠를 쓴다
   const editMode = useEditLock({ enabled: isEditing, onLock: () => setPick(new Set()) });
-  const LOCK_HINT = '내용을 고치려면 「잠금」을 푸세요';
+  const LOCK_HINT = '고칠 권한이 없습니다';
 
   useEffect(() => {
     getSuppliers().then(setSuppliers).catch(console.error);

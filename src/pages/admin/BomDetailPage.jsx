@@ -249,7 +249,7 @@ export default function BomDetailPage() {
   // (2026-09-04 대표님 「칸 수정도 잠그기로 했지 않나 — 실수로 눌러서 적히는 경우가 있어서」)
   const guard = () => {
     if (!lockedRef.current) return true;
-    toast('오른쪽 아래 「잠금」을 푼 뒤에 고칠 수 있습니다', 'error');
+    toast('고칠 권한이 없습니다', 'error');
     return false;
   };
 

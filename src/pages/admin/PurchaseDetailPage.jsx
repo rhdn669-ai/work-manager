@@ -2887,7 +2887,7 @@ export default function PurchaseDetailPage() {
                                     cellsLocked
                                       ? isReadOnly
                                         ? ''
-                                        : '수량을 바꾸려면 오른쪽 아래 「잠금」을 푸세요'
+                                        : '고칠 권한이 없습니다'
                                       : '클릭해 발주 수량 변경 (보유자재 있으면 감량)'
                                   }
                                 />

@@ -694,7 +694,7 @@ export default function OutsourceManagementPage() {
                           className="btn btn-sm btn-outline"
                           onClick={() => openEdit(f)}
                           disabled={!editMode}
-                          title={editMode ? '수정' : '수정하려면 「잠금」을 푸세요'}
+                          title={editMode ? '수정' : '고칠 권한이 없습니다'}
                           aria-label="수정"
                           style={{ minHeight: 36 }}
                         >
@@ -795,7 +795,7 @@ export default function OutsourceManagementPage() {
                         className="btn btn-sm btn-outline"
                         onClick={() => openEdit(v)}
                         disabled={!editMode}
-                        title={editMode ? '수정' : '수정하려면 「잠금」을 푸세요'}
+                        title={editMode ? '수정' : '고칠 권한이 없습니다'}
                         aria-label="수정"
                         style={{ minHeight: 36 }}
                       >
@@ -1224,7 +1224,7 @@ export default function OutsourceManagementPage() {
                               className="btn btn-sm btn-outline"
                               onClick={() => (isEditing ? setEditRateFor(null) : openRateEdit(f))}
                               disabled={!isEditing && !editMode}
-                              title={!isEditing && !editMode ? '단가를 바꾸려면 「잠금」을 푸세요' : undefined}
+                              title={!isEditing && !editMode ? '고칠 권한이 없습니다' : undefined}
                               style={{ minHeight: 36 }}
                             >
                               {isEditing ? '취소' : '단가 변경'}
@@ -1232,7 +1232,7 @@ export default function OutsourceManagementPage() {
                             <button
                               type="button"
                               className="btn btn-sm btn-danger"
-                              title={editMode ? '이 소속 직원 삭제' : '삭제하려면 「잠금」을 푸세요'}
+                              title={editMode ? '이 소속 직원 삭제' : '고칠 권한이 없습니다'}
                               aria-label="삭제"
                               style={{ minHeight: 36 }}
                               onClick={async () => {
@@ -1297,7 +1297,7 @@ export default function OutsourceManagementPage() {
                                           <button
                                             type="button"
                                             className="btn btn-sm btn-danger"
-                                            title={editMode ? '이 이력 삭제' : '삭제하려면 「잠금」을 푸세요'}
+                                            title={editMode ? '이 이력 삭제' : '고칠 권한이 없습니다'}
                                             aria-label="이 이력 삭제"
                                             onClick={async () => {
                                               if (!editMode) return;
@@ -1429,7 +1429,7 @@ export default function OutsourceManagementPage() {
                           className="btn btn-sm btn-danger"
                           onClick={() => handleRemoveProject(p)}
                           disabled={detailBusy || !editMode}
-                          title={editMode ? undefined : '삭제하려면 「잠금」을 푸세요'}
+                          title={editMode ? undefined : '고칠 권한이 없습니다'}
                           style={{ minHeight: 36 }}
                         >
                           <Icon name="trash" className="btn-ic" />

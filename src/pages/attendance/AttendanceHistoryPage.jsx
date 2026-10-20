@@ -421,7 +421,7 @@ export default function AttendanceHistoryPage() {
                                 style={{ flex: 1, whiteSpace: 'nowrap' }}
                                 onClick={() => startEdit(r)}
                                 disabled={!editMode}
-                                title={!editMode ? '수정하려면 「잠금」을 푸세요' : undefined}
+                                title={!editMode ? '고칠 권한이 없습니다' : undefined}
                               >
                                 수정
                               </button>

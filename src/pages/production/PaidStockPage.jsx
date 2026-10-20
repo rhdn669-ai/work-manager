@@ -501,7 +501,7 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
             title={
               editMode
                 ? '통을 전부 0 으로 비우고, 이제부터 통에 적힌 값을 그대로 남음으로 씁니다'
-                : '오른쪽 아래 「잠금」을 푼 뒤에'
+                : '고칠 권한이 없습니다'
             }
           >
             {restarting ? '비우는 중…' : '0에서 다시 시작'}

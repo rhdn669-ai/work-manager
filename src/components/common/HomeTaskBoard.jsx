@@ -116,7 +116,7 @@ function TaskCard({ t, editMode, checked, onCheck, onEdit, onMove }) {
             type="button"
             className="btn btn-sm btn-outline"
             disabled={!editMode}
-            title={!editMode ? '내용을 바꾸려면 「잠금」을 푸세요' : undefined}
+            title={!editMode ? '고칠 권한이 없습니다' : undefined}
             onClick={() => onEdit(t)}
           >
             수정
@@ -165,7 +165,7 @@ function TaskCard({ t, editMode, checked, onCheck, onEdit, onMove }) {
             type="button"
             className="task-move__btn"
             disabled={!editMode || colIdx <= 0}
-            title={!editMode ? '단계를 바꾸려면 「잠금」을 푸세요' : undefined}
+            title={!editMode ? '고칠 권한이 없습니다' : undefined}
             onClick={() => onMove(t.id, -1)}
             aria-label="이전 단계로"
           >
@@ -176,7 +176,7 @@ function TaskCard({ t, editMode, checked, onCheck, onEdit, onMove }) {
             type="button"
             className="task-move__btn"
             disabled={!editMode || colIdx >= COLS.length - 1}
-            title={!editMode ? '단계를 바꾸려면 「잠금」을 푸세요' : undefined}
+            title={!editMode ? '고칠 권한이 없습니다' : undefined}
             onClick={() => onMove(t.id, 1)}
             aria-label="다음 단계로"
           >

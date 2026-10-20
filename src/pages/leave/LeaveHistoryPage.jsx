@@ -362,7 +362,7 @@ export default function LeaveHistoryPage() {
                               className="btn btn-sm btn-outline"
                               style={{ whiteSpace: 'nowrap', minWidth: 50, padding: '0 14px' }}
                               disabled={busy || !editMode}
-                              title={!editMode ? '수정하려면 「잠금」을 푸세요' : undefined}
+                              title={!editMode ? '고칠 권한이 없습니다' : undefined}
                               onClick={() => startEdit(l)}
                             >
                               수정

@@ -1181,6 +1181,11 @@ textarea.q-cell {
 }
 
 /* 대장 맨 앞 순번 — 몇 번째 줄인지 짚는 용도라 좁고 흐리게 (2026-09-05 No 열 표준: q-rowno → col-no) */
+/* 머리글 No 는 다른 머리글처럼 흰 글자 — 흐린 회색이 네이비 바탕에 묻혀 안 보였다 (2026-10-20 점검) */
+.q-grid-table thead th.col-no {
+  color: #fff;
+  font-weight: 700;
+}
 .q-grid-table th.col-no,
 .q-grid-table td.col-no {
   width: 44px;

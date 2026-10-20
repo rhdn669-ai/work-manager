@@ -995,7 +995,7 @@ export default function FileLibraryPage() {
                                 <button
                                   type="button"
                                   className="btn btn-sm btn-outline"
-                                  title={editMode ? '이름 변경' : '이름을 바꾸려면 「잠금」을 푸세요'}
+                                  title={editMode ? '이름 변경' : '고칠 권한이 없습니다'}
                                   aria-label="이름 변경"
                                   disabled={!editMode}
                                   onClick={() => {
@@ -1081,7 +1081,7 @@ export default function FileLibraryPage() {
                                 <button
                                   type="button"
                                   className="btn btn-sm btn-outline"
-                                  title={editMode ? '이름 변경' : '이름을 바꾸려면 「잠금」을 푸세요'}
+                                  title={editMode ? '이름 변경' : '고칠 권한이 없습니다'}
                                   aria-label="이름 변경"
                                   disabled={!editMode}
                                   onClick={() => openFileRename(file)}

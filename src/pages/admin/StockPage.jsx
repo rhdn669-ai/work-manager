@@ -370,7 +370,7 @@ export default function StockPage() {
                         value={value}
                         /* 잠금 상태에서는 수량도 못 고친다 — 다른 화면과 같은 규칙 (2026-09-05 대표님) */
                         readOnly={!editMode}
-                        title={editMode ? '' : '수량을 바꾸려면 오른쪽 아래 「잠금」을 푸세요'}
+                        title={editMode ? '' : '고칠 권한이 없습니다'}
                         disabled={saving === it.id}
                         onChange={(e) => setEdit((p) => ({ ...p, [it.id]: e.target.value }))}
                         onBlur={() => commit(it)}

@@ -417,7 +417,7 @@ export default function EventManagementPage() {
                   className="btn btn-sm btn-outline"
                   onClick={() => openEdit(ev)}
                   disabled={!editMode}
-                  title={editMode ? undefined : '내용을 고치려면 「잠금」을 푸세요'}
+                  title={editMode ? undefined : '고칠 권한이 없습니다'}
                 >
                   수정
                 </button>

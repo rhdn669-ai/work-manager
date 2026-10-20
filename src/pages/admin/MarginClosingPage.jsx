@@ -424,7 +424,7 @@ export default function MarginClosingPage() {
           disabled={locked || !editMode}
           title={
             !editMode
-              ? '금액을 고치려면 「잠금」을 푸세요'
+              ? '고칠 권한이 없습니다'
               : row.edited
                 ? `자동 계산 ${won(row.autoAmount)}원${row.reason ? ` · ${row.reason}` : ''}`
                 : '눌러서 수정'

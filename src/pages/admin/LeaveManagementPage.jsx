@@ -887,7 +887,7 @@ function LeaveTab({
                                 <button
                                   className="btn btn-sm btn-outline"
                                   disabled={busy || !editMode}
-                                  title={!editMode ? '수정하려면 「잠금」을 푸세요' : undefined}
+                                  title={!editMode ? '고칠 권한이 없습니다' : undefined}
                                   onClick={() => startEdit(l)}
                                 >
                                   수정
@@ -1216,7 +1216,7 @@ function OvertimeTab({
                             <button
                               className="btn btn-sm btn-outline"
                               disabled={rowBusy || !editMode}
-                              title={!editMode ? '수정하려면 「잠금」을 푸세요' : undefined}
+                              title={!editMode ? '고칠 권한이 없습니다' : undefined}
                               onClick={() => startEdit(r)}
                             >
                               수정

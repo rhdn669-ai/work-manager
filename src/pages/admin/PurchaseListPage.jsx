@@ -293,7 +293,7 @@ function KanbanCard({ p, dragEnabled, editMode, checked, onCheck, onOpen, onEdit
             className="btn btn-sm btn-outline"
             onClick={(e) => onEdit(e, p)}
             disabled={!editMode}
-            title={editMode ? '' : '수정하려면 「잠금」을 푸세요'}
+            title={editMode ? '' : '고칠 권한이 없습니다'}
           >
             수정
           </button>
@@ -1104,7 +1104,7 @@ export default function PurchaseListPage() {
                                 className="btn btn-sm btn-outline"
                                 onClick={(e) => openEdit(e, p)}
                                 disabled={!editMode}
-                                title={editMode ? '' : '수정하려면 「잠금」을 푸세요'}
+                                title={editMode ? '' : '고칠 권한이 없습니다'}
                               >
                                 수정
                               </button>

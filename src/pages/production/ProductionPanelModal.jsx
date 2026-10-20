@@ -18,7 +18,7 @@ import ImageLightbox from '../../components/common/ImageLightbox';
 import Select from '../../components/common/Select';
 import { getBomProjects } from '../../services/bomService';
 import { makeBomLink, siblingsForCopy } from '../../domain/panelBom';
-import { GIGU_MAKERS, OVERALL_CFG, AFTER_TURNON, MP_DEFECT_ITEMS, dirLocked } from '../../domain/production';
+import { OVERALL_CFG, AFTER_TURNON, MP_DEFECT_ITEMS, dirLocked } from '../../domain/production';
 import { allDefectTypes, setCustomDefectTypes } from '../../domain/defectTypes';
 import { syncDefectTypeFields } from '../../domain/qualityFormFields';
 import { useDefectTypes } from '../../hooks/useDefectTypes';
@@ -981,22 +981,7 @@ export default function ProductionPanelModal({
                 </div>
               </div>
               {field('자재', '자재')}
-              <div className="pm-field" key="기구제작">
-                <label>기구제작</label>
-                <div className="jaip-row">
-                  {(GIGU_MAKERS[p.회사] || [...GIGU_MAKERS['메티스'], ...GIGU_MAKERS['디에이치']]).map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      className={`jaip-chip ${p.기구제작 === v ? 'on' : ''}`}
-                      disabled={!canEdit}
-                      onClick={() => save({ 기구제작: p.기구제작 === v ? '' : v })}
-                    >
-                      {v}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              {/* 기구제작은 뺐다 (2026-10-20 대표님 「판넬 창에서도 삭제」) — 저장된 값은 남겨 둔다 */}
               {field('자재입고일', '자재입고', 'date')}
               {field('판넬납기', '납기', 'date')}
               {field('턴온', '턴온', 'date')}

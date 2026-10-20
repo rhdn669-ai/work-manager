@@ -784,7 +784,7 @@ export default function ManageTeamPage() {
                       <button
                         type="button"
                         className="btn btn-sm btn-outline"
-                        title={editMode ? '팀 정보 수정' : '수정하려면 「잠금」을 푸세요'}
+                        title={editMode ? '팀 정보 수정' : '고칠 권한이 없습니다'}
                         disabled={!editMode}
                         onClick={() => openEdit(t)}
                       >

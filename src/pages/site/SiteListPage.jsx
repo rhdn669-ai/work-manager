@@ -858,7 +858,7 @@ export default function SiteListPage() {
                           <button
                             type="button"
                             className="site-row-menu-item"
-                            title={editMode ? undefined : '수정하려면 「잠금」을 푸세요'}
+                            title={editMode ? undefined : '고칠 권한이 없습니다'}
                             disabled={!editMode}
                             onClick={(e) => {
                               e.preventDefault();
@@ -874,7 +874,7 @@ export default function SiteListPage() {
                           <button
                             type="button"
                             className="site-row-menu-item"
-                            title={editMode ? undefined : '바꾸려면 「잠금」을 푸세요'}
+                            title={editMode ? undefined : '고칠 권한이 없습니다'}
                             disabled={!editMode}
                             onClick={(e) => {
                               setOpenMenuId(null);

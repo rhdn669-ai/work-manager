@@ -341,7 +341,7 @@ export default function SiteClosingPage() {
   // 없는 0대 줄로 남았다 (2026-10-15 점검). 「공수표 초기화」와 같은 규칙
   const needUnlock = () => {
     if (editMode) return false;
-    toast('오른쪽 아래 「잠금」을 푼 뒤에 할 수 있습니다', 'error');
+    toast('고칠 권한이 없습니다', 'error');
     return true;
   };
 
@@ -1493,7 +1493,7 @@ export default function SiteClosingPage() {
           onBlur={() => flushFinance(f.id)}
           disabled={!canEdit || !editMode}
           aria-label="발생일"
-          title={canEdit && !editMode ? '발생일을 바꾸려면 「잠금」을 푸세요' : undefined}
+          title={canEdit && !editMode ? '고칠 권한이 없습니다' : undefined}
         />
         <input
           className="expense-input-desc"
@@ -1502,7 +1502,7 @@ export default function SiteClosingPage() {
           onChange={(e) => updateFinanceField(f.id, 'description', e.target.value)}
           onBlur={() => flushFinance(f.id)}
           disabled={!canEdit || !editMode || !!chipKey}
-          title={canEdit && !editMode ? '항목명을 바꾸려면 「잠금」을 푸세요' : undefined}
+          title={canEdit && !editMode ? '고칠 권한이 없습니다' : undefined}
         />
         <input
           className="expense-input-note"
@@ -1511,7 +1511,7 @@ export default function SiteClosingPage() {
           onChange={(e) => updateFinanceField(f.id, 'note', e.target.value)}
           onBlur={() => flushFinance(f.id)}
           disabled={!canEdit || !editMode}
-          title={canEdit && !editMode ? '비고를 바꾸려면 「잠금」을 푸세요' : undefined}
+          title={canEdit && !editMode ? '고칠 권한이 없습니다' : undefined}
         />
         <MoneyInput
           className={`expense-input-amount ${!dirtyFinances.has(f.id) && lastSavedAt && (buf.amount || 0) > 0 ? 'is-saved' : ''}`}
@@ -1902,7 +1902,7 @@ export default function SiteClosingPage() {
               className="btn btn-outline btn-sm"
               onClick={handleClearItems}
               disabled={clearing || !editMode}
-              title={editMode ? undefined : '공수표를 초기화하려면 「잠금」을 푸세요'}
+              title={editMode ? undefined : '고칠 권한이 없습니다'}
             >
               {clearing ? '삭제 중...' : '공수표 초기화'}
             </button>
@@ -2078,7 +2078,7 @@ export default function SiteClosingPage() {
                         onChange={(e) => updateFinanceField(f.id, 'description', e.target.value)}
                         onBlur={() => flushFinance(f.id)}
                         disabled={!canEdit || !editMode}
-                        title={canEdit && !editMode ? '항목명을 바꾸려면 「잠금」을 푸세요' : undefined}
+                        title={canEdit && !editMode ? '고칠 권한이 없습니다' : undefined}
                       />
                       <div className="revenue-unitprice">
                         <span className="label">{isOnceProject ? '금액' : '1대당'}</span>
@@ -2114,7 +2114,7 @@ export default function SiteClosingPage() {
                               onChange={(e) => updateClosingRow(f.id, idx, 'date', e.target.value)}
                               onBlur={() => flushFinance(f.id)}
                               disabled={!canEdit || !editMode}
-                              title={canEdit && !editMode ? '마감일자를 바꾸려면 「잠금」을 푸세요' : undefined}
+                              title={canEdit && !editMode ? '고칠 권한이 없습니다' : undefined}
                             />
                             <input
                               type="text"
@@ -2123,7 +2123,7 @@ export default function SiteClosingPage() {
                               onBlur={() => flushFinance(f.id)}
                               disabled={!canEdit || !editMode}
                               placeholder="예: 1호기, 2호기 (콤마로 구분 → 자동 카운트)"
-                              title={canEdit && !editMode ? '호기를 바꾸려면 「잠금」을 푸세요' : undefined}
+                              title={canEdit && !editMode ? '고칠 권한이 없습니다' : undefined}
                             />
                             {/* 이 줄 삭제는 「잠금」 풀렸을 때만 — 실수로 누르는 일이 많았다 (2026-09-04 대표님) */}
                             {canEdit && editMode && (
@@ -2602,7 +2602,7 @@ export default function SiteClosingPage() {
                 disabled={!canEdit || !editMode}
                 title={
                   canEdit && !editMode
-                    ? '공수·현장을 바꾸려면 「잠금」을 푸세요'
+                    ? '고칠 권한이 없습니다'
                     : csSiteName
                       ? `${csSiteName} · ${v ?? ''}공수`
                       : '탭하여 공수·현장 입력'
@@ -2623,11 +2623,7 @@ export default function SiteClosingPage() {
                 onBlur={() => flushRow(it.id)}
                 disabled={!canEdit || !editMode}
                 title={
-                  canEdit && !editMode
-                    ? '공수를 바꾸려면 「잠금」을 푸세요'
-                    : isOnLeave
-                      ? leaveBadgeLabel(leaveType)
-                      : undefined
+                  canEdit && !editMode ? '고칠 권한이 없습니다' : isOnLeave ? leaveBadgeLabel(leaveType) : undefined
                 }
               />
             );
@@ -2674,7 +2670,7 @@ export default function SiteClosingPage() {
                     onBlur={() => flushRow(it.id)}
                     disabled={!canEdit || !editMode}
                     readOnly={detailLocked}
-                    title={canEdit && !editMode ? '이름을 바꾸려면 「잠금」을 푸세요' : buf[nameField] || ''}
+                    title={canEdit && !editMode ? '고칠 권한이 없습니다' : buf[nameField] || ''}
                   />
                   {isVendor && (buf.vendor || '').trim() && (
                     <span className="mx-vendor-label" title={buf.vendor}>
@@ -2689,7 +2685,7 @@ export default function SiteClosingPage() {
                       disabled={!editMode}
                       title={
                         !editMode
-                          ? '자동채움을 바꾸려면 「잠금」을 푸세요'
+                          ? '고칠 권한이 없습니다'
                           : buf.autofillDisabled
                             ? '자동채움 꺼짐 — 켜기'
                             : '자동채움 켜짐 — 끄기'
@@ -2922,7 +2918,7 @@ export default function SiteClosingPage() {
                           readOnly={vendorLocked}
                           title={
                             canEdit && !editMode
-                              ? '업체명을 바꾸려면 「잠금」을 푸세요'
+                              ? '고칠 권한이 없습니다'
                               : vendorLocked
                                 ? `${buf.vendor || ''}${buf.vendor ? ' · ' : ''}모달에서 선택된 값은 수정 불가 (삭제 후 재추가)`
                                 : buf.vendor || undefined
@@ -2948,7 +2944,7 @@ export default function SiteClosingPage() {
                         readOnly={detailLocked}
                         title={
                           canEdit && !editMode
-                            ? '이름을 바꾸려면 「잠금」을 푸세요'
+                            ? '고칠 권한이 없습니다'
                             : detailLocked
                               ? `${buf.detail || ''}${buf.detail ? ' · ' : ''}모달에서 선택된 값은 수정 불가 (삭제 후 재추가)`
                               : buf.detail || undefined
@@ -2968,7 +2964,7 @@ export default function SiteClosingPage() {
                           disabled={!editMode}
                           title={
                             !editMode
-                              ? '자동 채움을 바꾸려면 「잠금」을 푸세요'
+                              ? '고칠 권한이 없습니다'
                               : buf.autofillDisabled
                                 ? '자동 채움 꺼짐 — 클릭해서 켜기'
                                 : '자동 채움 켜짐 — 클릭해서 끄기'
@@ -3048,7 +3044,7 @@ export default function SiteClosingPage() {
                                       onChange={(e) => updateRowClosing(it.id, idx, 'date', e.target.value)}
                                       onBlur={() => flushRow(it.id)}
                                       disabled={!canEdit || !editMode}
-                                      title={canEdit && !editMode ? '납기일을 바꾸려면 「잠금」을 푸세요' : undefined}
+                                      title={canEdit && !editMode ? '고칠 권한이 없습니다' : undefined}
                                     />
                                     <input
                                       type="text"
@@ -3057,7 +3053,7 @@ export default function SiteClosingPage() {
                                       onBlur={() => flushRow(it.id)}
                                       disabled={!canEdit || !editMode}
                                       placeholder="예: 1호기, 2호기 (콤마 구분 → 자동 카운트)"
-                                      title={canEdit && !editMode ? '호기를 바꾸려면 「잠금」을 푸세요' : undefined}
+                                      title={canEdit && !editMode ? '고칠 권한이 없습니다' : undefined}
                                     />
                                     <span className="vendor-case-count">{Number(c.count) || 0}대</span>
                                     {/* 이 줄 삭제는 「잠금」 풀렸을 때만 — 실수로 누르는 일이 많았다 (2026-09-04 대표님) */}
@@ -3174,7 +3170,7 @@ export default function SiteClosingPage() {
                                               disabled={!canEdit || !editMode}
                                               title={
                                                 canEdit && !editMode
-                                                  ? '공수·현장을 바꾸려면 「잠금」을 푸세요'
+                                                  ? '고칠 권한이 없습니다'
                                                   : canEdit
                                                     ? '탭하여 공수·현장 입력'
                                                     : csSiteName
@@ -3215,7 +3211,7 @@ export default function SiteClosingPage() {
                                                 disabled={!canEdit || !editMode}
                                                 title={
                                                   canEdit && !editMode
-                                                    ? '공수를 바꾸려면 「잠금」을 푸세요'
+                                                    ? '고칠 권한이 없습니다'
                                                     : isOnLeave
                                                       ? `${leaveBadgeLabel(leaveType)} (근무 ${workFraction})`
                                                       : isDaily

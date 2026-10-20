@@ -409,7 +409,7 @@ export default function SupplierManagementPage() {
                         className="btn btn-sm btn-outline"
                         onClick={() => openEdit(s)}
                         disabled={!editMode}
-                        title={editMode ? '수정' : '수정하려면 「잠금」을 푸세요'}
+                        title={editMode ? '수정' : '고칠 권한이 없습니다'}
                         aria-label="수정"
                         style={{ minHeight: 36 }}
                       >

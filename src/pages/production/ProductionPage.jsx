@@ -614,7 +614,7 @@ export default function ProductionPage() {
                             )}
                           </div>
                           <div className="proj-sub">
-                            {p.호기 || '호기 미정'} · {p.정역 || '-'} · {p.기구제작 || '-'} · {p.자재 || '-'}
+                            {p.호기 || '호기 미정'} · {p.정역 || '-'} · {p.자재 || '-'}
                           </div>
                         </div>
                         <OverallBadge status={p.overallStatus} />

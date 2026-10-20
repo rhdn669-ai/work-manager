@@ -537,7 +537,7 @@ export default function VehicleLogPage() {
                             className="btn btn-sm btn-outline"
                             onClick={() => openEdit(r)}
                             disabled={r.hasInput && !editMode}
-                            title={r.hasInput && !editMode ? '수정하려면 「잠금」을 푸세요' : undefined}
+                            title={r.hasInput && !editMode ? '고칠 권한이 없습니다' : undefined}
                           >
                             {r.hasInput ? '수정' : '입력'}
                           </button>
@@ -631,7 +631,7 @@ export default function VehicleLogPage() {
                     style={{ flex: 1, minWidth: 80 }}
                     onClick={() => openEdit(r)}
                     disabled={r.hasInput && !editMode}
-                    title={r.hasInput && !editMode ? '수정하려면 「잠금」을 푸세요' : undefined}
+                    title={r.hasInput && !editMode ? '고칠 권한이 없습니다' : undefined}
                   >
                     {r.hasInput ? '수정' : '입력'}
                   </button>

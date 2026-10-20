@@ -263,7 +263,7 @@ function PriceHistoryView({ items, onDelete, editMode }) {
                       className="btn btn-sm btn-danger"
                       onClick={() => onDelete(h.itemId, h.entry)}
                       disabled={!editMode}
-                      title={editMode ? '이 이력 삭제' : '이력을 지우려면 「잠금」을 푸세요'}
+                      title={editMode ? '이 이력 삭제' : '고칠 권한이 없습니다'}
                       aria-label="삭제"
                     >
                       <Icon name="trash" className="btn-ic" />
@@ -1107,7 +1107,7 @@ export default function PurchaseItemPage() {
                                 type="text"
                                 className="item-group-code-input"
                                 value={editingHeaderCode?.repId === repItem?.id ? editingHeaderCode.value : repCode}
-                                title={editMode ? repCode || '' : '코드를 바꾸려면 「잠금」을 푸세요'}
+                                title={editMode ? repCode || '' : '고칠 권한이 없습니다'}
                                 placeholder="코드"
                                 readOnly={!editMode}
                                 onFocus={() =>
@@ -1136,7 +1136,7 @@ export default function PurchaseItemPage() {
                                 type="text"
                                 className="item-group-name-input"
                                 value={repName}
-                                title={editMode ? repName || '' : '품명을 바꾸려면 「잠금」을 푸세요'}
+                                title={editMode ? repName || '' : '고칠 권한이 없습니다'}
                                 placeholder="(품명 없음)"
                                 readOnly={!editMode}
                                 onChange={(e) =>
@@ -1301,9 +1301,7 @@ export default function PurchaseItemPage() {
                                                   <input
                                                     type="text"
                                                     value={it.code || ''}
-                                                    title={
-                                                      editMode ? it.code || '' : '코드를 바꾸려면 「잠금」을 푸세요'
-                                                    }
+                                                    title={editMode ? it.code || '' : '고칠 권한이 없습니다'}
                                                     placeholder="코드"
                                                     readOnly={!editMode}
                                                     onChange={(e) => updateField(it.id, { code: e.target.value })}
@@ -1325,11 +1323,7 @@ export default function PurchaseItemPage() {
                                                   <input
                                                     type="text"
                                                     value={it.drawingNo || ''}
-                                                    title={
-                                                      editMode
-                                                        ? it.drawingNo || ''
-                                                        : '도번을 바꾸려면 「잠금」을 푸세요'
-                                                    }
+                                                    title={editMode ? it.drawingNo || '' : '고칠 권한이 없습니다'}
                                                     aria-label="도번"
                                                     readOnly={!editMode}
                                                     onChange={(e) => updateField(it.id, { drawingNo: e.target.value })}
@@ -1352,9 +1346,7 @@ export default function PurchaseItemPage() {
                                                   <input
                                                     type="text"
                                                     value={it.name || ''}
-                                                    title={
-                                                      editMode ? it.name || '' : '품명을 바꾸려면 「잠금」을 푸세요'
-                                                    }
+                                                    title={editMode ? it.name || '' : '고칠 권한이 없습니다'}
                                                     placeholder="품명"
                                                     readOnly={!editMode}
                                                     onChange={(e) => updateField(it.id, { name: e.target.value })}
@@ -1377,9 +1369,7 @@ export default function PurchaseItemPage() {
                                                   <input
                                                     type="text"
                                                     value={it.maker || ''}
-                                                    title={
-                                                      editMode ? it.maker || '' : '메이커를 바꾸려면 「잠금」을 푸세요'
-                                                    }
+                                                    title={editMode ? it.maker || '' : '고칠 권한이 없습니다'}
                                                     readOnly={!editMode}
                                                     onChange={(e) => updateField(it.id, { maker: e.target.value })}
                                                     onBlur={() => flushItem(it.id)}
@@ -1401,9 +1391,7 @@ export default function PurchaseItemPage() {
                                                   <input
                                                     type="text"
                                                     value={it.spec || ''}
-                                                    title={
-                                                      editMode ? it.spec || '' : '규격을 바꾸려면 「잠금」을 푸세요'
-                                                    }
+                                                    title={editMode ? it.spec || '' : '고칠 권한이 없습니다'}
                                                     readOnly={!editMode}
                                                     onChange={(e) => updateField(it.id, { spec: e.target.value })}
                                                     onBlur={() => flushItem(it.id)}
@@ -1424,9 +1412,7 @@ export default function PurchaseItemPage() {
                                                   <input
                                                     type="text"
                                                     value={it.category || ''}
-                                                    title={
-                                                      editMode ? it.category || '' : '분류를 바꾸려면 「잠금」을 푸세요'
-                                                    }
+                                                    title={editMode ? it.category || '' : '고칠 권한이 없습니다'}
                                                     readOnly={!editMode}
                                                     onChange={(e) => updateField(it.id, { category: e.target.value })}
                                                     onBlur={() => flushItem(it.id)}
@@ -1447,11 +1433,7 @@ export default function PurchaseItemPage() {
                                                   <input
                                                     type="text"
                                                     value={it.unit || ''}
-                                                    title={
-                                                      editMode
-                                                        ? it.unit || ''
-                                                        : '수량/단위를 바꾸려면 「잠금」을 푸세요'
-                                                    }
+                                                    title={editMode ? it.unit || '' : '고칠 권한이 없습니다'}
                                                     readOnly={!editMode}
                                                     onChange={(e) => {
                                                       if (!editMode) return;
@@ -1520,7 +1502,7 @@ export default function PurchaseItemPage() {
                                                         style={priceLocked ? { cursor: 'pointer' } : undefined}
                                                         title={
                                                           !editMode
-                                                            ? '개별단가를 바꾸려면 「잠금」을 푸세요'
+                                                            ? '고칠 권한이 없습니다'
                                                             : priceLocked
                                                               ? '클릭해서 단가 변경(이력 기록)'
                                                               : ''
@@ -1586,7 +1568,7 @@ export default function PurchaseItemPage() {
                                                         className={`num-input ${isAuto ? 'is-readonly' : ''}`}
                                                         value={total ? Number(total).toLocaleString() : ''}
                                                         readOnly={!editMode || isAuto}
-                                                        title={!editMode ? '단가를 바꾸려면 「잠금」을 푸세요' : ''}
+                                                        title={!editMode ? '고칠 권한이 없습니다' : ''}
                                                         onChange={(e) => {
                                                           if (!editMode || isAuto) return;
                                                           const raw = e.target.value.replace(/[^0-9]/g, '');
@@ -1668,9 +1650,7 @@ export default function PurchaseItemPage() {
                                                   <input
                                                     type="text"
                                                     value={it.note || ''}
-                                                    title={
-                                                      editMode ? it.note || '' : '비고를 바꾸려면 「잠금」을 푸세요'
-                                                    }
+                                                    title={editMode ? it.note || '' : '고칠 권한이 없습니다'}
                                                     placeholder="-"
                                                     readOnly={!editMode}
                                                     onChange={(e) => updateField(it.id, { note: e.target.value })}
