@@ -15,10 +15,13 @@ export async function signInToServer(code, password) {
     const { data } = await sb.auth.getSession();
     return !!data?.session;
   }
-  const { error } = await sb.auth.signInWithPassword({
-    email: `${code}@${DOMAIN}`,
-    password: toServerPw(password),
-  });
+  const email = `${code}@${DOMAIN}`;
+  let { error } = await sb.auth.signInWithPassword({ email, password: toServerPw(password) });
+  // 예전부터 쓰던 6자 미만 비밀번호는 서버에 꼬리 없이 들어 있다 — 꼬리 붙인 것이 안 맞으면 그대로 한 번 더
+  // (2026-10-20 「기존인원들 로그인이 안됨」 — 꼬리 규칙을 넣은 뒤 짧은 옛 비밀번호가 막혔다)
+  if (error && toServerPw(password) !== String(password)) {
+    ({ error } = await sb.auth.signInWithPassword({ email, password: String(password) }));
+  }
   if (error) {
     // 서버가 거절한 이유를 그대로 보여 주지 않는다 — 사번이 있는지 없는지 알려 주지 않기 위해
     throw new Error('코드 또는 비밀번호가 올바르지 않습니다.');
