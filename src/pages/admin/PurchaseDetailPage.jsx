@@ -68,7 +68,7 @@ import ViewSwitch from '../../components/common/ViewSwitch';
 import ReceiptChip from '../../components/common/ReceiptChip';
 import Skeleton from '../../components/common/Skeleton';
 import { ensureProjectFolders, ensureFolder } from '../../services/fileLibraryService';
-import { captureToPdfBlob, uploadPdfToLibrary } from '../../utils/pdfExport';
+import { captureToPdfBlob, uploadPdfToLibrary, MIN_PDF_BYTES } from '../../utils/pdfExport';
 import { savePoPdf, loadPoPdf, poFileKey } from '../../services/poPdfStore';
 import { ensureAnonymousAuth } from '../../config/firebase';
 import { sendTrackedMail, subscribeRepliesByPurchase } from '../../services/mailThreadService';
@@ -1925,6 +1925,13 @@ export default function PurchaseDetailPage() {
   // ★ 반드시 한 줄로 선다 — 발송·미리 만들기·미리보기가 모두 같은 렌더 폼(printRef) 하나를
   //   쓴다. 둘이 겹치면 업체 필터를 서로 덮어써서 엉뚱한 발주서가 만들어진다.
   function ensurePoPdf(supplierName, contact, fileName, background = false, kind = 'mail') {
+    // 빈 장으로 찍히면 한 번 더 — 양식이 늦게 그려진 경우가 대부분이다 (2026-10-20)
+    const once = () => buildPoPdfOnce(supplierName, contact, fileName, background, kind);
+    return once().catch((e) =>
+      /빈 장/.test(e?.message || '') ? new Promise((r) => setTimeout(r, 800)).then(once) : Promise.reject(e),
+    );
+  }
+  function buildPoPdfOnce(supplierName, contact, fileName, background, kind) {
     // 미리 만들기는 전용 양식을 쓰므로 발송 줄에 서지 않는다 — 서면 발송이 끝날 때까지 굶는다.
     if (background) return buildPoPdfNow(supplierName, contact, fileName, true, kind);
     const run = mailSendChainRef.current.then(() => buildPoPdfNow(supplierName, contact, fileName, false, kind));
@@ -1942,7 +1949,9 @@ export default function PurchaseDetailPage() {
     // 서버에 보관한 것 — 내용이 그대로면 내려받기만 한다(렌더 7~13초 → 1초 안) (2026-10-02 대표님)
     const fileKey = poFileKey(supplierKey(supplierName, contact), kind);
     const stored = await loadPoPdf(purchaseRef.current || purchase, fileKey, sig).catch(() => null);
-    if (stored) {
+    // 보관본이 빈 장(1KB 남짓)이면 쓰지 않고 새로 만든다 — 양식이 덜 그려진 채 찍힌 빈 PDF 가 보관돼
+    // 내용이 같다는 이유로 계속 재사용됐다 (2026-10-20 대표님 「메일 발송에 발주서가 이상하게 뜸」)
+    if (stored && stored.blob?.size >= MIN_PDF_BYTES) {
       if (hit?.url) URL.revokeObjectURL(hit.url);
       const made = { sig, blob: stored.blob, url: URL.createObjectURL(stored.blob), name: fileName };
       poCacheRef.current.set(key, made);
