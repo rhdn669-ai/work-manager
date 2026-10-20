@@ -534,16 +534,27 @@ function readBody(req) {
   });
 }
 
-// 같은 기기(IP)에서 1분에 30번 넘게 첫 로그인을 두드리면 잠깐 막는다 — 직원 한 명은 절대 닿지 않는 수,
-// 코드를 0001부터 자동으로 넣어 보는 것만 걸린다 (2026-10-20 대표님 「진행」 — 시간·코드별 제한을 푼 대신)
+// 첫 로그인 두드리기 막기 (2026-10-20 대표님 「진행」 — 시간·코드별 제한을 푼 대신)
+//  · 같은 기기(IP) 1분 30번 — 직원 한 명은 절대 닿지 않는 수
+//  · 전체 1분 120번 — 주소를 속여 기기를 바꿔 가며 두드려도 여기서 걸린다
+// 기기 주소는 요청이 고칠 수 있는 맨 앞 값이 아니라, 우리 쪽 관문(터널·Kong)이 붙인 맨 뒤 값을 쓴다.
+// 기록이 많아지면 통째로 지우지 않고 1분 지난 것만 지운다 — 일부러 채워 초기화하지 못하게
 const ipTries = new Map();
+let allTries = { n: 0, at: 0 };
 function tooManyTries(req) {
-  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim();
   const now = Date.now();
+  if (now - allTries.at > 60 * 1000) allTries = { n: 0, at: now };
+  allTries.n += 1;
+  if (allTries.n > 120) return true;
+  const fwd = String(req.headers['x-forwarded-for'] || '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const ip = fwd[fwd.length - 1] || req.socket?.remoteAddress || '';
+  if (ipTries.size > 5000) for (const [k, v] of ipTries) if (now - v.at > 60 * 1000) ipTries.delete(k);
   const t = ipTries.get(ip);
   if (!t || now - t.at > 60 * 1000) {
     ipTries.set(ip, { n: 1, at: now });
-    if (ipTries.size > 5000) ipTries.clear(); // 기억이 끝없이 늘지 않게
     return false;
   }
   t.n += 1;
