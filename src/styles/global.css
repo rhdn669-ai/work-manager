@@ -4912,6 +4912,25 @@ table.cards-sm td {
   border-bottom: none;
   box-shadow: none;
 }
+/* 업체별 폴더 — 업체 정보는 표 위 한 줄로 (2026-10-20 점검: 줄마다 7칸씩 되풀이되던 것) */
+.pay-sup-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.pay-sup-strip b {
+  margin-left: 4px;
+  color: var(--text);
+  font-weight: 600;
+}
+.pay-sup-strip .pay-sup-doc {
+  margin-left: auto;
+}
 
 .fold-body.table-scroll-x,
 .fold-body .table-scroll-x,

@@ -619,6 +619,7 @@ export default function PaymentPage() {
 
           <div className="payment-folders">
             {folders.map((f) => {
+              const bySup = groupBy === 'supplier';
               const open = expanded.has(f.key);
               const allPaid = f.pending === 0 && f.paidCount > 0;
               // 아직 마감 확정 안 된 미결제 건 — 접힌 채로도 보여야 지나치지 않는다
@@ -668,6 +669,39 @@ export default function PaymentPage() {
                     </span>
                   </button>
 
+                  {open && bySup && f.rows[0] && (
+                    <div className="pay-sup-strip">
+                      <span>
+                        대표 <b>{f.rows[0].representative || '-'}</b>
+                      </span>
+                      <span>
+                        연락처 <b>{f.rows[0].contact || '-'}</b>
+                      </span>
+                      <span>
+                        이메일 <b>{f.rows[0].email || '-'}</b>
+                      </span>
+                      <span>
+                        사업자번호 <b>{f.rows[0].businessNumber || '-'}</b>
+                      </span>
+                      <span>
+                        계좌 <b>{[f.rows[0].bankName, f.rows[0].bankAccount].filter(Boolean).join(' ') || '-'}</b>
+                      </span>
+                      {f.rows[0].category && (
+                        <span>
+                          분류 <b>{f.rows[0].category}</b>
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline pay-sup-doc"
+                        onClick={() => openBizDoc(f.rows[0].supplier)}
+                        title="사업자등록증 보기/출력"
+                      >
+                        <Icon name="doc" className="btn-ic" />
+                        사업자등록증
+                      </button>
+                    </div>
+                  )}
                   {open && (
                     <div className="payment-folder-body table-scroll-x">
                       <table className="table cards-sm payment-detail-table">
@@ -676,30 +710,36 @@ export default function PaymentPage() {
                             <th scope="col" style={{ width: 84 }}>
                               상태
                             </th>
-                            <th scope="col" style={{ width: 150 }}>
-                              상호
-                            </th>
-                            <th scope="col" style={{ width: 80 }}>
-                              대표
-                            </th>
-                            <th scope="col" style={{ width: 120 }}>
-                              연락처
-                            </th>
-                            <th scope="col" style={{ width: 170 }}>
-                              이메일
-                            </th>
-                            <th scope="col" style={{ width: 120 }}>
-                              사업자번호
-                            </th>
-                            <th scope="col" style={{ width: 90 }}>
-                              은행
-                            </th>
-                            <th scope="col" style={{ width: 140 }}>
-                              계좌번호
-                            </th>
-                            <th scope="col" style={{ width: 110 }}>
-                              분류
-                            </th>
+                            {/* 업체별로 묶으면 업체 정보는 폴더 머리 아래 한 줄로 — 줄마다 같은 값 7칸이 되풀이돼
+                              표가 화면 두 배로 넓어졌다 (2026-10-20 점검) */}
+                            {!bySup && (
+                              <>
+                                <th scope="col" style={{ width: 150 }}>
+                                  상호
+                                </th>
+                                <th scope="col" style={{ width: 80 }}>
+                                  대표
+                                </th>
+                                <th scope="col" style={{ width: 120 }}>
+                                  연락처
+                                </th>
+                                <th scope="col" style={{ width: 170 }}>
+                                  이메일
+                                </th>
+                                <th scope="col" style={{ width: 120 }}>
+                                  사업자번호
+                                </th>
+                                <th scope="col" style={{ width: 90 }}>
+                                  은행
+                                </th>
+                                <th scope="col" style={{ width: 140 }}>
+                                  계좌번호
+                                </th>
+                                <th scope="col" style={{ width: 110 }}>
+                                  분류
+                                </th>
+                              </>
+                            )}
                             <th scope="col" style={{ width: 150 }}>
                               비고
                             </th>
@@ -749,30 +789,34 @@ export default function PaymentPage() {
                                     </span>
                                   )}
                                 </td>
-                                <td data-label="상호" title={r.supplier}>
-                                  <strong>{r.supplier}</strong>
-                                </td>
-                                <td data-label="대표" className="u-ellipsis" title={r.representative || ''}>
-                                  {r.representative || '-'}
-                                </td>
-                                <td data-label="연락처" className="u-ellipsis" title={r.contact || ''}>
-                                  {r.contact || '-'}
-                                </td>
-                                <td data-label="이메일" className="u-ellipsis" title={r.email || ''}>
-                                  {r.email || '-'}
-                                </td>
-                                <td data-label="사업자번호" className="u-ellipsis" title={r.businessNumber || ''}>
-                                  {r.businessNumber || '-'}
-                                </td>
-                                <td data-label="은행" className="u-ellipsis" title={r.bankName || ''}>
-                                  {r.bankName || '-'}
-                                </td>
-                                <td data-label="계좌번호" className="u-wrap" title={r.bankAccount || ''}>
-                                  {r.bankAccount || '-'}
-                                </td>
-                                <td data-label="분류" className="u-ellipsis" title={r.category || ''}>
-                                  {r.category || '-'}
-                                </td>
+                                {!bySup && (
+                                  <>
+                                    <td data-label="상호" title={r.supplier}>
+                                      <strong>{r.supplier}</strong>
+                                    </td>
+                                    <td data-label="대표" className="u-ellipsis" title={r.representative || ''}>
+                                      {r.representative || '-'}
+                                    </td>
+                                    <td data-label="연락처" className="u-ellipsis" title={r.contact || ''}>
+                                      {r.contact || '-'}
+                                    </td>
+                                    <td data-label="이메일" className="u-ellipsis" title={r.email || ''}>
+                                      {r.email || '-'}
+                                    </td>
+                                    <td data-label="사업자번호" className="u-ellipsis" title={r.businessNumber || ''}>
+                                      {r.businessNumber || '-'}
+                                    </td>
+                                    <td data-label="은행" className="u-ellipsis" title={r.bankName || ''}>
+                                      {r.bankName || '-'}
+                                    </td>
+                                    <td data-label="계좌번호" className="u-wrap" title={r.bankAccount || ''}>
+                                      {r.bankAccount || '-'}
+                                    </td>
+                                    <td data-label="분류" className="u-ellipsis" title={r.category || ''}>
+                                      {r.category || '-'}
+                                    </td>
+                                  </>
+                                )}
                                 <td data-label="비고" className="supplier-note-cell" title={r.note || ''}>
                                   <span className="cell-clamp-2">{r.note || '-'}</span>
                                 </td>
@@ -828,15 +872,17 @@ export default function PaymentPage() {
                                 </td>
                                 <td data-label="작업" className="col-action">
                                   <div className="row-actions">
-                                    <button
-                                      type="button"
-                                      className="btn btn-sm btn-outline"
-                                      onClick={() => openBizDoc(r.supplier)}
-                                      title="사업자등록증 보기/출력"
-                                    >
-                                      <Icon name="doc" className="btn-ic" />
-                                      PDF 출력
-                                    </button>
+                                    {!bySup && (
+                                      <button
+                                        type="button"
+                                        className="btn btn-sm btn-outline"
+                                        onClick={() => openBizDoc(r.supplier)}
+                                        title="사업자등록증 보기/출력"
+                                      >
+                                        <Icon name="doc" className="btn-ic" />
+                                        사업자등록증
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       className="btn btn-sm btn-outline"
