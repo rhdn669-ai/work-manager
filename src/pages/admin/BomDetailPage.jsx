@@ -63,6 +63,7 @@ import { BOM_COLS_WITH_VARIANT, BOM_COLS_NO_VARIANT, bomColsTypeQty } from '../.
 import { BOX_OPTIONS, byBoxThenOrder } from '../../domain/boxes';
 import { DIRS, DIR_STATES, dirStateOf, dirStateHint, dirStatePatch, isDirCommon } from '../../domain/panelBom';
 import { findMasterByToken, splitQty } from '../../domain/pasteMatch';
+import { useArrived } from '../../utils/useArrived';
 
 // 되돌리기가 맞추는 칸 — 수량·단가·비고·순서·품목·BOX·도급/사급·도번
 const HIST_KEYS = [
@@ -162,6 +163,7 @@ export default function BomDetailPage() {
   const [splitBusy, setSplitBusy] = useState(false);
   const [bomItems, setBomItems] = useState([]);
   const [itemMaster, setItemMaster] = useState([]);
+  const { take, has } = useArrived(); // 품목 마스터가 첫 값을 줬는지 — 메이커·단가·구매처 열이 비었다 채워지지 않게
   const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -515,7 +517,7 @@ export default function BomDetailPage() {
         setLoading(false);
       }
     })();
-    const unsub = subscribePurchaseItems(setItemMaster);
+    const unsub = subscribePurchaseItems(take('master', setItemMaster));
     return () => unsub();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
@@ -1296,7 +1298,8 @@ export default function BomDetailPage() {
     }
   }
 
-  if (loading || !project) return <Skeleton.Rows count={6} />;
+  // BOM 과 품목 마스터를 다 받은 뒤에 그린다 (2026-10-20 대표님 「들어갈 때 반쯤 그려짐」)
+  if (loading || !project || !has('master')) return <Skeleton.Rows count={6} />;
 
   return (
     <div className={`bom-page printable-page${locked ? ' bom-locked editmode-off' : ''}`}>

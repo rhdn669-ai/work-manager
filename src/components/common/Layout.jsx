@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef, Suspense } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useLayoutEffect, useRef, Suspense } from 'react';
+import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { probeFirestore, resetLocalCacheAndReload } from '../../utils/firestoreWatchdog';
 import Header from './Header';
 import Sidebar from './Sidebar';
@@ -17,7 +17,8 @@ import { useDefectTypes } from '../../hooks/useDefectTypes';
 import { getMileage } from '../../services/vehicleMileageService';
 import { formatRelativeKo } from '../../utils/dateUtils';
 import { useDialog } from './useDialog';
-import { installFitTables, fitTables } from '../../utils/fitTables';
+import { installFitTables, fitTablesSoon } from '../../utils/fitTables';
+import { preloadPages } from '../../utils/lazyPage';
 
 export default function Layout() {
   const { isImpersonating, impersonator, userProfile, stopImpersonation, isAdmin } = useAuth();
@@ -32,9 +33,16 @@ export default function Layout() {
   const location = useLocation();
   // 긴 표의 상자 높이를 화면에 맞춘다 — 가로 스크롤바가 늘 보이게 (2026-09-04 대표님)
   useEffect(() => installFitTables(), []);
-  useEffect(() => {
-    const t = setTimeout(fitTables, 300); // 화면 전환 직후 표가 그려질 시간
-    return () => clearTimeout(t);
+  // 화면 전환 직후 바로 맞춘다 — 0.3초 기다렸더니 표가 원래 크기로 한 번 그려졌다가 늘었다 (2026-10-20)
+  useEffect(() => fitTablesSoon(), [location.pathname]);
+  // 로그인 뒤 한가할 때 모든 화면 조각을 받아 둔다 — 처음 여는 메뉴도 기다림 없이 (2026-10-20 잔상)
+  useEffect(() => preloadPages(), []);
+  // 메뉴를 옮기면 새 화면은 맨 위부터 — 스크롤이 중간에 머물러 새 화면이 중간부터 보였다 (2026-10-20).
+  // 뒤로·앞으로(POP)는 건드리지 않고, 같은 화면 안에서 주소의 ? 뒤만 바뀔 때(탭·고르기)도 그대로 둔다
+  const navType = useNavigationType();
+  useLayoutEffect(() => {
+    if (navType !== 'POP') window.scrollTo(0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
   const navigate = useNavigate();
   const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches;

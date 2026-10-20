@@ -56,7 +56,10 @@ export function subscribeAllRecords(cb) {
   return onSnapshot(
     recordsRef,
     (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-    (err) => console.error('[qualityRecords] 전체 구독 실패:', err),
+    (err) => {
+      console.error('[qualityRecords] 전체 구독 실패:', err);
+      cb([]); // 화면이 「불러오는 중」에 갇히지 않게 (2026-10-20)
+    },
   );
 }
 

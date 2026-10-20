@@ -21,6 +21,7 @@ import {
 import { trashGeneric, subscribeTrashByType } from '../../services/trashService';
 import TrashModal from '../../components/common/TrashModal';
 import { useEditLock } from '../../contexts/useEditLock';
+import { useArrived } from '../../utils/useArrived';
 
 function formatSize(bytes) {
   if (!bytes) return '0 B';
@@ -236,6 +237,8 @@ export default function FileLibraryPage() {
 
   const [folders, setFolders] = useState([]);
   const [files, setFiles] = useState([]);
+  // 폴더·파일이 따로 온다 — 둘 다 와야 「이 폴더가 비어 있습니다」가 잠깐 떴다 채워지지 않는다 (2026-10-20)
+  const { take, has } = useArrived();
   const [trashOpen, setTrashOpen] = useState(false);
   const [trashCount, setTrashCount] = useState(0);
   // 선택 폴더를 URL(?folder=id)에 반영 → 폴더 진입이 브라우저 히스토리에 쌓여
@@ -292,15 +295,15 @@ export default function FileLibraryPage() {
   }
 
   useEffect(() => {
-    const unsubF = subscribeFolders(setFolders);
-    const unsubFiles = subscribeFiles(setFiles);
+    const unsubF = subscribeFolders(take('folders', setFolders));
+    const unsubFiles = subscribeFiles(take('files', setFiles));
     const unsubTrash = subscribeTrashByType(['libraryFiles', 'libraryFolders'], (items) => setTrashCount(items.length));
     return () => {
       unsubF();
       unsubFiles();
       unsubTrash();
     };
-  }, []);
+  }, [take]);
 
   // 선택 폴더 변경 시 조상 자동 펼침
   useEffect(() => {
@@ -719,6 +722,16 @@ export default function FileLibraryPage() {
           <h2>자료실</h2>
         </div>
         <p className="purchase-empty">자료실 열람 권한이 없습니다. 관리자에게 문의하세요.</p>
+      </div>
+    );
+  }
+  if (!has('folders', 'files')) {
+    return (
+      <div className="library-page">
+        <div className="page-header">
+          <h2>자료실</h2>
+        </div>
+        <p className="purchase-empty">불러오는 중…</p>
       </div>
     );
   }

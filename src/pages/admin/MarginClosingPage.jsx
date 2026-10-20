@@ -39,6 +39,7 @@ import {
   withVat,
   MISC_VENDOR,
 } from '../../domain/marginClosing';
+import { useArrived } from '../../utils/useArrived';
 import '../../styles/margin-closing.css';
 
 const won = (n) => (Number(n) || 0).toLocaleString();
@@ -73,6 +74,7 @@ export default function MarginClosingPage() {
   const [purchases, setPurchases] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [itemMaster, setItemMaster] = useState([]);
+  const { take, has } = useArrived(); // 품목 마스터가 첫 값을 줬는지 — 지출 합계가 덜 셈된 채 보이지 않게
   const [sites, setSites] = useState([]);
   const [financesBySite, setFinancesBySite] = useState({});
   const [confirms, setConfirms] = useState({});
@@ -136,7 +138,7 @@ export default function MarginClosingPage() {
     };
   }, [year, month, loadClosing, toast]);
 
-  useEffect(() => subscribePurchaseItems(setItemMaster), []);
+  useEffect(() => subscribePurchaseItems(take('master', setItemMaster)), [take]);
 
   // ── 매출: 현장별 / 지출: 업체별 ──────────────────────────
   const revenue = useMemo(() => {
@@ -569,7 +571,8 @@ export default function MarginClosingPage() {
         )}
       </div>
 
-      {loading ? (
+      {/* 품목 마스터까지 받아야 지출 줄이 다 셈된다 (2026-10-20 대표님 「들어갈 때 반쯤 그려짐」) */}
+      {loading || !has('master') ? (
         <Skeleton.Rows count={8} />
       ) : (
         <>

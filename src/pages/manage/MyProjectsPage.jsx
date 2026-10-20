@@ -5,6 +5,7 @@ import { getAllSites, getSitesByManager, getClosingItems } from '../../services/
 import Select from '../../components/common/Select';
 import Icon from '../../components/common/Icon';
 import Skeleton from '../../components/common/Skeleton';
+import { useArrived } from '../../utils/useArrived';
 
 export default function MyProjectsPage() {
   const { userProfile, isAdmin } = useAuth();
@@ -14,6 +15,8 @@ export default function MyProjectsPage() {
   const [siteOutsource, setSiteOutsource] = useState({});
   const [outsourceAttendance, setOutsourceAttendance] = useState({});
   const [loading, setLoading] = useState(true);
+  // 현장 목록 다음에 그달 외주 기록이 따로 온다 — 빈 달력이 잠깐 보였다 채워지지 않게 (2026-10-20)
+  const { take, has } = useArrived();
   const [selectedCalDay, setSelectedCalDay] = useState(null);
   const [calSiteId, setCalSiteId] = useState('all');
 
@@ -81,6 +84,7 @@ export default function MyProjectsPage() {
       console.error(err);
     } finally {
       setLoading(false);
+      take('month', () => {})(); // 실패해도 «왔다»로 친다 — 불러오는 중에 갇히지 않게
     }
   }
 
@@ -145,6 +149,8 @@ export default function MyProjectsPage() {
   }
 
   const todayRef = new Date();
+  // 현장이 있으면 그달 외주 기록까지 한 번은 받아야 그린다
+  const busy = loading || (sites.length > 0 && !has('month'));
 
   return (
     <div className="reports-page">
@@ -172,9 +178,9 @@ export default function MyProjectsPage() {
         />
       </div>
 
-      {loading && <Skeleton.Rows count={6} />}
+      {busy && <Skeleton.Rows count={6} />}
 
-      {!loading && rows.length === 0 && (
+      {!busy && rows.length === 0 && (
         <div className="card">
           <div className="card-body empty-state">
             {isAdmin ? '진행 중인 프로젝트가 없습니다.' : '담당하는 활성 프로젝트가 없습니다.'}
@@ -182,7 +188,7 @@ export default function MyProjectsPage() {
         </div>
       )}
 
-      {!loading && rows.length > 0 && (
+      {!busy && rows.length > 0 && (
         <div className="team-calendar-section" style={{ marginTop: 12 }}>
           <div
             className="tab-nav tab-nav-scroll"

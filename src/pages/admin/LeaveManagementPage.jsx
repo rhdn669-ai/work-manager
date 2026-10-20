@@ -25,6 +25,7 @@ import Icon from '../../components/common/Icon';
 import Skeleton from '../../components/common/Skeleton';
 import { useDialog } from '../../components/common/useDialog';
 import { useEditLock } from '../../contexts/useEditLock';
+import { useArrived } from '../../utils/useArrived';
 
 const LEAVE_STATUS_STYLES = {
   confirmed: { color: 'var(--success)', label: '승인됨' },
@@ -107,6 +108,8 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
   const [pick, setPick] = useState(() => new Set());
   const editMode = useEditLock({ onLock: () => setPick(new Set()) });
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  // 직원·부서·현장이 연차·잔업 목록과 따로 온다 — 이름·부서·현장 칸이 비었다 채워지지 않게 (2026-10-20)
+  const { take, has } = useArrived();
 
   useEffect(() => {
     Promise.all([getUsers(), getDepartments(), getEvents(), getAllSites()])
@@ -119,8 +122,9 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
         // 대신 선택지에 「(완료)」를 붙여 진행 중 프로젝트와 구분한다. (새 잔업 등록 화면은 진행 중만)
         setSites(s);
       })
-      .catch((err) => console.error(err));
-  }, []);
+      .catch((err) => console.error(err))
+      .finally(take('base', () => {})); // 실패해도 «왔다»로 친다 — 불러오는 중에 갇히지 않게
+  }, [take]);
 
   useEffect(() => {
     loadLeaves();
@@ -524,7 +528,7 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
       {activeTab === 'leave' ? (
         <LeaveTab
           stats={leaveStats}
-          loading={leaveLoading}
+          loading={leaveLoading || !has('base')}
           filtered={filteredLeaves}
           userMap={userMap}
           deptMap={deptMap}
@@ -545,7 +549,7 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
       ) : (
         <OvertimeTab
           stats={otStats}
-          loading={otLoading}
+          loading={otLoading || !has('base')}
           filtered={filteredOvertimes}
           userMap={userMap}
           deptMap={deptMap}

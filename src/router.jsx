@@ -60,12 +60,12 @@ const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/dashboard" replace /> },
   {
     element: <ProtectedRoute />,
-    children: [{ path: '/workspace', element: <WorkspaceSelectPage /> }],
-  },
-  {
-    element: <ProtectedRoute />,
     children: [
+      { path: '/workspace', element: <WorkspaceSelectPage /> },
       {
+        // 앱 껍데기(머리줄·사이드바)는 하나만 — 권한 묶음마다 따로 두었더니 생산 → 관리자처럼 묶음을
+        // 건너 옮길 때 껍데기가 통째로 다시 그려져 깜빡였다 (2026-10-20 대표님 「화면 이전 잔상」).
+        // 권한 검사는 그 안에서 묶음별 ProtectedRoute 가 그대로 한다.
         element: <Layout />,
         children: [
           { path: '/dashboard', element: <DashboardPage /> },
@@ -89,84 +89,64 @@ const router = createBrowserRouter([
           { path: '/production/paid-sets', element: <ToMaterialsHub tab="check" /> },
           { path: '/quality', element: <QualityPage /> },
           { path: '/quality/sheet/:formKey/:id', element: <QualitySheetPage /> },
-        ],
-      },
-    ],
-  },
-  {
-    element: <ProtectedRoute allowedRoles={['admin', 'manager']} />,
-    children: [
-      {
-        element: <Layout />,
-        children: [
-          { path: '/manage/leave', element: <TeamReportsPage /> },
-          { path: '/manage/my-projects', element: <MyProjectsPage /> },
-        ],
-      },
-    ],
-  },
-  {
-    // 구매 탭 — 관리자 + 「구매 권한」을 켠 직원. 결제·메일 발송은 관리자 블록에 그대로 둔다.
-    element: <ProtectedRoute requirePurchase />,
-    children: [
-      {
-        element: <Layout />,
-        children: [
           {
-            path: '/admin/purchase',
-            element: <PurchaseLayout />,
+            element: <ProtectedRoute allowedRoles={['admin', 'manager']} />,
             children: [
-              { index: true, element: <PurchaseListPage /> },
-              { path: 'bom', element: <BomPage /> },
-              { path: 'bom/:projectId', element: <BomDetailPage /> },
-              { path: 'suppliers', element: <SupplierManagementPage /> },
-              {
-                path: 'quotes',
-                children: [
-                  { index: true, element: <QuotePage /> },
-                  { path: 'new', element: <QuoteFormPage /> },
-                  { path: ':quoteId', element: <QuoteFormPage /> },
-                ],
-              },
-              { path: 'items', element: <PurchaseItemPage /> },
-              { path: 'stock', element: <StockPage /> },
-              { path: 'trash', element: <PurchaseTrashPage /> },
-              { path: 'closed', element: <PurchaseClosedPage /> },
-              { path: ':id', element: <PurchaseDetailPage /> },
+              { path: '/manage/leave', element: <TeamReportsPage /> },
+              { path: '/manage/my-projects', element: <MyProjectsPage /> },
             ],
           },
-        ],
-      },
-    ],
-  },
-  {
-    // 마감 리스트 — 관리자만이 아니라 대표·부사장도 본다
-    element: <ProtectedRoute requireApproveAll />,
-    children: [
-      {
-        element: <Layout />,
-        children: [{ path: '/admin/margin-closing', element: <MarginClosingPage /> }],
-      },
-    ],
-  },
-  {
-    element: <ProtectedRoute allowedRoles={['admin']} />,
-    children: [
-      {
-        element: <Layout />,
-        children: [
-          { path: '/admin/users', element: <StaffHubPage /> },
-          { path: '/admin/sites', element: <SiteManagementPage /> },
-          { path: '/admin/reports', element: <ReportsPage /> },
-          { path: '/admin/unassigned', element: <UnassignedReportPage /> },
-          { path: '/admin/outsource', element: <OutsourceManagementPage /> },
-          { path: '/admin/events', element: <EventManagementPage /> },
-          { path: '/admin/leaves', element: <LeaveManagementPage /> },
-          { path: '/admin/total-closing', element: <TotalClosingPage /> },
-          { path: '/admin/vehicle-log', element: <VehicleLogPage /> },
-          { path: '/admin/trash', element: <TrashPage /> },
-          { path: '/admin/mail', element: <MailSendPage /> },
-          { path: '/admin/payment', element: <PaymentPage /> },
+          {
+            // 구매 탭 — 관리자 + 「구매 권한」을 켠 직원. 결제·메일 발송은 관리자 블록에 그대로 둔다.
+            element: <ProtectedRoute requirePurchase />,
+            children: [
+              {
+                path: '/admin/purchase',
+                element: <PurchaseLayout />,
+                children: [
+                  { index: true, element: <PurchaseListPage /> },
+                  { path: 'bom', element: <BomPage /> },
+                  { path: 'bom/:projectId', element: <BomDetailPage /> },
+                  { path: 'suppliers', element: <SupplierManagementPage /> },
+                  {
+                    path: 'quotes',
+                    children: [
+                      { index: true, element: <QuotePage /> },
+                      { path: 'new', element: <QuoteFormPage /> },
+                      { path: ':quoteId', element: <QuoteFormPage /> },
+                    ],
+                  },
+                  { path: 'items', element: <PurchaseItemPage /> },
+                  { path: 'stock', element: <StockPage /> },
+                  { path: 'trash', element: <PurchaseTrashPage /> },
+                  { path: 'closed', element: <PurchaseClosedPage /> },
+                  { path: ':id', element: <PurchaseDetailPage /> },
+                ],
+              },
+            ],
+          },
+          {
+            // 마감 리스트 — 관리자만이 아니라 대표·부사장도 본다
+            element: <ProtectedRoute requireApproveAll />,
+            children: [{ path: '/admin/margin-closing', element: <MarginClosingPage /> }],
+          },
+          {
+            element: <ProtectedRoute allowedRoles={['admin']} />,
+            children: [
+              { path: '/admin/users', element: <StaffHubPage /> },
+              { path: '/admin/sites', element: <SiteManagementPage /> },
+              { path: '/admin/reports', element: <ReportsPage /> },
+              { path: '/admin/unassigned', element: <UnassignedReportPage /> },
+              { path: '/admin/outsource', element: <OutsourceManagementPage /> },
+              { path: '/admin/events', element: <EventManagementPage /> },
+              { path: '/admin/leaves', element: <LeaveManagementPage /> },
+              { path: '/admin/total-closing', element: <TotalClosingPage /> },
+              { path: '/admin/vehicle-log', element: <VehicleLogPage /> },
+              { path: '/admin/trash', element: <TrashPage /> },
+              { path: '/admin/mail', element: <MailSendPage /> },
+              { path: '/admin/payment', element: <PaymentPage /> },
+            ],
+          },
         ],
       },
     ],

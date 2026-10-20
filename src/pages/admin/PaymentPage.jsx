@@ -27,6 +27,7 @@ import { getSupplierLibraryFiles } from '../../services/fileLibraryService';
 import { mapPrintItems, computeSupplierList } from '../../utils/purchaseOrder';
 import { supplierKey } from '../../domain/supplierContacts';
 import { paidList, unpaidAmount } from '../../domain/payment';
+import { useArrived } from '../../utils/useArrived';
 
 // 날짜 표기는 앱 공통(utils/dateUtils) — 2026.10.20 (2026-10-20)
 const fmtDate = (ts) => fmtLong(ts);
@@ -51,6 +52,8 @@ export default function PaymentPage() {
   const [purchases, setPurchases] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [itemMaster, setItemMaster] = useState([]);
+  // 품목 마스터·수기 건·마감 확정이 저마다 따로 온다 — 다 와야 결제 줄과 합계가 맞는다
+  const { take, has } = useArrived();
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [monthFilter, setMonthFilter] = useState(() => monthKey(new Date())); // 기본: 현재 월 (결제요청일 기준)
@@ -95,8 +98,9 @@ export default function PaymentPage() {
   const loadManual = useCallback(() => {
     getAllManualItems()
       .then((list) => setManualItems(list.filter((m) => m.kind !== 'revenue')))
-      .catch(() => {});
-  }, []);
+      .catch(() => {})
+      .finally(take('manual', () => {})); // 실패해도 «왔다»로 친다 — 불러오는 중에 갇히지 않게
+  }, [take]);
   useEffect(() => {
     loadManual();
   }, [loadManual]);
@@ -109,17 +113,20 @@ export default function PaymentPage() {
       .then((set) => {
         if (!cancelled) setConfirmedKeys(set);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) take('confirmed', () => {})();
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [take]);
 
   useEffect(() => {
     load();
-    const unsub = subscribePurchaseItems(setItemMaster);
+    const unsub = subscribePurchaseItems(take('master', setItemMaster));
     return () => unsub();
-  }, [load]);
+  }, [load, take]);
 
   // 구매처명 → 사업자번호·은행·계좌 조회용 맵
   const supByName = useMemo(() => {
@@ -572,7 +579,8 @@ export default function PaymentPage() {
         />
       </div>
 
-      {loading ? (
+      {/* 발주·품목 마스터·수기 건·마감 확정을 다 받은 뒤에 그린다 (2026-10-20 대표님 「들어갈 때 반쯤 그려짐」) */}
+      {loading || !has('master', 'manual', 'confirmed') ? (
         <p className="text-muted">불러오는 중...</p>
       ) : folders.length === 0 ? (
         <div className="trash-empty">결제 요청된 건이 없습니다.</div>

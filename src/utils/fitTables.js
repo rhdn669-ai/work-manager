@@ -216,6 +216,19 @@ export function fitTables() {
   });
 }
 
+/** 화면 전환 직후 — 새 화면이 그려진 다음 프레임에 바로 맞춘다. 돌려준 함수로 취소 */
+export function fitTablesSoon() {
+  if (typeof window === 'undefined') return () => {};
+  let id2 = 0;
+  const id1 = requestAnimationFrame(() => {
+    id2 = requestAnimationFrame(() => fitTables());
+  });
+  return () => {
+    cancelAnimationFrame(id1);
+    cancelAnimationFrame(id2);
+  };
+}
+
 /** 앱 껍데기에서 한 번 부른다 — 창 크기·배너 열림닫힘·화면 전환마다 다시 맞춘다 */
 export function installFitTables() {
   if (typeof window === 'undefined') return () => {};
@@ -227,26 +240,44 @@ export function installFitTables() {
     timer = setTimeout(fitTables, 300);
   };
   window.addEventListener('resize', run);
+  const fresh = new WeakSet(); // 막 감시를 시작한 표 — 첫 알림은 기다리지 않고 바로 맞춘다
   const ro = new ResizeObserver((entries) => {
     // 우리가 폭을 바꾼 결과로 다시 불리는 것은 fitSig 가 걸러 준다
-    if (entries.length) run();
+    if (!entries.length) return;
+    if (entries.some((e) => fresh.has(e.target))) {
+      entries.forEach((e) => fresh.delete(e.target));
+      fitTables();
+      return;
+    }
+    run();
   });
   const watched = new WeakSet();
   const watch = () => {
     document.querySelectorAll('.table-scroll-x > table').forEach((t) => {
       if (watched.has(t)) return;
       watched.add(t);
+      fresh.add(t);
       ro.observe(t);
     });
   };
-  // 화면 전환·데이터 도착으로 새 표가 생기면 감시 대상에 넣는다 (가볍게 1초마다)
-  const scan = setInterval(watch, 1000);
+  // 화면 전환·데이터 도착으로 새 표가 생기면 바로 감시 대상에 넣는다 — 1초마다 훑던 것을 바꿨다.
+  // 늦게 잡히면 그 사이 표가 원래 크기로 보였다 (2026-10-20 잔상). 한 프레임에 한 번만 훑는다
+  let raf = 0;
+  const mo = new MutationObserver(() => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      watch();
+    });
+  });
+  mo.observe(document.body, { childList: true, subtree: true });
   watch();
   run();
   return () => {
     window.removeEventListener('resize', run);
     ro.disconnect();
-    clearInterval(scan);
+    mo.disconnect();
+    cancelAnimationFrame(raf);
     clearTimeout(timer);
   };
 }

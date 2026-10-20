@@ -83,6 +83,7 @@ import { PO_COLS, PO_COLS_NO_DRAWBOX } from '../../domain/tableWidths';
 import { getToday, fmtLong, fmtShort, fmtDateTimeDisplay } from '../../utils/dateUtils';
 import { renderPoMailBody, isAutoFilledBody } from '../../utils/poMailBody';
 import { subscribePoMailTemplate } from '../../services/poMailTemplateService';
+import { useArrived } from '../../utils/useArrived';
 import {
   PO_DEFAULTS,
   poDateStr,
@@ -255,6 +256,7 @@ export default function PurchaseDetailPage() {
   const [sites, setSites] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [itemMaster, setItemMaster] = useState([]);
+  const { take, has } = useArrived(); // 품목 마스터가 첫 값을 줬는지 — 업체·품목명이 비었다 채워지지 않게
   // 이 발주서가 닿는 도급·판금 통 — 「재고」 칸은 품목 마스터의 옛 stockQty 가 아니라 이 통을 본다.
   // 9월 초 흐름 단순화 뒤 도급 재고의 장부는 통(paidStock)인데 발주서만 옛 자리를 보고 있어
   // 통에 693개가 있어도 빈칸으로 나왔다 (2026-09-21 대표님 「도급 재고 수량을 못불러 오는것같은데」)
@@ -452,7 +454,7 @@ export default function PurchaseDetailPage() {
   }, [tong.company]);
   useEffect(() => {
     loadData();
-    const unsub = subscribePurchaseItems(setItemMaster);
+    const unsub = subscribePurchaseItems(take('master', setItemMaster));
     return () => {
       unsub();
     };
@@ -2265,7 +2267,8 @@ export default function PurchaseDetailPage() {
     }
   }
 
-  if (loading || !purchase) return <Skeleton.Rows count={6} />;
+  // 발주서와 품목 마스터를 다 받은 뒤에 그린다 — 업체 칸이 비었다 채워지던 것 (2026-10-20 대표님 「들어갈 때 반쯤 그려짐」)
+  if (loading || !purchase || !has('master')) return <Skeleton.Rows count={6} />;
 
   const status = purchase.status || 'ordered';
   const derivedSupplier =

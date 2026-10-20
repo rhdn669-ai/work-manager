@@ -21,6 +21,7 @@ import Select from '../../components/common/Select';
 import Icon from '../../components/common/Icon';
 import Skeleton from '../../components/common/Skeleton';
 import LeaveManagementPage from './LeaveManagementPage';
+import { useArrived } from '../../utils/useArrived';
 
 export default function ReportsPage() {
   const { confirm, toast } = useDialog();
@@ -62,6 +63,8 @@ export default function ReportsPage() {
   const [activeTab, setActiveTab] = useState('overtime');
   const [detailUser, setDetailUser] = useState(null);
   const [pendingList, setPendingList] = useState([]);
+  // 승인 대기·월 집계가 따로 온다 — 둘 다 와야 「잔업 기록 없음」이 잠깐 떴다 채워지지 않는다 (2026-10-20)
+  const { take, has } = useArrived();
   const [pendingBusy, setPendingBusy] = useState(null);
   // 잔업 건별 처리 중 표시 — state 는 다음 렌더까지 늦어 빠른 두 번 클릭이 둘 다 통과했다(승인 2회 → 지출 2줄).
   // ref 는 즉시 반영되므로 같은 건의 두 번째 클릭을 바로 막는다 (2026-10-15 「전부ㄱㄱ — 프로젝트 점검」)
@@ -84,8 +87,12 @@ export default function ReportsPage() {
   }
 
   async function loadPending() {
-    const list = await getPendingOvertimeRecords();
-    setPendingList(list);
+    try {
+      const list = await getPendingOvertimeRecords();
+      setPendingList(list);
+    } finally {
+      take('pending', () => {})(); // 실패해도 «왔다»로 친다 — 불러오는 중에 갇히지 않게
+    }
   }
 
   async function handleApprove(id) {
@@ -169,6 +176,7 @@ export default function ReportsPage() {
       console.error(err);
     } finally {
       setLoading(false);
+      take('report', () => {})();
     }
   }
 
@@ -242,6 +250,8 @@ export default function ReportsPage() {
 
       {viewMode === 'requests' ? (
         <LeaveManagementPage embedded />
+      ) : !has('report', 'pending') ? (
+        <Skeleton.Rows count={6} />
       ) : (
         <>
           <div className="ua-summary-card" style={{ marginBottom: 16 }}>

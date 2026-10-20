@@ -18,6 +18,7 @@ import { useDialog } from '../../components/common/useDialog';
 import { assetStatusOf, ASSET_STATUS } from '../../domain/qualityForms';
 import { FORM_FIELDS } from '../../domain/qualityFormFields';
 import ViewSwitch from '../../components/common/ViewSwitch';
+import { useArrived } from '../../utils/useArrived';
 import '../../styles/quality.css';
 
 // 품질보증 (MES 모드) — /quality
@@ -380,8 +381,10 @@ export default function QualityPage() {
   // 경과일 기준 시각 — 마운트 시 1회 고정(렌더마다 바뀌지 않게)
   const [now] = useState(() => Date.now());
 
-  useEffect(() => subscribeAssets(setAssets), []);
-  useEffect(() => subscribeAllRecords(setRecords), []);
+  // 자산·기록이 따로 온다 — 둘 다 와야 KPI·탭 건수가 0 이었다 채워지지 않는다 (2026-10-20)
+  const { take, has: hasArrived } = useArrived();
+  useEffect(() => subscribeAssets(take('assets', setAssets)), [take]);
+  useEffect(() => subscribeAllRecords(take('records', setRecords)), [take]);
   // 생산현황을 거치지 않고 품질보증만 열어도 최신 불량이 부적합 실적에 올라오도록 (관리자 1회)
   const backfilled = useRef(false);
   useEffect(() => {
@@ -520,6 +523,7 @@ export default function QualityPage() {
   }, [records, assets]);
 
   if (userProfile && !canProduction(userProfile)) return <Navigate to="/dashboard" replace />;
+  if (!hasArrived('assets', 'records')) return <div className="q-todo">불러오는 중…</div>;
 
   const tab = QUALITY_TABS.find((t) => t.key === tabKey) ?? QUALITY_TABS[0];
 

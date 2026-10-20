@@ -45,6 +45,7 @@ import RegenOrderPdfModal from '../../components/admin/RegenOrderPdfModal';
 import RegenOrderPdfRunner from '../../components/admin/RegenOrderPdfRunner';
 import PoMailTemplateModal from '../../components/admin/PoMailTemplateModal';
 import { isRealStaff } from '../../utils/workspace';
+import { useArrived } from '../../utils/useArrived';
 
 const STATUS = {
   draft: { label: '발주대기', cls: 'draft' },
@@ -367,6 +368,7 @@ export default function PurchaseListPage() {
 
   // 참고 사항 — 한 건씩 개별 등록/삭제 (전 관리자 공유, notes 배열)
   const [notes, setNotes] = useState([]);
+  const { take, has } = useArrived(); // 참고 사항이 목록보다 늦게 와 위에서 툭 끼어들지 않게 (2026-10-20)
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
   const [noteSaving, setNoteSaving] = useState(false);
@@ -374,22 +376,24 @@ export default function PurchaseListPage() {
 
   useEffect(() => {
     loadData();
-    const unsub = subscribePurchaseConfig((cfg) => {
-      // 배열(notes) 우선, 과거 단일 메모(commonNote)는 1건으로 하위호환 표시
-      if (Array.isArray(cfg.notes)) setNotes(cfg.notes);
-      else if (cfg.commonNote?.text)
-        setNotes([
-          {
-            id: 'legacy',
-            text: cfg.commonNote.text,
-            byName: cfg.commonNote.updatedByName,
-            at: cfg.commonNote.updatedAt,
-          },
-        ]);
-      else setNotes([]);
-    });
+    const unsub = subscribePurchaseConfig(
+      take('notes', (cfg) => {
+        // 배열(notes) 우선, 과거 단일 메모(commonNote)는 1건으로 하위호환 표시
+        if (Array.isArray(cfg.notes)) setNotes(cfg.notes);
+        else if (cfg.commonNote?.text)
+          setNotes([
+            {
+              id: 'legacy',
+              text: cfg.commonNote.text,
+              byName: cfg.commonNote.updatedByName,
+              at: cfg.commonNote.updatedAt,
+            },
+          ]);
+        else setNotes([]);
+      }),
+    );
     return () => unsub();
-  }, []);
+  }, [take]);
 
   async function saveNote() {
     if (noteSaving || !noteDraft.trim()) return;
@@ -738,7 +742,7 @@ export default function PurchaseListPage() {
     cards: boardSource.filter((p) => (p.status || 'ordered') === col.key),
   }));
 
-  if (loading) return <Skeleton.Rows count={6} />;
+  if (loading || !has('notes')) return <Skeleton.Rows count={6} />;
 
   return (
     <div className={`purchase-list-page printable-page${editMode ? '' : ' editmode-off'}`}>

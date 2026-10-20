@@ -9,15 +9,23 @@ const assetsRef = collection(db, 'qualityAssets');
 
 // 실시간 구독 — 차기교정일을 계산해 붙여서 콜백 (저장하지 않고 파생)
 export function subscribeAssets(cb) {
-  return onSnapshot(assetsRef, (snap) => {
-    const rows = snap.docs
-      .map((d) => {
-        const a = { id: d.id, ...d.data() };
-        return { ...a, nextDate: a.nextDate || nextCalibrationDate(a.lastDate, a.cycleMonths) };
-      })
-      .sort((a, b) => (a.assetNo || '').localeCompare(b.assetNo || '', undefined, { numeric: true }));
-    cb(rows);
-  });
+  return onSnapshot(
+    assetsRef,
+    (snap) => {
+      const rows = snap.docs
+        .map((d) => {
+          const a = { id: d.id, ...d.data() };
+          return { ...a, nextDate: a.nextDate || nextCalibrationDate(a.lastDate, a.cycleMonths) };
+        })
+        .sort((a, b) => (a.assetNo || '').localeCompare(b.assetNo || '', undefined, { numeric: true }));
+      cb(rows);
+    },
+    (err) => {
+      // 못 읽어도 빈 목록으로 알린다 — 화면이 「불러오는 중」에 갇히지 않게 (2026-10-20)
+      console.error('[qualityAssets] 구독 실패:', err);
+      cb([]);
+    },
+  );
 }
 
 export async function addAsset(data) {

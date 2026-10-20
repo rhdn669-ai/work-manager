@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, Suspense } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
 
@@ -66,7 +66,10 @@ export default function PurchaseLayout() {
           </button>
         ))}
       </div>
-      <Outlet />
+      {/* 구매 탭 줄은 남기고 아래만 「로딩 중」 — 바깥 껍데기에서 기다리면 탭 줄까지 사라졌다 (2026-10-20) */}
+      <Suspense fallback={<div className="loading">로딩 중...</div>}>
+        <Outlet />
+      </Suspense>
       {showBtn && (
         <button
           type="button"

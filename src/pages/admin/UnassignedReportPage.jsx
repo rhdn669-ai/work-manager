@@ -11,6 +11,7 @@ import Modal from '../../components/common/Modal';
 import Select from '../../components/common/Select';
 import Skeleton from '../../components/common/Skeleton';
 import { isRealStaff } from '../../utils/workspace';
+import { useArrived } from '../../utils/useArrived';
 
 function useViewportWidth() {
   const [vw, setVw] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1024));
@@ -67,6 +68,8 @@ export default function UnassignedReportPage() {
   const [leaves, setLeaves] = useState([]);
   const [overtimes, setOvertimes] = useState([]);
   const [loading, setLoading] = useState(true);
+  // 직원·현장 다음에 배정 기록이 따로 온다 — 기록 없이 셈하면 전원이 «미배정»으로 잡혀 합계가 크게 떴다 (2026-10-20)
+  const { take, has } = useArrived();
   // 한국 공휴일 Set (배치현황에 회색 표시용)
   const holidaySet = useMemo(() => buildHolidaySet([]), []);
 
@@ -88,9 +91,10 @@ export default function UnassignedReportPage() {
         console.error(err);
       } finally {
         setLoading(false);
+        take('base', () => {})(); // 실패해도 «왔다»로 친다 — 불러오는 중에 갇히지 않게
       }
     })();
-  }, []);
+  }, [take]);
 
   useEffect(() => {
     if (sites.length === 0) return;
@@ -123,9 +127,10 @@ export default function UnassignedReportPage() {
         console.error(err);
       } finally {
         setLoading(false);
+        take('month', () => {})();
       }
     })();
-  }, [sites, year, month]);
+  }, [sites, year, month, take]);
 
   const { rows, totalUnassignedAmount, totalUnassignedDays } = useMemo(() => {
     const totalDays = daysInMonth(year, month);
@@ -277,6 +282,9 @@ export default function UnassignedReportPage() {
       </div>
     );
 
+  // 직원·현장과 그달 배정 기록을 다 받은 뒤에만 셈을 보인다 (현장이 하나도 없으면 기록을 기다리지 않는다)
+  const ready = !loading && has('base') && (sites.length === 0 || has('month'));
+
   return (
     <div className="unassigned-report-page">
       {/* (2026-09-05 대표님 UI 기준안) page-actions 보강 */}
@@ -305,7 +313,9 @@ export default function UnassignedReportPage() {
           <span className="ua-dot ua-dot-unassigned" />
           미배정 금액 집계 · {year}년 {month}월
         </div>
-        {totalUnassignedDays === 0 ? (
+        {!ready ? (
+          <p className="ua-summary-empty">불러오는 중…</p>
+        ) : totalUnassignedDays === 0 ? (
           <p className="ua-summary-empty">미배정 일수 없음</p>
         ) : (
           <div
@@ -383,7 +393,7 @@ export default function UnassignedReportPage() {
         </span>
       </div>
 
-      {loading ? (
+      {!ready ? (
         <Skeleton.Rows count={6} />
       ) : rows.length === 0 ? (
         <div className="card">
