@@ -47,6 +47,9 @@ export default function BottomNav() {
     return (
       <nav className="bottom-nav">
         <Tab to="/production" end label="생산현황" icon="grid" />
+        {/* 불량 · 자재 — 사이드바와 같은 네 메뉴 (2026-10-20 생산 메뉴 분리) */}
+        <Tab to="/production/defects" label="불량" icon="alert" />
+        <Tab to="/production/materials" label="자재" icon="archive" />
         <Tab to="/quality" end label="품질보증" icon="doc" />
         {/* 취업규칙 — 전 직원 열람 (2026-10-06). 현장 공용 아이디는 생산현황만 쓰므로 뺀다 */}
         {!userProfile?.productionDefectOnly && <Tab to="/rules" end label="취업규칙" icon="list" />}

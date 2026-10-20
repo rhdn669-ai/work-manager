@@ -1,3 +1,5 @@
+import CompanyTabs from '../../components/production/CompanyTabs';
+import { getProdCompany, setProdCompany } from '../../utils/prodCompany';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
@@ -67,7 +69,8 @@ export default function MaterialsHubPage() {
 
   // 회사 — 주소에 없으면 고른 호기의 회사, 그것도 없으면 첫 회사
   const picked = panels.find((p) => p.id === panelId) || null;
-  const company = sp.get('company') || picked?.회사 || COMPANIES[0];
+  // 생산현황·불량 메뉴와 고른 회사를 함께 쓴다 (2026-10-20 생산 메뉴 분리)
+  const company = sp.get('company') || picked?.회사 || getProdCompany();
 
   const patch = (next) => {
     const q = new URLSearchParams(sp);
@@ -177,19 +180,19 @@ export default function MaterialsHubPage() {
     el.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' });
     centeredFor.current = panelId;
   }, [strip, panelId, list]);
-  const back = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/production', { replace: true }));
 
   return (
     <div className="page mhub-page">
       <div className="page-header no-print">
+        {/* [← 생산현황] 은 뺐다 — 이제 사이드바 「자재」 메뉴로 오간다 (2026-10-20).
+            사이드바가 없는 현장 공용 아이디만 「내 할 일」로 돌아가는 단추를 둔다 */}
         <div className="mhub-head-left">
-          <button type="button" className="btn btn-sm btn-outline" onClick={back}>
-            <Icon name="chevronLeft" className="btn-ic" />
-            생산현황
-          </button>
-          <h2>
-            자재 <span className="pmat-title-sub">· {company}</span>
-          </h2>
+          {isDefectOnly(userProfile) && (
+            <button type="button" className="btn btn-sm btn-outline" onClick={() => navigate('/production')}>
+              <Icon name="chevronLeft" className="btn-ic" />내 할 일
+            </button>
+          )}
+          <h2>자재</h2>
         </div>
         <div className="page-actions">
           {tab === 'check' && <span ref={setPrintSlot} className="mhub-print-slot" />}
@@ -198,6 +201,16 @@ export default function MaterialsHubPage() {
             <ViewSwitch options={tabs} value={tab} onChange={(v) => patch({ tab: v })} ariaLabel="자재 보기" />
           )}
         </div>
+      </div>
+
+      <div className="no-print">
+        <CompanyTabs
+          value={company}
+          onChange={(c) => {
+            setProdCompany(c);
+            patch({ company: c, panel: '' });
+          }}
+        />
       </div>
 
       {tab === 'shortage' ? (

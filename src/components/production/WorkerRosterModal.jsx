@@ -8,7 +8,8 @@ import { addWorker, cleanRoster, removeWorker, tasksFor } from '../../domain/wor
 // 작업자 명단 — 생산 권한자가 이름만 넣고 뺀다 (2026-09-28 대표님 「관리자 화면에서 이름만」
 // → 「생산 권한준 사람들 작업자 추가 가능하게」 → 「퇴사처리말고 삭제」).
 // 빼도 지난 불량에 남은 이름은 그대로다(기록은 이름 글자로 남는다). 잘못 뺐으면 같은 이름을 다시 넣는다.
-export default function WorkerRosterModal({ isOpen, onClose, roster = [], panels = [] }) {
+// inline: 창 대신 페이지 안에 — 불량 메뉴 「작업자 명단」 탭 (2026-10-20 생산 메뉴 분리)
+export default function WorkerRosterModal({ isOpen, onClose, roster = [], panels = [], inline = false }) {
   const { toast, confirm } = useDialog();
   // 사람마다 아직 안 끝난 불량 — 빼면 작업자 화면에서 볼 사람이 없어진다 (2026-09-28 잔상 검토 D7)
   const openOf = (name) => {
@@ -73,8 +74,8 @@ export default function WorkerRosterModal({ isOpen, onClose, roster = [], panels
     </li>
   );
 
-  return (
-    <Modal isOpen={isOpen} onClose={onClose} title="작업자 명단">
+  const body = (
+    <>
       <p className="wk-roster-lede">
         불량을 맡길 사람들입니다. 검수자가 불량을 등록할 때, 작업자가 공용 아이디로 들어올 때 이 이름들 중에서 고릅니다.
       </p>
@@ -99,11 +100,19 @@ export default function WorkerRosterModal({ isOpen, onClose, roster = [], panels
       ) : (
         <p className="wk-roster-empty">아직 아무도 없습니다. 위 칸에 이름을 넣어 주세요.</p>
       )}
-      <div className="modal-actions">
-        <button type="button" className="btn btn-outline" onClick={onClose} style={{ marginLeft: 'auto' }}>
-          닫기
-        </button>
-      </div>
+      {!inline && (
+        <div className="modal-actions">
+          <button type="button" className="btn btn-outline" onClick={onClose} style={{ marginLeft: 'auto' }}>
+            닫기
+          </button>
+        </div>
+      )}
+    </>
+  );
+  if (inline) return <section className="card wk-roster-inline">{body}</section>;
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title="작업자 명단">
+      {body}
     </Modal>
   );
 }

@@ -1,0 +1,339 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Navigate, useSearchParams } from 'react-router-dom';
+import Icon from '../../components/common/Icon';
+import ViewSwitch from '../../components/common/ViewSwitch';
+import { useAuth } from '../../contexts/useAuth';
+import { subscribePanels } from '../../services/productionService';
+import { subscribeWorkers } from '../../services/workerService';
+import { activeWorkers, waitingChecks, defectStatsByWorker, STAGE_TEXT } from '../../domain/workers';
+import { BUPMOK, MP_DEFECT_ITEMS, isLiteBox } from '../../domain/production';
+import { PANEL_BOXES } from '../../domain/boxes';
+import { isDefect } from '../../domain/defectRule';
+import DefectBoard from '../../components/production/DefectBoard';
+import WorkerRosterModal from '../../components/production/WorkerRosterModal';
+import CompanyTabs from '../../components/production/CompanyTabs';
+import SummaryCard from '../../components/production/SummaryCard';
+import ProductionPanelModal from './ProductionPanelModal';
+import { canProduction, canEnterProduction, isDefectOnly } from '../../utils/workspace';
+import { useProdCompany } from '../../utils/prodCompany';
+import '../../styles/production.css';
+import '../../styles/workers.css';
+
+// 불량 — 생산현황에서 떼어 낸 품질 업무 화면 (2026-10-20 대표님 「본인 업무 별로 분리」)
+//   등록       호기 → BOX 큰 단추 → 페이지 안에서 불량 등록 (BOX 잘못 고르는 실수를 막는다)
+//   목록       확인 대기 · 조치 중 · 다시 조치 · 미조치 · 완료
+//   현황       작업자별 · 유형별
+//   작업자 명단
+// 명세: docs/specs/2026-10-20-생산메뉴-분리-명세.md
+const TABS = [
+  { value: 'register', label: '등록' },
+  { value: 'list', label: '목록' },
+  { value: 'stats', label: '현황' },
+  { value: 'workers', label: '작업자 명단' },
+];
+
+const unitNo = (p) => {
+  const m = /(\d{3})\s*$/.exec(String(p?.프로젝트 || ''));
+  return m ? m[1] : String(p?.프로젝트 || '');
+};
+// 안 끝난 불량 수 — box 를 주면 그 BOX 만, sub 를 주면 MP 의 그 항목만
+function openCount(p, box = null, sub = null) {
+  const insp = p?.검수 || {};
+  let n = 0;
+  for (const r of [1, 2]) {
+    const byBox = insp[`차${r}`]?.공정비고 || {};
+    for (const b of Object.keys(byBox)) {
+      if (box && b !== box) continue;
+      for (const it of byBox[b]?.항목 || []) {
+        if (!isDefect(it) || it.완료) continue;
+        if (sub && (it.하위 || 'MAIN') !== sub) continue;
+        n += 1;
+      }
+    }
+  }
+  return n;
+}
+const shippedOf = (p) => p.overallStatus === '출고완료' || p.overallStatus === '출고숨김';
+
+export default function DefectsPage() {
+  const { userProfile } = useAuth();
+  const [sp, setSp] = useSearchParams();
+  const tab = TABS.some((t) => t.value === sp.get('tab')) ? sp.get('tab') : 'register';
+  const panelId = sp.get('panel') || '';
+  const box = sp.get('box') || '';
+  const sub = sp.get('sub') || '';
+  const patch = (next) => {
+    const q = new URLSearchParams(sp);
+    for (const [k, v] of Object.entries(next)) {
+      if (v) q.set(k, v);
+      else q.delete(k);
+    }
+    setSp(q, { replace: true });
+  };
+
+  const [company, setCompany] = useProdCompany();
+  const [panels, setPanels] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [roster, setRoster] = useState(null);
+  const [q, setQ] = useState('');
+  const allowed = canEnterProduction(userProfile);
+  const canEdit = canProduction(userProfile);
+  const checker = userProfile?.name || '';
+  useEffect(() => {
+    if (!allowed) return undefined;
+    return subscribePanels((rows) => {
+      setPanels(rows);
+      setLoading(false);
+    });
+  }, [allowed]);
+  useEffect(() => subscribeWorkers(setRoster), []);
+  const workers = useMemo(() => activeWorkers(roster || []), [roster]);
+  const rosterNames = useMemo(() => new Set(workers.map((w) => w.name)), [workers]);
+
+  const companyPanels = useMemo(() => panels.filter((p) => !p.회사 || p.회사 === company), [panels, company]);
+  const waitCount = useMemo(() => waitingChecks(companyPanels).length, [companyPanels]);
+  const counts = useMemo(() => {
+    const c = {};
+    for (const p of panels) c[p.회사 || ''] = (c[p.회사 || ''] || 0) + 1;
+    return c;
+  }, [panels]);
+
+  // 등록 탭 — 출고·종결된 호기는 뺀다. 번호로 찾는다
+  const units = useMemo(() => {
+    const needle = q.trim();
+    return companyPanels.filter((p) => !shippedOf(p) && (!needle || String(p.프로젝트 || '').includes(needle)));
+  }, [companyPanels, q]);
+  const picked = panels.find((p) => p.id === panelId) || null;
+  const boxes = PANEL_BOXES.filter((b) => !isLiteBox(company, b));
+
+  // 현황 탭
+  const workerStats = useMemo(() => defectStatsByWorker(companyPanels, BUPMOK), [companyPanels]);
+  const maxRate = Math.max(...workerStats.map((s) => s.rate || 0), 1);
+
+  if (userProfile && !allowed) return <Navigate to="/dashboard" replace />;
+  // 현장 공용 아이디는 「내 할 일」 한 화면만 쓴다
+  if (isDefectOnly(userProfile)) return <Navigate to="/production" replace />;
+
+  const pickCompany = (c) => {
+    setCompany(c);
+    patch({ panel: '', box: '', sub: '' });
+  };
+
+  return (
+    <div className="pr-page dfx-page">
+      <div className="page-header">
+        <h2>불량</h2>
+      </div>
+      <CompanyTabs value={company} onChange={pickCompany} counts={counts}>
+        <ViewSwitch
+          className="company-tabs-right pr-views"
+          options={TABS.map((t) => ({
+            ...t,
+            count: t.value === 'list' && waitCount > 0 ? waitCount : undefined,
+          }))}
+          value={tab}
+          onChange={(v) => patch({ tab: v })}
+          ariaLabel="불량 보기"
+        />
+      </CompanyTabs>
+
+      {loading ? (
+        <div className="empty">불러오는 중…</div>
+      ) : tab === 'register' ? (
+        <div className="dreg">
+          <aside className="dreg-units card">
+            <input
+              className="dreg-search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="호기 번호 (예: 471)"
+              aria-label="호기 찾기"
+              inputMode="numeric"
+            />
+            <div className="dreg-unit-list" role="listbox" aria-label="호기">
+              {units.map((p) => {
+                const n = openCount(p);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="option"
+                    aria-selected={p.id === panelId}
+                    className={`dreg-unit${p.id === panelId ? ' on' : ''}`}
+                    onClick={() => patch({ panel: p.id, box: '', sub: '' })}
+                  >
+                    <b>{unitNo(p)}</b>
+                    <span>{p.자재 || ''}</span>
+                    {n > 0 && <em className="dreg-n">{n}</em>}
+                  </button>
+                );
+              })}
+              {units.length === 0 && <p className="dreg-none">호기가 없습니다</p>}
+            </div>
+          </aside>
+          <section className="dreg-main">
+            {!picked ? (
+              <div className="empty dreg-empty">
+                <Icon name="list" className="empty-ic" />
+                <div>왼쪽에서 호기를 고르세요</div>
+                <div className="empty-sub">호기 → BOX 순서로 고르면 그 BOX 불량을 등록합니다</div>
+              </div>
+            ) : (
+              <>
+                {/* 지금 어느 호기·어느 BOX 에 올리는지 크게 — H/T 불량을 S/D 에 올리는 일이 있었다
+                    (2026-10-19 470·472호기) */}
+                <div className={`dreg-title${box ? '' : ' is-wait'}`}>
+                  <b>{unitNo(picked)}호기</b>
+                  <span className="dreg-proj">{picked.프로젝트}</span>
+                  <span className="dreg-arrow" aria-hidden="true">
+                    ·
+                  </span>
+                  <b className="dreg-boxname">
+                    {box ? `${box}${box === 'MP' && sub ? ` · ${sub}` : ''}` : 'BOX를 고르세요'}
+                  </b>
+                </div>
+                <div className="dreg-boxes" role="tablist" aria-label="BOX">
+                  {boxes.map((b) => {
+                    const n = openCount(picked, b);
+                    return (
+                      <button
+                        key={b}
+                        type="button"
+                        role="tab"
+                        aria-selected={box === b}
+                        className={`dreg-box${box === b ? ' on' : ''}`}
+                        onClick={() => patch({ box: b, sub: b === 'MP' ? 'MAIN' : '' })}
+                      >
+                        {b}
+                        {n > 0 && <em className="dreg-n">{n}</em>}
+                      </button>
+                    );
+                  })}
+                </div>
+                {box === 'MP' && (
+                  <div className="dreg-subs" role="tablist" aria-label="MP 항목">
+                    {MP_DEFECT_ITEMS.map((k) => {
+                      const n = openCount(picked, 'MP', k);
+                      return (
+                        <button
+                          key={k}
+                          type="button"
+                          role="tab"
+                          aria-selected={sub === k}
+                          className={`dreg-sub${sub === k ? ' on' : ''}`}
+                          onClick={() => patch({ sub: k })}
+                        >
+                          {k}
+                          {n > 0 && <em className="dreg-n">{n}</em>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {box && (
+                  <ProductionPanelModal
+                    key={`${picked.id}|${box}|${sub}`}
+                    inline
+                    panel={picked}
+                    panels={panels}
+                    mode="defect"
+                    part={box}
+                    sub={box === 'MP' ? sub : ''}
+                    canEdit={canEdit}
+                    canDefect={allowed}
+                    checkerName={checker}
+                    workers={workers}
+                    onClose={() => patch({ box: '', sub: '' })}
+                  />
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      ) : tab === 'list' ? (
+        <DefectBoard
+          panels={companyPanels}
+          checker={checker}
+          onOpen={(d) =>
+            patch({ tab: 'register', panel: d.panel.id, box: d.box, sub: d.box === 'MP' ? d.item.하위 || 'MAIN' : '' })
+          }
+          emptyNote="불량을 등록하면 여기에 모입니다."
+          canDelete={canEdit && allowed}
+        />
+      ) : tab === 'stats' ? (
+        <div className="ws-view">
+          <div className="summary-grid">
+            <SummaryCard label="작업자" value={workerStats.length} tone="primary" />
+            <SummaryCard label="총 불량" value={workerStats.reduce((a, s) => a + s.total, 0)} tone="warning" />
+            <SummaryCard label="남은 조치" value={workerStats.reduce((a, s) => a + s.open, 0)} tone="danger" />
+          </div>
+          {workerStats.length === 0 ? (
+            <div className="empty">
+              <Icon name="list" className="empty-ic" />
+              <div>아직 집계할 불량이 없습니다</div>
+              <div className="empty-sub">불량을 등록할 때 작업자를 고르면 여기에 모입니다</div>
+            </div>
+          ) : (
+            workerStats.map((s) => {
+              const level =
+                s.rate === null ? 'none' : s.rate >= 50 ? 'high' : s.rate >= 25 ? 'mid' : s.rate > 0 ? 'low' : 'zero';
+              return (
+                <section className="card ws-card" key={s.name}>
+                  <div className="ws-head">
+                    <div className="ws-title">
+                      <b>{s.name}</b>
+                      <span className="ws-chip">담당 BOX {s.담당}</span>
+                      {s.open > 0 && <span className="ws-chip is-open">남은 조치 {s.open}</span>}
+                      {roster !== null && s.open > 0 && !rosterNames.has(s.name) && (
+                        <span className="ws-chip is-left">명단에 없음 · 다른 작업자로 넘겨 주세요</span>
+                      )}
+                      <span className={`ws-rate is-${level}`}>
+                        {s.rate === null ? '맡은 BOX 없음' : `불량률 ${s.rate}%`}
+                      </span>
+                    </div>
+                    {s.byType.length > 0 && (
+                      <div className="worker-types">
+                        {s.byType.map(([t, n]) => (
+                          <span key={t} className={`worker-type ${t === '유형 미지정' ? 'is-none' : ''}`}>
+                            {t}
+                            <b>{n}</b>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {s.rate !== null && (
+                      <div className="prog-track ws-bar">
+                        <div
+                          className={`ws-bar-fill is-${level}`}
+                          style={{ width: `${Math.max((s.rate / maxRate) * 100, 2)}%` }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                  {s.items.length > 0 && (
+                    <ul className="ws-items">
+                      {s.items.map((d, i) => (
+                        <li key={i}>
+                          <span className={`defect-stage is-${d.stage}`}>{STAGE_TEXT[d.stage]}</span>
+                          <span className={`worker-type sm ${d.유형 ? '' : 'is-none'}`}>{d.유형 || '유형 미지정'}</span>
+                          <span className="ws-where">
+                            {d.proj} · {d.box} · {d.round}차
+                          </span>
+                          <span className="ws-desc">{d.내용}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              );
+            })
+          )}
+        </div>
+      ) : canEdit ? (
+        <WorkerRosterModal inline roster={roster || []} panels={panels} onClose={() => {}} />
+      ) : (
+        <div className="empty">작업자 명단은 생산·품질 권한자만 고칠 수 있습니다</div>
+      )}
+    </div>
+  );
+}

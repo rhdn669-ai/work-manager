@@ -73,6 +73,7 @@ export default function ProductionPanelModal({
   part = null,
   workers = [], // 작업자 명단(사용 중) — 불량을 맡길 사람을 여기서 고른다 (2026-09-28 대표님)
   sub = '', // MP 하위 항목 칸(PLC…)에서 열었으면 그 항목 — 새 MP 불량의 기본값 (2026-09-28 A안)
+  inline = false, // 창(모달) 대신 페이지 안에 그린다 — 불량 메뉴 「등록」 탭 (2026-10-20 생산 메뉴 분리)
 }) {
   const insp = getInsp(p);
   const { toast, confirm } = useDialog();
@@ -849,8 +850,18 @@ export default function ProductionPanelModal({
     onClose();
   };
 
-  return (
-    <Modal isOpen onClose={closeGuarded} title={title} size="lg">
+  // 페이지 안에 그릴 때는 겉 창만 뺀다 — 안쪽(사진·유형·작업자·완료)은 창과 한 벌
+  const shell = (children) =>
+    inline ? (
+      <div className="ppm-inline">{children}</div>
+    ) : (
+      <Modal isOpen onClose={closeGuarded} title={title} size="lg">
+        {children}
+      </Modal>
+    );
+
+  return shell(
+    <>
       {/* 불량 사진 촬영 — 모바일에서 후면 카메라 바로 열림 */}
       <input ref={photoInputRef} type="file" accept="image/*" capture="environment" hidden onChange={handlePhoto} />
 
@@ -1224,6 +1235,6 @@ export default function ProductionPanelModal({
           onClose={() => setViewerIndex(null)}
         />
       )}
-    </Modal>
+    </>,
   );
 }

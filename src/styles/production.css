@@ -2708,3 +2708,194 @@ body:has(.pr-page .mx-wrap) .main-content {
   text-align: center;
   color: var(--text-muted);
 }
+
+/* ── 불량 메뉴 「등록」 — 호기 → BOX 크게 고르기 (2026-10-20 생산 메뉴 분리) ── */
+.dreg {
+  display: grid;
+  grid-template-columns: 188px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.dreg-units {
+  position: sticky;
+  top: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: calc(100dvh - 190px);
+}
+.dreg-units .dreg-search {
+  flex: none; /* 높이가 정해진 세로 줄 안이라 줄어들지 않게 */
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.dreg-unit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  min-height: 0;
+}
+.dreg-unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.dreg-unit b {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.dreg-unit span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.dreg-unit:hover {
+  background: var(--bg-subtle, #f4f6f9);
+}
+.dreg-unit.on {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.dreg-unit.on b,
+.dreg-unit.on span {
+  color: #fff;
+}
+.dreg-n {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #c42a38;
+  color: #fff;
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+.dreg-none {
+  margin: 12px 4px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.dreg-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dreg-empty {
+  padding: 60px 0;
+}
+/* 지금 올리는 자리 — 크게. BOX 를 아직 안 골랐으면 BOX 자리를 흐리게 비워 둔다 */
+.dreg-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: #eef2f9;
+  border: 2px solid var(--primary);
+}
+.dreg-title b {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--primary);
+  letter-spacing: -0.5px;
+}
+.dreg-proj {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.dreg-arrow {
+  font-size: 22px;
+  color: var(--text-light);
+}
+.dreg-title .dreg-boxname {
+  color: #c42a38;
+}
+.dreg-title.is-wait {
+  border-style: dashed;
+}
+.dreg-title.is-wait .dreg-boxname {
+  color: var(--text-light);
+  font-weight: 700;
+  font-size: 20px;
+}
+.dreg-boxes,
+.dreg-subs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dreg-box,
+.dreg-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+}
+.dreg-sub {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+.dreg-box.on,
+.dreg-sub.on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.dreg-box:focus-visible,
+.dreg-sub:focus-visible,
+.dreg-unit:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+/* 페이지 안에 그리는 불량 내용 — 창과 같은 안쪽 */
+.ppm-inline {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+}
+.wk-roster-inline {
+  max-width: 640px;
+  padding: 18px;
+}
+@media (max-width: 768px) {
+  .dreg {
+    grid-template-columns: 1fr;
+  }
+  .dreg-units {
+    position: static;
+    max-height: 240px;
+  }
+}

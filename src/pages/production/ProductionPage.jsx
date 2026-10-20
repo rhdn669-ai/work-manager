@@ -37,12 +37,12 @@ import {
 import '../../styles/production.css';
 import '../../styles/workers.css';
 import { subscribeWorkers } from '../../services/workerService';
-import { activeWorkers, waitingChecks, defectStatsByWorker, STAGE_TEXT } from '../../domain/workers';
+import { activeWorkers } from '../../domain/workers';
 import WorkerPicker from '../../components/production/WorkerPicker';
-import WorkerRosterModal from '../../components/production/WorkerRosterModal';
 import WorkerTasks from '../../components/production/WorkerTasks';
-import CheckQueueModal from '../../components/production/CheckQueueModal';
-import DefectBoard from '../../components/production/DefectBoard';
+import CompanyTabs from '../../components/production/CompanyTabs';
+import SummaryCard from '../../components/production/SummaryCard';
+import { useProdCompany } from '../../utils/prodCompany';
 
 /* ── 공용 조각 (legacy 이식) ── */
 function DdayBadge({ date, os }) {
@@ -103,8 +103,9 @@ function OverallBadge({ status }) {
 }
 const mmdd = (d) => (d ? fmtShort(d).slice(-5) : '-'); // 앱 공통 짧은 표기 10.20
 
-// 「불량 목록」 — 확인 대기와 지금 등록된 불량을 모아 본다 (2026-09-28 대표님)
-const VIEWS = ['현황', '불량 목록', '불량현황', '통계'];
+// 불량 목록·불량현황은 「불량」 메뉴로, 자재는 「자재」 메뉴로 옮겼다 — 생산현황은 일정·진행만
+// (2026-10-20 대표님 「본인 업무 별로 분리」, docs/specs/2026-10-20-생산메뉴-분리-명세.md)
+const VIEWS = ['현황', '통계'];
 
 export default function ProductionPage() {
   const { userProfile, isAdmin } = useAuth();
@@ -132,7 +133,8 @@ export default function ProductionPage() {
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState('현황');
   const [q, setQ] = useState('');
-  const [company, setCompany] = useState(COMPANIES[0]); // 메티스 · 디에이치 (전체 탭 없음 — 대표님 지시)
+  // 메티스 · 디에이치 — 불량·자재 메뉴와 고른 회사를 함께 기억한다 (2026-10-20)
+  const [company, setCompany] = useProdCompany();
   const [urgentOnly, setUrgentOnly] = useState(false);
   const [hideShipped, setHideShipped] = useState(true);
   // 모바일 카드용 선택 삭제 — 데스크탑 표(ProductionMatrix)는 자체 선택을 갖고 있어 별개로 둔다
@@ -170,14 +172,8 @@ export default function ProductionPage() {
   const [roster, setRoster] = useState(null); // null = 아직 안 옴
   useEffect(() => subscribeWorkers(setRoster), []);
   const workers = useMemo(() => activeWorkers(roster || []), [roster]);
-  const [rosterOpen, setRosterOpen] = useState(false);
-  const [checkOpen, setCheckOpen] = useState(false);
   // 명단에 없는 이름으로 남아 있으면(예전에 손으로 적은 이름 · 삭제) 다시 고르게 한다
   const sharedOk = !!sharedWorker && (roster === null || workers.some((w) => w.name === sharedWorker));
-  // 검수자 확인을 기다리는 조치 수 — 머리 줄 「확인 대기 N」
-  const waitCount = useMemo(() => waitingChecks(panels).length, [panels]);
-  // 명단에 없는 이름(삭제했거나 명단 전에 손으로 적은 이름) — 불량현황에서 «볼 사람이 없는 불량»을 알린다
-  const rosterNames = useMemo(() => new Set(workers.map((w) => w.name)), [workers]);
   const allowed = canEnterProduction(userProfile); // 화면에 들어올 수 있는가
   const canEdit = canProduction(userProfile); // 표를 고칠 수 있는가
   const backfilled = useRef(false);
@@ -284,17 +280,6 @@ export default function ProductionPage() {
     return { byStatus, urgent, active, total: target.length };
   }, [panels, company]);
 
-  // 불량현황 — 불량마다 붙은 작업자 몫으로 센다(없는 옛 불량만 BOX 작업자 몫) — domain/workers
-  const workerStats = useMemo(
-    () =>
-      defectStatsByWorker(
-        panels.filter((p) => !p.회사 || p.회사 === company),
-        BUPMOK,
-      ),
-    [panels, company],
-  );
-  const maxRate = Math.max(...workerStats.map((s) => s.rate || 0), 1);
-
   // 이 회사 호기가 쓰는 BOM 줄 — 프로젝트마다 한 번
   const companyPanels = useMemo(() => panels.filter((p) => !p.회사 || p.회사 === company), [panels, company]);
   useEffect(() => {
@@ -378,8 +363,6 @@ export default function ProductionPage() {
 
   // 머리 줄의 덜 쓰는 버튼 — 권한자·관리자만. 폰에서는 「더보기」로 접힌다
   const secondary = [
-    // 생산 권한자도 작업자를 넣고 뺀다 (2026-09-28 대표님 「생산 권한준 사람들 작업자 추가 가능하게」)
-    canEdit && { key: 'roster', icon: 'users', label: '작업자 명단', onClick: () => setRosterOpen(true) },
     // 권한자는 적고 고칠 수 있고, 지우는 것만 관리자 (2026-08-12 대표님 — 관리자·권한자 2단계)
     isAdmin && { key: 'trash', icon: 'trash', label: '휴지통', onClick: () => setTrashOpen(true) },
     // 설비호기·판넬납기·턴온 목록(붙여넣기·사진)과 비교해 새 호기·날짜·순서를 맞춘다 (2026-09-28 대표님)
@@ -391,44 +374,6 @@ export default function ProductionPage() {
       <div className="page-header">
         <h2>생산현황</h2>
         <div className="page-actions">
-          {/* 다른 화면으로 가는 버튼은 툴바가 아니라 머리 줄 (2026-09-05 대표님 UI 기준안) */}
-          <button
-            type="button"
-            className={`btn btn-sm btn-outline mat-status-btn${matStatus.short > 0 ? ' has-short' : ''}`}
-            onClick={() =>
-              navigate(
-                // 자재 화면은 늘 「호기 체크」로 연다 — 부족 집계는 그 안에서 눌러 본다
-                // (2026-09-08 대표님 「첫 화면이 부족 집계가 아니라 호기 체크로」)
-                `/production/materials?company=${encodeURIComponent(company)}&tab=check`,
-              )
-            }
-            title={
-              matStatus.short > 0
-                ? `도급 ${matStatus.paid}줄 · 사급 ${matStatus.free}줄 부족 — 부족 집계로`
-                : '부족 없음 — 호기 자재 체크로'
-            }
-          >
-            <Icon name="archive" className="btn-ic" />
-            자재 현황
-            {matStatus.paid > 0 && <span className="mat-badge is-short">도급 {matStatus.paid}</span>}
-            {matStatus.free > 0 && <span className="mat-badge is-free">사급 {matStatus.free}</span>}
-            {matStatus.short === 0 && (
-              <span className="mat-badge is-ok">
-                <Icon name="check" />
-              </span>
-            )}
-            {matStatus.unassigned > 0 && <span className="mat-badge is-wait">미배정 {matStatus.unassigned}</span>}
-          </button>
-          {/* 작업자가 조치를 끝내고 올린 불량 — 검수자가 사진 보고 확인·다시 (2026-09-28 대표님) */}
-          <button
-            type="button"
-            className={`btn btn-sm btn-outline cq-open${waitCount > 0 ? ' has-wait' : ''}`}
-            onClick={() => setCheckOpen(true)}
-          >
-            <Icon name="clock" className="btn-ic" />
-            확인 대기
-            {waitCount > 0 && <span className="cq-count">{waitCount}</span>}
-          </button>
           {/* 자주 안 쓰는 셋 — PC·태블릿은 그대로 한 줄, 폰은 「더보기」 하나로 접는다.
               버튼이 여섯이 되어 폰에서 두세 줄로 쌓이고 표가 한참 아래서 시작했다 (2026-09-28 점검) */}
           {secondary.length > 0 && (
@@ -473,13 +418,11 @@ export default function ProductionPage() {
       </div>
 
       {/* 회사 탭 — 메티스 · 디에이치 */}
-      <div className="company-tabs">
-        {COMPANIES.map((c) => (
-          <button key={c} className={`company-tab ${company === c ? 'on' : ''}`} onClick={() => setCompany(c)}>
-            {c}
-            <b>{panels.filter((p) => (p.회사 || '') === c).length}</b>
-          </button>
-        ))}
+      <CompanyTabs
+        value={company}
+        onChange={setCompany}
+        counts={Object.fromEntries(COMPANIES.map((c) => [c, panels.filter((p) => (p.회사 || '') === c).length]))}
+      >
         <ViewSwitch
           className="company-tabs-right pr-views"
           options={VIEWS.map((v) => ({ value: v, label: v }))}
@@ -487,7 +430,7 @@ export default function ProductionPage() {
           onChange={setView}
           ariaLabel="보기"
         />
-      </div>
+      </CompanyTabs>
 
       {/* 월별 대수 — 회사마다 세는 날이 다르다(메티스=출하, 디에이치=I/O CHECK).
           달은 25일에 끊는다: 26일에 나가는 판넬은 다음 달 몫이다. */}
@@ -657,88 +600,6 @@ export default function ProductionPage() {
         </>
       )}
 
-      {view === '불량 목록' && (
-        <DefectBoard
-          panels={companyPanels}
-          checker={workerName}
-          onOpen={(d) => openModal(d.panel.id, 'defect', d.box, d.item.하위)}
-          emptyNote="불량을 등록하면 여기에 모입니다."
-          canDelete={canEdit && allowed}
-        />
-      )}
-
-      {view === '불량현황' && (
-        <div className="ws-view">
-          <div className="summary-grid">
-            <SummaryCard label="작업자" value={workerStats.length} tone="primary" />
-            <SummaryCard label="총 불량" value={workerStats.reduce((a, s) => a + s.total, 0)} tone="warning" />
-            <SummaryCard label="남은 조치" value={workerStats.reduce((a, s) => a + s.open, 0)} tone="danger" />
-          </div>
-          {workerStats.length === 0 ? (
-            <div className="empty">
-              <Icon name="list" className="empty-ic" />
-              <div>아직 집계할 불량이 없습니다</div>
-              <div className="empty-sub">불량을 등록할 때 작업자를 고르면 여기에 모입니다</div>
-            </div>
-          ) : (
-            workerStats.map((s) => {
-              const level =
-                s.rate === null ? 'none' : s.rate >= 50 ? 'high' : s.rate >= 25 ? 'mid' : s.rate > 0 ? 'low' : 'zero';
-              return (
-                <section className="card ws-card" key={s.name}>
-                  <div className="ws-head">
-                    <div className="ws-title">
-                      <b>{s.name}</b>
-                      <span className="ws-chip">담당 BOX {s.담당}</span>
-                      {s.open > 0 && <span className="ws-chip is-open">남은 조치 {s.open}</span>}
-                      {/* 명단에서 뺀 사람에게 남은 불량 — 작업자 화면에서 볼 사람이 없다 (D7) */}
-                      {roster !== null && s.open > 0 && !rosterNames.has(s.name) && (
-                        <span className="ws-chip is-left">명단에 없음 · 다른 작업자로 넘겨 주세요</span>
-                      )}
-                      <span className={`ws-rate is-${level}`}>
-                        {s.rate === null ? '맡은 BOX 없음' : `불량률 ${s.rate}%`}
-                      </span>
-                    </div>
-                    {s.byType.length > 0 && (
-                      <div className="worker-types">
-                        {s.byType.map(([t, n]) => (
-                          <span key={t} className={`worker-type ${t === '유형 미지정' ? 'is-none' : ''}`}>
-                            {t}
-                            <b>{n}</b>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {s.rate !== null && (
-                      <div className="prog-track ws-bar">
-                        <div
-                          className={`ws-bar-fill is-${level}`}
-                          style={{ width: `${Math.max((s.rate / maxRate) * 100, 2)}%` }}
-                        />
-                      </div>
-                    )}
-                  </div>
-                  {s.items.length > 0 && (
-                    <ul className="ws-items">
-                      {s.items.map((d, i) => (
-                        <li key={i}>
-                          <span className={`defect-stage is-${d.stage}`}>{STAGE_TEXT[d.stage]}</span>
-                          <span className={`worker-type sm ${d.유형 ? '' : 'is-none'}`}>{d.유형 || '유형 미지정'}</span>
-                          <span className="ws-where">
-                            {d.proj} · {d.box} · {d.round}차
-                          </span>
-                          <span className="ws-desc">{d.내용}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              );
-            })
-          )}
-        </div>
-      )}
-
       {view === '통계' && (
         <div className="ws-view">
           <div className="summary-grid">
@@ -792,23 +653,6 @@ export default function ProductionPage() {
           onClose={() => setOpenId(null)}
         />
       )}
-      <WorkerRosterModal
-        isOpen={rosterOpen}
-        onClose={() => setRosterOpen(false)}
-        roster={roster || []}
-        panels={panels}
-      />
-      <CheckQueueModal
-        isOpen={checkOpen}
-        onClose={() => setCheckOpen(false)}
-        panels={panels}
-        checker={workerName}
-        onOpen={(d) => {
-          // 창 위에 창을 쌓지 않는다 — 확인 대기를 닫고 그 판넬 불량 창을 연다
-          setCheckOpen(false);
-          openModal(d.panel.id, 'defect', d.box, d.item.하위);
-        }}
-      />
       {showImport && (
         <ScheduleSyncModal
           company={company}
@@ -823,16 +667,6 @@ export default function ProductionPage() {
         types={['productionPanels']}
         title="생산현황 휴지통"
       />
-    </div>
-  );
-}
-
-// 요약 숫자 카드 — 색은 뜻으로만(주 = 네이비 · 진행 = 파랑 · 주의 = 노랑 · 위험 = 빨강). 오렌지는 안 쓴다
-function SummaryCard({ label, value, tone = 'primary' }) {
-  return (
-    <div className={`card summary-card is-${tone}`}>
-      <div className="summary-label">{label}</div>
-      <div className="summary-value">{value}</div>
     </div>
   );
 }
