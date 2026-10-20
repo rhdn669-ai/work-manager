@@ -10824,6 +10824,13 @@ tr.is-newly-added > td {
 }
 
 /* Toggle switch (iOS-style) */
+/* 토글 아래 딸린 고르기 — 생산 팀 (2026-10-20) */
+.toggle-sub {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 0 4px;
+}
 .toggle-row {
   display: flex;
   align-items: center;

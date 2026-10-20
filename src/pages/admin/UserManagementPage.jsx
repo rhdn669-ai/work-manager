@@ -124,6 +124,7 @@ export default function UserManagementPage() {
     canCreateSite: false,
     canViewArchive: false,
     productionAccess: false,
+    productionTeam: '',
     purchaseAccess: false,
     productionDefectOnly: false,
     usesVehicle: false,
@@ -179,6 +180,7 @@ export default function UserManagementPage() {
       canCreateSite: false,
       canViewArchive: false,
       productionAccess: false,
+      productionTeam: '',
       purchaseAccess: false,
       productionDefectOnly: false,
       usesVehicle: false,
@@ -207,6 +209,7 @@ export default function UserManagementPage() {
       canCreateSite: !!user.canCreateSite,
       canViewArchive: !!user.canViewArchive,
       productionAccess: !!user.productionAccess,
+      productionTeam: user.productionTeam || '',
       purchaseAccess: !!user.purchaseAccess,
       productionDefectOnly: !!user.productionDefectOnly,
       usesVehicle: !!user.usesVehicle,
@@ -241,6 +244,7 @@ export default function UserManagementPage() {
           canCreateSite: !!form.canCreateSite,
           canViewArchive: !!form.canViewArchive,
           productionAccess: !!form.productionAccess,
+          productionTeam: form.productionTeam || '',
           purchaseAccess: !!form.purchaseAccess,
           productionDefectOnly: !!form.productionDefectOnly,
           usesVehicle: !!form.usesVehicle,
@@ -271,6 +275,7 @@ export default function UserManagementPage() {
           canCreateSite: !!form.canCreateSite,
           canViewArchive: !!form.canViewArchive,
           productionAccess: !!form.productionAccess,
+          productionTeam: form.productionTeam || '',
           purchaseAccess: !!form.purchaseAccess,
           productionDefectOnly: !!form.productionDefectOnly,
           usesVehicle: !!form.usesVehicle,
@@ -916,6 +921,25 @@ export default function UserManagementPage() {
                         <span className="toggle-slider" />
                       </label>
                     </div>
+                    {/* 생산 팀 — 생산 작업공간에 들어오면 먼저 열 화면 (2026-10-20 대표님 「본인 업무 별로 분리」) */}
+                    {on && (
+                      <div className="toggle-sub">
+                        <span className="form-label">
+                          생산 팀 <small className="text-muted">— 들어오면 먼저 열 화면</small>
+                        </span>
+                        <Select
+                          value={form.productionTeam || ''}
+                          onChange={(v) => setForm({ ...form, productionTeam: v })}
+                          options={[
+                            { value: '', label: '지정 안 함 (생산현황)' },
+                            { value: '생산관리', label: '생산관리 → 생산현황' },
+                            { value: '자재과', label: '자재과 → 자재 · 호기 자재 체크' },
+                            { value: '품질', label: '품질 → 불량 · 등록' },
+                          ]}
+                          ariaLabel="생산 팀"
+                        />
+                      </div>
+                    )}
                   </div>
                 );
               })()}

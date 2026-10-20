@@ -106,3 +106,13 @@ describe('생산현황 BOX 단계 (2026-10-20)', () => {
     expect(boxStage({ ...odd, 프로젝트: 'YS-TEPS0926472' }, 'ROBOT').key).toBe('완료');
   });
 });
+
+describe('생산 팀 첫 화면 (2026-10-20)', () => {
+  it('자재과 → 자재, 품질 → 불량 등록, 그 밖 → 생산현황', async () => {
+    const { productionHome } = await import('../../src/utils/workspace');
+    expect(productionHome({ productionTeam: '자재과' })).toBe('/production/materials?tab=check');
+    expect(productionHome({ productionTeam: '품질' })).toBe('/production/defects?tab=register');
+    expect(productionHome({ productionTeam: '생산관리' })).toBe('/production');
+    expect(productionHome({})).toBe('/production');
+  });
+});

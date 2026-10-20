@@ -1206,6 +1206,9 @@
   border-collapse: collapse;
   font-size: 13px;
   white-space: nowrap;
+  /* BOX 세부 칸을 빼서 표가 좁아졌다 — 넓은 화면에서 표가 끝난 뒤 흰 빈칸이 남아 잘린 것처럼 보였다.
+     늘 상자 폭만큼은 채운다 (2026-10-20 대표님 「짤림문제」) */
+  min-width: 100%;
 }
 /* 스티치 톤: 굵은 격자 → 얇고 연한 구분선(가로+세로), 그룹 경계만 진하게 */
 .mx-table th,
@@ -2710,97 +2713,19 @@ body:has(.pr-page .mx-wrap) .main-content {
 }
 
 /* ── 불량 메뉴 「등록」 — 호기 → BOX 크게 고르기 (2026-10-20 생산 메뉴 분리) ── */
-.dreg {
-  display: grid;
-  grid-template-columns: 188px minmax(0, 1fr);
-  gap: 14px;
-  align-items: start;
-}
-.dreg-units {
-  position: sticky;
-  top: 8px;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: calc(100dvh - 190px);
-}
-.dreg-units .dreg-search {
-  flex: none; /* 높이가 정해진 세로 줄 안이라 줄어들지 않게 */
-  height: 36px;
+/* 호기 고르기는 자재 화면의 목록·칩 줄(mhub-list · pstrip)을 그대로 쓴다 (2026-10-20) — 찾기 칸만 여기서 */
+.dreg .dreg-search {
+  flex: none;
+  height: 32px;
+  width: 112px;
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 14px;
-}
-.dreg-unit-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  overflow-y: auto;
-  min-height: 0;
-}
-.dreg-unit {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-.dreg-unit-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 6px 0;
-}
-.dreg-unit-text b {
-  font-size: 16px;
-  font-weight: 800;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-.dreg-unit-text small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-.dreg-unit:hover {
-  background: var(--bg-subtle, #f4f6f9);
-}
-.dreg-unit.on {
-  background: var(--primary);
-  border-color: var(--primary);
-}
-.dreg-unit.on .dreg-unit-text b,
-.dreg-unit.on .dreg-unit-text small {
-  color: #fff;
-}
-.dreg-n {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 10px;
-  background: #c42a38;
-  color: #fff;
-  font-size: 11.5px;
-  font-style: normal;
-  font-weight: 700;
-  line-height: 20px;
-  text-align: center;
-}
-.dreg-none {
-  margin: 12px 4px;
   font-size: 13px;
-  color: var(--text-muted);
+  background: #fff;
+}
+.dreg .mhub-list-title .dreg-search {
+  margin-left: auto;
 }
 .dreg-main {
   min-width: 0;
@@ -2963,15 +2888,6 @@ body:has(.pr-page .mx-wrap) .main-content {
 .wk-roster-inline {
   max-width: 640px;
   padding: 18px;
-}
-@media (max-width: 768px) {
-  .dreg {
-    grid-template-columns: 1fr;
-  }
-  .dreg-units {
-    position: static;
-    max-height: 240px;
-  }
 }
 
 /* ── 생산현황 BOX 단계 칸 (2026-10-20 생산 메뉴 분리 · 명세 4-2) ──

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
+import ProjectName from '../../components/common/ProjectName';
+import { isFinePointer } from '../../utils/finePointer';
 import ViewSwitch from '../../components/common/ViewSwitch';
 import { useAuth } from '../../contexts/useAuth';
 import { subscribePanels } from '../../services/productionService';
@@ -76,6 +78,7 @@ export default function DefectsPage() {
   const [loading, setLoading] = useState(true);
   const [roster, setRoster] = useState(null);
   const [q, setQ] = useState('');
+  const strip = !isFinePointer(); // 터치 기기(태블릿·폰) — 호기를 위쪽 칩 줄로
   const allowed = canEnterProduction(userProfile);
   const canEdit = canProduction(userProfile);
   const checker = userProfile?.name || '';
@@ -140,40 +143,92 @@ export default function DefectsPage() {
       {loading ? (
         <div className="empty">불러오는 중…</div>
       ) : tab === 'register' ? (
-        <div className="dreg">
-          <aside className="dreg-units card">
-            <input
-              className="dreg-search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="호기 번호 (예: 471)"
-              aria-label="호기 찾기"
-              inputMode="numeric"
-            />
-            <div className="dreg-unit-list" role="listbox" aria-label="호기">
-              {units.map((p) => {
-                const n = openCount(p);
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="option"
-                    aria-selected={p.id === panelId}
-                    className={`dreg-unit${p.id === panelId ? ' on' : ''}`}
-                    onClick={() => patch({ panel: p.id, box: '', sub: '' })}
-                  >
-                    <span className="dreg-unit-text">
-                      <b>{unitNo(p)}호기</b>
-                      <small>{p.자재 || '타입 미정'}</small>
-                    </span>
-                    {n > 0 && <em className="dreg-n">{n}</em>}
-                  </button>
-                );
-              })}
-              {units.length === 0 && <p className="dreg-none">호기가 없습니다</p>}
+        // 호기 고르기는 자재 화면과 같은 부품 — PC 는 왼쪽 목록, 태블릿·폰은 위쪽 호기 칩 줄
+        // (2026-10-20 대표님 「호기 표시하는 스타일도 자재쪽과 비슷하게 하고 태블릿에서는 상단으로」)
+        <div className={`mhub-body dreg${strip ? ' is-strip' : ''}`}>
+          {strip ? (
+            <div className="pstrip">
+              <div className="pstrip-fade">
+                <div className="pstrip-scroll" role="tablist" aria-label="호기">
+                  {units.map((p, i) => {
+                    const n = openCount(p);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={p.id === panelId}
+                        className={`pstrip-chip${p.id === panelId ? ' on' : ''}`}
+                        onClick={() => patch({ panel: p.id, box: '', sub: '' })}
+                      >
+                        <span className="pstrip-no">{i + 1}</span>
+                        <ProjectName name={p.프로젝트 || '(이름 없음)'} className="pstrip-name" />
+                        <span className="pstrip-sub">
+                          {p.bomLink?.variantLabel && (
+                            <span className="pstrip-tag">{String(p.bomLink.variantLabel).split('/')[0].trim()}</span>
+                          )}
+                          <span className={`pstrip-st ${n > 0 ? 'is-short' : 'is-ok'}`}>
+                            {n > 0 ? `불량 ${n}` : '불량 0'}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {units.length === 0 && <span className="mhub-empty">호기가 없습니다</span>}
+                </div>
+              </div>
+              <div className="pstrip-side">
+                <input
+                  className="dreg-search"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="호기 번호"
+                  aria-label="호기 찾기"
+                  inputMode="numeric"
+                />
+              </div>
             </div>
-          </aside>
-          <section className="dreg-main">
+          ) : (
+            <aside className="mhub-list no-print">
+              <div className="mhub-list-title">
+                호기
+                <input
+                  className="dreg-search"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="번호 (예: 471)"
+                  aria-label="호기 찾기"
+                  inputMode="numeric"
+                />
+              </div>
+              <ul>
+                {units.map((p, i) => {
+                  const n = openCount(p);
+                  return (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        className={`mhub-item${p.id === panelId ? ' on' : ''}`}
+                        onClick={() => patch({ panel: p.id, box: '', sub: '' })}
+                      >
+                        <span className="mhub-item-no">{i + 1}</span>
+                        <ProjectName name={p.프로젝트 || '(이름 없음)'} className="mhub-item-name" />
+                        {p.bomLink?.variantLabel && <span className="mhub-item-tag">{p.bomLink.variantLabel}</span>}
+                        <span className="mhub-item-states">
+                          <span className={`mhub-item-state ${n > 0 ? 'is-short' : 'is-ok'}`}>
+                            <b>불량</b>
+                            {n > 0 ? n : '없음'}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+                {units.length === 0 && <li className="mhub-empty">호기가 없습니다</li>}
+              </ul>
+            </aside>
+          )}
+          <section className="dreg-main mhub-main">
             {!picked ? (
               <div className="empty dreg-empty">
                 <Icon name="list" className="empty-ic" />

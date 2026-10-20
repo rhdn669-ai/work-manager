@@ -1,7 +1,7 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import Icon from '../components/common/Icon';
-import { canProduction, isDefectOnly, setWorkspaceMode } from '../utils/workspace';
+import { canProduction, isDefectOnly, setWorkspaceMode, productionHome } from '../utils/workspace';
 import '../styles/workspace.css';
 
 // 로그인 직후 워크스페이스 선택 — 생산·품질 카드는 권한자에게만.
@@ -23,7 +23,8 @@ export default function WorkspaceSelectPage() {
   // 하드 이동 — 사이드바/하단탭이 세션 모드를 확실히 새로 읽도록 (로그인 이동과 동일 패턴)
   function go(mode) {
     setWorkspaceMode(mode);
-    window.location.href = mode === 'production' ? '/production' : '/dashboard';
+    // 생산은 팀마다 첫 화면이 다르다 — 자재과는 자재, 품질은 불량 등록 (2026-10-20)
+    window.location.href = mode === 'production' ? productionHome(userProfile) : '/dashboard';
   }
 
   return (

@@ -31,3 +31,13 @@ export function canEnterProduction(userProfile) {
 export function isRealStaff(user) {
   return !user?.productionDefectOnly;
 }
+
+// 생산 팀 — 생산 작업공간에 들어올 때 먼저 열 화면 (2026-10-20 대표님 「본인 업무 별로 분리」).
+// 권한(무엇을 고칠 수 있나)은 바꾸지 않고, 첫 화면만 정한다. 직원 관리에서 고른다.
+export const PRODUCTION_TEAMS = ['생산관리', '자재과', '품질'];
+export function productionHome(userProfile) {
+  const t = userProfile?.productionTeam;
+  if (t === '자재과') return '/production/materials?tab=check';
+  if (t === '품질') return '/production/defects?tab=register';
+  return '/production';
+}
