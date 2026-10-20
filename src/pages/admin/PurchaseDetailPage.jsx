@@ -250,7 +250,7 @@ function SortableItemRow({ id, canDrag, editMode, checked, onCheck, no, children
               aria-label={`${no}번 품목 줄 고르기`}
             />
           )}
-          {no}
+          <span className="no-num">{no}</span>
         </span>
       </td>
       {children}
@@ -2683,7 +2683,34 @@ export default function PurchaseDetailPage() {
                     <thead>
                       <tr>
                         <th scope="col" className="bom-no-col" style={editMode ? { width: 76 } : undefined}>
-                          No
+                          {/* 보이는 줄 모두 고르기 — BOM 상세와 같은 자리 (2026-10-20 No 열 표준) */}
+                          <span className="bom-no-wrap">
+                            {editMode && !isReadOnly && (
+                              <input
+                                type="checkbox"
+                                className="sel-check"
+                                checked={(() => {
+                                  const vis = form.items
+                                    .map((ln, i) => (lineMatchesSearch(ln) ? i : -1))
+                                    .filter((i) => i >= 0);
+                                  return vis.length > 0 && vis.every((i) => pickLines.has(i));
+                                })()}
+                                onChange={(e) =>
+                                  setPickLines(
+                                    e.target.checked
+                                      ? new Set(
+                                          form.items
+                                            .map((ln, i) => (lineMatchesSearch(ln) ? i : -1))
+                                            .filter((i) => i >= 0),
+                                        )
+                                      : new Set(),
+                                  )
+                                }
+                                aria-label="보이는 품목 줄 모두 고르기"
+                              />
+                            )}
+                            No
+                          </span>
                         </th>
                         {showDrawBox && <th scope="col">도번</th>}
                         {showDrawBox && <th scope="col">BOX</th>}

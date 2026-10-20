@@ -7365,6 +7365,14 @@ tr.is-newly-added > td {
   align-items: center;
   gap: 4px;
 }
+/* No 열 번호 — 두 자리 폭을 늘 잡아 둔다. 9 → 10 으로 넘어가도 손잡이·체크가 옆으로 밀리지 않는다
+   (2026-10-20 대표님 스크린샷 · No 열 표준). 앱 공통: 손잡이 → 체크 → <span class="no-num">번호</span> */
+.no-num {
+  display: inline-block;
+  min-width: 2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 .drag-handle-btn:active {
   cursor: grabbing;
 }
@@ -24893,7 +24901,6 @@ a.lib-row-name:hover {
   gap: 8px;
   justify-content: flex-end;
 }
-
 
 /* 사급 재고의 「재고」 숫자 — 누르면 오간 기록이 열린다 (2026-09-11 대표님) */
 .fstock-have {

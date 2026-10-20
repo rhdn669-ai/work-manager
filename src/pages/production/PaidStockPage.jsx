@@ -597,8 +597,11 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
                           {(handle) => (
                             <>
                               <td className="col-no">
-                                {handle}
-                                {i + 1}
+                                {/* 손잡이 → 번호 를 한 묶음으로 — 두 자리 번호에서 밀리지 않게 (2026-10-20 No 열 표준) */}
+                                <span className="bom-no-wrap">
+                                  {handle}
+                                  <span className="no-num">{i + 1}</span>
+                                </span>
                               </td>
                               <td className="pmat-drawing">{r.drawingNo}</td>
                               <td className="u-wrap">

@@ -188,7 +188,7 @@ export default function QualityAssetLedger({ assetType, docNo, label }) {
         <div className="table-scroll-x">
           <table className="table cards-sm q-grid-table">
             <colgroup>
-              {editMode && <col className="w-no" />}
+              {editMode && <col className="w-check" />}
               <col className="w-no" />
               {cols.map((c) => (
                 <col key={c.key} className={colWidthOf(c)} />

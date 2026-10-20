@@ -1138,8 +1138,12 @@ textarea.q-cell {
 }
 
 /* 타입별 폭 — 같은 도메인 표는 같은 폭을 쓴다(대장이 달라도 날짜 칸은 늘 같은 폭) */
+/* No 는 1~3자리 번호뿐, 체크 칸은 체크박스 하나 — 118px 은 너무 넓었다 (2026-10-20 점검) */
 .q-grid-table col.w-no {
-  width: 118px;
+  width: 52px;
+}
+.q-grid-table col.w-check {
+  width: 40px;
 }
 .q-grid-table col.w-date {
   width: 118px;

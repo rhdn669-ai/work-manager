@@ -518,16 +518,19 @@ export default function QuoteFormPage() {
                     <thead>
                       <tr>
                         <th scope="col" className="c-no">
-                          NO
-                          {editMode && (
-                            <input
-                              type="checkbox"
-                              className="sel-check quote-row-check"
-                              checked={form.items.length > 0 && pick.size === form.items.length}
-                              onChange={toggleAllPick}
-                              aria-label="전체 선택"
-                            />
-                          )}
+                          {/* 앱 공통 순서: 체크 → 번호, 머리글은 「No」 (2026-10-20 No 열 표준) */}
+                          <span className="bom-no-wrap">
+                            {editMode && (
+                              <input
+                                type="checkbox"
+                                className="sel-check quote-row-check"
+                                checked={form.items.length > 0 && pick.size === form.items.length}
+                                onChange={toggleAllPick}
+                                aria-label="전체 선택"
+                              />
+                            )}
+                            No
+                          </span>
                         </th>
                         <th scope="col" className="c-name">
                           품목명
@@ -557,16 +560,18 @@ export default function QuoteFormPage() {
                         ln ? (
                           <tr key={idx} className={`quote-edit-row${editMode && pick.has(idx) ? ' is-checked' : ''}`}>
                             <td className="c-no">
-                              {idx + 1}
-                              {editMode && (
-                                <input
-                                  type="checkbox"
-                                  className="sel-check quote-row-check"
-                                  checked={pick.has(idx)}
-                                  onChange={() => togglePick(idx)}
-                                  aria-label="지울 줄 고르기"
-                                />
-                              )}
+                              <span className="bom-no-wrap">
+                                {editMode && (
+                                  <input
+                                    type="checkbox"
+                                    className="sel-check quote-row-check"
+                                    checked={pick.has(idx)}
+                                    onChange={() => togglePick(idx)}
+                                    aria-label="지울 줄 고르기"
+                                  />
+                                )}
+                                <span className="no-num">{idx + 1}</span>
+                              </span>
                             </td>
                             <td className="c-name">
                               <input

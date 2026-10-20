@@ -130,7 +130,7 @@ function SortableBomRow({ id, canDrag, showCheck, no, checked, onCheck, children
               aria-label="삭제할 줄 고르기"
             />
           )}
-          {no}
+          <span className="no-num">{no}</span>
         </span>
       </td>
       {children}

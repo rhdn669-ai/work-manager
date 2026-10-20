@@ -944,7 +944,7 @@ const MatrixRow = memo(function MatrixRow({
                   aria-label={`${p.프로젝트 || '이 호기'} 고르기`}
                 />
               )}
-              {idx + 1}
+              <span className="no-num">{idx + 1}</span>
             </span>
           </td>
           {/* 엑셀처럼 표에서 바로 고친다 — 모달을 거치지 않는다 (2026-08-12 대표님).
