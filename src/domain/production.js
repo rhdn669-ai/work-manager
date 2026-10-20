@@ -62,6 +62,12 @@ export const IPGO_ITEMS = IPGO_GROUPS.flatMap((g) => g.leaves.map((l) => ({ key:
 export const MP_SUBS = ['PLC', 'I/O', '드라이브', 'INV', 'CN', 'BORAD', 'EMS', 'SWITCH', 'V메타'];
 // MP 불량 「항목」 선택지 — MAIN 을 맨 앞에 더한다 (2026-10-15 대표님)
 export const MP_DEFECT_ITEMS = ['MAIN', ...MP_SUBS];
+// P/W BOX 는 3층 구조라 층마다 검수한다 (2026-10-20 대표님 「1층 2층 3층으로 검수 단계를 나눠야」).
+// 불량의 하위 칸(MP 의 MAIN·PLC… 와 같은 자리)에 층을 적는다. 층이 없는 옛 기록은 「층 미지정」
+export const PW_FLOORS = ['1층', '2층', '3층'];
+const BOX_SUBS = { MP: MP_DEFECT_ITEMS, 'P/W BOX': PW_FLOORS };
+/** 이 BOX 의 하위 칸 목록(MP 항목·P/W 층) — 없으면 null */
+export const subsOf = (box) => BOX_SUBS[box] || null;
 // 진행률에서 MP가 차지하는 고정 비중(12.5%). 하위 9종으로 다시 분할, 나머지 부품은 87.5% 균등.
 // 턴온 뒤 마무리 일정 — 표·상세 모달이 같은 정의를 쓴다.
 // 현장 흐름 순서 그대로: I/O CHECK → 조정 → 입고검수 → 고객검수 → 출하검수 → 포장 → 출하
@@ -247,7 +253,31 @@ export function boxNoDefectChecked(insp, box) {
 //   ① 「불량 없음」을 체크했거나 ② 불량이 있었지만 모두 처리됐거나.
 // 자재만 들어오고 아직 아무도 들여다보지 않은 박스는 여기에 들지 않는다.
 export function boxDefectChecked(insp, box) {
+  // P/W BOX 를 층으로 검수하기 시작했으면 세 층이 모두 끝나야 한다 (2026-10-20 대표님 「세 층 모두」).
+  // 층 기록이 하나도 없는 옛 BOX 는 예전 기준 그대로 — 이미 검수완료였던 BOX 가 되돌아가지 않게
+  if (usesFloors(insp, box)) return PW_FLOORS.every((f) => floorChecked(insp, box, f));
   return boxNoDefectChecked(insp, box) || boxDefectResolved(insp, box);
+}
+
+const secsOf = (insp, box) => [1, 2].map((r) => insp?.[`차${r}`]?.공정비고?.[box]).filter(Boolean);
+/** 그 층에 「불량 없음」을 체크했나 */
+export function floorNoDefect(insp, box, floor) {
+  return secsOf(insp, box).some((s) => !!s.층불량없음?.[floor]);
+}
+/** 층으로 검수하고 있나 — 층을 적은 불량이나 층 「불량 없음」이 하나라도 있으면 */
+export function usesFloors(insp, box) {
+  if (box !== 'P/W BOX') return false;
+  return secsOf(insp, box).some(
+    (s) => Object.values(s.층불량없음 || {}).some(Boolean) || (s.항목 || []).some((it) => PW_FLOORS.includes(it?.하위)),
+  );
+}
+/** 그 층 검수가 끝났나 — 그 층 불량이 모두 처리됐거나, 불량이 없고 「불량 없음」을 체크했거나 */
+export function floorChecked(insp, box, floor) {
+  const items = secsOf(insp, box)
+    .flatMap((s) => s.항목 || [])
+    .filter((it) => isDefect(it) && it.하위 === floor);
+  if (items.length) return items.every((it) => it.완료);
+  return floorNoDefect(insp, box, floor);
 }
 
 // 박스 종합상태 (2026-08-22 대표님: 불량 확인까지 되어야 완료)
@@ -306,7 +336,8 @@ export function boxStage(p, box, matItems = null) {
   // 검수가 시작됐나 — 불량을 하나라도 올렸거나 「불량 없음」·검수자 기록이 있으면. 자재출고를 안 눌렀어도
   // 검수를 했으면 검수다 — 불량을 다 올리고 확인까지 했는데 「대기」로 보여 기록이 없는 줄 알았다
   // (2026-10-20 대표님 디에이치 080·081호기)
-  const inspected = items.length > 0 || boxNoDefectChecked(p?.검수, box) || !!(p?.부품검수자 || {})[box];
+  const inspected =
+    items.length > 0 || boxNoDefectChecked(p?.검수, box) || usesFloors(p?.검수, box) || !!(p?.부품검수자 || {})[box];
   if (inspected) return { key: '검수' };
   if (out) return { key: '자재출고', short: out.short || 0 };
   return { key: matStage };

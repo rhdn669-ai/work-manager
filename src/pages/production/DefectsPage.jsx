@@ -9,7 +9,7 @@ import { subscribePanels } from '../../services/productionService';
 import { subscribeAllMaterials } from '../../services/panelMaterialsService';
 import { subscribeWorkers } from '../../services/workerService';
 import { activeWorkers, waitingChecks, defectStatsByWorker, STAGE_TEXT } from '../../domain/workers';
-import { BUPMOK, MP_DEFECT_ITEMS, isLiteBox, boxStage, STAGE_TONE } from '../../domain/production';
+import { BUPMOK, subsOf, isLiteBox, boxStage, STAGE_TONE, floorChecked } from '../../domain/production';
 import { PANEL_BOXES } from '../../domain/boxes';
 import { isDefect } from '../../domain/defectRule';
 import DefectBoard from '../../components/production/DefectBoard';
@@ -50,7 +50,7 @@ function openCount(p, box = null, sub = null) {
       if (box && b !== box) continue;
       for (const it of byBox[b]?.항목 || []) {
         if (!isDefect(it) || it.완료) continue;
-        if (sub && (it.하위 || 'MAIN') !== sub) continue;
+        if (sub && (it.하위 || (b === 'MP' ? 'MAIN' : '')) !== sub) continue; // P/W 층 미지정은 어느 층에도 안 센다
         n += 1;
       }
     }
@@ -266,7 +266,7 @@ export default function DefectsPage() {
                     {box && (
                       <>
                         <Icon name="chevronRight" className="dreg-title-sep" />
-                        <b className="dreg-title-box">{`${box}${box === 'MP' && sub ? ` · ${sub}` : ''}`}</b>
+                        <b className="dreg-title-box">{`${box}${subsOf(box) && sub ? ` · ${sub}` : ''}`}</b>
                       </>
                     )}
                   </div>
@@ -290,7 +290,7 @@ export default function DefectsPage() {
                         role="tab"
                         aria-selected={box === b}
                         className={`dreg-box is-${tone}${box === b ? ' on' : ''}`}
-                        onClick={() => patch({ box: b, sub: b === 'MP' ? 'MAIN' : '' })}
+                        onClick={() => patch({ box: b, sub: subsOf(b)?.[0] || '' })}
                       >
                         <span className="dreg-box-name">{b}</span>
                         <span className="dreg-box-stage">
@@ -309,10 +309,12 @@ export default function DefectsPage() {
                     );
                   })}
                 </div>
-                {box === 'MP' && (
-                  <div className="dreg-subs" role="tablist" aria-label="MP 항목">
-                    {MP_DEFECT_ITEMS.map((k) => {
-                      const n = openCount(picked, 'MP', k);
+                {subsOf(box) && (
+                  <div className="dreg-subs" role="tablist" aria-label={box === 'MP' ? 'MP 항목' : 'P/W BOX 층'}>
+                    {subsOf(box).map((k) => {
+                      const n = openCount(picked, box, k);
+                      // P/W 층은 끝났는지도 — 세 층이 다 끝나야 BOX 검수완료
+                      const fin = box === 'P/W BOX' && n === 0 && floorChecked(picked.검수, box, k);
                       return (
                         <button
                           key={k}
@@ -322,6 +324,7 @@ export default function DefectsPage() {
                           className={`dreg-sub${sub === k ? ' on' : ''}`}
                           onClick={() => patch({ sub: k })}
                         >
+                          {fin && <Icon name="check" className="dreg-sub-ok" />}
                           {k}
                           {n > 0 && <em className="dreg-n">{n}</em>}
                         </button>
@@ -337,7 +340,7 @@ export default function DefectsPage() {
                     panels={panels}
                     mode="defect"
                     part={box}
-                    sub={box === 'MP' ? sub : ''}
+                    sub={subsOf(box) ? sub : ''}
                     canEdit={canEdit}
                     canDefect={allowed}
                     checkerName={checker}
@@ -354,7 +357,12 @@ export default function DefectsPage() {
           panels={companyPanels}
           checker={checker}
           onOpen={(d) =>
-            patch({ tab: 'register', panel: d.panel.id, box: d.box, sub: d.box === 'MP' ? d.item.하위 || 'MAIN' : '' })
+            patch({
+              tab: 'register',
+              panel: d.panel.id,
+              box: d.box,
+              sub: subsOf(d.box) ? d.item.하위 || subsOf(d.box)[0] : '',
+            })
           }
           emptyNote="불량을 등록하면 여기에 모입니다."
           canDelete={canEdit && allowed}

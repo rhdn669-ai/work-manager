@@ -147,3 +147,21 @@ describe('boxStage 검수 — 자재출고를 안 눌러도 불량을 올렸으�
     expect(boxStage(p, 'S/D BOX').key).toBe('대기');
   });
 });
+
+describe('P/W BOX 층별 검수 (2026-10-20)', () => {
+  const base = {
+    회사: '디에이치',
+    프로젝트: 'YS-TEPS1026090',
+    박스입고: { 'P/W BOX': { 판금: 1, 자재_사급: 1, 자재_도급: 1 } },
+  };
+  const sec = (s) => ({ ...base, 검수: { 차1: { 공정비고: { 'P/W BOX': s } } } });
+  it('층 기록이 없는 옛 BOX 는 예전처럼 불량 없음 하나로 검수완료', () => {
+    expect(boxStage(sec({ 항목: [], 불량없음: true }), 'P/W BOX').key).toBe('검수완료');
+  });
+  it('층으로 검수하면 세 층이 다 끝나야 검수완료', () => {
+    const two = sec({ 항목: [{ 내용: 'a', 하위: '1층', 완료: true }], 층불량없음: { '2층': { 확인자: 'x' } } });
+    expect(boxStage(two, 'P/W BOX').key).toBe('검수');
+    const three = sec({ 항목: [{ 내용: 'a', 하위: '1층', 완료: true }], 층불량없음: { '2층': {}, '3층': {} } });
+    expect(boxStage(three, 'P/W BOX').key).toBe('검수완료');
+  });
+});

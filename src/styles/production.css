@@ -3129,3 +3129,13 @@ body:has(.pr-page .mx-wrap) .main-content {
 .dreg-box.is-ship .dreg-box-stage {
   color: var(--primary, #002050);
 }
+/* P/W BOX 층 탭 — 끝난 층은 초록 체크 (2026-10-20) */
+.dreg-sub-ok {
+  width: 13px;
+  height: 13px;
+  margin-right: 3px;
+  color: #14713a;
+}
+.dreg-sub.on .dreg-sub-ok {
+  color: #7ee2a8;
+}

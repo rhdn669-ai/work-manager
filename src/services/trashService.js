@@ -181,6 +181,7 @@ export async function restoreTrashItem(trashId) {
         if (item.id && sec.항목.some((x) => x?.id === item.id)) return false;
         sec.항목.splice(Math.min(Number(index) || 0, sec.항목.length), 0, item);
         sec.불량없음 = false;
+        if (sec.층불량없음 && item.하위) delete sec.층불량없음[item.하위]; // P/W 그 층도 (2026-10-20)
         return true;
       });
     }

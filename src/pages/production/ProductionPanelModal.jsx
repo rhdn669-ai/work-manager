@@ -18,7 +18,7 @@ import ImageLightbox from '../../components/common/ImageLightbox';
 import Select from '../../components/common/Select';
 import { getBomProjects } from '../../services/bomService';
 import { makeBomLink, siblingsForCopy } from '../../domain/panelBom';
-import { OVERALL_CFG, AFTER_TURNON, MP_DEFECT_ITEMS, dirLocked } from '../../domain/production';
+import { OVERALL_CFG, AFTER_TURNON, subsOf, dirLocked } from '../../domain/production';
 import { allDefectTypes, setCustomDefectTypes } from '../../domain/defectTypes';
 import { syncDefectTypeFields } from '../../domain/qualityFormFields';
 import { useDefectTypes } from '../../hooks/useDefectTypes';
@@ -90,7 +90,8 @@ export default function ProductionPanelModal({
   // (2026-09-28 대표님 「검수자가 작업자 등록할때 모달로 선택」 · 「불량마다 직접 고름」)
   const [pickFor, setPickFor] = useState(null);
   // MP 불량은 어느 항목(MAIN·PLC·I/O…)의 것인지 함께 적는다 — 대장·집계에 「MP · PLC」로 남는다
-  const subOf = (part) => (part === 'MP' ? { 하위: sub || '' } : {});
+  // P/W BOX 는 층(1층·2층·3층)을 같은 자리에 적는다 (2026-10-20 대표님)
+  const subOf = (part) => (subsOf(part) ? { 하위: sub || '' } : {});
   // 불량 유형 — 기본 12종 + 현장에서 더한 것. 검수자(생산 권한)는 목록 끝에서 새 유형을 더한다
   // (2026-09-28 대표님 「불량 유형 추가도 검수자가 가능하게 하고 집계랑 자동연동」)
   const defectTypes = useDefectTypes();
@@ -223,7 +224,7 @@ export default function ProductionPanelModal({
   };
 
   function openCamera(part, round, index = null, kind = '사진', worker = '', id = '') {
-    photoTargetRef.current = { part, round, index, kind, worker, id, sub: part === 'MP' ? sub : '' };
+    photoTargetRef.current = { part, round, index, kind, worker, id, sub: subsOf(part) ? sub : '' };
     photoInputRef.current?.click();
   }
   // 불량 사진은 올리기 전에 표시 창을 거친다 — 동그라미·화살표로 불량 자리를 짚는다
@@ -314,6 +315,7 @@ export default function ProductionPanelModal({
         fillBox(n);
         const sec = secOf(n);
         sec.불량없음 = false; // 불량을 등록하면 「불량 없음」은 성립하지 않는다
+        if (sec.층불량없음 && sub) delete sec.층불량없음[sub]; // 그 층도
         sec.항목.push({
           id: newDefectId(),
           내용: '',
@@ -458,9 +460,11 @@ export default function ProductionPanelModal({
       <div key={round}>
         <div className="defect-round-label">
           {round}차 불량
-          {part === 'MP' && items.some((it) => isDefect(it) && !it.하위 && !it.완료) && (
+          {subsOf(part) && items.some((it) => isDefect(it) && !it.하위 && !it.완료) && (
             <em className="defect-untyped-warn">
-              항목(MAIN·PLC…)을 고르지 않은 불량이 있습니다 — 어느 부위 불량인지 남지 않습니다
+              {part === 'MP'
+                ? '항목(MAIN·PLC…)을 고르지 않은 불량이 있습니다 — 어느 부위 불량인지 남지 않습니다'
+                : '층을 고르지 않은 불량이 있습니다 — 어느 층 불량인지 남지 않습니다'}
             </em>
           )}
           {items.some((it) => isDefect(it) && !it.유형) && (
@@ -471,7 +475,7 @@ export default function ProductionPanelModal({
           {items.map((it, i) =>
             // MP 항목 칸에서 열었으면 그 항목 불량(+ 항목을 아직 안 정한 옛 불량)만 — 원래 순번 i 는 그대로 쓴다
             // (2026-10-16 대표님 「Mp 항목선택은 안에서 하지말고 밖으로 빼서」)
-            part === 'MP' && sub && it.하위 && it.하위 !== sub ? null : (
+            subsOf(part) && sub && it.하위 && it.하위 !== sub ? null : (
               // 카드는 불량 번호로 묶는다 — 순번으로 묶으면 앞 불량을 지웠을 때 다음 카드가 지운 불량의
               // 입력칸을 이어받아 지운 글자가 남아 보이고, 눌렀다 떼면 그 글자가 저장됐다 (D1)
               <div className={`defect-card ${it.완료 ? 'done' : ''}`} key={it.id || `i${i}`}>
@@ -528,19 +532,19 @@ export default function ProductionPanelModal({
                       });
                     }}
                   />
-                  {part === 'MP' && !(sub && it.하위 === sub) && (
+                  {subsOf(part) && !(sub && it.하위 === sub) && (
                     <select
                       className={`defect-type defect-sub ${it.하위 ? '' : 'is-empty'}`}
                       value={it.하위 || ''}
                       disabled={!canDefect}
-                      aria-label="MP 하위 항목"
+                      aria-label={part === 'MP' ? 'MP 하위 항목' : 'P/W BOX 층'}
                       onChange={(e) => {
                         const v = e.target.value; // 누른 순간의 값 — 아래 유형과 같은 까닭
                         mutSec((s) => withItem(s, it, i, (x) => (x.하위 = v)));
                       }}
                     >
-                      <option value="">항목 선택 *</option>
-                      {MP_DEFECT_ITEMS.map((k) => (
+                      <option value="">{part === 'MP' ? '항목 선택 *' : '층 선택 *'}</option>
+                      {subsOf(part).map((k) => (
                         <option key={k} value={k}>
                           {k}
                         </option>
@@ -764,6 +768,7 @@ export default function ProductionPanelModal({
                   workerName
                     ? mutSec((s) => {
                         s.불량없음 = false; // 불량을 등록하면 「불량 없음」은 성립하지 않는다
+                        if (s.층불량없음 && sub) delete s.층불량없음[sub]; // 그 층도
                         s.항목.push({
                           id: newDefectId(),
                           ...subOf(part),
@@ -789,7 +794,43 @@ export default function ProductionPanelModal({
           {/* 「불량 없음」 — 들여다봤고 불량이 없다는 표시.
               이걸 체크해야 박스가 완료로 넘어간다. 자재만 들어온 상태는 완료가 아니다.
               (2026-08-22 대표님: 상태는 불량 확인까지 되어야 완료) */}
-          {canDefect && round === 1 && (
+          {/* P/W BOX 층 — 층마다 「불량 없음」. 세 층이 다 끝나야 BOX 가 검수완료 (2026-10-20 대표님) */}
+          {canDefect &&
+            round === 1 &&
+            part === 'P/W BOX' &&
+            sub &&
+            (() => {
+              const floorItems = items.filter((it) => isDefect(it) && it.하위 === sub);
+              const rec = sec.층불량없음?.[sub];
+              return (
+                <label className={`defect-none-row${floorItems.length > 0 ? ' is-disabled' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={!!rec && floorItems.length === 0}
+                    disabled={!canNone || floorItems.length > 0}
+                    onChange={(e) => {
+                      const checked = e.target.checked; // 누른 순간의 값
+                      mutSec((x) => {
+                        x.층불량없음 = { ...(x.층불량없음 || {}) };
+                        if (checked) x.층불량없음[sub] = { 확인자: checkerName, 확인일자: today() };
+                        else delete x.층불량없음[sub];
+                      });
+                    }}
+                  />
+                  <span>
+                    {sub} 불량 없음
+                    <em>
+                      {floorItems.length > 0
+                        ? '이 층에 등록된 불량이 있어 체크할 수 없습니다'
+                        : rec
+                          ? `${rec.확인자 || ''} · ${rec.확인일자 || ''}`
+                          : '확인 후 체크 — 세 층이 다 끝나면 P/W BOX 가 검수완료됩니다'}
+                    </em>
+                  </span>
+                </label>
+              );
+            })()}
+          {canDefect && round === 1 && !(part === 'P/W BOX' && sub) && (
             <label className={`defect-none-row${items.length > 0 ? ' is-disabled' : ''}`}>
               <input
                 type="checkbox"
@@ -825,7 +866,7 @@ export default function ProductionPanelModal({
 
   const title =
     mode === 'defect'
-      ? `${p.프로젝트 || '호기'} ${part || ''}${part === 'MP' && sub ? ` · ${sub}` : ''} · 불량`
+      ? `${p.프로젝트 || '호기'} ${part || ''}${subsOf(part) && sub ? ` · ${sub}` : ''} · 불량`
       : `${p.프로젝트 || '호기'}${p.호기 ? ' ' + p.호기 : ''}`;
 
   // 오늘 올린 불량에 유형이 비어 있으면 창이 닫히지 않는다 — 내용은 비워도 된다. 예전 불량은 막지 않는다
@@ -835,7 +876,7 @@ export default function ProductionPanelModal({
       ? [1, 2].flatMap((r) =>
           (insp[`차${r}`]?.공정비고?.[part]?.항목 || []).filter(
             (it) =>
-              isDefect(it) && !it.유형 && it.일자 === today() && !(part === 'MP' && sub && it.하위 && it.하위 !== sub),
+              isDefect(it) && !it.유형 && it.일자 === today() && !(subsOf(part) && sub && it.하위 && it.하위 !== sub),
           ),
         ).length
       : 0;

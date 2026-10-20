@@ -307,6 +307,7 @@ export async function attachDefectPhoto(
       if (index == null) {
         // 작업자 — 검수자가 불량을 등록하며 고른 사람 (2026-09-28 대표님 「작업자 리스트를 고정 해놓고」)
         sec.불량없음 = false; // 사진으로 불량을 올리면 「불량 없음」은 성립하지 않는다 (점검)
+        if (sec.층불량없음 && sub) delete sec.층불량없음[sub]; // P/W 그 층도 (2026-10-20)
         sec.항목.push({
           id: newDefectId(),
           내용: '',
@@ -317,7 +318,8 @@ export async function attachDefectPhoto(
           일자: today,
           ...(worker ? { 작업자: worker } : {}),
           // MP 하위 항목(PLC…) — 표의 그 칸이 자동으로 「문제」가 된다 (2026-09-28 A안)
-          ...(part === 'MP' ? { 하위: sub || '' } : {}),
+          // P/W BOX 는 층(1층·2층·3층) (2026-10-20 대표님)
+          ...(part === 'MP' || part === 'P/W BOX' ? { 하위: sub || '' } : {}),
         });
         return true;
       }
