@@ -178,11 +178,25 @@ function json(obj, status = 200) {
 
 // Browser Rendering은 콜드/세션 준비 전 첫 호출에서 "Unable to connect to existing
 // session" 오류가 간헐적으로 난다 → 새 브라우저로 재시도해 첫 호출도 견고하게.
+// 크롬은 띄우는 데만 몇 초가 걸린다 — 한 번 띄운 것을 10분 살려 두고(keep_alive) 다음 요청이 이어 쓴다.
+// 비어 있는 세션이 있으면 거기에 붙고, 없을 때만 새로 띄운다 (2026-10-20 대표님 「첨부본 준비중 너무 오래걸림」)
 async function launchBrowser(env, tries = 3) {
+  try {
+    const free = (await puppeteer.sessions(env.BROWSER)).filter((s) => !s.connectionId);
+    for (const s of free) {
+      try {
+        return await puppeteer.connect(env.BROWSER, s.sessionId);
+      } catch {
+        /* 다른 요청이 먼저 붙었다 — 다음 것 */
+      }
+    }
+  } catch {
+    /* 세션 목록을 못 읽으면 새로 띄운다 */
+  }
   let lastErr;
   for (let i = 0; i < tries; i++) {
     try {
-      return await puppeteer.launch(env.BROWSER);
+      return await puppeteer.launch(env.BROWSER, { keep_alive: 600000 });
     } catch (err) {
       lastErr = err;
       await new Promise((r) => setTimeout(r, 400 * (i + 1)));
@@ -249,7 +263,9 @@ async function renderPdf(request, env) {
       margin: { top: '12mm', right: '10mm', bottom: '5mm', left: '10mm' },
     });
 
-    await browser.close();
+    // 닫지 않고 떼기만 한다 — 크롬은 살려 둬 다음 PDF 가 바로 쓴다. 쓴 탭만 닫는다
+    await page.close().catch(() => {});
+    browser.disconnect();
     browser = null;
 
     const headers = { 'Content-Type': 'application/pdf' };

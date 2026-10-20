@@ -4,7 +4,7 @@ import { uploadFile } from '../services/fileLibraryService';
 // page.pdf는 브라우저 인쇄(window.print)와 '동일한 Chromium 인쇄 엔진'이라 벡터·선명하다.
 // ※ 흐린 html2canvas(화면 사진 캡처) 폴백은 제거 — 저화질 파일이 자료실에 저장되지 않게.
 //    서버 렌더가 불가/실패하면 throw하여 호출자가 "실패"로 처리(흐린 파일 저장 안 함).
-export const MIN_PDF_BYTES = 8000;
+export const MIN_PDF_BYTES = 3000; // 빈 장 1KB · 글자만 있는 한 장 7KB · 실제 발주서 수백 KB
 
 export async function captureToPdfBlob(element, fileName) {
   const cssUrls = [...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => l.href).filter(Boolean);
