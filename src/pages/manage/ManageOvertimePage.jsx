@@ -12,7 +12,7 @@ import StatusBadge from '../../components/common/StatusBadge';
 import { useDialog } from '../../components/common/useDialog';
 import Select from '../../components/common/Select';
 
-const STATUS_LABELS = { approved: '승인', pending: '대기', rejected: '거절' };
+const STATUS_LABELS = { approved: '승인', pending: '대기', rejected: '반려' };
 
 export default function ManageOvertimePage() {
   const { userProfile, isAdmin } = useAuth();
@@ -62,7 +62,7 @@ export default function ManageOvertimePage() {
       await rejectOvertimeRecord(id);
       await loadData();
     } catch {
-      toast('거절 중 오류가 발생했습니다', 'error');
+      toast('반려 중 오류가 발생했습니다', 'error');
     }
   }
 
@@ -137,7 +137,7 @@ export default function ManageOvertimePage() {
                             style={{ minWidth: 44, minHeight: 36 }}
                             onClick={() => handleReject(r.id)}
                           >
-                            거절
+                            반려
                           </button>
                         </div>
                       </td>

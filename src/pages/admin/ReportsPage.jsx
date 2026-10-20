@@ -107,12 +107,12 @@ export default function ReportsPage() {
     if (pendingBusyRef.current.has(id)) return;
     pendingBusyRef.current.add(id);
     try {
-      if (!(await confirm('이 잔업 신청을 거절할까요?'))) return;
+      if (!(await confirm('이 잔업 신청을 반려할까요?'))) return;
       setPendingBusy(id);
       await rejectOvertimeRecord(id);
       await loadPending();
     } catch {
-      toast('거절 중 오류가 발생했습니다', 'error');
+      toast('반려 중 오류가 발생했습니다', 'error');
     } finally {
       pendingBusyRef.current.delete(id);
       setPendingBusy(null);
@@ -334,7 +334,7 @@ export default function ReportsPage() {
                               disabled={pendingBusy === r.id}
                               onClick={() => handleReject(r.id)}
                             >
-                              거절
+                              반려
                             </button>
                           </div>
                         </td>

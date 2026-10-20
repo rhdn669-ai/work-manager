@@ -364,7 +364,7 @@ export default function AttendanceHistoryPage() {
                                     whiteSpace: 'nowrap',
                                   }}
                                 >
-                                  거절됨
+                                  반려됨
                                 </span>
                               )}
                             </div>
@@ -426,7 +426,7 @@ export default function AttendanceHistoryPage() {
                                 }}
                                 title={r.rejectionReason}
                               >
-                                거절 사유: {r.rejectionReason}
+                                반려 사유: {r.rejectionReason}
                               </div>
                             )}
                           </div>

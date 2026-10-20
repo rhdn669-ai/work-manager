@@ -43,13 +43,13 @@ const LEAVE_STATUS_OPTIONS = [
 const OVERTIME_STATUS_STYLES = {
   approved: { color: 'var(--success)', label: '승인됨' },
   pending: { color: 'var(--accent)', label: '승인 대기', bg: 'var(--accent-tint)' },
-  rejected: { color: 'var(--danger)', label: '거절됨' },
+  rejected: { color: 'var(--danger)', label: '반려됨' },
 };
 const OVERTIME_STATUS_OPTIONS = [
   { value: 'all', label: '전체 상태' },
   { value: 'pending', label: '승인 대기' },
   { value: 'approved', label: '승인됨' },
-  { value: 'rejected', label: '거절됨' },
+  { value: 'rejected', label: '반려됨' },
 ];
 
 function isSingleDayType(type) {
@@ -280,7 +280,7 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
         await loadOvertimes();
         setReasonModal(null);
       } catch {
-        toast('거절 중 오류가 발생했습니다', 'error');
+        toast('반려 중 오류가 발생했습니다', 'error');
       } finally {
         setOtBusy(null);
       }
@@ -576,7 +576,7 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
             <Modal
               isOpen={!!reasonModal}
               onClose={() => setReasonModal(null)}
-              title={isLeave ? '연차 신청 취소' : '잔업 신청 거절'}
+              title={isLeave ? '연차 신청 취소' : '잔업 신청 반려'}
             >
               <div className="form-group">
                 <label className="text-muted text-sm" style={{ display: 'block', marginBottom: 6 }}>
@@ -584,7 +584,7 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
                 </label>
               </div>
               <div className="form-group">
-                <label>{isLeave ? '취소' : '거절'} 사유</label>
+                <label>{isLeave ? '취소' : '반려'} 사유</label>
                 <textarea
                   rows={3}
                   autoFocus
@@ -602,7 +602,7 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
                   닫기
                 </button>
                 <button type="button" className="btn btn-danger" onClick={confirmReason}>
-                  {isLeave ? '취소 처리' : '거절 처리'}
+                  {isLeave ? '취소 처리' : '반려 처리'}
                 </button>
               </div>
             </Modal>
@@ -1195,7 +1195,7 @@ function OvertimeTab({
                                 wordBreak: 'break-word',
                               }}
                             >
-                              거절 사유: {r.rejectionReason}
+                              반려 사유: {r.rejectionReason}
                             </span>
                           )}
                           <div className="btn-group">
@@ -1209,7 +1209,7 @@ function OvertimeTab({
                                   승인
                                 </button>
                                 <button className="btn btn-sm btn-danger" disabled={rowBusy} onClick={() => reject(r)}>
-                                  거절
+                                  반려
                                 </button>
                               </>
                             )}

@@ -3274,7 +3274,7 @@ export default function PurchaseDetailPage() {
                         </td>
                         <td data-label="발주 상태">
                           {sent ? (
-                            <span className="purchase-badge purchase-badge-received">
+                            <span className="purchase-badge purchase-badge-ordered">
                               발주완료 · {fmtDate(sent.sentAt)}
                             </span>
                           ) : (

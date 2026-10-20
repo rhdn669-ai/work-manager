@@ -4605,38 +4605,25 @@ table.cards-sm td {
   font-weight: 600;
   color: var(--text-secondary);
 }
-.purchase-badge-ordered {
-  background: #ede9fe;
-  color: #6d28d9;
-}
-.purchase-badge-replied {
-  background: #fef9c3;
-  color: #854d0e;
-}
+/* 상태 배지 색은 한 벌 — 회색(작성·종결) · 파랑(진행: 발주·회신·부분입고) · 초록(끝: 입고·결제)
+   주황·보라·노랑·청록은 쓰지 않는다 (DESIGN §4 · 2026-10-20 대표님 「상태 배지 색 한 벌」).
+   같은 파랑끼리는 글자(발주완료·회신·부분입고)로 가른다 */
+.purchase-badge-ordered,
+.purchase-badge-replied,
 .purchase-badge-partial {
-  background: var(--accent-soft);
-  color: var(--accent-press);
+  background: #eaf1fb;
+  color: #1d4ed8;
 }
-.purchase-badge-received {
-  background: #cffafe;
-  color: #155e75;
-}
-/* 입고 완료 — 발주완료(청록)와 구분되는 초록 토글 */
-.purchase-badge-instock {
-  background: #dcfce7;
-  color: #166534;
-}
+.purchase-badge-received,
+.purchase-badge-instock,
 .purchase-badge-settled {
-  background: #dcfce7;
-  color: #166534;
+  background: #e7f4ec;
+  color: #14713a;
 }
-.purchase-badge-closed {
+.purchase-badge-closed,
+.purchase-badge-draft {
   background: var(--grey-100, #e8ebee);
   color: var(--slate, #4e5968);
-}
-.purchase-badge-draft {
-  background: #f3f4f6;
-  color: #4b5563;
 }
 
 /* 구매처별 발주 요약 테이블 — 충분한 셀 패딩 */

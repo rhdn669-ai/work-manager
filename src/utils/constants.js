@@ -66,7 +66,7 @@ export const LEAVE_STATUS = {
 export const LEAVE_STATUS_LABELS = {
   pending: '대기',
   approved: '승인',
-  rejected: '거절',
+  rejected: '반려',
   cancelled: '취소',
   confirmed: '사용',
 };
