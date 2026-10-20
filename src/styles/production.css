@@ -3121,3 +3121,11 @@ body:has(.pr-page .mx-wrap) .main-content {
   background: #fff6db;
   color: #8a6100;
 }
+/* 출하 — 판넬을 내보낸 뒤. 네이비(앱 주색)로 «끝» */
+.mx-tag.is-ship {
+  background: #e6ebf3;
+  color: var(--primary, #002050);
+}
+.dreg-box.is-ship .dreg-box-stage {
+  color: var(--primary, #002050);
+}

@@ -68,7 +68,7 @@ describe('생산현황 BOX 단계 (2026-10-20)', () => {
   it('출고 → 검수 (불량을 하나라도 올리면)', () => {
     const base = { 박스입고: { 'P/W BOX': full }, 자재출고: { 'P/W BOX': { at: '2026-10-20', short: 2 } } };
     const s1 = boxStage(P(base), 'P/W BOX');
-    expect(s1).toEqual({ key: '출고', short: 2 });
+    expect(s1).toEqual({ key: '자재출고', short: 2 });
     const item = { id: 'a', 사진: 'x', 완료: true };
     expect(
       boxStage(
