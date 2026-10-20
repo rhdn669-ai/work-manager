@@ -689,7 +689,7 @@ export default function ProductionMatrix({
                   key={b}
                   colSpan={
                     MATERIAL_ONLY_BOXES.includes(b)
-                      ? 2 // 자재 사급 + 자재 출고
+                      ? 1
                       : isLiteBox(company, b)
                         ? JAIP.length + 1 // 자재 + 자재 출고만 (메티스 ROBOT·MP)
                         : b === 'MP'
@@ -734,10 +734,6 @@ export default function ProductionMatrix({
                     <th scope="col" className="mx-sub-th mx-box-start" rowSpan={2}>
                       <span className="mx-sub-owner">{b === '준비작업' ? '준비' : b}</span>
                       자재 사급
-                    </th>
-                    <th scope="col" className="mx-sub-th" rowSpan={2}>
-                      <span className="mx-sub-owner">{b === '준비작업' ? '준비' : b}</span>
-                      자재 출고
                     </th>
                   </Fragment>
                 ) : (
@@ -1057,13 +1053,8 @@ const MatrixRow = memo(function MatrixRow({
                   >
                     {on ? <span className="mx-tag is-done">{mmdd(dt) || <Icon name="check" />}</span> : ''}
                   </td>
-                  {/* 준비작업·LOCAL 도 자재 출고 — 메티스 짝수 호기는 없음 (2026-10-20 대표님) */}
-                  <MatOutCell
-                    out={matOut(p, b)}
-                    off={noMatOut(p, b)}
-                    canEdit={canEditCells}
-                    onOut={() => api.toggleMatOut(p, b)}
-                  />
+                  {/* 준비작업·LOCAL 의 자재 출고는 자재 현황에서만 본다 — 표에는 두지 않는다
+                    (2026-10-20 대표님 「생산현황에는 표시 안해도됨」) */}
                 </Fragment>
               );
             }

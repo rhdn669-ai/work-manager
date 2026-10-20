@@ -18,9 +18,12 @@ import {
 import AttendanceTabs from '../../components/common/AttendanceTabs';
 import Select from '../../components/common/Select';
 import Icon from '../../components/common/Icon';
+import TrashModal from '../../components/common/TrashModal';
 import Skeleton from '../../components/common/Skeleton';
 import { useEditLock } from '../../contexts/useEditLock';
 import { useDialog } from '../../components/common/useDialog';
+
+const TRASH_TYPES = ['overtimeRecords'];
 
 export default function AttendanceHistoryPage() {
   const { userProfile } = useAuth();
@@ -35,6 +38,7 @@ export default function AttendanceHistoryPage() {
   const [editForm, setEditForm] = useState({});
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState(() => new Set());
+  const [trashOpen, setTrashOpen] = useState(false);
   const editMode = useEditLock({ onLock: () => setPick(new Set()) });
 
   const today = getToday();
@@ -142,7 +146,22 @@ export default function AttendanceHistoryPage() {
       <AttendanceTabs />
       <div className="page-header">
         <h2>잔업 이력</h2>
+        {/* 지운 잔업은 휴지통으로 간다 — 전에는 직원이 되살릴 곳이 없었다 (2026-10-20 점검). 내 기록만, 복원만 */}
+        <div className="page-actions">
+          <button type="button" className="btn btn-sm btn-outline" onClick={() => setTrashOpen(true)}>
+            <Icon name="trash" className="btn-ic" />
+            휴지통
+          </button>
+        </div>
       </div>
+      <TrashModal
+        isOpen={trashOpen}
+        onClose={() => setTrashOpen(false)}
+        types={TRASH_TYPES}
+        title="잔업 휴지통"
+        filter={(t) => t.payload?.userId === userProfile?.uid}
+        onChange={loadRecords}
+      />
 
       <div className="filters">
         <Select

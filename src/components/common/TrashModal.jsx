@@ -8,7 +8,8 @@ import { getTrashByType, restoreTrashItem, purgeTrashItem } from '../../services
 // 통일 휴지통 모달 — 어느 저장 페이지든 types만 넘기면 복원/영구삭제 제공
 // 영구삭제(purgeTrashItem)는 관리자(isAdmin)에게만 노출된다.
 // <TrashModal isOpen={open} onClose={...} types={['suppliers']} title="구매처 휴지통" onChange={reload} />
-export default function TrashModal({ isOpen, onClose, types, title = '휴지통', onChange }) {
+// filter: 보여 줄 항목만 고르는 함수(선택) — 예: 직원 화면에서는 «내 기록»만 (2026-10-20)
+export default function TrashModal({ isOpen, onClose, types, title = '휴지통', onChange, filter }) {
   const { confirm, toast } = useDialog();
   const { isAdmin } = useAuth();
   const [items, setItems] = useState([]);
@@ -18,12 +19,14 @@ export default function TrashModal({ isOpen, onClose, types, title = '휴지통'
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setItems(await getTrashByType(types));
+      const all = await getTrashByType(types);
+      setItems(filter ? all.filter(filter) : all);
     } catch {
       setItems([]);
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [types]);
 
   useEffect(() => {
