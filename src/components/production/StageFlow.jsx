@@ -18,7 +18,7 @@ export default function StageFlow({ className = '' }) {
       ))}
       <span className="stage-flow-bad">
         <span className="mx-tag mx-stage-tag is-bad">불량</span>
-        생기면 따로
+        발생시
       </span>
     </div>
   );
