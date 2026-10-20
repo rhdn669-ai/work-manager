@@ -26088,3 +26088,12 @@ a.lib-row-name:hover {
   line-height: 18px;
   text-align: center;
 }
+
+/* 구매 품목 — 대분류 전체 삭제는 약하게(회색 테두리 → 올리면 빨강). 고른 품목이 있으면 이 자리가 「선택 N개 삭제」 (2026-10-20) */
+.item-group-del {
+  color: var(--text-muted, #6b7684);
+}
+.item-group-del:hover {
+  color: var(--danger, #c42a38);
+  border-color: var(--danger, #c42a38);
+}

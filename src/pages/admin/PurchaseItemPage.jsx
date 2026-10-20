@@ -733,7 +733,15 @@ export default function PurchaseItemPage() {
   async function handleDeleteGroup(mainCode, groupItems) {
     if (!groupItems || groupItems.length === 0) return;
     const count = groupItems.length;
-    if (!(await confirm(`"${mainCode}" 대분류와 하위 항목 ${count}개를 모두 삭제하시겠습니까?\n(되돌릴 수 없습니다)`)))
+    // 고른 것만 지우려다 이 단추를 누르는 일이 잦았다 — 무엇이 지워지는지 분명히 (2026-10-20)
+    if (
+      !(await confirm({
+        title: '대분류 전체 삭제',
+        message: `"${mainCode}" 대분류와 하위 품목 ${count}개를 모두 삭제합니다.
+고른 품목만 지우려면 품목을 체크한 뒤 [선택 삭제]를 누르세요.
+(휴지통에서 복원할 수 있습니다)`,
+      }))
+    )
       return;
     const ids = groupItems.map((it) => it.id);
     try {
@@ -766,8 +774,9 @@ export default function PurchaseItemPage() {
   }
 
   // 고른 품목을 한꺼번에 휴지통으로 — 행별 「삭제」와 같은 길(trashGeneric)
-  async function deletePicked() {
-    const targets = items.filter((it) => pick.has(it.id));
+  // only: 이 대분류 안에서 고른 것만 (대분류 줄의 「선택 N개 삭제」)
+  async function deletePicked(only = null) {
+    const targets = (only || items).filter((it) => pick.has(it.id));
     if (targets.length === 0) return;
     if (!(await confirm(`고른 품목 ${targets.length}건을 삭제하시겠습니까?\n휴지통에서 복원할 수 있습니다.`))) return;
     try {
@@ -788,7 +797,7 @@ export default function PurchaseItemPage() {
       );
       const ids = new Set(targets.map((it) => it.id));
       setItems((prev) => prev.filter((it) => !ids.has(it.id)));
-      setPick(new Set());
+      setPick((prev) => new Set([...prev].filter((id) => !ids.has(id))));
       toast(`${targets.length}건을 휴지통으로 옮겼습니다.`);
     } catch {
       toast('삭제 중 오류가 발생했습니다', 'error');
@@ -1025,7 +1034,7 @@ export default function PurchaseItemPage() {
               <span className="sel-count">
                 <strong>{pick.size}</strong>건 골랐습니다
               </span>
-              <button type="button" className="btn btn-sm btn-danger" onClick={deletePicked}>
+              <button type="button" className="btn btn-sm btn-danger" onClick={() => deletePicked()}>
                 <Icon name="trash" className="btn-ic" />
                 선택 삭제
               </button>
@@ -1155,22 +1164,40 @@ export default function PurchaseItemPage() {
                               <span className="item-group-arrow" aria-hidden="true">
                                 <Icon name="chevronDown" />
                               </span>
-                              {/* 「잠금」 풀었을 때만 노출 (2026-09-04 대표님 「잠금」 통일) */}
-                              {editMode && (
-                                <button
-                                  type="button"
-                                  className="btn btn-sm btn-danger"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleDeleteGroup(repCode || '(코드 없음)', groupItems);
-                                  }}
-                                  aria-label="대분류 삭제"
-                                  title="대분류와 모든 하위 항목 삭제"
-                                >
-                                  <Icon name="trash" className="btn-ic" />
-                                  삭제
-                                </button>
-                              )}
+                              {/* 품목을 고르면 이 자리가 「선택 N개 삭제」가 된다 — 고른 것만 지우려다 바로 옆
+                                  대분류 전체 삭제를 누르는 일이 잦았다 (2026-10-20 대표님). 아무것도 안 골랐을 때만
+                                  「대분류 삭제」를 테두리 단추로 약하게 둔다 */}
+                              {editMode &&
+                                (() => {
+                                  const pickedHere = groupItems.filter((it) => pick.has(it.id)).length;
+                                  return pickedHere > 0 ? (
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm btn-danger"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        deletePicked(groupItems);
+                                      }}
+                                      title="이 대분류에서 체크한 품목만 휴지통으로"
+                                    >
+                                      <Icon name="trash" className="btn-ic" />
+                                      선택 {pickedHere}개 삭제
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm btn-outline item-group-del"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleDeleteGroup(repCode || '(코드 없음)', groupItems);
+                                      }}
+                                      aria-label="대분류 전체 삭제"
+                                      title="대분류와 하위 품목 전부 삭제"
+                                    >
+                                      대분류 삭제
+                                    </button>
+                                  );
+                                })()}
                             </div>
                             {isExpanded && (
                               <div className="item-group-detail fold-body">
