@@ -13,6 +13,7 @@ import { PANEL_BOXES } from '../../domain/boxes';
 import { isDefect } from '../../domain/defectRule';
 import DefectBoard from '../../components/production/DefectBoard';
 import WorkerRosterModal from '../../components/production/WorkerRosterModal';
+import StageFlow from '../../components/production/StageFlow';
 import CompanyTabs from '../../components/production/CompanyTabs';
 import SummaryCard from '../../components/production/SummaryCard';
 import ProductionPanelModal from './ProductionPanelModal';
@@ -54,6 +55,16 @@ function openCount(p, box = null, sub = null) {
     }
   }
   return n;
+}
+// 호기 목록의 불량 알약 — 안 끝난 불량이 있으면 그 수, BOX 를 모두 확인했으면 「없음」, 아직 덜 봤으면 「대기」
+// (2026-10-20 대표님 「체크 전은 대기로, 없음 말고」)
+function unitDefect(p, boxes) {
+  const n = openCount(p);
+  if (n > 0) return { cls: 'is-short', n };
+  // 생산현황 BOX 칸이 모두 「검수완료」일 때만 없음 — 두 화면이 같은 잣대로 읽힌다
+  return boxes.every((b) => boxStage(p, b).key === '검수완료')
+    ? { cls: 'is-ok', text: '없음' }
+    : { cls: 'is-wait', text: '대기' };
 }
 // 등록된 불량 전체 수(끝난 것 포함)
 function totalCount(p, box) {
@@ -155,7 +166,7 @@ export default function DefectsPage() {
               <div className="pstrip-fade">
                 <div className="pstrip-scroll" role="tablist" aria-label="호기">
                   {units.map((p, i) => {
-                    const n = openCount(p);
+                    const st = unitDefect(p, boxes);
                     return (
                       <button
                         key={p.id}
@@ -171,9 +182,7 @@ export default function DefectsPage() {
                           {p.bomLink?.variantLabel && (
                             <span className="pstrip-tag">{String(p.bomLink.variantLabel).split('/')[0].trim()}</span>
                           )}
-                          <span className={`pstrip-st ${n > 0 ? 'is-short' : 'is-ok'}`}>
-                            {n > 0 ? `불량 ${n}` : '불량 0'}
-                          </span>
+                          <span className={`pstrip-st ${st.cls}`}>불량 {st.n || st.text}</span>
                         </span>
                       </button>
                     );
@@ -207,7 +216,7 @@ export default function DefectsPage() {
               </div>
               <ul>
                 {units.map((p, i) => {
-                  const n = openCount(p);
+                  const st = unitDefect(p, boxes);
                   return (
                     <li key={p.id}>
                       <button
@@ -219,9 +228,9 @@ export default function DefectsPage() {
                         <ProjectName name={p.프로젝트 || '(이름 없음)'} className="mhub-item-name" />
                         {p.bomLink?.variantLabel && <span className="mhub-item-tag">{p.bomLink.variantLabel}</span>}
                         <span className="mhub-item-states">
-                          <span className={`mhub-item-state ${n > 0 ? 'is-short' : 'is-ok'}`}>
+                          <span className={`mhub-item-state ${st.cls}`}>
                             <b>불량</b>
-                            {n > 0 ? n : '없음'}
+                            {st.n || st.text}
                           </span>
                         </span>
                       </button>
@@ -247,14 +256,18 @@ export default function DefectsPage() {
                   <div className="dreg-title-where">
                     <span className="dreg-title-label">불량 등록</span>
                     <b className="dreg-title-unit">{unitNo(picked)}호기</b>
-                    <Icon name="chevronRight" className="dreg-title-sep" />
-                    <b className={`dreg-title-box${box ? '' : ' is-empty'}`}>
-                      {box ? `${box}${box === 'MP' && sub ? ` · ${sub}` : ''}` : 'BOX를 고르세요'}
-                    </b>
+                    {/* BOX 를 안 골랐을 땐 호기만 — 「BOX를 고르세요」 안내는 뺐다 (2026-10-20 대표님) */}
+                    {box && (
+                      <>
+                        <Icon name="chevronRight" className="dreg-title-sep" />
+                        <b className="dreg-title-box">{`${box}${box === 'MP' && sub ? ` · ${sub}` : ''}`}</b>
+                      </>
+                    )}
                   </div>
                   <span className="dreg-title-proj">
                     {picked.프로젝트} · {picked.자재 || '타입 미정'}
                   </span>
+                  <StageFlow />
                 </div>
                 {/* BOX 카드 — 한 줄에 고르게 나눠 채운다. 단계 색을 카드 바탕에 옅게 깔고, 등록·확인 건수를 함께
                     (2026-10-20 대표님 「여기 스타일도 좀 구린데」) */}

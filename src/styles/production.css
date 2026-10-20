@@ -2740,7 +2740,7 @@ body:has(.pr-page .mx-wrap) .main-content {
 .dreg-title {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start; /* 단계 흐름(.stage-flow)이 margin-left:auto 로 오른쪽 끝에 붙는다 */
   gap: 16px;
   flex-wrap: wrap;
   padding: 16px 20px;
@@ -2774,11 +2774,6 @@ body:has(.pr-page .mx-wrap) .main-content {
   font-weight: 800;
   color: var(--primary);
   letter-spacing: -0.4px;
-}
-.dreg-title-box.is-empty {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--text-light);
 }
 .dreg-title-proj {
   font-size: 13px;
@@ -3074,4 +3069,43 @@ body:has(.pr-page .mx-wrap) .main-content {
   .bsum-list {
     grid-template-columns: 1fr;
   }
+}
+
+/* BOX 단계 흐름 안내 — 생산현황 검색줄 · 불량 등록 머리 카드 오른쪽 (2026-10-20) */
+.stage-flow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.stage-flow .mx-stage-tag {
+  height: 24px;
+  padding: 0 8px;
+}
+.stage-flow-sep {
+  width: 14px;
+  height: 14px;
+  color: var(--text-light);
+}
+.stage-flow-bad {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+/* 불량 등록 머리 카드에서는 호기 줄 아래 한 줄로 — 오른쪽에 붙이면 카드 폭이 모자라 두 줄로 어긋났다 */
+.dreg-title .stage-flow {
+  flex-basis: 100%;
+  margin-left: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+/* 회색 바탕 위에서 「대기」 알약이 묻히지 않게 옅은 테두리 */
+.stage-flow .mx-tag.is-wait {
+  box-shadow: inset 0 0 0 1px #dfe3e8;
 }

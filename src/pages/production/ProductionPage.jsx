@@ -41,6 +41,7 @@ import { subscribeWorkers } from '../../services/workerService';
 import { activeWorkers } from '../../domain/workers';
 import WorkerPicker from '../../components/production/WorkerPicker';
 import WorkerTasks from '../../components/production/WorkerTasks';
+import StageFlow from '../../components/production/StageFlow';
 import CompanyTabs from '../../components/production/CompanyTabs';
 import SummaryCard from '../../components/production/SummaryCard';
 import { useProdCompany } from '../../utils/prodCompany';
@@ -471,6 +472,7 @@ export default function ProductionPage() {
             >
               출고·종결 숨김
             </button>
+            <StageFlow />
           </div>
 
           {loading ? (

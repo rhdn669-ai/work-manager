@@ -26018,25 +26018,29 @@ a.lib-row-name:hover {
 }
 
 /* 자재 BOX 칩 — 하나씩 떨어진 칩, 자재 출고 날짜는 이름 앞 (2026-10-20 대표님) */
+/* 상태(출고 날짜·모자람 수)가 바뀌어도 칩 크기는 그대로 — 날짜는 왼쪽 위, 수는 오른쪽 위 모서리에
+   얹는다. 글자 안에 넣었더니 사급·도급 보기만 바꿔도 칩이 늘었다 줄었다 했다 (2026-10-20 대표님) */
 .pmat-box-chips {
   display: flex;
-  gap: 5px;
+  gap: 6px;
   flex: 1 1 auto;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 2px 0;
+  padding: 9px 8px 2px 0; /* 모서리 배지가 잘리지 않게 위·오른쪽 여유 */
 }
 .pmat-box-chips::-webkit-scrollbar {
   display: none;
 }
 .pmat-box-chip {
+  position: relative;
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  min-width: 76px; /* 가장 긴 「준비작업」에 맞춰 칩 폭을 모두 같게 */
   height: 36px;
-  padding: 0 7px;
+  padding: 0 10px;
   border: 1px solid var(--border, #e5e7eb);
   border-radius: 8px;
   background: #fff;
@@ -26059,11 +26063,17 @@ a.lib-row-name:hover {
   outline-offset: 2px;
 }
 .pmat-box-out {
-  padding: 1px 4px;
-  border-radius: 5px;
+  position: absolute;
+  top: -8px;
+  left: 6px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 4px;
   background: #e7f4ec;
+  box-shadow: 0 0 0 1.5px #fff;
   color: #14713a;
-  font-size: 10.5px;
+  font-size: 10px;
+  line-height: 15px;
   letter-spacing: -0.2px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -26072,21 +26082,22 @@ a.lib-row-name:hover {
   background: #fdebec;
   color: #c42a38;
 }
-.pmat-box-chip.on .pmat-box-out {
-  background: rgba(255, 255, 255, 0.18);
-  color: #fff;
-}
 .pmat-box-n {
+  position: absolute;
+  top: -8px;
+  right: -6px;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
   border-radius: 9px;
-  background: #fdebec;
-  color: #c42a38;
+  background: #e5484d;
+  box-shadow: 0 0 0 1.5px #fff;
+  color: #fff;
   font-size: 11px;
   font-weight: 700;
   line-height: 18px;
   text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 /* 구매 품목 — 대분류 전체 삭제는 약하게(회색 테두리 → 올리면 빨강). 고른 품목이 있으면 이 자리가 「선택 N개 삭제」 (2026-10-20) */
