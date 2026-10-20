@@ -24342,9 +24342,36 @@ a.lib-row-name:hover {
   white-space: nowrap;
 }
 .pmat-out-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-size: 13px;
   font-weight: 700;
   color: #14713a;
+}
+.pmat-out-done svg {
+  width: 13px;
+  height: 13px;
+}
+.pmat-out-n {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #c42a38;
+  color: #fff;
+  font-size: 10.5px;
+  line-height: 17px;
+  text-align: center;
+}
+.pmat-out .pmat-out-cancel {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+}
+.pmat-out .pmat-out-cancel svg {
+  width: 14px;
+  height: 14px;
 }
 .pmat-out-done.is-short {
   color: #c42a38;
@@ -24550,7 +24577,7 @@ a.lib-row-name:hover {
 }
 .pmat-box-switch .view-switch-item {
   font-size: 14px;
-  padding: 0 16px;
+  padding: 0 10px; /* 16 → 10: BOX 10개가 1340px 태블릿에서 한 줄에 들도록 (2026-10-20 실측) */
 }
 .pmat-box-switch .view-switch-count {
   min-width: 19px;
@@ -24881,7 +24908,7 @@ a.lib-row-name:hover {
   position: relative;
   /* 갈래 탭과 보기 스위치 사이 남는 폭을 다 쓴다 (2026-09-17 대표님 「검색칸을 늘리고」) */
   flex: 1 1 200px;
-  min-width: 200px;
+  min-width: 120px; /* 「자재 출고」 단추가 이 줄에 들어오며 200 → 120 (2026-10-20, 1340px 한 줄) */
   margin-left: auto;
 }
 .pmat-search {

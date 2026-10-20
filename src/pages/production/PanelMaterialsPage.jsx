@@ -1439,34 +1439,6 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
           ariaLabel="BOX"
           className="pmat-box-switch"
         />
-        {/* 자재 출고 — BOX 하나를 볼 때만. 줄 오른쪽 끝 (액션은 우측 정렬) */}
-        {panel && box !== ALL_BOXES && box in outShortByBox && !noMatOut(panel, box) && (
-          <div className="pmat-out">
-            {matOut(panel, box) ? (
-              <span className={`pmat-out-done${matOut(panel, box).short > 0 ? ' is-short' : ''}`}>
-                {fmtShort(matOut(panel, box).at)} 자재 출고
-                {matOut(panel, box).by ? ` · ${matOut(panel, box).by}` : ''}
-                {matOut(panel, box).short > 0 ? ` — ${matOut(panel, box).short}종 모자람` : ''}
-              </span>
-            ) : (
-              outShortByBox[box] > 0 && <span className="pmat-out-hint">{outShortByBox[box]}종 모자람</span>
-            )}
-            <button
-              type="button"
-              className={`btn btn-sm ${matOut(panel, box) ? 'btn-outline' : 'btn-primary'}`}
-              onClick={() => toggleMatOut(box)}
-            >
-              {matOut(panel, box) ? (
-                '출고 취소'
-              ) : (
-                <>
-                  <Icon name="check" className="btn-ic" />
-                  자재 출고
-                </>
-              )}
-            </button>
-          </div>
-        )}
       </div>
 
       {/* 타입을 안 정한 호기는 M7H·T5391 전용 자재를 «둘 다» 보게 된다 — 같은 품목이 두 줄로
@@ -1580,6 +1552,47 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
         )}
         {/* 「전부 비움·전부 들어옴」은 없앴다 — 줄마다 «왜 없나 / 어떻게 채웠나»를 남기는 방향과
             어긋나고, 한 번에 밀면 사유가 통째로 비게 된다 (2026-09-15 대표님) */}
+        {/* 자재 출고 — BOX 하나를 볼 때만, 이 줄 맨 오른쪽(액션은 우측). BOX 탭 줄에 두면 태블릿(1340px)에서
+            한 줄을 따로 먹어 표가 밀렸다 (2026-10-20 교육자료 캡처 중 발견) */}
+        {panel && box !== ALL_BOXES && box in outShortByBox && !noMatOut(panel, box) && (
+          <div className="pmat-out">
+            {matOut(panel, box) ? (
+              <>
+                {/* 나간 뒤에는 짧게 — 「10.20 출고」 + 모자란 종류 수 + 취소(×). 이 줄은 태블릿에서 꽉 차서
+                    긴 문구를 두면 [출고 취소]가 잘렸다 (2026-10-20 실측) */}
+                <span
+                  className={`pmat-out-done${matOut(panel, box).short > 0 ? ' is-short' : ''}`}
+                  title={`${matOut(panel, box).by ? `${matOut(panel, box).by} 출고` : '자재 출고'}${
+                    matOut(panel, box).short > 0 ? ` — ${matOut(panel, box).short}종 모자란 채로 나감` : ''
+                  }`}
+                >
+                  <Icon name="check" />
+                  {fmtShort(matOut(panel, box).at)} 출고
+                  {matOut(panel, box).short > 0 && <b className="pmat-out-n">{matOut(panel, box).short}</b>}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline pmat-out-cancel"
+                  onClick={() => toggleMatOut(box)}
+                  aria-label="자재 출고 취소"
+                  title="자재 출고 취소"
+                >
+                  <Icon name="close" />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => toggleMatOut(box)}
+                title={outShortByBox[box] > 0 ? `아직 ${outShortByBox[box]}종 모자랍니다` : undefined}
+              >
+                <Icon name="check" className="btn-ic" />
+                자재 출고
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {shown.length === 0 ? (
@@ -1607,7 +1620,9 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
               {/* 분류 열 추가 — 규격 옆 9%. 긴 값(「히터하 밑판(SMPS,부스바)고정」)은 잘리지 않고 두 줄로.
                   자리는 상태 15→12 · 도번 12.5→11.5 · 기록 6→5 · 비고 5.5→5 에서 받았다
                   (2026-09-23 대표님 「생산현황 품목리스트에도 분류 표시 · 태블릿에서 잘 보이게 · 짤리지 않고」) */}
-              {['44px', '11.5%', '9.5%', null, '9%', '6.5%', '8%', '12%', '5%', '5%', '196px'].map((w, i) => (
+              {/* 1340px 태블릿 + 사이드바 + 호기 목록이면 표가 870px 안팎 — 예전 배분으로는 규격이 52px 로 눌려
+                  글자가 한두 자씩 세로로 쪼개졌다. 품명·분류·필요·입고·기록을 덜어 규격에 준다 (2026-10-20 실측) */}
+              {['44px', '11.5%', '9%', null, '5%', '5%', '7%', '11%', '6%', '6%', '196px'].map((w, i) => (
                 <col key={i} style={w ? { width: w } : undefined} />
               ))}
             </colgroup>
@@ -1825,7 +1840,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                       <td className="pmat-meta">
                         {meta?.at ? (
                           <span title={`${meta.at}${meta.by ? ` · ${meta.by}` : ''}`}>
-                            {String(meta.at).length >= 10 ? String(meta.at).slice(5, 10) : meta.at}
+                            {String(meta.at).length >= 10 ? fmtShort(String(meta.at).slice(0, 10)).slice(-5) : meta.at}
                           </span>
                         ) : (
                           ''
