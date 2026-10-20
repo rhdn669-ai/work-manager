@@ -676,7 +676,7 @@ export default function ProductionMatrix({
                     {b}
                   </th>
                 ) : (
-                  <th scope="col" key={b} rowSpan={3} className="mx-stage-th">
+                  <th scope="col" key={b} className="mx-stage-th">
                     {b}
                   </th>
                 ),
@@ -717,7 +717,13 @@ export default function ProductionMatrix({
                       자재 사급
                     </th>
                   </Fragment>
-                ) : null,
+                ) : (
+                  // BOX 이름은 네이비 1행에만, 아래 두 줄은 다른 칸처럼 옅은 회색 — 남색이 3줄 내리 칠해져
+                  // 머리글 결이 끊겼다 (2026-10-20 대표님 「거슬린다」)
+                  <th scope="col" key={b} rowSpan={2} className="mx-stage-th mx-box-start">
+                    단계
+                  </th>
+                ),
               )}
               {/* 자재 납기(발주)와 헷갈려 「판넬납기」로 부른다 — 저장 필드명은 납기 그대로 */}
               <th scope="col" rowSpan={2}>
