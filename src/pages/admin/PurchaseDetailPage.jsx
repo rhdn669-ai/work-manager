@@ -1,3 +1,4 @@
+import PickerHead from '../../components/admin/PickerHead';
 import { byBoxThenOrder } from '../../domain/boxes';
 import { dirStateOf } from '../../domain/panelBom';
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -3962,6 +3963,7 @@ export default function PurchaseDetailPage() {
             />
           </div>
           <div className="bom-picker-list">
+            <PickerHead replace={itemPickerTargetIdx !== null} />
             {(() => {
               const kw = itemPickerSearch.trim().toLowerCase();
               // 대분류(베어 메인) id 집합: 다른 하위 품목의 groupKey가 가리키는 id

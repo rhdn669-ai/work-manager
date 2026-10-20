@@ -1,3 +1,4 @@
+import PickerHead from '../../components/admin/PickerHead';
 import { useState, useEffect, useMemo, useCallback, useRef, Fragment } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import IopnDocBrand from '../../components/admin/IopnDocBrand';
@@ -2374,6 +2375,7 @@ export default function BomDetailPage() {
             />
           </div>
           <div className="bom-picker-list">
+            <PickerHead replace={!!pickerTargetId} />
             {filteredMaster.length === 0 ? (
               <p className="purchase-empty">
                 {itemMaster.length === 0

@@ -26148,3 +26148,38 @@ a.lib-row-name:hover {
     display: none;
   }
 }
+/* 품목 선택 머리 줄 — 스크롤해도 위에 붙어 있다. 코드 칸은 줄마다 같은 폭으로 세워 머리와 맞춘다 (2026-10-20) */
+.bom-picker-row .bom-picker-code {
+  flex: 0 0 104px;
+  box-sizing: border-box;
+}
+.bom-picker-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-subtle, #f4f6f8);
+  cursor: default;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.bom-picker-head:hover {
+  background: var(--bg-subtle, #f4f6f8);
+}
+.bom-picker-head .bom-picker-code {
+  background: transparent;
+  color: inherit;
+}
+.bom-picker-head .bom-picker-cat,
+.bom-picker-head .bom-picker-price {
+  color: inherit;
+  font-weight: 700;
+}
+.bom-picker-head-check {
+  flex: 0 0 16px;
+}
+.bom-picker-head-pick {
+  flex: 0 0 62px;
+}
