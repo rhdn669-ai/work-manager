@@ -40,3 +40,19 @@ describe('matOut', () => {
     expect(matOut({}, 'P/W BOX')).toBeNull();
   });
 });
+
+describe('하네스 뺀 뒤 BOX 상태 (2026-10-20)', () => {
+  it('판금·자재가 다 차면 하네스가 비어도 「대기」가 아니다', () => {
+    const p = recompute({
+      회사: '디에이치',
+      부품상태: { 'P/W BOX': '대기' },
+      박스입고: { 'P/W BOX': { 판금: true, 자재_사급: true, 자재_도급: true } },
+    });
+    expect(p.부품상태['P/W BOX']).toBe('진행중');
+    expect(p.overallStatus).toBe('제작중');
+  });
+  it('저장된 상태가 「대기」가 아니면 건드리지 않는다', () => {
+    const p = recompute({ 회사: '디에이치', 부품상태: { 'P/W BOX': '완료' } });
+    expect(p.부품상태['P/W BOX']).toBe('완료');
+  });
+});

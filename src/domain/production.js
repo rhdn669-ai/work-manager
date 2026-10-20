@@ -16,17 +16,11 @@ export const BUPMOK = PANEL_BOXES;
  */
 export const MATERIAL_ONLY_BOXES = ['준비작업', 'LOCAL'];
 export const MATRIX_BOXES = [...MATERIAL_ONLY_BOXES, ...PANEL_BOXES];
-// 자재 입고 항목 — 2단 구조: 판금(단일) · 하네스{사급·제작} · 자재{사급·도급}
+// 자재 입고 항목 — 2단 구조: 판금(단일) · 자재{사급·도급}
+// 하네스{사급·제작}는 뺐다 — 표에서 칸이 없어졌고 BOX 상태도 하네스를 기다리지 않는다
+// (2026-10-20 대표님 「메티스 디에이치 공통 생산현황에서 기구 하네스 항목 삭제」). 옛 기록은 남겨 둔다.
 export const JAIP_GROUPS = [
   { key: '판금', label: '판금', leaves: [{ key: '판금', label: '판금' }] },
-  {
-    key: '하네스',
-    label: '하네스',
-    leaves: [
-      { key: '하네스_사급', label: '사급' },
-      { key: '하네스_제작', label: '제작' },
-    ],
-  },
   {
     key: '자재',
     label: '자재',
@@ -99,8 +93,10 @@ export const matOut = (p, box) => (p?.자재출고 || {})[box] || null;
 // (2026-10-20 대표님 「메티스 한정 불량 상태 출고사진 mp 하위항목 삭제」). 기록은 지우지 않는다.
 export const LITE_BOXES = ['ROBOT', 'MP'];
 export const isLiteBox = (company, box) => company === '메티스' && LITE_BOXES.includes(box);
-// 메티스 짝수 호기(정)는 ROBOT·MP 자재 출고도 없다 (2026-10-20 대표님)
-export const noMatOut = (p, box) => isLiteBox(p?.회사, box) && autoDir(p?.프로젝트) === '정';
+// 메티스 짝수 호기(정)는 ROBOT·MP·LOCAL·준비작업 자재 출고가 없다
+// (2026-10-20 대표님 「메티스 짝수는 로봇 mp 자재 출고도 표시 안함」 · 「메티스 짝수 로컬 준비작업도 자재출고 관리 x」)
+const NO_OUT_EVEN = [...LITE_BOXES, ...MATERIAL_ONLY_BOXES];
+export const noMatOut = (p, box) => p?.회사 === '메티스' && NO_OUT_EVEN.includes(box) && autoDir(p?.프로젝트) === '정';
 
 /* ── 부품 작업 상태 4단계 ── */
 export const TASK_STATES = ['대기', '진행중', '완료', '문제'];
@@ -290,7 +286,12 @@ export function boxFraction(p, box) {
 }
 
 export function recompute(raw) {
-  const p = normalizeBoxKeys(raw); // 옛 BOX 키(H/T상 …)를 새 이름으로 읽는다
+  const p0 = normalizeBoxKeys(raw); // 옛 BOX 키(H/T상 …)를 새 이름으로 읽는다
+  // 저장된 BOX 상태가 「대기」면 지금 규칙으로 다시 센다 — 하네스를 뺀 뒤(2026-10-20) 하네스만 비어
+  // 「대기」로 남은 BOX 가 진행률에 안 잡혔다. 올리기만 하고 내리지는 않는다(예전에 손으로 정한 값 보존)
+  const 부품상태 = { ...(p0.부품상태 || {}) };
+  for (const b of BUPMOK) if (normState(부품상태[b]) === '대기') 부품상태[b] = deriveBoxStatus(p0, b);
+  const p = { ...p0, 부품상태 };
   const mpS = deriveMpState(p.mp하위상태 || {});
   // 메티스는 ROBOT·MP 를 세지 않는다 — 상태 칸이 없어 영영 「완료」가 못 돼 진행률이 100% 에 못 닿았다
   const boxes = p.회사 === '메티스' ? BUPMOK.filter((b) => !LITE_BOXES.includes(b)) : BUPMOK;

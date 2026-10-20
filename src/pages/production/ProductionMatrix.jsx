@@ -30,7 +30,6 @@ import {
   MATERIAL_ONLY_BOXES,
   JAIP,
   JAIP_GROUPS,
-  GIGU_MAKERS,
   OVERALL_CFG,
   getDday,
   boxMat,
@@ -55,7 +54,7 @@ import {
 import { splitPasted, mapPastedValues } from '../../utils/pasteColumn';
 import { getToday } from '../../utils/dateUtils';
 
-// 엑셀식 가로 매트릭스 — 호기(행) × BOX(그룹: 판금·하네스·사급·도급·불량·상태).
+// 엑셀식 가로 매트릭스 — 호기(행) × BOX(그룹: 판금·자재{사급·도급·출고}·불량·상태).
 // BOX 상태는 하위(자재입고4·불량)에서 자동 산출. 셀 직접 입력. MP 하위 상세는 상세모달.
 const mmdd = (d) => (d ? String(d).slice(5) : '');
 // 정/역 인라인 토글 순서 (빈값 → 정 → 역 → 빈값)
@@ -503,8 +502,6 @@ export default function ProductionMatrix({
       강제종결: closing ? { at: todayStr(), by: checkerName } : null,
     });
   };
-  // 기구제작 인라인 토글 (회사별 선택지 순환, 빈값 포함)
-  const gigusOf = (p) => GIGU_MAKERS[p.회사] || [...GIGU_MAKERS['메티스'], ...GIGU_MAKERS['디에이치']];
 
   // BOX 자재입고 항목 토글 → 박스입고 + 체크일자 갱신 + 박스 상태 자동 산출
   const toggleBoxMat = async (p, box, k) => {
@@ -617,7 +614,6 @@ export default function ProductionMatrix({
     company,
     forceClose,
     pickVariant,
-    gigusOf,
     onOpen,
     onRemove,
     onMaterials,
@@ -639,7 +635,6 @@ export default function ProductionMatrix({
       toggleMatOut: call('toggleMatOut'),
       forceClose: call('forceClose'),
       pickVariant: call('pickVariant'),
-      gigusOf: call('gigusOf'),
       onOpen: call('onOpen'),
       onRemove: call('onRemove'),
       onMaterials: call('onMaterials'),
@@ -685,7 +680,7 @@ export default function ProductionMatrix({
           <thead>
             {/* 1행: BOX 그룹 (non-MP는 leaf 5 + 불량 + 상태 = 7칸) */}
             <tr className="mx-group-row">
-              <th scope="col" className="mx-sticky" colSpan={6}>
+              <th scope="col" className="mx-sticky" colSpan={5}>
                 기본
               </th>
               {MATRIX_BOXES.map((b) => (
@@ -694,7 +689,7 @@ export default function ProductionMatrix({
                   key={b}
                   colSpan={
                     MATERIAL_ONLY_BOXES.includes(b)
-                      ? 1
+                      ? 2 // 자재 사급 + 자재 출고
                       : isLiteBox(company, b)
                         ? JAIP.length + 1 // 자재 + 자재 출고만 (메티스 ROBOT·MP)
                         : b === 'MP'
@@ -712,7 +707,7 @@ export default function ProductionMatrix({
                 판정
               </th>
             </tr>
-            {/* 2행: 자재 그룹(판금·하네스·자재) + 불량·상태 — 하위 없는 칸은 rowSpan 2 */}
+            {/* 2행: 자재 그룹(판금·자재) + 불량·상태 — 하위 없는 칸은 rowSpan 2 */}
             <tr className="mx-sub-row">
               {/* (2026-09-05 No 열 표준) */}
               <th scope="col" className="mx-sticky col-no" rowSpan={2}>
@@ -727,20 +722,24 @@ export default function ProductionMatrix({
               <th scope="col" rowSpan={2}>
                 자재
               </th>
+              {/* 「기구」 열은 뺐다 (2026-10-20 대표님) — 기구제작은 판넬 창 기본정보에 남아 있다 */}
               <th scope="col" rowSpan={2}>
                 CHUCK
-              </th>
-              <th scope="col" rowSpan={2}>
-                기구
               </th>
               {MATRIX_BOXES.map((b) =>
                 MATERIAL_ONLY_BOXES.includes(b) ? (
                   // 준비작업·LOCAL — 자재 사급 한 칸만. 두 칸이 나란히 「자재 사급 · 자재 사급」으로 읽혀
                   // 어느 BOX 것인지 위에 작게 적는다 (2026-09-28 점검)
-                  <th scope="col" key={b} className="mx-sub-th mx-box-start" rowSpan={2}>
-                    <span className="mx-sub-owner">{b === '준비작업' ? '준비' : b}</span>
-                    자재 사급
-                  </th>
+                  <Fragment key={b}>
+                    <th scope="col" className="mx-sub-th mx-box-start" rowSpan={2}>
+                      <span className="mx-sub-owner">{b === '준비작업' ? '준비' : b}</span>
+                      자재 사급
+                    </th>
+                    <th scope="col" className="mx-sub-th" rowSpan={2}>
+                      <span className="mx-sub-owner">{b === '준비작업' ? '준비' : b}</span>
+                      자재 출고
+                    </th>
+                  </Fragment>
                 ) : (
                   <Fragment key={b}>
                     {JAIP_GROUPS.map((g, gi) =>
@@ -823,7 +822,7 @@ export default function ProductionMatrix({
                 </th>
               )}
             </tr>
-            {/* 3행: 하네스·자재 하위 leaf — MP 도 같은 칸 (2026-10-15) */}
+            {/* 3행: 자재 하위 leaf(사급·도급·출고) — MP 도 같은 칸 (2026-10-15) */}
             <tr className="mx-sub-row mx-leaf-row">
               {MATRIX_BOXES.map((b) => (
                 <Fragment key={b}>
@@ -1043,31 +1042,29 @@ const MatrixRow = memo(function MatrixRow({
               p.CHUCK || ''
             )}
           </td>
-          <CycleCell
-            api={api}
-            p={p}
-            field="기구제작"
-            options={['', ...api.gigusOf(p)]}
-            rowIndex={idx}
-            className="mx-cell mx-gigu"
-            title="클릭: 기구제작 선택 · 붙여넣기 가능"
-            render={(v) => (v ? <span className="mx-gigu-badge">{v}</span> : <span className="mx-cell-empty">·</span>)}
-          />
           {MATRIX_BOXES.map((b) => {
             if (MATERIAL_ONLY_BOXES.includes(b)) {
               // 준비작업·LOCAL — 자재 사급 한 칸 (2026-09-05 대표님)
               const on = !!boxMat(p, b).자재_사급;
               const dt = boxMatDate(p, b).자재_사급;
               return (
-                <td
-                  key={b}
-                  className="mx-cell mx-boxmat mx-box-start"
-                  style={{ cursor: canEditCells ? 'pointer' : 'default' }}
-                  onClick={() => api.toggleBoxMat(p, b, '자재_사급')}
-                  title={`${b} 자재 사급`}
-                >
-                  {on ? <span className="mx-tag is-done">{mmdd(dt) || <Icon name="check" />}</span> : ''}
-                </td>
+                <Fragment key={b}>
+                  <td
+                    className="mx-cell mx-boxmat mx-box-start"
+                    style={{ cursor: canEditCells ? 'pointer' : 'default' }}
+                    onClick={() => api.toggleBoxMat(p, b, '자재_사급')}
+                    title={`${b} 자재 사급`}
+                  >
+                    {on ? <span className="mx-tag is-done">{mmdd(dt) || <Icon name="check" />}</span> : ''}
+                  </td>
+                  {/* 준비작업·LOCAL 도 자재 출고 — 메티스 짝수 호기는 없음 (2026-10-20 대표님) */}
+                  <MatOutCell
+                    out={matOut(p, b)}
+                    off={noMatOut(p, b)}
+                    canEdit={canEditCells}
+                    onOut={() => api.toggleMatOut(p, b)}
+                  />
+                </Fragment>
               );
             }
             const mat = boxMat(p, b);
@@ -1208,7 +1205,7 @@ function MatOutCell({ out, off, canEdit, onOut }) {
 // 각 자재 그룹의 첫 leaf = 그룹 경계(좌측 구분선)
 const GRP_START = new Set(JAIP_GROUPS.map((g) => g.leaves[0].key));
 
-// BOX 하위: 판금 · 하네스{사급·제작} · 자재{사급·도급} · 불량 · 상태 — 체크 시 일자(MM-DD)
+// BOX 하위: 판금 · 자재{사급·도급·출고} · 불량 · 상태 — 체크 시 일자(MM-DD)
 function BoxGroup({
   canDefect,
   mat,

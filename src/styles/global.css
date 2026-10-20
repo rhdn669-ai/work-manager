@@ -24317,8 +24317,8 @@ a.lib-row-name:hover {
   height: 11px;
 }
 .pmat-out-mark.is-short {
-  background: #fff4e5;
-  color: #b45309;
+  background: #fdebec;
+  color: #c42a38;
 }
 .pmat-out {
   margin-left: auto;
@@ -24333,7 +24333,7 @@ a.lib-row-name:hover {
   color: #14713a;
 }
 .pmat-out-done.is-short {
-  color: #b45309;
+  color: #c42a38;
 }
 .pmat-out-hint {
   font-size: 13px;

@@ -1471,24 +1471,28 @@
   background: #eaf1fb;
   color: #1d4ed8;
 }
-/* 자재 출고 — 모자란 채로 나감(주황) + 모자란 종류 수를 꼬리표 오른쪽 위에 (2026-10-20 대표님) */
-.mx-tag.is-short {
+/* 자재 출고 — 모자란 채로 나감(빨강, 자재 현황 「부족」 배지와 같은 색 — 오렌지는 상태 배지에 쓰지 않음 §4)
+   모자란 종류 수는 칸 오른쪽 위 안쪽에 — 꼬리표 밖으로 내면 칸 경계에 잘렸다 (2026-10-20 대표님 「짤림」) */
+.mx-table td.mx-matout {
   position: relative;
-  background: #fff4e5;
-  color: #b45309;
+}
+.mx-tag.is-short {
+  background: #fdebec;
+  color: #c42a38;
 }
 .mx-short-n {
   position: absolute;
-  top: -7px;
-  right: -6px;
-  min-width: 14px;
-  height: 14px;
+  top: 2px;
+  right: 2px;
+  min-width: 13px;
+  height: 13px;
   padding: 0 3px;
   border-radius: 7px;
-  background: #ea580c;
+  background: #c42a38;
   color: #fff;
-  font-size: 10px;
-  line-height: 14px;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 13px;
   text-align: center;
 }
 /* 메티스 짝수 호기 ROBOT·MP — 자재 출고가 없는 칸 */
