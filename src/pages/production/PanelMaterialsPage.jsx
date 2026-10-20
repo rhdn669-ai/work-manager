@@ -655,6 +655,22 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panel, rows, rec, received, box, toast, isMadeRow, inScope]);
 
+  // BOX 탭 — 이름 위에 자재 출고 날짜 자리를 늘 비워 둔다. 날짜가 생겨도 탭 폭·줄이 흔들리지 않는다
+  // (2026-10-20 대표님 「출고 일자 표시를 각 박스 상단에 자리를 아예 만들어 놓고 표시해」)
+  const tabLabel = (name, o) => (
+    <span className="pmat-tab">
+      <span className="pmat-tab-out">
+        {o && (
+          <span className={`pmat-out-mark${o.short > 0 ? ' is-short' : ''}`} title="자재 출고">
+            <Icon name="check" />
+            {String(o.at).slice(5)}
+          </span>
+        )}
+      </span>
+      <span className="pmat-tab-name">{name}</span>
+    </span>
+  );
+
   // ── 자재 출고 (2026-10-20 대표님) ──
   // 창고에서 이 BOX 자재를 작업자에게 내준 날. 생산현황 표의 「자재 출고」 칸과 같은 기록이다.
   // 모두 체크해야 누를 수 있게 막지 않는다 — 모자란 채로 먼저 내보내는 일이 흔해서, 막으면 기록을 안 남기게 된다.
@@ -1385,28 +1401,17 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
           options={[
             {
               value: ALL_BOXES,
-              label: ALL_BOXES,
+              label: tabLabel(ALL_BOXES, null),
               count: (() => {
                 const n = boxesWithRows.reduce((a, b) => a + (shortByBox[b] || 0), 0);
                 return n > 0 ? n : undefined;
               })(),
             },
             ...(boxesWithRows.length ? boxesWithRows : CHECKABLE_BOXES).map((b) => {
-              // 자재 출고된 BOX 는 탭만 봐도 알게 — 초록 체크 + 날짜 (2026-10-20 대표님)
               const o = panel ? matOut(panel, b) : null;
               return {
                 value: b,
-                label: o ? (
-                  <>
-                    {b}
-                    <span className={`pmat-out-mark${o.short > 0 ? ' is-short' : ''}`} title="자재 출고">
-                      <Icon name="check" />
-                      {String(o.at).slice(5)}
-                    </span>
-                  </>
-                ) : (
-                  b
-                ),
+                label: tabLabel(b, o),
                 count: shortByBox[b] > 0 ? shortByBox[b] : undefined,
               };
             }),

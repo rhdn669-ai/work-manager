@@ -24282,13 +24282,29 @@ a.lib-row-name:hover {
   flex-wrap: wrap;
 }
 /* 자재 출고 (2026-10-20 대표님) — 탭 이름 옆 초록 체크+날짜, 모자란 채로 나갔으면 주황 */
+/* BOX 탭 두 줄 — 위: 자재 출고 날짜 자리(늘 비워 둠), 아래: BOX 이름 */
+.pmat-boxes .pmat-box-switch .view-switch-item {
+  height: auto;
+  min-height: 46px;
+  padding-block: 4px;
+}
+.pmat-tab {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.pmat-tab-out {
+  display: flex;
+  align-items: center;
+  height: 16px;
+}
 .pmat-out-mark {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  margin-left: 6px;
   padding: 0 6px;
-  height: 18px;
+  height: 16px;
   border-radius: 999px;
   background: #e7f4ec;
   color: #14713a;
