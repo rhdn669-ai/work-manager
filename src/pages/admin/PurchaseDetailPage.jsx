@@ -98,10 +98,10 @@ const PREBUILD_ENABLED = true;
 const STATUS = {
   draft: { label: '발주대기', cls: 'draft' },
   ordered: { label: '발주완료', cls: 'ordered' },
-  replied: { label: '회신', cls: 'replied' },
+  replied: { label: '회신완료', cls: 'replied' },
   partial: { label: '부분입고', cls: 'partial' },
   received: { label: '입고완료', cls: 'received' },
-  settled: { label: '정산완료', cls: 'settled' },
+  settled: { label: '결제완료', cls: 'settled' },
   closed: { label: '종결', cls: 'closed' },
 };
 
@@ -1078,7 +1078,7 @@ export default function PurchaseDetailPage() {
   }, [form.items, itemMaster, suppliers]);
 
   const isReadOnly = purchase?.status === 'settled' || purchase?.status === 'closed';
-  // 정산완료·종결 발주서는 품목 줄을 바꿀 수 없다 — 잠금 자체를 쓰지 않는다.
+  // 결제완료·종결 발주서는 품목 줄을 바꿀 수 없다 — 잠금 자체를 쓰지 않는다.
   const editMode = useEditLock({ enabled: !isReadOnly, onLock: () => setPickLines(new Set()) });
   // 재고를 건드릴 수 있는 건 아직 발주가 나가지 않은 「발주대기」뿐이다.
   // 발주 뒤에 수량이 바뀌면 업체에 보낸 발주서와 앱 숫자가 어긋나고,
@@ -1118,7 +1118,7 @@ export default function PurchaseDetailPage() {
   }
 
   async function handleReopenPurchase() {
-    const ok = await confirm({ title: '종결 해제', message: '종결을 풀고 정산완료 상태로 되돌립니다.' });
+    const ok = await confirm({ title: '종결 해제', message: '종결을 풀고 결제완료 상태로 되돌립니다.' });
     if (!ok) return;
     try {
       await setPurchaseStatus(id, 'settled', { closedAt: null });
@@ -1187,7 +1187,7 @@ export default function PurchaseDetailPage() {
   async function persistPO() {
     const f = formRef.current;
     if (!f || !f.title?.trim() || !f.siteId) return;
-    if (purchase?.status === 'settled' || purchase?.status === 'closed') return; // 정산완료·종결은 잠금
+    if (purchase?.status === 'settled' || purchase?.status === 'closed') return; // 결제완료·종결은 잠금
     const lines = f.items.filter((ln) => (ln.name || '').trim());
     const items = lines.map((ln) => ({
       ...ln, // itemId·입고수량(receivedQty)·입고일 등 기존 필드 보존
@@ -1375,14 +1375,14 @@ export default function PurchaseDetailPage() {
     }
   }
 
-  // 마지막 입고로 전체입고가 됐고 결제도 다 끝났으면 정산완료로 넘긴다 (2026-09-30 대표님)
+  // 마지막 입고로 전체입고가 됐고 결제도 다 끝났으면 결제완료로 넘긴다 (2026-09-30 대표님)
   async function autoSettleAfterReceive(status) {
     if (status !== 'received') return;
     const settled = await settleIfFullyPaid(id, { itemMaster, suppliers, by: userProfile?.name || '' }).catch((err) => {
       console.error('자동 정산 실패', err);
       return false;
     });
-    if (settled) toast('입고 완료 — 결제도 모두 끝나 정산완료로 넘겼습니다.', 'success', 0);
+    if (settled) toast('입고 완료 — 결제도 모두 끝나 결제완료로 넘겼습니다.', 'success', 0);
   }
 
   async function openBulk(mode) {
@@ -2381,7 +2381,7 @@ export default function PurchaseDetailPage() {
                 className="btn btn-sm btn-outline"
                 onClick={openItemPicker}
                 disabled={cellsLocked}
-                title={cellsLocked ? '정산완료·종결 발주서는 품목을 바꿀 수 없습니다' : ''}
+                title={cellsLocked ? '결제완료·종결 발주서는 품목을 바꿀 수 없습니다' : ''}
               >
                 <Icon name="plus" className="btn-ic" />
                 품목 불러오기
@@ -2396,7 +2396,7 @@ export default function PurchaseDetailPage() {
                   disabled={cellsLocked}
                   title={
                     cellsLocked
-                      ? '정산완료·종결 발주서는 품목을 바꿀 수 없습니다'
+                      ? '결제완료·종결 발주서는 품목을 바꿀 수 없습니다'
                       : '이 발주서를 BOM 에 걸고, 원하면 그 품목까지 불러옵니다'
                   }
                 >
@@ -2591,7 +2591,7 @@ export default function PurchaseDetailPage() {
                 className="btn btn-sm btn-danger"
                 onClick={clearAllLines}
                 disabled={cellsLocked}
-                title={cellsLocked ? '정산완료·종결 발주서는 품목을 바꿀 수 없습니다' : ''}
+                title={cellsLocked ? '결제완료·종결 발주서는 품목을 바꿀 수 없습니다' : ''}
               >
                 <Icon name="trash" className="btn-ic" />
                 전체 삭제
@@ -2929,7 +2929,7 @@ export default function PurchaseDetailPage() {
                                   onClick={!canUseStock || cellsLocked ? undefined : () => toggleStockLine(idx)}
                                   title={
                                     cellsLocked
-                                      ? '정산완료·종결 발주서는 품목을 바꿀 수 없습니다'
+                                      ? '결제완료·종결 발주서는 품목을 바꿀 수 없습니다'
                                       : !canUseStock
                                         ? `통에서 ${ln.stockUsed}개를 쓰기로 잡고 발주한 수량입니다 (발주 뒤에는 잠김)`
                                         : `통에서 ${ln.stockUsed}개를 쓰기로 잡아 둠(예약) — 눌러서 ${stockNeed.toLocaleString()}개 전부 발주로 되돌리기`
@@ -2945,7 +2945,7 @@ export default function PurchaseDetailPage() {
                                   onClick={!canUseStock || cellsLocked ? undefined : () => toggleStockLine(idx)}
                                   title={
                                     cellsLocked
-                                      ? '정산완료·종결 발주서는 품목을 바꿀 수 없습니다'
+                                      ? '결제완료·종결 발주서는 품목을 바꿀 수 없습니다'
                                       : !canUseStock
                                         ? `통에 ${have}개 있습니다 (발주 뒤에는 쓸 수 없습니다)`
                                         : `통에 ${(have + reservedOf(ln.itemId)).toLocaleString()}개${reservedOf(ln.itemId) > 0 ? ` 중 다른 발주서 예약 ${reservedOf(ln.itemId)}개를 뺀 ${have.toLocaleString()}개` : ''}를 쓸 수 있습니다 — 눌러서 그만큼 잡고 나머지만 발주 (통은 호기체크에서 채울 때 빠집니다)`
@@ -4334,7 +4334,7 @@ export default function PurchaseDetailPage() {
                             className="btn btn-sm btn-outline"
                             onClick={() => restoreDeletedItem(i)}
                             disabled={isReadOnly || cellsLocked}
-                            title={cellsLocked ? '정산완료·종결 발주서는 품목을 바꿀 수 없습니다' : ''}
+                            title={cellsLocked ? '결제완료·종결 발주서는 품목을 바꿀 수 없습니다' : ''}
                           >
                             <Icon name="restore" className="btn-ic" />
                             복원
@@ -4344,7 +4344,7 @@ export default function PurchaseDetailPage() {
                             className="btn btn-sm btn-danger"
                             onClick={() => purgeDeletedItem(i)}
                             disabled={cellsLocked}
-                            title={cellsLocked ? '정산완료·종결 발주서는 품목을 바꿀 수 없습니다' : ''}
+                            title={cellsLocked ? '결제완료·종결 발주서는 품목을 바꿀 수 없습니다' : ''}
                           >
                             <Icon name="trash" className="btn-ic" />
                             영구삭제

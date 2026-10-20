@@ -483,7 +483,7 @@ export default function PaymentPage() {
         paidAt: new Date(),
         paidBy: userProfile?.name || '',
       });
-      // 마지막 업체 결제였고 입고도 다 됐으면 정산완료로 넘긴다 (2026-09-30 대표님)
+      // 마지막 업체 결제였고 입고도 다 됐으면 결제완료로 넘긴다 (2026-09-30 대표님)
       const settled = await settleIfFullyPaid(r.purchaseId, {
         itemMaster,
         suppliers,
@@ -494,7 +494,7 @@ export default function PaymentPage() {
       });
       if (settled) {
         setPurchases((prev) => prev.map((p) => (p.id === r.purchaseId ? { ...p, status: 'settled' } : p)));
-        toast(`결제 완료 — 「${r.title}」 결제·입고가 모두 끝나 정산완료로 넘겼습니다.`, 'success', 0);
+        toast(`결제 완료 — 「${r.title}」 결제·입고가 모두 끝나 결제완료로 넘겼습니다.`, 'success', 0);
       } else toast('결제 완료 처리했습니다.');
     } catch (err) {
       toast('처리 오류: ' + (err.message || err), 'error');

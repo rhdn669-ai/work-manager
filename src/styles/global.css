@@ -4610,7 +4610,8 @@ table.cards-sm td {
    같은 파랑끼리는 글자(발주완료·회신·부분입고)로 가른다 */
 .purchase-badge-ordered,
 .purchase-badge-replied,
-.purchase-badge-partial {
+.purchase-badge-partial,
+.purchase-badge-paywait {
   background: #eaf1fb;
   color: #1d4ed8;
 }
@@ -26107,4 +26108,24 @@ a.lib-row-name:hover {
 .item-group-del:hover {
   color: var(--danger, #c42a38);
   border-color: var(--danger, #c42a38);
+}
+
+/* 발주 보드가 7칸(…결제대기·결제완료)이 되며 1340px 에서 카드가 좁아졌다 — 날짜가 한 글자씩 세로로
+   꺾이지 않게, 자리가 모자라면 종결·수정 단추를 아래 줄 오른쪽으로 내린다 (2026-10-20) */
+.purchase-list-page .kb-card__foot {
+  flex-wrap: wrap;
+}
+.purchase-list-page .kb-card__dates {
+  min-width: 100px;
+}
+.purchase-list-page .kb-card__actions {
+  margin-left: auto;
+}
+/* 세트·연결 칩도 좁은 칸에서 카드 밖으로 삐져나가지 않게 말줄임 */
+.purchase-list-page .kb-card__set {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-sizing: border-box;
 }

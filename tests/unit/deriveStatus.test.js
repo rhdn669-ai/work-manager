@@ -29,3 +29,10 @@ describe('발주 상태는 입고 수량에서 나온다', () => {
     expect(deriveStatus([줄(3, 0)], 'settled')).toBe('settled');
   });
 });
+
+describe('deriveStatus — 입고를 모두 취소하면 원래 단계로 (2026-10-20)', () => {
+  const none = [{ qty: 2, receivedQty: 0 }];
+  it('회신완료는 회신완료로', () => expect(deriveStatus(none, 'replied')).toBe('replied'));
+  it('발주대기는 발주대기로', () => expect(deriveStatus(none, 'draft')).toBe('draft'));
+  it('그 밖에는 발주완료', () => expect(deriveStatus(none, 'partial')).toBe('ordered'));
+});

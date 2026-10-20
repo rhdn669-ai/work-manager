@@ -494,7 +494,11 @@ export function deriveStatus(items, currentStatus) {
   const allReceived = list.every((it) => Number(it.qty) <= 0 || Number(it.receivedQty) >= Number(it.qty));
   if (allReceived) return 'received';
   const anyReceived = list.some((it) => Number(it.receivedQty) > 0);
-  return anyReceived ? 'partial' : 'ordered';
+  if (anyReceived) return 'partial';
+  // 입고를 취소해 하나도 안 들어온 상태로 돌아가면 — 회신완료·발주대기였던 것은 그 자리로. 예전엔 무조건
+  // 「발주완료」로 떨어져 회신 받은 건이 한 칸 뒤로 밀렸다 (2026-10-20 단계 점검)
+  if (currentStatus === 'replied' || currentStatus === 'draft') return currentStatus;
+  return 'ordered';
 }
 
 // 프로젝트의 그 달 자재비 — 그 달에 입고된 금액만 센다.

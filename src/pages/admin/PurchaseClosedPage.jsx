@@ -58,7 +58,7 @@ export default function PurchaseClosedPage() {
     e.stopPropagation();
     const ok = await confirm({
       title: '보드로 되돌리기',
-      message: `"${p.title}"\n\n종결을 풀고 정산완료 상태로 되돌립니다.`,
+      message: `"${p.title}"\n\n종결을 풀고 결제완료 상태로 되돌립니다.`,
     });
     if (!ok) return;
     setBusyId(p.id);

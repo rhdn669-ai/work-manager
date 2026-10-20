@@ -50,21 +50,33 @@ import { useArrived } from '../../utils/useArrived';
 const STATUS = {
   draft: { label: '발주대기', cls: 'draft' },
   ordered: { label: '발주완료', cls: 'ordered' },
-  replied: { label: '회신', cls: 'replied' },
+  replied: { label: '회신완료', cls: 'replied' },
   partial: { label: '부분입고', cls: 'partial' },
   received: { label: '입고완료', cls: 'received' },
-  settled: { label: '정산완료', cls: 'settled' },
+  // 결제대기 — 저장 상태가 아니라 보이는 칸. 입고완료 건 중 결제를 요청한 것 (boardKey)
+  payWait: { label: '결제대기', cls: 'paywait' },
+  settled: { label: '결제완료', cls: 'settled' },
   closed: { label: '종결', cls: 'closed' },
+};
+
+// 보드·탭에서 이 발주서가 들어갈 칸 — 입고완료이면서 결제를 한 곳이라도 요청했으면 「결제대기」.
+// 결제가 다 끝나면 자동 정산이 「결제완료」(settled)로 넘긴다
+// (2026-10-20 대표님 「발주대기 발주완료 회신완료 부분입고 입고완료 결제대기(결제요청 한것만) 결제완료 순서로」)
+const boardKey = (p) => {
+  const s = p.status || 'ordered';
+  if (s === 'received' && Object.values(p.paymentRequested || {}).some(Boolean)) return 'payWait';
+  return s;
 };
 
 const TABS = [
   { key: 'all', label: '전체' },
   { key: 'draft', label: '발주대기' },
   { key: 'ordered', label: '발주완료' },
-  { key: 'replied', label: '회신' },
+  { key: 'replied', label: '회신완료' },
   { key: 'partial', label: '부분입고' },
   { key: 'received', label: '입고완료' },
-  { key: 'settled', label: '정산완료' },
+  { key: 'payWait', label: '결제대기' },
+  { key: 'settled', label: '결제완료' },
 ];
 
 const EMPTY_FORM = {
@@ -115,7 +127,7 @@ function SortablePurchaseCard({ p, dragEnabled, onOpen, onEdit }) {
     opacity: isDragging ? 0.5 : undefined,
     zIndex: isDragging ? 5 : undefined,
   };
-  const st = STATUS[p.status] || { label: p.status, cls: 'ordered' };
+  const st = STATUS[boardKey(p)] || { label: p.status, cls: 'ordered' };
   return (
     <div ref={setNodeRef} style={style} className="po-card" onClick={() => onOpen(p)}>
       <div className="po-card__top">
@@ -189,10 +201,11 @@ function SortablePurchaseCard({ p, dragEnabled, onOpen, onEdit }) {
 const BOARD_COLS = [
   { key: 'draft', label: '발주대기' },
   { key: 'ordered', label: '발주완료' },
-  { key: 'replied', label: '회신' },
+  { key: 'replied', label: '회신완료' },
   { key: 'partial', label: '부분입고' },
   { key: 'received', label: '입고완료' },
-  { key: 'settled', label: '정산완료' },
+  { key: 'payWait', label: '결제대기' },
+  { key: 'settled', label: '결제완료' },
 ];
 
 function KanbanCard({ p, dragEnabled, editMode, checked, onCheck, onOpen, onEdit, onClose }) {
@@ -468,7 +481,7 @@ export default function PurchaseListPage() {
 
   const counts = useMemo(() => {
     const c = { all: openPurchases.length };
-    for (const p of openPurchases) c[p.status] = (c[p.status] || 0) + 1;
+    for (const p of openPurchases) c[boardKey(p)] = (c[boardKey(p)] || 0) + 1;
     c.printed = openPurchases.filter((p) => Number(p.printCount) > 0).length;
     return c;
   }, [openPurchases]);
@@ -478,7 +491,7 @@ export default function PurchaseListPage() {
     const list = openPurchases.filter((p) => {
       if (tab === 'printed') {
         if (!(Number(p.printCount) > 0)) return false;
-      } else if (tab !== 'all' && p.status !== tab) {
+      } else if (tab !== 'all' && boardKey(p) !== tab) {
         return false;
       }
       if (!kw) return true;
@@ -693,8 +706,13 @@ export default function PurchaseListPage() {
     const cardId = active.id;
     const newStatus = over.id;
     const card = purchases.find((p) => p.id === cardId);
+    // 결제대기는 저장 상태가 아니라 결제 요청으로 정해지는 칸 — 끌어다 놓아 바꾸지 않는다
+    if (newStatus === 'payWait') {
+      toast('결제대기는 발주서 상세에서 「결제 요청」을 하면 저절로 옮겨집니다.', 'error');
+      return;
+    }
     if (!card || !BOARD_COLS.some((c) => c.key === newStatus) || (card.status || 'ordered') === newStatus) return;
-    const oldLabel = STATUS[card.status || 'ordered']?.label || card.status;
+    const oldLabel = STATUS[boardKey(card)]?.label || card.status;
     const newLabel = STATUS[newStatus]?.label || newStatus;
     const ok = await confirm({
       title: '상태 변경',
@@ -739,7 +757,7 @@ export default function PurchaseListPage() {
   });
   const boardGroups = BOARD_COLS.map((col) => ({
     col,
-    cards: boardSource.filter((p) => (p.status || 'ordered') === col.key),
+    cards: boardSource.filter((p) => boardKey(p) === col.key),
   }));
 
   if (loading || !has('notes')) return <Skeleton.Rows count={6} />;
@@ -890,10 +908,10 @@ export default function PurchaseListPage() {
       {viewMode === 'board' ? (
         <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleBoardDrag}>
           <style>{`
-            /* 발주 보드: 769px 이상에서 6개 컬럼을 한 줄로 (홈 칸반엔 영향 없음) */
+            /* 발주 보드: 769px 이상에서 단계 칸(7개)을 한 줄로 (홈 칸반엔 영향 없음) */
             @media (min-width: 769px) {
               .purchase-list-page .kb-board {
-                grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+                grid-template-columns: repeat(${BOARD_COLS.length}, minmax(0, 1fr)) !important;
                 grid-auto-flow: unset !important;
                 grid-auto-columns: unset !important;
                 overflow-x: unset !important;
@@ -1025,7 +1043,7 @@ export default function PurchaseListPage() {
                       </td>
                     </tr>
                     {rows.map((p) => {
-                      const st = STATUS[p.status] || { label: p.status, cls: 'ordered' };
+                      const st = STATUS[boardKey(p)] || { label: p.status, cls: 'ordered' };
                       const amt = Number(p.totalAmount || 0);
                       return (
                         <tr
