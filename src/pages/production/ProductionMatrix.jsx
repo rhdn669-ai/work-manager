@@ -68,7 +68,7 @@ const todayStr = () => getToday();
 // 그것을 다른 컴포넌트로 보아 입력칸을 통째로 새로 만든다. 그 순간 커서가 날아가
 // 한 번 눌러서는 글을 못 쓰고 두 번 눌러야 했다
 // (2026-09-03 대표님 「한번 클릭에 바로 입력칸이 안뜸」).
-function TextCell({ saved, className, placeholder, onCommit, onPaste }) {
+function TextCell({ saved, className, placeholder, onCommit, onPaste, overlay = null }) {
   const [v, setV] = useState(saved);
   // 저장된 값이 밖에서 바뀌면 편집 버퍼를 맞춘다. effect 로 하면 한 번 더 그려지므로
   // 렌더 도중 견주어 바로 맞춘다 (React 가 권하는 방식).
@@ -77,7 +77,7 @@ function TextCell({ saved, className, placeholder, onCommit, onPaste }) {
     setSeen(saved);
     setV(saved);
   }
-  return (
+  const input = (
     <input
       className={className}
       value={v}
@@ -92,6 +92,16 @@ function TextCell({ saved, className, placeholder, onCommit, onPaste }) {
       }}
       onPaste={onPaste}
     />
+  );
+  // overlay — 고치지 않을 때 입력칸 위에 겹쳐 보이는 모양(호기 뒷 3자리 강조 등). 누르면 입력칸이 그대로 받는다
+  if (!overlay) return input;
+  return (
+    <span className="mx-input-over">
+      {input}
+      <span className="mx-input-over__show" aria-hidden="true">
+        {overlay(v)}
+      </span>
+    </span>
   );
 }
 
@@ -136,6 +146,8 @@ function Txt({ api, p, field, rowIndex, className }) {
       placeholder={field === '프로젝트' ? '프로젝트' : undefined}
       onCommit={(v) => api.setField(p, { [field]: v })}
       onPaste={(e) => api.pasteColumn(e, field, rowIndex)}
+      // 프로젝트명은 보기 모드와 같이 뒷 3자리를 주황으로 (2026-10-21 대표님 「여기도 호기수 3자리 주황색」)
+      overlay={field === '프로젝트' ? (v) => v && <ProjectName name={v} /> : null}
     />
   );
 }
