@@ -81,9 +81,9 @@ export default function MaterialsHubPage() {
     setSp(q, { replace: true });
   };
 
-  // 끝난 호기(출고완료·출고숨김)는 기본으로 감춘다 — 생산현황의 「출고 숨김」과 같은 기준
-  // (2026-09-08 대표님 「종결된 호기는 호기 체크에서도 숨기기」)
-  const [hideDone, setHideDone] = useState(true);
+  // 끝난 호기(출고완료·출고숨김·자재 출고 끝)는 처음엔 다 보이고, 「끝난 호기 숨김」을 눌렀을 때만 감춘다
+  // (2026-10-23 대표님 「출고완료 호기 자동숨김 말고 숨김 버튼 누른것만 숨김」 — 09-08 기본 숨김을 바꿈)
+  const [hideDone, setHideDone] = useState(false);
   // 호기 체크의 「체크리스트 출력」이 들어올 자리 — 맨 윗줄 오른쪽 (2026-10-16 대표님 「출력버튼 위로 올려서 한줄 공간 확보」)
   const [printSlot, setPrintSlot] = useState(null);
   // 자재 출고가 다 끝난 호기도 «끝난 호기»로 감춘다 — 더 챙길 자재가 없다
