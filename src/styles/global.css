@@ -23900,6 +23900,10 @@ a.lib-row-name:hover {
   background: rgba(255, 255, 255, 0.14);
   color: rgba(255, 255, 255, 0.8);
 }
+/* 숨긴 호기를 잠깐 펼쳐 볼 때 — 흐리게 (2026-10-23) */
+.mhub-item.is-done:not(.on) {
+  opacity: 0.5;
+}
 .pstrip-chip.is-done:not(.on) {
   opacity: 0.5;
 }

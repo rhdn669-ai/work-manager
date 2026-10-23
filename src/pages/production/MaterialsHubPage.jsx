@@ -8,7 +8,8 @@ import { isFinePointer } from '../../utils/finePointer';
 import ViewSwitch from '../../components/common/ViewSwitch';
 import { useArrived } from '../../utils/useArrived';
 import Select from '../../components/common/Select';
-import { subscribePanels } from '../../services/productionService';
+import { subscribePanels, updatePanel } from '../../services/productionService';
+import { useDialog } from '../../components/common/useDialog';
 import { subscribeAllMaterials } from '../../services/panelMaterialsService';
 import { getBomBySite } from '../../services/bomService';
 import { rowsForPanel } from '../../domain/panelBom';
@@ -81,14 +82,14 @@ export default function MaterialsHubPage() {
     setSp(q, { replace: true });
   };
 
-  // 끝난 호기(출고완료·출고숨김·자재 출고 끝)는 처음엔 다 보이고, 「끝난 호기 숨김」을 눌렀을 때만 감춘다
-  // (2026-10-23 대표님 「출고완료 호기 자동숨김 말고 숨김 버튼 누른것만 숨김」 — 09-08 기본 숨김을 바꿈)
-  const [hideDone, setHideDone] = useState(false);
+  // 숨긴 호기 — 출고완료라고 저절로 숨기지 않고, 맨 윗줄 「이 호기 숨김」을 누른 호기만 감춘다
+  // (2026-10-23 대표님 「출고완료 호기 자동숨김 말고 숨김 버튼 누른것만 숨김」 — 09-08·10-20 자동 숨김을 바꿈).
+  // 목록 위 「숨긴 호기 N」 단추로 숨긴 호기까지 잠깐 볼 수 있다
+  const [hideDone, setHideDone] = useState(true);
+  const { toast } = useDialog();
   // 호기 체크의 「체크리스트 출력」이 들어올 자리 — 맨 윗줄 오른쪽 (2026-10-16 대표님 「출력버튼 위로 올려서 한줄 공간 확보」)
   const [printSlot, setPrintSlot] = useState(null);
-  // 자재 출고가 다 끝난 호기도 «끝난 호기»로 감춘다 — 더 챙길 자재가 없다
-  // (2026-10-20 대표님 「자재 출고 전체 완료 되면 자재체크 화면에서는 숨김」)
-  const isDone = (p) => p.overallStatus === '출고완료' || p.overallStatus === '출고숨김' || !!p.자재출고완료;
+  const isDone = (p) => !!p.자재숨김;
   const doneCount = useMemo(
     () => panels.filter((p) => (!p.회사 || p.회사 === company) && isDone(p)).length,
     [panels, company],
@@ -121,6 +122,18 @@ export default function MaterialsHubPage() {
             p.bomLink?.projectId,
         );
     patch({ par: next, ...(first ? { panel: first.id } : {}) });
+  };
+  // 지금 보는 호기 숨기기·풀기. 숨기면 목록의 다음 호기로 넘어간다
+  const cur = panels.find((p) => p.id === panelId) || null;
+  const toggleHide = () => {
+    if (!cur) return;
+    const hide = !cur.자재숨김;
+    if (hide && hideDone) {
+      const at = list.findIndex((p) => p.id === cur.id);
+      const next = list[at + 1] || list[at - 1];
+      if (next) patch({ panel: next.id });
+    }
+    updatePanel(cur.id, { 자재숨김: hide }).catch(() => toast('숨김을 저장하지 못했습니다', 'error', 0));
   };
   // 호기 탭인데 아직 안 골랐으면 BOM 연결된 첫 호기
   useEffect(() => {
@@ -195,6 +208,11 @@ export default function MaterialsHubPage() {
           <h2>자재</h2>
         </div>
         <div className="page-actions">
+          {tab === 'check' && cur && (
+            <button type="button" className="btn btn-sm btn-outline" onClick={toggleHide}>
+              {cur.자재숨김 ? '숨김 풀기' : '이 호기 숨김'}
+            </button>
+          )}
           {tab === 'check' && <span ref={setPrintSlot} className="mhub-print-slot" />}
           {/* 탭이 하나뿐이면(공용 아이디) 줄 자체를 안 그린다 — 누를 것 없는 단추 하나는 군더더기 */}
           {tabs.length > 1 && (
@@ -298,9 +316,9 @@ export default function MaterialsHubPage() {
                     type="button"
                     className={`filter-chip mhub-done-toggle${hideDone ? '' : ' on'}`}
                     onClick={() => setHideDone((v) => !v)}
-                    title={hideDone ? `끝난 호기 ${doneCount}대를 감추는 중` : '끝난 호기까지 보이는 중'}
+                    title={hideDone ? `숨긴 호기 ${doneCount}대를 감추는 중` : '숨긴 호기까지 보이는 중'}
                   >
-                    {hideDone ? `끝난 ${doneCount} 숨김` : `끝난 ${doneCount} 표시`}
+                    {hideDone ? `숨긴 ${doneCount}` : `숨긴 ${doneCount} 표시 중`}
                   </button>
                 )}
                 <span className="pstrip-count">
@@ -328,9 +346,9 @@ export default function MaterialsHubPage() {
                     type="button"
                     className={`filter-chip mhub-done-toggle${hideDone ? '' : ' on'}`}
                     onClick={() => setHideDone((v) => !v)}
-                    title={hideDone ? `끝난 호기 ${doneCount}대를 감추는 중` : '끝난 호기까지 보이는 중'}
+                    title={hideDone ? `숨긴 호기 ${doneCount}대를 감추는 중` : '숨긴 호기까지 보이는 중'}
                   >
-                    {hideDone ? `끝난 호기 ${doneCount} 숨김` : `끝난 호기 ${doneCount} 표시`}
+                    {hideDone ? `숨긴 호기 ${doneCount}` : `숨긴 호기 ${doneCount} 표시 중`}
                   </button>
                 )}
               </div>
@@ -339,7 +357,7 @@ export default function MaterialsHubPage() {
                   <li key={p.id}>
                     <button
                       type="button"
-                      className={`mhub-item${p.id === panelId ? ' on' : ''}${p.bomLink?.projectId ? '' : ' no-bom'}`}
+                      className={`mhub-item${p.id === panelId ? ' on' : ''}${p.bomLink?.projectId ? '' : ' no-bom'}${isDone(p) ? ' is-done' : ''}`}
                       onClick={() => patch({ panel: p.id })}
                       title={p.bomLink?.projectId ? '' : 'BOM 을 아직 연결하지 않은 호기'}
                     >
