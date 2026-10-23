@@ -1237,12 +1237,9 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   // 실제로 있고, 숨기면 상대를 못 골라 비고에만 남았다 (2026-10-02 대표님 289 → 209(출고완료) 「띄운다」)
   const isShipped = (p) => p.overallStatus === '출고완료' || p.overallStatus === '출고숨김';
   const mateList = (row = null, dir = null) => {
-    const mates = allPanels.filter(
-      (p) =>
-        (!p.회사 || p.회사 === company) &&
-        p.bomLink?.projectId === link?.projectId &&
-        (dir === 'earlier' || !isShipped(p)),
-    );
+    // 출고된 호기도 넣는다 — 출고 뒤에도 남은 자재를 가져다 쓴다. 이름 뒤에 「— 출고됨」이 붙는다
+    // (2026-10-23 대표님 「출고완료 된 호기것도 가져갈수잇게 해줘」)
+    const mates = allPanels.filter((p) => (!p.회사 || p.회사 === company) && p.bomLink?.projectId === link?.projectId);
     const myAt = mates.findIndex((p) => p.id === panelId);
     return mates
       .filter((p, i) => {
