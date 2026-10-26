@@ -70,7 +70,7 @@ export default function UserMenu() {
       <div className="user-menu-wrap" ref={wrapRef}>
         <button
           type="button"
-          className={`user-menu-trigger user-menu-trigger--icon ${open ? 'is-open' : ''}`}
+          className={`user-menu-trigger ${open ? 'is-open' : ''}`}
           onClick={() => setOpen((v) => !v)}
           aria-haspopup="menu"
           aria-expanded={open}
@@ -81,6 +81,8 @@ export default function UserMenu() {
             <Icon name="user" size={18} />
             {!hasHint && <span className="user-menu-dot" aria-label="힌트 미설정" />}
           </span>
+          {/* 누가 들어와 있는지 — 업무·생산 모드 모두 맨 위에 이름 (2026-10-26 대표님) */}
+          <span className="user-menu-name">{userProfile.name}</span>
         </button>
         {open && (
           <div className="user-menu-dropdown" role="menu">

@@ -846,9 +846,9 @@ body {
   letter-spacing: 0;
 }
 .user-menu-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-light);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1034,16 +1034,19 @@ body {
   }
 }
 
-/* 모바일에서는 이름·드롭다운 화살표 숨기고 아바타만 노출 */
+/* 모바일 — 드롭다운 화살표는 숨기되 이름은 남긴다: 누가 들어와 있는지 늘 보이게
+   (2026-10-26 대표님 「업무·생산 모드 진입시 상단에 이름 표시」). 폴드 접힌 폭(≤340)만 아바타만 */
 @media (max-width: 480px) {
   .user-menu-name {
-    display: none;
+    max-width: 4.5em;
+    font-size: 13px;
   }
   .user-menu-caret {
     display: none;
   }
   .user-menu-trigger {
-    padding: 4px;
+    gap: 6px;
+    padding: 4px 10px 4px 4px;
   }
   .user-menu-dropdown {
     min-width: 210px;
@@ -1221,6 +1224,12 @@ body {
 
 /* 폴드 접힌 화면 (~280px) */
 @media (max-width: 340px) {
+  .user-menu-name {
+    display: none;
+  }
+  .user-menu-trigger {
+    padding: 4px;
+  }
   .header {
     padding-left: max(2px, env(safe-area-inset-left));
     padding-right: max(8px, env(safe-area-inset-right));
