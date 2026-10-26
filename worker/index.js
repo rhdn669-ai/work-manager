@@ -233,7 +233,36 @@ async function renderPdf(request, env) {
 
     const renderWith = async (b) => {
       const page = await b.newPage();
-      await page.setContent(fullHtml, { waitUntil: 'networkidle0', timeout: 25000 });
+      // 무엇을 기다리다 멈추는지 — 끝나지 않은 요청을 실패 때 로그로 남긴다 (2026-10-26 첨부 오류 추적)
+      const pending = new Map();
+      page.on('request', (r) => pending.set(r, r.url().slice(0, 140)));
+      page.on('requestfinished', (r) => pending.delete(r));
+      page.on('requestfailed', (r) => pending.delete(r));
+      const t0 = Date.now();
+      // networkidle0 은 쓰지 않는다 — 렌더 서버 크롬(152)에서 기다릴 요청이 하나도 없는데도 신호가 안 와
+      // 25초를 꼬박 기다리다 실패했다 (2026-10-26 실측 로그 「대기 중: []」). load 까지만 기다리고
+      // 그림(로고·도장)은 아래에서 직접 다 들어왔는지 본다.
+      try {
+        await page.setContent(fullHtml, { waitUntil: 'load', timeout: 20000 });
+        await page.evaluate(() =>
+          Promise.race([
+            Promise.all(
+              [...document.images].map((img) =>
+                img.complete
+                  ? null
+                  : new Promise((r) => {
+                      img.onload = r;
+                      img.onerror = r;
+                    }),
+              ),
+            ),
+            new Promise((r) => setTimeout(r, 8000)),
+          ]),
+        );
+      } catch (err) {
+        console.error('[render-pdf] setContent 실패', Date.now() - t0, 'ms 대기 중:', [...pending.values()]);
+        throw err;
+      }
       // 웹폰트(Pretendard) 로딩 완료까지 대기 — 한글 글리프 보장
       try {
         await page.evaluate(() => (document.fonts ? document.fonts.ready : null));
