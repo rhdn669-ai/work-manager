@@ -180,19 +180,20 @@ function json(obj, status = 200) {
 // session" 오류가 간헐적으로 난다 → 새 브라우저로 재시도해 첫 호출도 견고하게.
 // 크롬은 띄우는 데만 몇 초가 걸린다 — 한 번 띄운 것을 10분 살려 두고(keep_alive) 다음 요청이 이어 쓴다.
 // 비어 있는 세션이 있으면 거기에 붙고, 없을 때만 새로 띄운다 (2026-10-20 대표님 「첨부본 준비중 너무 오래걸림」)
-async function launchBrowser(env, tries = 3) {
-  try {
-    const free = (await puppeteer.sessions(env.BROWSER)).filter((s) => !s.connectionId);
-    for (const s of free) {
-      try {
-        return await puppeteer.connect(env.BROWSER, s.sessionId);
-      } catch {
-        /* 다른 요청이 먼저 붙었다 — 다음 것 */
+async function launchBrowser(env, tries = 3, reuse = true) {
+  if (reuse)
+    try {
+      const free = (await puppeteer.sessions(env.BROWSER)).filter((s) => !s.connectionId);
+      for (const s of free) {
+        try {
+          return await puppeteer.connect(env.BROWSER, s.sessionId);
+        } catch {
+          /* 다른 요청이 먼저 붙었다 — 다음 것 */
+        }
       }
+    } catch {
+      /* 세션 목록을 못 읽으면 새로 띄운다 */
     }
-  } catch {
-    /* 세션 목록을 못 읽으면 새로 띄운다 */
-  }
   let lastErr;
   for (let i = 0; i < tries; i++) {
     try {
@@ -242,29 +243,47 @@ async function renderPdf(request, env) {
       <style>html,body{margin:0;padding:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;}</style>
       </head><body><div class="purchase-detail-page printable-page">${html}</div></body></html>`;
 
+    const renderWith = async (b) => {
+      const page = await b.newPage();
+      await page.setContent(fullHtml, { waitUntil: 'networkidle0', timeout: 15000 });
+      // 웹폰트(Pretendard) 로딩 완료까지 대기 — 한글 글리프 보장
+      try {
+        await page.evaluate(() => (document.fonts ? document.fonts.ready : null));
+      } catch {
+        /* 폰트 API 미지원 시 무시 */
+      }
+      // preferCSSPageSize 는 쓰지 않는다 — 앱의 @page 는 브라우저 인쇄에서 사용자가 고른
+      // 용지·방향을 따르도록 size:auto 로 두었는데, 서버가 그 auto 를 따라가면 콘텐츠 폭에
+      // 맞춰 제멋대로 잡혀 메일 첨부본과 「PDF 출력」 결과가 미세하게 달라진다.
+      // 서버는 언제나 A4 세로로 못 박는다. (2026-08-20 대표님 — 두 출력물 셀 크기 차이)
+      const out = await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        preferCSSPageSize: false,
+        margin: { top: '12mm', right: '10mm', bottom: '5mm', left: '10mm' },
+        timeout: 15000,
+      });
+      // 쓴 탭만 닫는다 — 크롬은 살려 둬 다음 PDF 가 바로 쓴다
+      await page.close().catch(() => {});
+      return out;
+    };
+
+    // 살려 둔 크롬이 고장 난 채 남아 있으면 30초를 다 기다리고 실패했다 — 실측 5번 중 2번
+    // (2026-10-26 대표님 「발주서 첨부파일 오류가 계속생김」). 15초에 끊고, 그 크롬은 닫고
+    // 새 크롬으로 한 번 더 만든다.
+    let pdf;
     browser = await launchBrowser(env);
-    const page = await browser.newPage();
-    await page.setContent(fullHtml, { waitUntil: 'networkidle0' });
-    // 웹폰트(Pretendard) 로딩 완료까지 대기 — 한글 글리프 보장
     try {
-      await page.evaluate(() => (document.fonts ? document.fonts.ready : null));
+      pdf = await renderWith(browser);
     } catch {
-      /* 폰트 API 미지원 시 무시 */
+      try {
+        await browser.close();
+      } catch {
+        /* 이미 죽었다 */
+      }
+      browser = await launchBrowser(env, 3, false);
+      pdf = await renderWith(browser);
     }
-
-    // preferCSSPageSize 는 쓰지 않는다 — 앱의 @page 는 브라우저 인쇄에서 사용자가 고른
-    // 용지·방향을 따르도록 size:auto 로 두었는데, 서버가 그 auto 를 따라가면 콘텐츠 폭에
-    // 맞춰 제멋대로 잡혀 메일 첨부본과 「PDF 출력」 결과가 미세하게 달라진다.
-    // 서버는 언제나 A4 세로로 못 박는다. (2026-08-20 대표님 — 두 출력물 셀 크기 차이)
-    const pdf = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      preferCSSPageSize: false,
-      margin: { top: '12mm', right: '10mm', bottom: '5mm', left: '10mm' },
-    });
-
-    // 닫지 않고 떼기만 한다 — 크롬은 살려 둬 다음 PDF 가 바로 쓴다. 쓴 탭만 닫는다
-    await page.close().catch(() => {});
     browser.disconnect();
     browser = null;
 
