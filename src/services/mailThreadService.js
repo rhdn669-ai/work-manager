@@ -24,6 +24,8 @@ const threadsRef = collection(db, 'mailThreads');
  * @param {string} o.monthKey    마감내역 요청이면 'YYYY-MM'
  * @param {string} o.by          보낸 사람
  * @param {string} o.messageId   실제로 나간 Message-ID 전체
+ * @param {string} o.text        보낸 글(앱에서 쓴 회신) — 대화로 다시 보여 줄 때 쓴다
+ * @param {string} o.replyTo     어느 업체 답장에 대한 회신인지 (mailReplies id)
  */
 export async function recordMailThread(key, o = {}) {
   if (!key) return;
@@ -36,6 +38,8 @@ export async function recordMailThread(key, o = {}) {
     monthKey: o.monthKey || '',
     by: o.by || '',
     messageId: o.messageId || '',
+    text: o.text || '',
+    replyTo: o.replyTo || '',
     sentAt: new Date(),
   });
 }
@@ -146,6 +150,41 @@ export function subscribeStatementReplies(monthKey, cb) {
         (out[v.vendor] ||= []).push(v);
       }
       for (const list of Object.values(out)) sortAsc(list);
+      cb(out);
+    },
+    () => {},
+  );
+}
+
+// ── 우리가 보낸 메일 — 답장과 한 줄로 엮어 대화처럼 보여 준다 (2026-10-26 대표님 「내가보낸 답장」) ──
+const sentAt = (v) => {
+  const d = v?.sentAt?.toDate ? v.sentAt.toDate() : v?.sentAt ? new Date(v.sentAt) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.getTime() : 0;
+};
+
+/** 한 발주서에서 나간 메일 — 보낸 순서대로 */
+export function subscribeThreadsByPurchase(purchaseId, cb) {
+  if (!purchaseId) return () => {};
+  return onSnapshot(
+    query(threadsRef, where('purchaseId', '==', purchaseId)),
+    (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => sentAt(a) - sentAt(b))),
+    () => {},
+  );
+}
+
+/** 그달 마감내역 요청으로 나간 메일 — { 업체명: [보낸 메일…] } */
+export function subscribeStatementThreads(monthKey, cb) {
+  if (!monthKey) return () => {};
+  return onSnapshot(
+    query(threadsRef, where('kind', '==', 'statement-request'), where('monthKey', '==', monthKey)),
+    (snap) => {
+      const out = {};
+      for (const d of snap.docs) {
+        const v = { id: d.id, ...d.data() };
+        if (!v.vendor) continue;
+        (out[v.vendor] ||= []).push(v);
+      }
+      for (const list of Object.values(out)) list.sort((a, b) => sentAt(a) - sentAt(b));
       cb(out);
     },
     () => {},

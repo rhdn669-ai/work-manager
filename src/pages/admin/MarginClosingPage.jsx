@@ -15,7 +15,12 @@ import { useEditLock } from '../../contexts/useEditLock';
 import { getAllSites, getFinanceItems } from '../../services/siteService';
 import { getPurchases, getSuppliers, subscribePurchaseItems } from '../../services/purchaseService';
 import { addMailLog, getStatementRequests } from '../../services/mailService';
-import { sendTrackedMail, getStatementReplies, subscribeStatementReplies } from '../../services/mailThreadService';
+import {
+  sendTrackedMail,
+  getStatementReplies,
+  subscribeStatementReplies,
+  subscribeStatementThreads,
+} from '../../services/mailThreadService';
 import { resolveEmail } from '../../domain/supplierContacts';
 import { buildMailHtml, mailSubject, senderLine, cardAttachment } from '../../utils/mailTemplate';
 import CardPicker from '../../components/common/CardPicker';
@@ -110,6 +115,9 @@ export default function MarginClosingPage() {
   }, [year, month]);
   // 답장은 실시간으로 — 화면을 열어 둔 채 기다려도 수집되는 즉시 「내역 도착」으로 바뀐다 (2026-10-06)
   useEffect(() => subscribeStatementReplies(`${year}-${String(month).padStart(2, '0')}`, setReplies), [year, month]);
+  // 우리가 보낸 요청·회신 — 답장과 엮어 대화로 보인다 (2026-10-26)
+  const [sentMails, setSentMails] = useState({});
+  useEffect(() => subscribeStatementThreads(`${year}-${String(month).padStart(2, '0')}`, setSentMails), [year, month]);
 
   useEffect(() => {
     let cancelled = false;
@@ -835,7 +843,7 @@ export default function MarginClosingPage() {
 
                       {openReply === g.vendor && (
                         <div className="mc-reply-box">
-                          <MailReplyList replies={replies[g.vendor] || []} />
+                          <MailReplyList replies={replies[g.vendor] || []} sent={sentMails[g.vendor] || []} />
                         </div>
                       )}
 

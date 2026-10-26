@@ -22111,52 +22111,86 @@ a.lib-row-name:hover {
   gap: 10px;
 }
 
+/* 한 통 = 한 장. 받은 답장은 흰 바탕, 우리가 보낸 것은 오른쪽으로 들여 옅은 네이비 — 대화처럼 읽힌다
+   (2026-10-26 대표님 「회신, 내가 보낸 답장 좀더 깔쌈하게」) */
 .mail-reply {
-  padding: 14px 16px;
+  padding: 14px 18px 16px;
   border: 1px solid var(--border);
-  border-left: 4px solid var(--primary);
-  border-radius: var(--radius-sm, 10px);
+  border-radius: 12px;
   background: #fff;
+}
+.mail-reply.is-out {
+  margin-left: 56px;
+  border-color: var(--border);
+  background: var(--primary-softer, #f0f3f8);
+}
+.mail-reply.is-brief {
+  padding: 10px 18px;
 }
 
 .mail-reply-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  min-width: 0;
 }
 
-.mail-reply-ic {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 auto;
-  color: var(--primary);
+.mail-reply-tag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef1f5;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+.mail-reply-tag.is-out {
+  background: var(--primary);
+  color: #fff;
 }
 
 .mail-reply-from {
+  flex: none;
   font-size: 15px;
   font-weight: 800;
   color: var(--text);
-  word-break: break-all;
 }
 
-.mail-reply-at {
+.mail-reply-email,
+.mail-reply-subject-inline {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.mail-reply-head .mail-reply-at {
+  flex: none;
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+.mail-reply-head .mail-reply-answer {
+  flex: none;
+  margin-left: 4px;
 }
 
 .mail-reply-subject {
   margin-top: 6px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-light);
 }
 
-/* 업체가 쓴 글 그대로 — 줄바꿈을 살린다 */
+/* 쓴 글 그대로 — 줄바꿈을 살린다 */
 .mail-reply-body {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   font-size: 15px;
   font-weight: 500;
   line-height: 1.65;
@@ -22183,6 +22217,15 @@ a.lib-row-name:hover {
   font-size: 13px;
   font-weight: 700;
   color: var(--text-light);
+}
+
+@media (max-width: 600px) {
+  .mail-reply.is-out {
+    margin-left: 20px;
+  }
+  .mail-reply-email {
+    display: none;
+  }
 }
 
 /* 발주서 표 안 — 한 칸을 통째로 쓴다 */

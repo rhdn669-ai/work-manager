@@ -66,6 +66,8 @@ export default function ReplyMailModal({ reply, onClose }) {
             vendor: reply.vendor || thread?.vendor || '',
             monthKey: reply.monthKey || thread?.monthKey || '',
             by: userProfile?.name || '',
+            text: body.trim(), // 보낸 회신을 그 건 대화에 다시 보여 준다
+            replyTo: reply.id || '',
           },
         );
         toast(`${reply.vendor || addr} 에 회신했습니다`, 'success', 0);

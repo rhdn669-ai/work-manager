@@ -71,7 +71,11 @@ import { ensureProjectFolders, ensureFolder } from '../../services/fileLibrarySe
 import { captureToPdfBlob, uploadPdfToLibrary, MIN_PDF_BYTES } from '../../utils/pdfExport';
 import { savePoPdf, loadPoPdf, poFileKey } from '../../services/poPdfStore';
 import { ensureAnonymousAuth } from '../../config/firebase';
-import { sendTrackedMail, subscribeRepliesByPurchase } from '../../services/mailThreadService';
+import {
+  sendTrackedMail,
+  subscribeRepliesByPurchase,
+  subscribeThreadsByPurchase,
+} from '../../services/mailThreadService';
 import { addMailLog } from '../../services/mailService';
 import MailReplyList from '../../components/common/MailReplyList';
 import PurchaseOrderPrintForm from '../../components/admin/PurchaseOrderPrintForm';
@@ -421,6 +425,9 @@ export default function PurchaseDetailPage() {
 
   // 답장 — 실시간으로 받는다. 화면을 열어 둔 채 기다려도 수집되는 즉시 「답장 N」이 뜬다 (2026-10-06)
   useEffect(() => subscribeRepliesByPurchase(id, setReplies), [id]);
+  // 우리가 보낸 메일(발주서·회신) — 답장과 엮어 대화로 보인다 (2026-10-26)
+  const [sentMails, setSentMails] = useState([]);
+  useEffect(() => subscribeThreadsByPurchase(id, setSentMails), [id]);
 
   // 발주서가 걸린 BOM 이 바뀌면 통도 다시 찾는다
   const tongKey = `${form.bomProjectId || ''}|${form.siteId || ''}|${(form.bomLinks || []).map((l) => l.projectId).join(',')}`;
@@ -1760,6 +1767,11 @@ export default function PurchaseDetailPage() {
   function supReplies(name) {
     const key = payKey(name);
     return replies.filter((r) => payKey(r.vendor || '') === key);
+  }
+  // 그 업체에 우리가 보낸 메일
+  function supSent(name) {
+    const key = payKey(name);
+    return sentMails.filter((r) => payKey(r.vendor || '') === key);
   }
 
   // 발주시 선결제 업체인데 아직 결제 요청을 안 눌렀는가.
@@ -3542,7 +3554,7 @@ export default function PurchaseDetailPage() {
                               </button>
                             </span>
                           </div>
-                          <MailReplyList replies={supReplies(openReply)} />
+                          <MailReplyList replies={supReplies(openReply)} sent={supSent(openReply)} />
                         </div>
                       </td>
                     </tr>

@@ -23,6 +23,13 @@ function fmt(v) {
 
 // 답장 본문에는 우리가 보낸 원문이 통째로 따라온다(> 로 시작하는 인용).
 // 업체가 새로 쓴 말만 남겨야 읽을 것이 보인다.
+// 빈 줄이 서너 줄씩 끼어 오는 메일이 많다 — 문단 사이 한 줄만 남긴다
+const tidy = (t) =>
+  String(t || '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
 function stripQuoted(text) {
   const lines = String(text || '').split(/\r?\n/);
   const out = [];
@@ -32,40 +39,88 @@ function stripQuoted(text) {
     if (/^\s*-{3,}\s*original message/i.test(line)) break; // 「----- Original Message -----」(이카운트·아웃룩)
     out.push(line);
   }
-  return out.join('\n').trim() || String(text || '').trim();
+  return tidy(out.join('\n')) || tidy(text);
 }
 
-export default function MailReplyList({ replies = [], compact = false }) {
+// 「"이창구" <cglee2000@nate.com>」 → 이름과 주소를 따로 — 이름은 굵게, 주소는 옅게
+function splitFrom(from) {
+  const m = String(from || '').match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/);
+  if (m) return { name: m[1].trim() || m[2], email: m[1].trim() ? m[2] : '' };
+  return { name: String(from || '').trim(), email: '' };
+}
+
+// 제목 앞 「Re:」·「[주식회사 아이오피엔]」 은 빼고 보인다 — 같은 건 대화라 다 같은 말이다
+function cleanSubject(sub) {
+  return String(sub || '')
+    .replace(/^\s*((re|fw|fwd)\s*:\s*)+/i, '')
+    .replace(/^\s*\[주식회사 아이오피엔\]\s*/, '')
+    .trim();
+}
+
+function ms(v) {
+  const d = v?.toDate ? v.toDate() : v ? new Date(v) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.getTime() : 0;
+}
+
+/**
+ * 업체 답장과 우리가 보낸 메일을 시간 순서로 엮은 대화 (2026-10-26 대표님 「회신, 내가 보낸 답장 깔쌈하게」).
+ * replies — 업체가 보낸 답장 (mailReplies) · sent — 우리가 보낸 메일 (mailThreads, 없으면 답장만)
+ */
+export default function MailReplyList({ replies = [], sent = [], compact = false }) {
   const [replyTo, setReplyTo] = useState(null); // 회신 창을 연 답장
   if (!replies.length) return null;
+  const items = [
+    ...replies.map((r) => ({ dir: 'in', at: ms(r.receivedAt), r })),
+    ...sent.map((r) => ({ dir: 'out', at: ms(r.sentAt), r })),
+  ].sort((a, b) => a.at - b.at);
   return (
     <div className={`mail-replies${compact ? ' is-compact' : ''}`}>
-      {replies.map((r) => (
-        <div className="mail-reply" key={r.id}>
-          <div className="mail-reply-head">
-            <Icon name="mail" className="mail-reply-ic" />
-            <strong className="mail-reply-from">{r.from || r.vendor || '업체'}</strong>
-            <span className="mail-reply-at">{fmt(r.receivedAt)}</span>
-            {/* 앱에서 바로 회신 — 업체 메일함에서도 같은 대화로 이어진다 (2026-10-01 대표님) */}
-            <button type="button" className="btn btn-sm btn-outline mail-reply-answer" onClick={() => setReplyTo(r)}>
-              <Icon name="mail" className="btn-ic" />
-              회신
-            </button>
-          </div>
-          {r.subject && <div className="mail-reply-subject">{r.subject}</div>}
-          <p className="mail-reply-body">{stripQuoted(r.text)}</p>
-          {(r.attachments || []).length > 0 && (
-            <div className="mail-reply-files">
-              {r.attachments.map((a, i) => (
-                <span className="mail-reply-file" key={`${a.filename}-${i}`} title="파일은 네이버 메일함에 있습니다">
-                  <Icon name="doc" className="btn-ic" />
-                  {a.filename}
-                </span>
-              ))}
+      {items.map(({ dir, r }) =>
+        dir === 'out' ? (
+          <div className={`mail-reply is-out${r.text ? '' : ' is-brief'}`} key={`o-${r.id}`}>
+            <div className="mail-reply-head">
+              <span className="mail-reply-tag is-out">{r.replyTo ? '보낸 회신' : '보낸 메일'}</span>
+              {r.by && <strong className="mail-reply-from">{r.by}</strong>}
+              {!r.text && <span className="mail-reply-subject-inline">{cleanSubject(r.subject)}</span>}
+              <span className="mail-reply-at">{fmt(r.sentAt)}</span>
             </div>
-          )}
-        </div>
-      ))}
+            {r.text && <p className="mail-reply-body">{tidy(r.text)}</p>}
+          </div>
+        ) : (
+          <div className="mail-reply is-in" key={`i-${r.id}`}>
+            <div className="mail-reply-head">
+              <span className="mail-reply-tag">받은 답장</span>
+              {(() => {
+                const f = splitFrom(r.from || r.vendor || '업체');
+                return (
+                  <>
+                    <strong className="mail-reply-from">{f.name}</strong>
+                    {f.email && <span className="mail-reply-email">{f.email}</span>}
+                  </>
+                );
+              })()}
+              <span className="mail-reply-at">{fmt(r.receivedAt)}</span>
+              {/* 앱에서 바로 회신 — 업체 메일함에서도 같은 대화로 이어진다 (2026-10-01 대표님) */}
+              <button type="button" className="btn btn-sm btn-outline mail-reply-answer" onClick={() => setReplyTo(r)}>
+                <Icon name="mail" className="btn-ic" />
+                회신
+              </button>
+            </div>
+            {r.subject && <div className="mail-reply-subject">{cleanSubject(r.subject)}</div>}
+            <p className="mail-reply-body">{stripQuoted(r.text)}</p>
+            {(r.attachments || []).length > 0 && (
+              <div className="mail-reply-files">
+                {r.attachments.map((a, i) => (
+                  <span className="mail-reply-file" key={`${a.filename}-${i}`} title="파일은 네이버 메일함에 있습니다">
+                    <Icon name="doc" className="btn-ic" />
+                    {a.filename}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        ),
+      )}
       {replyTo && <ReplyMailModal reply={replyTo} onClose={() => setReplyTo(null)} />}
     </div>
   );
