@@ -19,9 +19,14 @@ function smoothPath(pts) {
     const p2 = pts[i + 1];
     const p3 = pts[i + 2] || p2;
     const c1x = p1[0] + (p2[0] - p0[0]) / 6;
-    const c1y = p1[1] + (p2[1] - p0[1]) / 6;
+    // 조절점 높이는 두 점 사이로 묶는다 — 안 묶으면 0% 앞뒤에서 곡선이 0 아래로 처져
+    // 「불량률 마이너스」처럼 보였다 (2026-10-26 품질보증 추이 그래프)
+    const lo = Math.min(p1[1], p2[1]);
+    const hi = Math.max(p1[1], p2[1]);
+    const clampY = (v) => Math.min(hi, Math.max(lo, v));
+    const c1y = clampY(p1[1] + (p2[1] - p0[1]) / 6);
     const c2x = p2[0] - (p3[0] - p1[0]) / 6;
-    const c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    const c2y = clampY(p2[1] - (p3[1] - p1[1]) / 6);
     d += ` C${c1x},${c1y} ${c2x},${c2y} ${p2[0]},${p2[1]}`;
   }
   return d;

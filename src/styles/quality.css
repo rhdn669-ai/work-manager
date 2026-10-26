@@ -1012,6 +1012,10 @@ textarea.q-cell {
   gap: 6px;
   margin-bottom: var(--space-3);
 }
+/* 월별·주간별 — 보기 전환과 같은 줄 오른쪽 끝 (2026-10-26) */
+.q-trend-period {
+  margin-left: auto;
+}
 
 /* 본문 — 남은 높이를 흡수한다. 마지막 격자가 늘어나 바닥 여백을 없앤다 */
 .q-paper-body {

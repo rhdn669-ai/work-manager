@@ -38,6 +38,36 @@ const dateOf = (r) => r.inspectionDate || r.occurredDate || r.applyDate || r.tra
 // 서식키 → 탭키 (oqc.shipment → oqc)
 const tabOf = (formKey) => String(formKey || '').split('.')[0];
 
+// 'YYYY-MM-DD' — 로컬 날짜 그대로 (toISOString 은 UTC 라 하루 밀린다)
+const isoDay = (dt) =>
+  `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+
+// 추이 묶음 — 월별(최근 6개월) · 주간별(최근 12주, 월~일). 날짜가 from~to 안이면 그 묶음
+// (2026-10-26 대표님 「월별 주간별도 통계 할수있게」)
+function trendBuckets(period) {
+  if (period === 'week') {
+    const today = new Date();
+    const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
+    const out = [];
+    for (let i = 11; i >= 0; i--) {
+      const from = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - i * 7);
+      const to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 6);
+      out.push({
+        key: isoDay(from),
+        label: `${from.getMonth() + 1}/${from.getDate()}`,
+        from: isoDay(from),
+        to: isoDay(to),
+      });
+    }
+    return out;
+  }
+  return recentMonths(6).map((m) => ({ key: m, label: `${Number(m.slice(5))}월`, from: `${m}-01`, to: `${m}-31` }));
+}
+const inBucket = (r, b) => {
+  const d = String(dateOf(r) || '').slice(0, 10);
+  return !!d && d >= b.from && d <= b.to;
+};
+
 // 최근 6개월 라벨
 function recentMonths(n = 6) {
   const out = [];
@@ -76,7 +106,8 @@ function EmptyBox({ text }) {
 
 function Overview({ assets, records, now }) {
   // ── 월별 불량률 추이 — 출하검사·부적합 실적의 (불량수/검사수)
-  const months = useMemo(() => recentMonths(6), []);
+  const [trendPeriod, setTrendPeriod] = useState('month'); // 월별 · 주간별
+  const buckets = useMemo(() => trendBuckets(trendPeriod), [trendPeriod]);
   // 전체 · 메티스 · 디에이치 — 발주사별로 불량률이 어떻게 다른지 나눠 본다
   const [trendView, setTrendView] = useState('all');
   const rateOf = (rows) => {
@@ -86,12 +117,12 @@ function Overview({ assets, records, now }) {
   };
   const trendByCompany = useMemo(() => {
     const src = records.filter((r) => tabOf(r.formKey) === 'oqc');
-    const of = (filter) => months.map((m) => rateOf(src.filter((r) => ym(dateOf(r)) === m && filter(r))));
+    const of = (filter) => buckets.map((b) => rateOf(src.filter((r) => inBucket(r, b) && filter(r))));
     return {
       all: of(() => true),
       ...Object.fromEntries(COMPANIES.map((c) => [c, of((r) => r.customerName === c)])),
     };
-  }, [records, months]);
+  }, [records, buckets]);
   const trendSeries = useMemo(() => {
     if (trendView !== 'compare')
       return [
@@ -127,10 +158,10 @@ function Overview({ assets, records, now }) {
         name: `목표 ${target.value}%${target.fromGoal ? '' : ' (임시)'}`,
         color: 'var(--text-muted)',
         dashed: true,
-        values: months.map(() => target.value),
+        values: buckets.map(() => target.value),
       },
     ],
-    [trendSeries, target, months],
+    [trendSeries, target, buckets],
   );
 
   // ── 불량 유형 분포
@@ -206,7 +237,7 @@ function Overview({ assets, records, now }) {
       <div className="q-grid-2 q-section">
         <div className="card q-chart-card">
           <div className="q-section-head">
-            <h3>월별 불량률 추이</h3>
+            <h3>{trendPeriod === 'week' ? '주간별' : '월별'} 불량률 추이</h3>
             {hasTrend && (
               <div className="q-chart-legend">
                 {seriesWithTarget.map((s2) => (
@@ -230,10 +261,22 @@ function Overview({ assets, records, now }) {
                 onChange={setTrendView}
                 ariaLabel="불량률 추이 보기"
               />
+              {/* 묶는 단위 — 오른쪽 끝 */}
+              <span className="q-trend-period">
+                <ViewSwitch
+                  options={[
+                    { value: 'month', label: '월별' },
+                    { value: 'week', label: '주간별' },
+                  ]}
+                  value={trendPeriod}
+                  onChange={setTrendPeriod}
+                  ariaLabel="불량률 추이 단위"
+                />
+              </span>
             </div>
           )}
           {hasTrend ? (
-            <AreaChart labels={months.map((m) => `${Number(m.slice(5))}월`)} series={seriesWithTarget} unit="%" />
+            <AreaChart labels={buckets.map((b) => b.label)} series={seriesWithTarget} unit="%" />
           ) : (
             <EmptyBox text="출하검사·부적합 실적이 쌓이면 월별 추이가 표시됩니다." />
           )}
