@@ -3,7 +3,7 @@ import { useDialog } from '../../components/common/useDialog';
 import { useAuth } from '../../contexts/useAuth';
 import Icon from '../../components/common/Icon';
 import TrashList from '../../components/common/TrashList';
-import { getTrashItems, restoreTrashItem, purgeTrashItem } from '../../services/trashService';
+import { getTrashItems, restoreTrashItem, purgeTrashItem, purgeTrashItems } from '../../services/trashService';
 
 // 전역 휴지통 — 앱 전체의 삭제 기록을 한 곳에서 확인.
 // 카테고리 탭으로 분리해 보여주고, 복원은 누구나(여기 진입 자체가 관리자 라우트), 영구삭제는 관리자만.
@@ -110,11 +110,16 @@ export default function TrashPage() {
       return;
     setBusy('__all__');
     try {
-      await Promise.all(items.map((t) => purgeTrashItem(t.id)));
-      toast(`${items.length}건 영구 삭제되었습니다.`);
+      // 200건씩 묶어 차례로 — 한꺼번에 보내면 서버가 막혀 앞부분만 지워졌다 (2026-10-26)
+      const { done, failed, lastError } = await purgeTrashItems(items);
+      if (failed > 0)
+        toast(
+          `${done}건 삭제, ${failed}건은 지우지 못했습니다 — ${lastError?.message || '다시 눌러 주세요'}`,
+          'error',
+          0,
+        );
+      else toast(`${done}건 영구 삭제되었습니다.`, 'success', 0);
       await load();
-    } catch (err) {
-      toast(err?.message || '삭제에 실패했습니다.', 'error');
     } finally {
       setBusy('');
     }

@@ -264,3 +264,46 @@ export async function purgeTrashItem(trashId) {
   }
   await deleteDoc(doc(db, 'trash', trashId));
 }
+
+// 사진·파일까지 치워야 하는 항목인가 — 이것만 한 건씩, 나머지는 묶어서 지운다
+const needsFileCleanup = (t) =>
+  t.collection === 'productionPanels' ||
+  ((t.collection === 'libraryFiles' || t.type === 'libraryFiles') && !!t.payload?.storagePath);
+
+/**
+ * 휴지통 여러 건 영구 삭제 — 「휴지통 비우기」.
+ * 예전엔 1000건을 한꺼번에 동시에 보내 서버 요청이 몰리고, 하나만 실패해도 멈춰
+ * 앞부분만 지워진 채 「안 된다」로 보였다 (2026-10-26 대표님 「휴지통 비우기가 안되네」).
+ * 이제 200건씩 한 묶음(서버 함수 하나)으로 차례로 지우고, 끝까지 간 뒤 몇 건이 남았는지 돌려준다.
+ * @param {Array<{id:string}>} items 휴지통 목록에서 받은 항목(collection·payload 포함)
+ * @returns {Promise<{done:number, failed:number, lastError:any}>}
+ */
+export async function purgeTrashItems(items, chunk = 200) {
+  let done = 0;
+  let failed = 0;
+  let lastError = null;
+  const withFiles = items.filter(needsFileCleanup);
+  const plain = items.filter((t) => !needsFileCleanup(t));
+  for (let i = 0; i < plain.length; i += chunk) {
+    const part = plain.slice(i, i + chunk);
+    try {
+      const batch = writeBatch(db);
+      for (const t of part) batch.delete(doc(db, 'trash', t.id));
+      await batch.commit();
+      done += part.length;
+    } catch (err) {
+      failed += part.length;
+      lastError = err;
+    }
+  }
+  for (const t of withFiles) {
+    try {
+      await purgeTrashItem(t.id);
+      done += 1;
+    } catch (err) {
+      failed += 1;
+      lastError = err;
+    }
+  }
+  return { done, failed, lastError };
+}
