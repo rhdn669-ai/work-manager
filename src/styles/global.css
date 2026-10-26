@@ -11877,10 +11877,10 @@ tr.is-newly-added > td {
   border-radius: 12px;
   /* 오른쪽 108px 자리는 줄마다 있던 「항목 삭제」 버튼 몫이었다 — 버튼을 «잠금 풀고 체크 → 선택 삭제»로 바꾸며
      없어졌는데 자리만 남아, 폰에서는 카드 오른쪽이 비고 칸이 밀렸다 (2026-10-14 대표님 「모바일에서 매출 삭제가 안됨」) */
-  padding: 14px 16px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 .revenue-card > .btn-danger,
 .revenue-card-head > .btn-danger {
@@ -11902,7 +11902,7 @@ tr.is-newly-added > td {
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   background: var(--bg-card);
   font-family: inherit;
@@ -11912,7 +11912,7 @@ tr.is-newly-added > td {
   border-color: var(--primary);
 }
 .revenue-unitprice {
-  flex: 1 1 0;
+  flex: 0 0 220px;
   min-width: 0;
   display: inline-flex;
   align-items: center;
@@ -11944,25 +11944,33 @@ tr.is-newly-added > td {
 .revenue-rows {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px;
+  gap: 6px;
 }
 .revenue-row {
   display: grid;
-  grid-template-columns: 150px 1fr 32px;
+  grid-template-columns: 150px 1fr 52px 32px;
   align-items: center;
   gap: 8px;
 }
 .revenue-row-head {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text-muted);
   font-weight: 600;
-  padding: 0 4px 4px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 4px;
+  padding: 0 2px;
+}
+.revenue-row-qty-head {
+  text-align: center;
+}
+.revenue-row-qty {
+  justify-self: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-subtle, #f1f5f9);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .revenue-row input {
   width: 100%;
@@ -11982,7 +11990,9 @@ tr.is-newly-added > td {
   text-align: center;
   font-size: 13px;
   color: var(--text-muted);
-  padding: 16px;
+  padding: 14px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
 }
 .revenue-add-row {
   align-self: flex-start;
@@ -11992,9 +12002,11 @@ tr.is-newly-added > td {
 .revenue-card-foot {
   display: flex;
   justify-content: flex-end;
-  gap: 16px;
-  padding-top: 4px;
-  border-top: 1px solid #bbf7d0;
+  align-items: baseline;
+  gap: 20px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 .revenue-card-foot .foot-field {
   display: inline-flex;
@@ -12011,11 +12023,18 @@ tr.is-newly-added > td {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.revenue-card-foot .foot-field:last-child strong {
+  font-size: 18px;
+  font-weight: 800;
+}
 
 @media (max-width: 640px) {
   .revenue-row {
-    grid-template-columns: 1fr 32px;
-    grid-template-areas: 'date del' 'units units';
+    grid-template-columns: 1fr auto 32px;
+    grid-template-areas: 'date qty del' 'units units units';
+  }
+  .revenue-row > .revenue-row-qty {
+    grid-area: qty;
   }
   .revenue-row > input[type='date'] {
     grid-area: date;

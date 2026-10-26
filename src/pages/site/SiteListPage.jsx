@@ -651,7 +651,7 @@ export default function SiteListPage() {
                   )}
                   <Link
                     to={`/sites/${s.id}/${year}/${month}`}
-                    className={`site-row ${st === 'completed' ? 'site-row-completed' : ''} ${!hideRev ? (fullBalance >= 0 ? 'site-row-balance-pos' : 'site-row-balance-neg') : ''}`}
+                    className={`site-row ${st === 'completed' ? 'site-row-completed' : ''}`}
                     style={checked ? { background: 'var(--primary-softer, #f0f3f8)' } : undefined}
                   >
                     <div
@@ -719,6 +719,12 @@ export default function SiteListPage() {
                         )}
                         {st === 'completed' && (
                           <span className="site-status-badge site-status-completed">{STATUS_LABELS[st]}</span>
+                        )}
+                        {/* 금액을 못 보는 사람(팀장 등)에게는 부호만 — 예전 색 테두리 대신 (2026-10-26 대표님 「디자인 개선」) */}
+                        {!hideRev && !(canViewSalary || isAdmin) && (
+                          <span className={`site-sign-pill ${fullBalance >= 0 ? 'is-pos' : 'is-neg'}`}>
+                            {fullBalance >= 0 ? '흑자' : '적자'}
+                          </span>
                         )}
                         <span
                           className="chip chip-team"
@@ -810,10 +816,15 @@ export default function SiteListPage() {
                           >
                             <span>합계</span>
                             <strong
-                              className={`stat-balance ${balance >= 0 ? 'positive' : 'negative'}`}
+                              className={`stat-balance ${balance > 0 ? 'positive' : balance < 0 ? 'negative' : 'zero'}`}
                               style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}
                             >
-                              {balance >= 0 ? '+' : ''}
+                              {balance !== 0 && (
+                                <span className="stat-balance-arrow" aria-hidden="true">
+                                  {balance > 0 ? '▲' : '▼'}
+                                </span>
+                              )}
+                              {balance > 0 ? '+' : ''}
                               {balance.toLocaleString()}원
                             </strong>
                           </div>

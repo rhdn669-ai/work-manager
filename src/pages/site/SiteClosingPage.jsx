@@ -2103,6 +2103,7 @@ export default function SiteClosingPage() {
                         <div className="revenue-row revenue-row-head">
                           <span>마감일자</span>
                           <span>호기</span>
+                          <span className="revenue-row-qty-head">댓수</span>
                           <span></span>
                         </div>
                         {closings.length === 0 && <div className="revenue-row-empty">마감 일자를 추가해주세요.</div>}
@@ -2125,6 +2126,8 @@ export default function SiteClosingPage() {
                               placeholder="예: 1호기, 2호기 (콤마로 구분 → 자동 카운트)"
                               title={canEdit && !editMode ? '고칠 권한이 없습니다' : undefined}
                             />
+                            {/* 이 마감 줄이 몇 대인지 — 쉼표를 세지 않아도 보이게 (2026-10-26 대표님 「보기 좋게」) */}
+                            <span className="revenue-row-qty">{revenueQty([c])}대</span>
                             {/* 이 줄 삭제는 「잠금」 풀렸을 때만 — 실수로 누르는 일이 많았다 (2026-09-04 대표님) */}
                             {canEdit && editMode && (
                               <button
