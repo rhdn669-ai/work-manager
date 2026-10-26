@@ -178,26 +178,14 @@ function json(obj, status = 200) {
 
 // Browser Rendering은 콜드/세션 준비 전 첫 호출에서 "Unable to connect to existing
 // session" 오류가 간헐적으로 난다 → 새 브라우저로 재시도해 첫 호출도 견고하게.
-// 크롬은 띄우는 데만 몇 초가 걸린다 — 한 번 띄운 것을 10분 살려 두고(keep_alive) 다음 요청이 이어 쓴다.
-// 비어 있는 세션이 있으면 거기에 붙고, 없을 때만 새로 띄운다 (2026-10-20 대표님 「첨부본 준비중 너무 오래걸림」)
-async function launchBrowser(env, tries = 3, reuse = true) {
-  if (reuse)
-    try {
-      const free = (await puppeteer.sessions(env.BROWSER)).filter((s) => !s.connectionId);
-      for (const s of free) {
-        try {
-          return await puppeteer.connect(env.BROWSER, s.sessionId);
-        } catch {
-          /* 다른 요청이 먼저 붙었다 — 다음 것 */
-        }
-      }
-    } catch {
-      /* 세션 목록을 못 읽으면 새로 띄운다 */
-    }
+async function launchBrowser(env, tries = 3) {
+  // 크롬을 10분 살려 두고 이어 쓰던 방식(v177.6)은 빨랐지만, 남은 세션이 동시 실행 한도를 차지해
+  // 새 요청이 30초를 기다리다 실패했다 — 실측 6건 중 2~3건 (2026-10-26 대표님 「발주서 첨부파일 오류가 계속생김」).
+  // 매번 새로 띄우고 다 쓰면 닫는다. 몇 초 느려도 실패하지 않는 쪽이 낫다.
   let lastErr;
   for (let i = 0; i < tries; i++) {
     try {
-      return await puppeteer.launch(env.BROWSER, { keep_alive: 600000 });
+      return await puppeteer.launch(env.BROWSER);
     } catch (err) {
       lastErr = err;
       await new Promise((r) => setTimeout(r, 400 * (i + 1)));
@@ -245,7 +233,7 @@ async function renderPdf(request, env) {
 
     const renderWith = async (b) => {
       const page = await b.newPage();
-      await page.setContent(fullHtml, { waitUntil: 'networkidle0', timeout: 15000 });
+      await page.setContent(fullHtml, { waitUntil: 'networkidle0', timeout: 25000 });
       // 웹폰트(Pretendard) 로딩 완료까지 대기 — 한글 글리프 보장
       try {
         await page.evaluate(() => (document.fonts ? document.fonts.ready : null));
@@ -261,30 +249,22 @@ async function renderPdf(request, env) {
         printBackground: true,
         preferCSSPageSize: false,
         margin: { top: '12mm', right: '10mm', bottom: '5mm', left: '10mm' },
-        timeout: 15000,
+        timeout: 25000,
       });
-      // 쓴 탭만 닫는다 — 크롬은 살려 둬 다음 PDF 가 바로 쓴다
-      await page.close().catch(() => {});
       return out;
     };
 
-    // 살려 둔 크롬이 고장 난 채 남아 있으면 30초를 다 기다리고 실패했다 — 실측 5번 중 2번
-    // (2026-10-26 대표님 「발주서 첨부파일 오류가 계속생김」). 15초에 끊고, 그 크롬은 닫고
-    // 새 크롬으로 한 번 더 만든다.
+    // 한 번 실패하면(크롬이 덜 떴거나 막혔다) 그 크롬은 닫고 새로 띄워 한 번 더
     let pdf;
     browser = await launchBrowser(env);
     try {
       pdf = await renderWith(browser);
     } catch {
-      try {
-        await browser.close();
-      } catch {
-        /* 이미 죽었다 */
-      }
-      browser = await launchBrowser(env, 3, false);
+      await browser.close().catch(() => {});
+      browser = await launchBrowser(env);
       pdf = await renderWith(browser);
     }
-    browser.disconnect();
+    await browser.close().catch(() => {});
     browser = null;
 
     const headers = { 'Content-Type': 'application/pdf' };
