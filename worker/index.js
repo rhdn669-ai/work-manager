@@ -235,7 +235,16 @@ async function renderPdf(request, env) {
       const page = await b.newPage();
       // 무엇을 기다리다 멈추는지 — 끝나지 않은 요청을 실패 때 로그로 남긴다 (2026-10-26 첨부 오류 추적)
       const pending = new Map();
-      page.on('request', (r) => pending.set(r, r.url().slice(0, 140)));
+      // 주소의 ? 뒤(서명 토큰 등)는 남기지 않는다 — 호스트와 경로만
+      const safeUrl = (u) => {
+        try {
+          const x = new URL(u);
+          return `${x.host}${x.pathname}`.slice(0, 140);
+        } catch {
+          return '(주소 없음)';
+        }
+      };
+      page.on('request', (r) => pending.set(r, safeUrl(r.url())));
       page.on('requestfinished', (r) => pending.delete(r));
       page.on('requestfailed', (r) => pending.delete(r));
       const t0 = Date.now();
