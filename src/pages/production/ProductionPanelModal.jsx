@@ -18,7 +18,7 @@ import ImageLightbox from '../../components/common/ImageLightbox';
 import Select from '../../components/common/Select';
 import { getBomProjects } from '../../services/bomService';
 import { makeBomLink, siblingsForCopy } from '../../domain/panelBom';
-import { OVERALL_CFG, AFTER_TURNON, subsOf, dirLocked } from '../../domain/production';
+import { OVERALL_CFG, AFTER_TURNON, subsOf, dirLocked, missingShipCert } from '../../domain/production';
 import { allDefectTypes, setCustomDefectTypes } from '../../domain/defectTypes';
 import { syncDefectTypeFields } from '../../domain/qualityFormFields';
 import { useDefectTypes } from '../../hooks/useDefectTypes';
@@ -1073,13 +1073,19 @@ export default function ProductionPanelModal({
               <button
                 className={`done-toggle ${p.출고완료 ? 'on' : ''}`}
                 disabled={!canEdit}
-                onClick={() =>
+                onClick={() => {
+                  // 성적서가 빠진 BOX 가 있으면 출고 처리를 막는다 (2026-10-27 대표님). 해제는 언제나 된다
+                  const missing = p.출고완료 ? [] : missingShipCert(p);
+                  if (missing.length) {
+                    toast(`성적서를 먼저 등록해 주세요 — ${missing.join(', ')}`, 'error', 0);
+                    return;
+                  }
                   save({
                     출고완료: !p.출고완료,
                     출고완료일: !p.출고완료 ? today() : '',
                     출고완료자: !p.출고완료 ? checkerName : '',
-                  })
-                }
+                  });
+                }}
               >
                 {p.출고완료 && <Icon name="check" className="btn-ic" />}출고완료
                 {p.출고완료 && p.출고완료일 ? (

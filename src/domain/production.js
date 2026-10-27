@@ -164,11 +164,31 @@ export const SHIP_PHOTO_SIDES = ['전면', '후면', '좌측', '우측', '상부
 export function boxShipPhotos(p, box) {
   return (p.출고사진 || {})[box] || {};
 }
-// 그 박스에 찍어 둔 면의 수
-export function shipPhotoCount(p, box) {
+// 성적서 — 박스마다 한 장, 고정 칸. 없으면 출고완료를 못 누른다.
+// 나머지 사진은 「+ 추가」로 마음대로 (2026-10-27 대표님 「성적서 하나만 고정, 미등록시 출고처리 불가, 나머지는 +추가」).
+// 예전 다섯 면(전면…상부) 사진은 지우지 않고 추가 사진으로 함께 보인다.
+export const SHIP_CERT = '성적서';
+export const hasShipCert = (p, box) => !!boxShipPhotos(p, box)[SHIP_CERT];
+// 성적서·추가 사진을 뺀 사진 칸 이름들 — 예전 다섯 면이 먼저, 그다음 추가한 순서
+export function shipExtraKeys(p, box) {
   const v = boxShipPhotos(p, box);
-  return SHIP_PHOTO_SIDES.filter((k) => v[k]).length;
+  const keys = Object.keys(v).filter((k) => !k.endsWith('_정보') && k !== SHIP_CERT && v[k]);
+  const side = (k) => SHIP_PHOTO_SIDES.indexOf(k);
+  return keys.sort((a, b) => {
+    const sa = side(a);
+    const sb = side(b);
+    if (sa >= 0 || sb >= 0) return (sa < 0 ? 99 : sa) - (sb < 0 ? 99 : sb);
+    return a.localeCompare(b);
+  });
 }
+// 그 박스에 올린 사진 수 (성적서 빼고)
+export function shipPhotoCount(p, box) {
+  return shipExtraKeys(p, box).length;
+}
+// 출고사진을 받는 BOX — MP 와 메티스 ROBOT 은 칸이 없다
+export const shipBoxesOf = (p) => PANEL_BOXES.filter((b) => b !== 'MP' && !isLiteBox(p?.회사, b));
+// 성적서가 빠진 BOX — 출고완료를 막을 때 이름을 알려 준다
+export const missingShipCert = (p) => shipBoxesOf(p).filter((b) => !hasShipCert(p, b));
 
 /* ── BOX별 하위(자재입고·불량) → 상태 자동 산출 (2026-07-20) ── */
 // 박스입고: p.박스입고 = { 'P/W BOX': {판금,하네스,사급,도급 boolean}, ... }

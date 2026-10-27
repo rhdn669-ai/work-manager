@@ -9,6 +9,7 @@ import {
   noMatOut,
   isLiteBox,
   shipPhotoCount,
+  hasShipCert,
   boxNoDefectChecked,
   STAGE_TONE,
 } from '../../domain/production';
@@ -93,7 +94,9 @@ export default function BoxSummaryModal({ panel: p, box, matItems = null, onClos
           <section className="bsum-sec">
             <h4>출고사진</h4>
             <div className="bsum-ship">
-              <span>{ships}/5</span>
+              <span>
+                {hasShipCert(p, box) ? '성적서 ✓' : '성적서 없음'} · 사진 {ships}장
+              </span>
               <button type="button" className="btn btn-sm btn-outline" onClick={onShip}>
                 <Icon name="image" className="btn-ic" />
                 보기 · 등록

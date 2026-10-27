@@ -1,0 +1,35 @@
+import { describe, it, expect } from 'vitest';
+import { hasShipCert, shipExtraKeys, shipPhotoCount, missingShipCert, shipBoxesOf } from '../../src/domain/production';
+
+// 출고사진 — 성적서 고정 칸 · 나머지는 추가 사진 (2026-10-27 대표님)
+describe('출고 성적서', () => {
+  const p = {
+    회사: '디에이치',
+    출고사진: {
+      'P/W BOX': {
+        성적서: 'u0',
+        성적서_정보: { by: 'a' },
+        추가_2: 'u2',
+        전면: 'u1',
+        전면_정보: { by: 'a' },
+        추가_1: 'u3',
+      },
+      'H/T BOX 상': { 전면: 'u4' },
+    },
+  };
+
+  it('성적서는 사진 수에 안 들고, 예전 면 → 추가 순서', () => {
+    expect(hasShipCert(p, 'P/W BOX')).toBe(true);
+    expect(shipExtraKeys(p, 'P/W BOX')).toEqual(['전면', '추가_1', '추가_2']);
+    expect(shipPhotoCount(p, 'P/W BOX')).toBe(3);
+  });
+
+  it('성적서 없는 BOX 를 출고 전에 짚는다 — MP 는 대상 아님', () => {
+    expect(shipBoxesOf(p)).not.toContain('MP');
+    expect(missingShipCert(p)).toEqual(['H/T BOX 상', 'H/T BOX 하', 'L/D BOX', 'S/D BOX', 'ROBOT']);
+  });
+
+  it('메티스는 ROBOT 도 대상이 아니다', () => {
+    expect(shipBoxesOf({ 회사: '메티스' })).not.toContain('ROBOT');
+  });
+});
