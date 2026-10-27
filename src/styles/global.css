@@ -22563,9 +22563,16 @@ a.lib-row-name:hover {
 }
 .dup-dn-items {
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
+}
+/* 「확인」 — 줄 오른쪽 끝 (작업 버튼 우측 정렬 표준) */
+.dup-dn-ack {
+  flex: none;
+  margin-left: auto;
+  align-self: center;
 }
 /* 누르면 그 품목으로 데려간다 */
 .dup-dn-chip {

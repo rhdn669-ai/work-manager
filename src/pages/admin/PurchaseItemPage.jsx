@@ -40,6 +40,7 @@ import {
   sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { subscribeDupDrawingAcks, ackDupDrawing, dupSig, dupKey } from '../../services/dupDrawingAckService';
 
 // 드래그 가능한 대분류 카드 — 헤더 왼쪽 핸들을 잡아 통째로 옮긴다 (2026-09-02 대표님
 // 「대분류도 드래그 드롭으로 순서 바꿀수있게」). 카드가 곧 한 대분류다.
@@ -321,6 +322,9 @@ export default function PurchaseItemPage() {
   // 복사/동일품명으로 추가된 행 강조 (사용자가 클릭하면 해제) — 스크롤은 따라가지 않음
   const [highlightIds, setHighlightIds] = useState(() => new Set());
   const [dupDnOpen, setDupDnOpen] = useState(false); // 겹치는 도번 알림 펼침
+  // 겹치는 도번 「확인」 기록 — 확인한 도번은 경고에서 빠진다 (2026-10-27 대표님)
+  const [dupAcks, setDupAcks] = useState({});
+  useEffect(() => subscribeDupDrawingAcks(setDupAcks), []);
   // 새로 만든 행의 코드 칸에 «한 번만» 커서를 준다.
   //
   // 예전에는 코드 칸에 autoFocus 를 걸어 두었는데, autoFocus 는 그 행이 마운트될
@@ -419,8 +423,9 @@ export default function PurchaseItemPage() {
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
     return [...map.entries()]
       .filter(([, list]) => list.length > 1)
+      .filter(([dn, list]) => dupAcks[dupKey(dn)]?.sig !== dupSig(list)) // 확인한 것은 뺀다 — 품목이 더 겹치면 다시
       .sort((a, b) => b[1].length - a[1].length || collator.compare(a[0], b[0]));
-  }, [items]);
+  }, [items, dupAcks]);
 
   // 겹친 품목을 누르면 그 그룹을 펼치고 그리로 데려간다.
   // 강조는 「새로 추가된 행」과 같은 깜빡임을 쓴다 — 눈이 이미 아는 신호다.
@@ -999,6 +1004,19 @@ export default function PurchaseItemPage() {
                           </button>
                         ))}
                       </div>
+                      {/* 맞게 겹친 것(같은 도면을 쓰는 품목들)이면 확인 — 경고에서 빠진다 */}
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline dup-dn-ack"
+                        onClick={() =>
+                          ackDupDrawing(dn, dupSig(list), userProfile?.name || '').catch(() =>
+                            toast('확인을 저장하지 못했습니다', 'error'),
+                          )
+                        }
+                      >
+                        <Icon name="check" className="btn-ic" />
+                        확인
+                      </button>
                     </div>
                   ))}
                 </div>
