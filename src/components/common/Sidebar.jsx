@@ -20,6 +20,28 @@ import Modal from './Modal';
 const LS_KEY_PREFIX = 'sidebar-order-v1:';
 const lsKeyFor = (uid) => (uid ? `${LS_KEY_PREFIX}${uid}` : null);
 
+// 마지막으로 받은 순서·대분류 — 화면을 열 때 서버 답을 기다리지 않고 그 모양으로 바로 그린다.
+// 안 그러면 대분류 없는 메뉴가 먼저 그려졌다가 갈라지는 잔상이 보였다 (2026-10-27 대표님).
+// 서버가 늘 원본이고 이것은 보이기용 사본이다.
+const SHAPE_KEY_PREFIX = 'wm.sidebarShape:';
+function readShape(uid) {
+  if (!uid) return null;
+  try {
+    const v = JSON.parse(localStorage.getItem(`${SHAPE_KEY_PREFIX}${uid}`) || 'null');
+    return v && typeof v === 'object' ? v : null;
+  } catch {
+    return null;
+  }
+}
+function writeShape(uid, order, groups) {
+  if (!uid) return;
+  try {
+    localStorage.setItem(`${SHAPE_KEY_PREFIX}${uid}`, JSON.stringify({ order: order || null, groups: groups || [] }));
+  } catch {
+    /* 저장 공간이 막혀도 메뉴는 그려진다 */
+  }
+}
+
 // 기본 메뉴 정의
 function buildAllItems({ isAdmin, canApproveLeave, canCreateSite, canViewArchive, canPurchase, canApproveAll }) {
   return [
@@ -101,8 +123,10 @@ export default function Sidebar({ isOpen }) {
     useAuth();
   const { confirm } = useDialog();
   const [editing, setEditing] = useState(false);
-  const [order, setOrder] = useState(null);
-  const [groups, setGroups] = useState([]); // [{ key, label, isGroup: true }]
+  const [order, setOrder] = useState(() => readShape(userProfile?.uid)?.order || null);
+  const [groups, setGroups] = useState(() => readShape(userProfile?.uid)?.groups || []); // [{ key, label, isGroup: true }]
+  // 순서·대분류를 한 번이라도 받았나(또는 기억해 둔 모양이 있나) — 그 전엔 메뉴 목록을 감춘다
+  const [shapeReady, setShapeReady] = useState(() => !!readShape(userProfile?.uid));
 
   // 로그인 계정(uid)이 바뀔 때마다 Firestore 구독 + 구버전 LS 마이그레이션 + 관리자 기본 대분류 seed
   // - 처음 동기화될 때 Firestore에 sidebar pref가 없고 LS에 값이 있으면 → 업로드 후 LS 삭제
@@ -118,10 +142,10 @@ export default function Sidebar({ isOpen }) {
   if (prevUid !== uid) {
     setPrevUid(uid);
     setEditing(false);
-    if (!uid) {
-      setOrder(null);
-      setGroups([]);
-    }
+    const cached = readShape(uid);
+    setOrder(cached?.order || null);
+    setGroups(cached?.groups || []);
+    setShapeReady(!!cached);
   }
   useEffect(() => {
     const uid = userProfile?.uid;
@@ -147,6 +171,8 @@ export default function Sidebar({ isOpen }) {
         lastSyncedRef.current = shapeOf(nextOrder, nextGroups);
         setOrder(nextOrder);
         setGroups(nextGroups);
+        writeShape(uid, nextOrder, nextGroups);
+        setShapeReady(true);
         migratedRef.current = true;
       } else if (!migratedRef.current) {
         // Firestore에 값이 없는 경우 — 구버전 LS 1회 마이그레이션 시도
@@ -167,6 +193,8 @@ export default function Sidebar({ isOpen }) {
         }
         setOrder(nextOrder);
         setGroups(nextGroups);
+        writeShape(uid, nextOrder, nextGroups);
+        setShapeReady(true);
         if (nextOrder || nextGroups.length > 0) {
           setSidebarPref(uid, { order: nextOrder, groups: nextGroups })
             .then(() => {
@@ -205,6 +233,13 @@ export default function Sidebar({ isOpen }) {
     });
     return () => unsub();
   }, [userProfile?.uid, isAdmin]);
+
+  // 서버 답이 끝내 안 오면(연결 끊김) 2.5초 뒤엔 기본 메뉴라도 보인다 — 메뉴가 통째로 안 보이면 안 된다
+  useEffect(() => {
+    if (shapeReady) return undefined;
+    const t = setTimeout(() => setShapeReady(true), 2500);
+    return () => clearTimeout(t);
+  }, [shapeReady]);
 
   // 결제 대기 건수 — 관리자만 실시간 구독해 '결제' 메뉴에 배지로 표시
   const [paymentPending, setPaymentPending] = useState(0);
@@ -253,6 +288,7 @@ export default function Sidebar({ isOpen }) {
     const shape = shapeOf(order, groups);
     if (shape === lastSyncedRef.current) return; // 서버에 있는 것과 같다 — 보낼 것이 없다
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    writeShape(uid, order, groups); // 다음에 열 때도 바뀐 모양으로 바로
     saveTimerRef.current = setTimeout(() => {
       lastSyncedRef.current = shape;
       setSidebarPref(uid, { order: order || null, groups }).catch(() => {
@@ -340,7 +376,8 @@ export default function Sidebar({ isOpen }) {
 
   return (
     <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
-      <nav className="sidebar-nav">
+      {/* 순서·대분류가 오기 전엔 목록을 감춘다 — 합쳐진 메뉴가 먼저 보였다 갈라지는 잔상 (2026-10-27) */}
+      <nav className="sidebar-nav" style={!shapeReady && !isProductionMode ? { visibility: 'hidden' } : undefined}>
         {!isProductionMode && (
           <div className="sidebar-edit-header">
             {editing && (
