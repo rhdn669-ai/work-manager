@@ -12,9 +12,11 @@ import { dirname, join } from 'node:path';
 const here = dirname(fileURLToPath(import.meta.url));
 const css = readFileSync(join(here, '../../src/styles/global.css'), 'utf8');
 
-// BOM 인쇄표: 조합마다 열 폭이 한 벌씩 생성돼 있다 (:not(.po-cols) 로 발주서와 구분)
+// BOM 인쇄표: 조합마다 열 폭이 한 벌씩 생성돼 있다 (:not(.po-cols) 로 발주서와 구분,
+// :not(.quote-cols) 로 견적서와 구분 — 2026-10-27 견적서 수량 칸이 BOM 폭을 받던 것)
 const bomBlocks = new Map();
-const re = /(\.iopn-items-table(?:[.:][^\s{]*)*:not\(\.po-cols\)) \.(c-[a-z]+) \{\s*width: ([\d.]+)%;/g;
+const re =
+  /(\.iopn-items-table(?:[.:][^\s{]*)*:not\(\.po-cols\)(?::not\(\.quote-cols\))?) \.(c-[a-z]+) \{\s*width: ([\d.]+)%;/g;
 let m;
 while ((m = re.exec(css)) !== null) {
   if (!bomBlocks.has(m[1])) bomBlocks.set(m[1], {});

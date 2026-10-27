@@ -17080,499 +17080,500 @@ td.mx-dc {
    100%여야 한다 — 넘치면 어느 한 열이 0 이 되어 통째로 사라진다(메이커가 그랬다).
    scripts 로 만들어 낸 표다. 손으로 고치지 말고 폭을 바꾸려면 가중치를 고칠 것.
    (2026-09-01 대표님 「글짤림」·「구매처를 빼자」·「출력할 때 포함할 항목 선택」) */
-.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols) .c-no {
+/* 아래 BOM 표 폭 규칙은 견적서 표(quote-cols)에 걸리지 않게 뺀다 — 견적서 수량 칸이 4.2%(30px)로 잡혀 수정·출력이 안 됐다 (2026-10-27 대표님) */
+.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-no {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols) .c-name {
+.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-name {
   width: 20.9%;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols) .c-qty {
+.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-qty {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols) .c-maker {
+.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-maker {
   width: 16.1%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols) .c-spec {
+.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-spec {
   width: 44.6%;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols) .c-note {
+.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-note {
   width: 10%;
   text-align: left;
 }
-.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier).bom-no-price:not(.po-cols) .c-no {
+.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-no {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier).bom-no-price:not(.po-cols) .c-name {
+.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-name {
   width: 16.9%;
 }
-.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier).bom-no-price:not(.po-cols) .c-drawing {
+.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-drawing {
   width: 15.7%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier).bom-no-price:not(.po-cols) .c-qty {
+.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-qty {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier).bom-no-price:not(.po-cols) .c-maker {
+.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-maker {
   width: 13%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier).bom-no-price:not(.po-cols) .c-spec {
+.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-spec {
   width: 36%;
 }
-.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier).bom-no-price:not(.po-cols) .c-note {
+.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-note {
   width: 10%;
   text-align: left;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier.bom-no-price:not(.po-cols) .c-no {
+.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-no {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier.bom-no-price:not(.po-cols) .c-name {
+.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-name {
   width: 17.3%;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier.bom-no-price:not(.po-cols) .c-qty {
+.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-qty {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier.bom-no-price:not(.po-cols) .c-maker {
+.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-maker {
   width: 13.3%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier.bom-no-price:not(.po-cols) .c-spec {
+.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-spec {
   width: 36.9%;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier.bom-no-price:not(.po-cols) .c-supplier {
+.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-supplier {
   width: 14.1%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier.bom-no-price:not(.po-cols) .c-note {
+.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-note {
   width: 10%;
   text-align: left;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-no {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-no {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-name {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-name {
   width: 14.5%;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-drawing {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-drawing {
   width: 13.4%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-qty {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-qty {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-maker {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-maker {
   width: 11.1%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-spec {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-spec {
   width: 30.8%;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-supplier {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-supplier {
   width: 11.8%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-note {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-note {
   width: 10%;
   text-align: left;
 }
-.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols) .c-no {
+.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-no {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols) .c-box {
+.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-box {
   width: 15.7%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols) .c-name {
+.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-name {
   width: 16.9%;
 }
-.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols) .c-qty {
+.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-qty {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols) .c-maker {
+.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-maker {
   width: 13%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols) .c-spec {
+.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-spec {
   width: 36%;
 }
-.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols) .c-note {
+.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-note {
   width: 10%;
   text-align: left;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier).bom-no-price:not(.po-cols) .c-no {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-no {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier).bom-no-price:not(.po-cols) .c-box {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-box {
   width: 13.1%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier).bom-no-price:not(.po-cols) .c-name {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-name {
   width: 14.2%;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier).bom-no-price:not(.po-cols) .c-drawing {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-drawing {
   width: 13.1%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier).bom-no-price:not(.po-cols) .c-qty {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-qty {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier).bom-no-price:not(.po-cols) .c-maker {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-maker {
   width: 10.9%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier).bom-no-price:not(.po-cols) .c-spec {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-spec {
   width: 30.3%;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier).bom-no-price:not(.po-cols) .c-note {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier).bom-no-price:not(.po-cols):not(.quote-cols) .c-note {
   width: 10%;
   text-align: left;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier.bom-no-price:not(.po-cols) .c-no {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-no {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier.bom-no-price:not(.po-cols) .c-box {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-box {
   width: 13.4%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier.bom-no-price:not(.po-cols) .c-name {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-name {
   width: 14.5%;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier.bom-no-price:not(.po-cols) .c-qty {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-qty {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier.bom-no-price:not(.po-cols) .c-maker {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-maker {
   width: 11.1%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier.bom-no-price:not(.po-cols) .c-spec {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-spec {
   width: 30.8%;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier.bom-no-price:not(.po-cols) .c-supplier {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-supplier {
   width: 11.8%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier.bom-no-price:not(.po-cols) .c-note {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-note {
   width: 10%;
   text-align: left;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-no {
+.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-no {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-box {
+.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-box {
   width: 11.5%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-name {
+.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-name {
   width: 12.4%;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-drawing {
+.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-drawing {
   width: 11.5%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-qty {
+.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-qty {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-maker {
+.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-maker {
   width: 9.6%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-spec {
+.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-spec {
   width: 26.5%;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-supplier {
+.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-supplier {
   width: 10.1%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols) .c-note {
+.iopn-items-table.has-box.has-drawing.has-supplier.bom-no-price:not(.po-cols):not(.quote-cols) .c-note {
   width: 10%;
   text-align: left;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-no {
+.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-no {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-name {
+.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-name {
   width: 15.4%;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-qty {
+.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-qty {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-maker {
+.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-maker {
   width: 11.9%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-spec {
+.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-spec {
   width: 32.8%;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-price {
+.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-price {
   width: 10%;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-amount {
+.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-amount {
   width: 11.5%;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-note {
+.iopn-items-table:not(.has-box):not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-note {
   width: 10%;
   text-align: left;
 }
-.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-no {
+.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-no {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-name {
+.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-name {
   width: 13.1%;
 }
-.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-drawing {
+.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-drawing {
   width: 12.1%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-qty {
+.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-qty {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-maker {
+.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-maker {
   width: 10.1%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-spec {
+.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-spec {
   width: 28%;
 }
-.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-price {
+.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-price {
   width: 8.5%;
 }
-.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-amount {
+.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-amount {
   width: 9.8%;
 }
-.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-note {
+.iopn-items-table:not(.has-box).has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-note {
   width: 10%;
   text-align: left;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-no {
+.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-no {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-name {
+.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-name {
   width: 13.4%;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-qty {
+.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-qty {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-maker {
+.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-maker {
   width: 10.3%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-spec {
+.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-spec {
   width: 28.4%;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-price {
+.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-price {
   width: 8.6%;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-amount {
+.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-amount {
   width: 10%;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-supplier {
+.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-supplier {
   width: 10.9%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-note {
+.iopn-items-table:not(.has-box):not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-note {
   width: 10%;
   text-align: left;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-no {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-no {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-name {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-name {
   width: 11.6%;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-drawing {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-drawing {
   width: 10.7%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-qty {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-qty {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-maker {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-maker {
   width: 8.9%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-spec {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-spec {
   width: 24.7%;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-price {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-price {
   width: 7.5%;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-amount {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-amount {
   width: 8.7%;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-supplier {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-supplier {
   width: 9.5%;
   text-align: center;
 }
-.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-note {
+.iopn-items-table:not(.has-box).has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-note {
   width: 10%;
   text-align: left;
 }
-.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-no {
+.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-no {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-box {
+.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-box {
   width: 12.1%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-name {
+.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-name {
   width: 13.1%;
 }
-.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-qty {
+.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-qty {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-maker {
+.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-maker {
   width: 10.1%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-spec {
+.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-spec {
   width: 28%;
 }
-.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-price {
+.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-price {
   width: 8.5%;
 }
-.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-amount {
+.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-amount {
   width: 9.8%;
 }
-.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-note {
+.iopn-items-table.has-box:not(.has-drawing):not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-note {
   width: 10%;
   text-align: left;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-no {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-no {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-box {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-box {
   width: 10.6%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-name {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-name {
   width: 11.4%;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-drawing {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-drawing {
   width: 10.6%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-qty {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-qty {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-maker {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-maker {
   width: 8.8%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-spec {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-spec {
   width: 24.3%;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-price {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-price {
   width: 7.4%;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-amount {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-amount {
   width: 8.5%;
 }
-.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols) .c-note {
+.iopn-items-table.has-box.has-drawing:not(.has-supplier):not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-note {
   width: 10%;
   text-align: left;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-no {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-no {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-box {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-box {
   width: 10.7%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-name {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-name {
   width: 11.6%;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-qty {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-qty {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-maker {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-maker {
   width: 8.9%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-spec {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-spec {
   width: 24.7%;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-price {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-price {
   width: 7.5%;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-amount {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-amount {
   width: 8.7%;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-supplier {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-supplier {
   width: 9.5%;
   text-align: center;
 }
-.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols) .c-note {
+.iopn-items-table.has-box:not(.has-drawing).has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-note {
   width: 10%;
   text-align: left;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-no {
+.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-no {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-box {
+.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-box {
   width: 9.5%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-name {
+.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-name {
   width: 10.3%;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-drawing {
+.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-drawing {
   width: 9.5%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-qty {
+.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-qty {
   width: 4.2%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-maker {
+.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-maker {
   width: 7.9%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-spec {
+.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-spec {
   width: 21.7%;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-price {
+.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-price {
   width: 6.6%;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-amount {
+.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-amount {
   width: 7.7%;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-supplier {
+.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-supplier {
   width: 8.4%;
   text-align: center;
 }
-.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols) .c-note {
+.iopn-items-table.has-box.has-drawing.has-supplier:not(.bom-no-price):not(.po-cols):not(.quote-cols) .c-note {
   width: 10%;
   text-align: left;
 }
@@ -17698,11 +17699,18 @@ td.mx-dc {
   padding-right: 3px;
 }
 .iopn-items-table.quote-cols .c-name {
-  width: 20%;
+  width: 19%;
   text-align: center;
 }
+/* 수량 — 공통 5% 로는 세 자리·수정 칸이 좁았다. 품목명·규격에서 1%씩 덜어 8% (2026-10-27 대표님) */
+.iopn-items-table.quote-cols .c-qty {
+  width: 8%;
+}
+.iopn-items-table.quote-cols .c-no {
+  width: 5%;
+}
 .iopn-items-table.quote-cols .c-spec {
-  width: 22%;
+  width: 25%;
   text-align: center;
   white-space: normal;
   word-break: break-word;
@@ -18808,11 +18816,17 @@ td.mx-dc {
     padding-right: 1mm;
   }
   .iopn-items-table.quote-cols .c-name {
-    width: 20%;
+    width: 19%;
     text-align: center;
   }
+  .iopn-items-table.quote-cols .c-qty {
+    width: 8%;
+  }
+  .iopn-items-table.quote-cols .c-no {
+    width: 5%;
+  }
   .iopn-items-table.quote-cols .c-spec {
-    width: 22%;
+    width: 25%;
     text-align: center;
     white-space: normal;
     word-break: break-word;
