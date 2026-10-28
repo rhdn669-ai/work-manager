@@ -416,3 +416,11 @@
 .mc-none {
   color: var(--text-light);
 }
+
+/* 금액 칸도 폭 고정 — 금액·VAT 글자 길이마다 왼쪽 「확정·미확정」 뱃지가 줄마다 어긋났다 (2026-10-28 대표님 「위치 들쑥날쑥」).
+   좁은 화면은 금액이 아래 줄로 내려가므로 넓은 화면에서만 */
+@media (min-width: 821px) {
+  .mc-fold-row .fold-money {
+    min-width: 220px;
+  }
+}
