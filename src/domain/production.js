@@ -168,11 +168,19 @@ export function boxShipPhotos(p, box) {
 // 나머지 사진은 「+ 추가」로 마음대로 (2026-10-27 대표님 「성적서 하나만 고정, 미등록시 출고처리 불가, 나머지는 +추가」).
 // 예전 다섯 면(전면…상부) 사진은 지우지 않고 추가 사진으로 함께 보인다.
 export const SHIP_CERT = '성적서';
-export const hasShipCert = (p, box) => !!boxShipPhotos(p, box)[SHIP_CERT];
+// 성적서는 여러 장(페이지) — 첫 장은 「성적서」, 이어 붙인 장은 「성적서#…」 (2026-10-28 대표님 「성적서 여러장」)
+export const isCertKey = (k) => k === SHIP_CERT || String(k).startsWith(`${SHIP_CERT}#`);
+export function shipCertKeys(p, box) {
+  const v = boxShipPhotos(p, box);
+  return Object.keys(v)
+    .filter((k) => isCertKey(k) && !k.endsWith('_정보') && v[k])
+    .sort((a, b) => (a === SHIP_CERT ? -1 : b === SHIP_CERT ? 1 : a.localeCompare(b, undefined, { numeric: true })));
+}
+export const hasShipCert = (p, box) => shipCertKeys(p, box).length > 0;
 // 성적서·추가 사진을 뺀 사진 칸 이름들 — 예전 다섯 면이 먼저, 그다음 추가한 순서
 export function shipExtraKeys(p, box) {
   const v = boxShipPhotos(p, box);
-  const keys = Object.keys(v).filter((k) => !k.endsWith('_정보') && k !== SHIP_CERT && v[k]);
+  const keys = Object.keys(v).filter((k) => !k.endsWith('_정보') && !isCertKey(k) && v[k]);
   const side = (k) => SHIP_PHOTO_SIDES.indexOf(k);
   return keys.sort((a, b) => {
     const sa = side(a);

@@ -1904,6 +1904,16 @@ body:has(.pr-page .mx-wrap) .main-content {
   font-style: normal;
   font-weight: 700;
 }
+/* 성적서 · 사진 두 묶음 머리 (2026-10-28) */
+.ship-photo-group {
+  margin: 14px 0 8px;
+  font-size: var(--font-sm);
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.ship-photo-group:first-of-type {
+  margin-top: 4px;
+}
 /* 「+ 추가」 — 사진 칸과 같은 크기의 점선 칸 */
 .ship-photo-add {
   display: flex;
