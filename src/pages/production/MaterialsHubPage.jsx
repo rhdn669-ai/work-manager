@@ -21,6 +21,7 @@ import ShortagePage from './ShortagePage';
 import FreeStockPage from './FreeStockPage';
 import PaidStockPage from './PaidStockPage';
 import MatLogPage from './MatLogPage';
+import IntakeLogPage from './IntakeLogPage';
 import { PARITY, PARITY_LABEL, parityOf } from '../../domain/panelParity';
 import { useAuth } from '../../contexts/useAuth';
 import { isDefectOnly } from '../../utils/workspace';
@@ -45,11 +46,13 @@ const TABS = [
   { value: 'madestock', label: '판금 재고' },
   // 호기 줄에서 한 일(왜 없나 / 어떻게 채웠나)이 자동으로 쌓이는 이력 (2026-09-15 대표님)
   { value: 'matlog', label: '자재 이력' },
+  // 사급·도급 통에 들어온 기록 (2026-10-29 대표님 「입고이력」)
+  { value: 'intake', label: '입고 이력' },
 ];
 
 // 공용 아이디에게 안 보이는 탭 — 호기 체크만 남긴다
 // (2026-09-28 대표님 「사급,도급 재고 안보이게」 → 「부족집계 판금재고 자재이력 필요없음」)
-const HIDDEN_FOR_SHARED = new Set(['freestock', 'paidstock', 'shortage', 'madestock', 'matlog']);
+const HIDDEN_FOR_SHARED = new Set(['freestock', 'paidstock', 'shortage', 'madestock', 'matlog', 'intake']);
 
 export default function MaterialsHubPage() {
   const [sp, setSp] = useSearchParams();
@@ -241,6 +244,8 @@ export default function MaterialsHubPage() {
         <PaidStockPage company={company} kind="made" />
       ) : tab === 'matlog' ? (
         <MatLogPage company={company} />
+      ) : tab === 'intake' ? (
+        <IntakeLogPage company={company} />
       ) : (
         <div className={`mhub-body${strip ? ' is-strip' : ''}`}>
           {/* 호기 칩 줄 — 터치 기기. 번호·호기·타입 + 도급/사급(판금) 점. 끝난 호기는 흐리게 */}

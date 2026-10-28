@@ -3214,3 +3214,29 @@ body:has(.pr-page .mx-wrap) .main-content {
 .dreg-sub.on .dreg-sub-ok {
   color: #7ee2a8;
 }
+
+/* 입고 이력 — 통 표시·수량 (2026-10-29 대표님) */
+.intake-tong {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: var(--font-xs);
+  font-weight: 700;
+}
+.intake-tong.is-free {
+  background: var(--accent-soft);
+  color: var(--accent-press);
+}
+.intake-tong.is-paid {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.intake-n {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--success);
+}
+.intake-n.is-minus {
+  color: var(--danger);
+}
