@@ -126,8 +126,8 @@ const router = createBrowserRouter([
             ],
           },
           {
-            // 마감 리스트 — 관리자만이 아니라 대표·부사장도 본다
-            element: <ProtectedRoute requireApproveAll />,
+            // 마감 리스트 — 관리자만이 아니라 대표·부사장, 구매 권한자도 본다 (2026-10-28)
+            element: <ProtectedRoute requireApproveAll orPurchase />,
             children: [{ path: '/admin/margin-closing', element: <MarginClosingPage /> }],
           },
           {

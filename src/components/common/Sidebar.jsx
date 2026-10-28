@@ -68,7 +68,7 @@ function buildAllItems({ isAdmin, canApproveLeave, canCreateSite, canViewArchive
       to: '/admin/margin-closing',
       label: '마감 리스트',
       icon: 'list',
-      show: canApproveAll,
+      show: canApproveAll || canPurchase, // 라우트 조건과 같게 (2026-10-28 구매 권한 포함)
     },
     {
       key: 'manage-team-employee',

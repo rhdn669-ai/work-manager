@@ -2,7 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/useAuth';
 import { canProduction, isDefectOnly } from '../../utils/workspace';
 
-export default function ProtectedRoute({ allowedRoles, requirePurchase, requireApproveAll }) {
+export default function ProtectedRoute({ allowedRoles, requirePurchase, requireApproveAll, orPurchase }) {
   const { user, userProfile, loading, canApproveLeave, canPurchase, canApproveAll } = useAuth();
   const location = useLocation();
 
@@ -41,7 +41,8 @@ export default function ProtectedRoute({ allowedRoles, requirePurchase, requireA
 
   // 마감 리스트 등 — 관리자 + 대표·부사장. 사이드바에 보여 주는 조건(canApproveAll)과 같아야
   // 「메뉴는 보이는데 누르면 홈으로 튕기는」 일이 없다 (2026-08-26 대표님 지적).
-  if (requireApproveAll && !canApproveAll) {
+  // orPurchase — 구매 권한자도 들인다 (마감 리스트, 2026-10-28 대표님)
+  if (requireApproveAll && !canApproveAll && !(orPurchase && canPurchase)) {
     return <Navigate to="/dashboard" replace />;
   }
 

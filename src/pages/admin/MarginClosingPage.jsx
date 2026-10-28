@@ -52,7 +52,7 @@ const won = (n) => (Number(n) || 0).toLocaleString();
 // 마감 리스트 — 그달 매출과 업체에 줄 돈을 건별로 펼쳐 대표님이 금액을 확정하는 화면.
 // 확정한 것만 합계에 들어간다. 총 마감 숫자를 믿을 수 있게 만드는 근거 화면이다.
 export default function MarginClosingPage() {
-  const { canApproveAll, userProfile } = useAuth();
+  const { canApproveAll, canPurchase, userProfile } = useAuth();
   const { toast, confirm } = useDialog();
   const navigate = useNavigate();
   const [mailing, setMailing] = useState(''); // 발송 중인 업체
@@ -401,7 +401,8 @@ export default function MarginClosingPage() {
     }
   }
 
-  if (!canApproveAll) {
+  // 대표·부사장 + 구매 권한자 (2026-10-28 대표님 「마감 리스트도 구매권한에 포함」)
+  if (!canApproveAll && !canPurchase) {
     return (
       <div className="card">
         <div className="card-body empty-state">접근 권한이 없습니다.</div>
