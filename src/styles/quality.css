@@ -1205,3 +1205,99 @@ textarea.q-cell {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+
+/* ── 불량 모아보기 (2026-10-29 대표님) ── */
+.qdef-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.qdef-search {
+  flex: 1 1 200px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+}
+.qdef-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--text-secondary);
+}
+.qdef-count em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--danger);
+}
+.qdef-table td {
+  vertical-align: middle;
+}
+.qdef-date {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.qdef-co {
+  display: block;
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+.qdef-round {
+  margin-left: 6px;
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+.qdef-none {
+  color: var(--text-muted);
+}
+.qdef-photo {
+  margin-left: 6px;
+  font-size: var(--font-xs);
+  color: var(--primary);
+  white-space: nowrap;
+}
+.qdef-people span {
+  display: block;
+}
+.qdef-people span + span {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+.qdef-state {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.qdef-state.is-open {
+  color: var(--danger);
+}
+.qdef-state.is-done {
+  color: var(--success);
+}
+/* 분포 목록 — 누르면 그 유형 불량 모아보기로 */
+.q-legend li.is-link {
+  cursor: pointer;
+}
+.q-legend li.is-link:hover {
+  background: var(--bg-subtle);
+}
+.q-legend-go {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+}
+/* 「열기」 하나뿐인 작업칸 — 공용 작업칸 폭(140)이면 내용 칸이 좁아진다 */
+.qdef-table th.col-action,
+.qdef-table td.col-action {
+  width: 72px;
+  min-width: 72px;
+}
+/* 유형 고르기 — 다른 걸러보기 단추와 같은 높이·넉넉한 폭 */
+.qdef-type {
+  width: 170px;
+  flex: 0 0 auto;
+}

@@ -149,7 +149,8 @@ export function AreaChart({ labels, series, unit = '', height = 240 }) {
   );
 }
 
-export function Donut({ slices, total, caption = '총 건수' }) {
+// onPick — 목록 줄을 누르면 그 조각을 돌려준다(불량 모아보기로 이동, 2026-10-29). 없으면 그냥 목록
+export function Donut({ slices, total, caption = '총 건수', onPick = null }) {
   const R = 54;
   const C = 2 * Math.PI * R;
   // 조각별 시작 위치(offset)를 누적 — 렌더 중 변수 변형 없이 reduce 로만 계산
@@ -182,11 +183,31 @@ export function Donut({ slices, total, caption = '총 건수' }) {
       </svg>
       <ul className="q-legend">
         {slices.map((s) => (
-          <li key={s.label}>
+          <li
+            key={s.label}
+            className={onPick ? 'is-link' : undefined}
+            onClick={onPick ? () => onPick(s) : undefined}
+            onKeyDown={onPick ? (e) => (e.key === 'Enter' || e.key === ' ') && onPick(s) : undefined}
+            role={onPick ? 'button' : undefined}
+            tabIndex={onPick ? 0 : undefined}
+            title={onPick ? `${s.label} 불량 모아보기` : undefined}
+          >
             <i style={{ background: s.color }} />
             <span className="q-legend-name">{s.label}</span>
             <b>{s.value}건</b>
             <em>{total ? Math.round((s.value / total) * 100) : 0}%</em>
+            {onPick && (
+              <svg
+                className="q-legend-go"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path d="M9 6l6 6-6 6" />
+              </svg>
+            )}
           </li>
         ))}
       </ul>

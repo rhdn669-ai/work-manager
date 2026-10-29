@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { NCR_FORM_KEY } from '../../domain/productionQuality';
+import { NO_TYPE } from '../../domain/defectTypes';
 import Icon from '../../components/common/Icon';
 import { useAuth } from '../../contexts/useAuth';
 import { canProduction } from '../../utils/workspace';
@@ -105,6 +107,7 @@ function EmptyBox({ text }) {
 }
 
 function Overview({ assets, records, now }) {
+  const navigate = useNavigate();
   // ── 월별 불량률 추이 — 출하검사·부적합 실적의 (불량수/검사수)
   const [trendPeriod, setTrendPeriod] = useState('month'); // 월별 · 주간별
   const buckets = useMemo(() => trendBuckets(trendPeriod), [trendPeriod]);
@@ -169,7 +172,10 @@ function Overview({ assets, records, now }) {
   // 현장에서 더한 유형까지 — 새 유형이 생기면 분포 차트에 바로 조각이 생긴다 (2026-09-28)
   const defectTypes = useDefectTypes();
   const slices = useMemo(() => {
-    const src = sliceView === 'all' ? records : records.filter((r) => r.customerName === sliceView);
+    // 부적합 실적만 센다 — 같은 불량이 출하검사 실적에도 올라가 있어 둘 다 더하면 두 배가 됐다
+    // (2026-10-29 실측: 크리닝 75건이 150건으로 보였다)
+    const ncr = records.filter((r) => r.formKey === NCR_FORM_KEY);
+    const src = sliceView === 'all' ? ncr : ncr.filter((r) => r.customerName === sliceView);
     const byType = defectTypes.map((t) => ({
       label: t.label,
       color: t.color,
@@ -297,7 +303,17 @@ function Overview({ assets, records, now }) {
             </div>
           )}
           {sliceTotal > 0 ? (
-            <Donut slices={slices} total={sliceTotal} />
+            <Donut
+              slices={slices}
+              total={sliceTotal}
+              onPick={(sl) =>
+                navigate(
+                  `/quality/defects?type=${encodeURIComponent(sl.label === '유형 미지정' ? NO_TYPE : sl.label)}${
+                    sliceView !== 'all' ? `&co=${encodeURIComponent(sliceView)}` : ''
+                  }`,
+                )
+              }
+            />
           ) : (
             <EmptyBox
               text={

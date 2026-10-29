@@ -35,6 +35,7 @@ export const StaffHubPage = lazyPage(() => import('./pages/admin/StaffHubPage'))
 export const TrashPage = lazyPage(() => import('./pages/admin/TrashPage'));
 export const QualityPage = lazyPage(() => import('./pages/admin/QualityPage'));
 export const QualitySheetPage = lazyPage(() => import('./pages/quality/QualitySheetPage'));
+export const QualityDefectsPage = lazyPage(() => import('./pages/admin/QualityDefectsPage'));
 export const ProductionPage = lazyPage(() => import('./pages/production/ProductionPage'));
 export const PanelMaterialsPage = lazyPage(() => import('./pages/production/PanelMaterialsPage'));
 export const MaterialsHubPage = lazyPage(() => import('./pages/production/MaterialsHubPage'));

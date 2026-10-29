@@ -41,6 +41,7 @@ import {
   StaffHubPage,
   TrashPage,
   QualityPage,
+  QualityDefectsPage,
   QualitySheetPage,
   ProductionPage,
   MaterialsHubPage,
@@ -88,6 +89,7 @@ const router = createBrowserRouter([
           { path: '/production/shortage', element: <ToMaterialsHub tab="shortage" /> },
           { path: '/production/paid-sets', element: <ToMaterialsHub tab="check" /> },
           { path: '/quality', element: <QualityPage /> },
+          { path: '/quality/defects', element: <QualityDefectsPage /> },
           { path: '/quality/sheet/:formKey/:id', element: <QualitySheetPage /> },
           {
             element: <ProtectedRoute allowedRoles={['admin', 'manager']} />,

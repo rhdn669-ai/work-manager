@@ -114,3 +114,6 @@ export function retypeDefects(insp, from, to = null) {
   });
   return n;
 }
+
+// 「유형 미지정」을 주소로 넘길 때 쓰는 표 — 불량 모아보기 화면 (2026-10-29)
+export const NO_TYPE = '__none';
