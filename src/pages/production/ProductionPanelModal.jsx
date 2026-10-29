@@ -25,7 +25,7 @@ import { useDefectTypes } from '../../hooks/useDefectTypes';
 import { addDefectType, setDefectTypeHidden } from '../../services/defectTypeService';
 import WorkerPicker from '../../components/production/WorkerPicker';
 import PhotoMarker from '../../components/production/PhotoMarker';
-import { fixStage, newDefectId, defectIndex } from '../../domain/workers';
+import { fixStage, newDefectId, defectIndex, stampNow, shortStamp } from '../../domain/workers';
 import { isDefect } from '../../domain/defectRule';
 
 // 한국 날짜 — toISOString 은 UTC 라 00~09시 작업이 전날로 남았다 (2026-10-13 점검 10번)
@@ -323,6 +323,7 @@ export default function ProductionPanelModal({
           완료: false,
           검수자: checkerName,
           일자: today(),
+          등록일시: stampNow(),
           작업자: name,
           ...subOf(f.part),
         });
@@ -492,7 +493,10 @@ export default function ProductionPanelModal({
                       // 유형을 안 고른 불량은 끝낼 수 없다 — 분포 집계에서 빠진다 (2026-10-16 대표님 「불량 유형 선택 안하면 안넘어가지게」)
                       if (checked && isDefect(it) && !it.유형) {
                         toast('불량 유형을 먼저 골라 주세요', 'error');
-                        e.target.closest('.defect-card-top')?.querySelector('.defect-type:not(.defect-sub)')?.focus();
+                        e.target
+                          .closest('.defect-card-top')
+                          ?.querySelector('.defect-type-pick button, .defect-type-pick select')
+                          ?.focus();
                         return;
                       }
                       // 작업자에게 맡긴 불량을 조치 사진 없이 끝내려 하면 한 번 묻는다 — 조치한 적 없는 불량이
@@ -516,6 +520,7 @@ export default function ProductionPanelModal({
                         // 작업자에게 맡긴 불량은 조치자 = 작업자 그대로, 체크 = 검수자 «확인» (2026-09-28)
                         if (checked) {
                           if (!x.작업자 || !x.조치자) x.조치자 = checkerName;
+                          if (!x.조치일시) x.조치일시 = stampNow(); // 조치 시각 (2026-10-29)
                           if (x.작업자) {
                             x.확인대기 = false;
                             delete x.다시;
@@ -533,57 +538,55 @@ export default function ProductionPanelModal({
                     }}
                   />
                   {subsOf(part) && !(sub && it.하위 === sub) && (
-                    <select
-                      className={`defect-type defect-sub ${it.하위 ? '' : 'is-empty'}`}
-                      value={it.하위 || ''}
-                      disabled={!canDefect}
-                      aria-label={part === 'MP' ? 'MP 하위 항목' : 'P/W BOX 층'}
-                      onChange={(e) => {
-                        const v = e.target.value; // 누른 순간의 값 — 아래 유형과 같은 까닭
-                        mutSec((s) => withItem(s, it, i, (x) => (x.하위 = v)));
-                      }}
-                    >
-                      <option value="">{part === 'MP' ? '항목 선택 *' : '층 선택 *'}</option>
-                      {subsOf(part).map((k) => (
-                        <option key={k} value={k}>
-                          {k}
-                        </option>
-                      ))}
-                    </select>
+                    <span className={`defect-pick defect-sub ${it.하위 ? '' : 'is-empty'}`}>
+                      <Select
+                        value={it.하위 || ''}
+                        disabled={!canDefect}
+                        ariaLabel={part === 'MP' ? 'MP 하위 항목' : 'P/W BOX 층'}
+                        placeholder={part === 'MP' ? '항목 선택 *' : '층 선택 *'}
+                        options={subsOf(part).map((k) => ({ value: k, label: k }))}
+                        onChange={(v) => mutSec((s) => withItem(s, it, i, (x) => (x.하위 = v)))}
+                      />
+                    </span>
                   )}
-                  <select
-                    className={`defect-type ${it.유형 ? '' : 'is-empty'}`}
-                    value={it.유형 || ''}
-                    disabled={!canDefect}
-                    aria-label="불량 유형"
+                  {/* 앱 공용 선택 상자 — OS 기본 목록이 다른 화면과 달리 투박했고 긴 이름이 잘렸다
+                      (2026-10-29 대표님 「펼쳐지는 목록 디자인이 투박함」 · 「글도짤림」) */}
+                  <span
+                    className={`defect-pick defect-type-pick ${it.유형 ? '' : 'is-empty'}`}
                     data-need-type={isDefect(it) && !it.유형 && it.일자 === today() ? '1' : undefined}
-                    onChange={(e) => {
-                      if (e.target.value === MANAGE_TYPE) {
-                        setManageTypes(true);
-                        return;
-                      }
-                      if (e.target.value === ADD_TYPE) {
-                        setTypeName('');
-                        setAddTypeFor({ part, round, id: it.id, index: i });
-                        return;
-                      }
-                      const v = e.target.value; // 누른 순간의 값 — 저장이 서버를 다녀온 뒤 읽으면 빈 값이 됐다
-                      mutSec((s) => withItem(s, it, i, (x) => (x.유형 = v)));
-                    }}
                   >
-                    <option value="">유형 선택 *</option>
-                    {pickTypes.map((t) => (
-                      <option key={t.key} value={t.label}>
-                        {t.label}
-                      </option>
-                    ))}
-                    {/* 목록에 없는 옛 이름으로 적힌 불량 — 고른 값이 빈칸으로 보이지 않게 */}
-                    {it.유형 && !pickTypes.some((t) => t.label === it.유형) && (
-                      <option value={it.유형}>{it.유형}</option>
-                    )}
-                    {canEdit && <option value={ADD_TYPE}>＋ 새 유형 추가…</option>}
-                    {canEdit && <option value={MANAGE_TYPE}>－ 유형 삭제…</option>}
-                  </select>
+                    <Select
+                      value={it.유형 || ''}
+                      disabled={!canDefect}
+                      ariaLabel="불량 유형"
+                      placeholder="유형 선택 *"
+                      options={[
+                        ...pickTypes.map((t) => ({ value: t.label, label: t.label })),
+                        // 목록에 없는 옛 이름으로 적힌 불량 — 고른 값이 빈칸으로 보이지 않게
+                        ...(it.유형 && !pickTypes.some((t) => t.label === it.유형)
+                          ? [{ value: it.유형, label: it.유형 }]
+                          : []),
+                        ...(canEdit
+                          ? [
+                              { value: ADD_TYPE, label: '＋ 새 유형 추가…' },
+                              { value: MANAGE_TYPE, label: '－ 유형 삭제…' },
+                            ]
+                          : []),
+                      ]}
+                      onChange={(v) => {
+                        if (v === MANAGE_TYPE) {
+                          setManageTypes(true);
+                          return;
+                        }
+                        if (v === ADD_TYPE) {
+                          setTypeName('');
+                          setAddTypeFor({ part, round, id: it.id, index: i });
+                          return;
+                        }
+                        mutSec((s) => withItem(s, it, i, (x) => (x.유형 = v)));
+                      }}
+                    />
+                  </span>
                   <input
                     type="text"
                     defaultValue={it.내용 || ''}
@@ -640,7 +643,12 @@ export default function ProductionPanelModal({
                 {/* 하단 좌우 2칸: 등록(올린 사람) / 조치(처리한 사람) */}
                 <div className="defect-ba">
                   <div className="defect-ba-col before">
-                    <div className="defect-ba-head">등록{it.검수자 ? ` · ${it.검수자}` : ''}</div>
+                    <div className="defect-ba-head">
+                      등록{it.검수자 ? ` · ${it.검수자}` : ''}
+                      {shortStamp(it.등록일시 || it.일자) && (
+                        <span className="defect-ba-at">{shortStamp(it.등록일시 || it.일자)}</span>
+                      )}
+                    </div>
                     {upSlots[slotKey(part, round, it.id || i, '사진')] !== undefined ? (
                       <PhotoProgress pct={upSlots[slotKey(part, round, it.id || i, '사진')]} />
                     ) : it.사진 ? (
@@ -690,6 +698,9 @@ export default function ProductionPanelModal({
                   <div className="defect-ba-col after">
                     <div className="defect-ba-head">
                       조치{it.조치자 || (it.완료 && it.검수자) ? ` · ${it.조치자 || it.검수자}` : ''}
+                      {(it.조치사진 || it.완료) && shortStamp(it.조치일시 || it.조치일) && (
+                        <span className="defect-ba-at">{shortStamp(it.조치일시 || it.조치일)}</span>
+                      )}
                     </div>
                     {upSlots[slotKey(part, round, it.id || i, '조치사진')] !== undefined ? (
                       <PhotoProgress pct={upSlots[slotKey(part, round, it.id || i, '조치사진')]} />
@@ -777,6 +788,7 @@ export default function ProductionPanelModal({
                           완료: false,
                           검수자: checkerName,
                           일자: today(),
+                          등록일시: stampNow(),
                           작업자: workerName,
                         });
                       })
@@ -885,7 +897,7 @@ export default function ProductionPanelModal({
       toast(`유형을 고르지 않은 불량이 ${untypedToday}건 있습니다 — 유형을 골라야 닫힙니다`, 'error');
       const el = document.querySelector('.defect-card-top [data-need-type="1"]');
       el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      el?.focus({ preventScroll: true });
+      el?.querySelector('button, select')?.focus({ preventScroll: true });
       return;
     }
     onClose();

@@ -13,6 +13,7 @@ import { BUPMOK, COMPANIES } from '../../domain/production';
 import { normalizeBoxKeys } from '../../domain/boxes';
 import { isDefect } from '../../domain/defectRule';
 import { NO_TYPE } from '../../domain/defectTypes';
+import { shortStamp } from '../../domain/workers';
 import '../../styles/quality.css';
 
 // 불량 모아보기 — 품질보증 「불량 유형 분포」에서 유형을 누르면 그 유형의 불량을 한데 모아 본다
@@ -145,8 +146,12 @@ function Lesson({ list, title, start, onClose }) {
                 <dd>{x.p.회사 || '—'}</dd>
               </div>
               <div>
-                <dt>일자</dt>
-                <dd>{x.it.일자 || '—'}</dd>
+                <dt>등록</dt>
+                <dd>{shortStamp(x.it.등록일시 || x.it.일자) || '—'}</dd>
+              </div>
+              <div>
+                <dt>조치</dt>
+                <dd>{x.it.조치사진 || x.it.완료 ? shortStamp(x.it.조치일시 || x.it.조치일) || '—' : '—'}</dd>
               </div>
               <div>
                 <dt>작업</dt>
@@ -157,8 +162,8 @@ function Lesson({ list, title, start, onClose }) {
                 <dd>{x.it.검수자 || '—'}</dd>
               </div>
               <div>
-                <dt>조치</dt>
-                <dd className={x.it.완료 ? 'is-done' : 'is-open'}>{x.it.완료 ? '완료' : '미조치'}</dd>
+                <dt>상태</dt>
+                <dd className={x.it.완료 ? 'is-done' : 'is-open'}>{x.it.완료 ? '조치완료' : '미조치'}</dd>
               </div>
             </dl>
           </article>
@@ -258,7 +263,9 @@ export default function QualityDefectsPage() {
         });
       });
     }
-    return out.sort((a, b) => String(b.it.일자 || '').localeCompare(String(a.it.일자 || '')));
+    // 등록 시각(없으면 일자) 최신순 — 같은 날 여러 건도 올린 순서대로
+    const at = (x) => String(x.it.등록일시 || x.it.일자 || '');
+    return out.sort((a, b) => at(b).localeCompare(at(a)));
   }, [panels]);
 
   const list = useMemo(() => {
@@ -380,7 +387,11 @@ export default function QualityDefectsPage() {
                     {x.n === 2 ? ' · 2차' : ''}
                   </span>
                   <span>
-                    {x.it.일자 || ''} · 작업 {x.it.작업자 || '—'} · 검수 {x.it.검수자 || '—'}
+                    등록 {shortStamp(x.it.등록일시 || x.it.일자) || '—'}
+                    {x.it.조치사진 || x.it.완료 ? ` · 조치 ${shortStamp(x.it.조치일시 || x.it.조치일) || '—'}` : ''}
+                  </span>
+                  <span>
+                    작업 {x.it.작업자 || '—'} · 검수 {x.it.검수자 || '—'}
                   </span>
                 </div>
                 <button type="button" className="btn btn-sm btn-outline qdef-open" onClick={() => openIn(x)}>
@@ -422,7 +433,7 @@ export default function QualityDefectsPage() {
                 return (
                   <tr key={x.key}>
                     <td className="col-no">{i + 1}</td>
-                    <td className="qdef-date">{x.it.일자 || ''}</td>
+                    <td className="qdef-date">{shortStamp(x.it.등록일시 || x.it.일자)}</td>
                     <td className="u-wrap">
                       <span className="qdef-co">{x.p.회사 || ''}</span>
                       {panelName(x.p)}

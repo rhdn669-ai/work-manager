@@ -133,11 +133,25 @@ export function waitingChecks(panels) {
 // ── 단계를 옮기는 고침 — 항목 객체를 제자리에서 바꾼다(저장 직전의 복사본에 쓴다) ──
 
 /** 작업자: 조치 완료 — 조치 사진이 있어야 한다 */
+// 불량 등록·조치 시각 — 로컬 'YYYY-MM-DD HH:mm' (toISOString 은 UTC 라 9시간 어긋난다)
+// (2026-10-29 대표님 「등록, 조치 일시 기록되게」)
+export function stampNow(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+// 화면용 짧은 시각 — '2026-10-29 14:05' → '10.29 14:05', 날짜만 있으면 '10.29'
+export function shortStamp(v) {
+  const m = String(v || '').match(/^\d{4}-(\d\d)-(\d\d)(?:[ T](\d\d:\d\d))?/);
+  if (!m) return '';
+  return `${m[1]}.${m[2]}${m[3] ? ` ${m[3]}` : ''}`;
+}
+
 export function markFixed(it, { worker, today }) {
   if (!it?.조치사진) return false;
   it.확인대기 = true;
   it.조치자 = worker || it.조치자 || '';
   it.조치일 = today;
+  it.조치일시 = stampNow();
   return true;
 }
 
@@ -158,6 +172,7 @@ export function markRedo(it, { checker, today, reason }) {
   delete it.조치사진;
   // 앞 조치의 흔적도 비운다 — 남아 있으면 다시 받은 건이 «조치함»으로 읽혔다 (2026-10-13 점검)
   delete it.조치자;
+  delete it.조치일시;
   delete it.조치일;
 }
 

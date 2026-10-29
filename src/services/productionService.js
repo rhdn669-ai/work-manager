@@ -19,7 +19,7 @@ import { storage } from '../config/firebase';
 import { trashGeneric } from './trashService';
 import { shrinkImage } from '../utils/imageResize';
 import { recompute, deriveBoxStatus, withAutoDir } from '../domain/production';
-import { newDefectId, defectIndex, markFixed } from '../domain/workers';
+import { newDefectId, defectIndex, markFixed, stampNow } from '../domain/workers';
 import { retypeDefects } from '../domain/defectTypes';
 import { syncPanelNcr, removePanelNcr } from './qualityRecordService';
 
@@ -316,6 +316,7 @@ export async function attachDefectPhoto(
           사진: url,
           검수자: checkerName || '',
           일자: today,
+          등록일시: stampNow(), // (2026-10-29 대표님 「등록, 조치 일시」)
           ...(worker ? { 작업자: worker } : {}),
           // MP 하위 항목(PLC…) — 표의 그 칸이 자동으로 「문제」가 된다 (2026-09-28 A안)
           // P/W BOX 는 층(1층·2층·3층) (2026-10-20 대표님)
@@ -331,6 +332,7 @@ export async function attachDefectPhoto(
       it[kind] = url;
       // 조치 사진을 올린 사람이 조치자다 — 등록자(검수자)는 건드리지 않는다
       if (kind === '조치사진' && checkerName) it.조치자 = checkerName;
+      if (kind === '조치사진') it.조치일시 = stampNow(); // 조치 시각 (2026-10-29)
       // 작업자에게 맡긴 불량은 조치 사진이 곧 «조치 완료» — 따로 누르지 않고 바로 검수자 확인 대기로
       // (2026-09-28 대표님 「조치완료버튼 안누르고 사진만 작업자가 등록하면 조치완료자동」)
       if (kind === '조치사진' && it.작업자 && !it.완료) markFixed(it, { worker: checkerName || it.작업자, today });
