@@ -184,3 +184,16 @@ describe('성적완료 — 검수완료와 출하 사이 (2026-10-29 대표님)'
     expect(boxStage({ ...done, 출고사진: { 'P/W BOX': { 성적서: 'u' } }, 출고완료: true }, 'P/W BOX').key).toBe('출하');
   });
 });
+
+describe('메티스 짝수 — 자재 체크에서 숨기는 BOX (2026-10-30 대표님)', () => {
+  const even = { 회사: '메티스', 프로젝트: 'YS-TEPS0926232' };
+  const odd = { 회사: '메티스', 프로젝트: 'YS-TEPS0926233' };
+  it('짝수는 ROBOT·MP·LOCAL·준비작업을 숨기고 나머지는 둔다', () => {
+    expect(['ROBOT', 'MP', 'LOCAL', '준비작업'].every((b) => noMatOut(even, b))).toBe(true);
+    expect(noMatOut(even, 'P/W BOX')).toBe(false);
+  });
+  it('홀수·디에이치는 숨기지 않는다', () => {
+    expect(noMatOut(odd, 'ROBOT')).toBe(false);
+    expect(noMatOut({ 회사: '디에이치', 프로젝트: 'YS-TEPS1026080' }, 'ROBOT')).toBe(false);
+  });
+});
