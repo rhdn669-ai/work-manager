@@ -3240,3 +3240,24 @@ body:has(.pr-page .mx-wrap) .main-content {
 .intake-n.is-minus {
   color: var(--danger);
 }
+
+/* 입고 이력 — 번호는 네 자리까지, 일시는 날짜·시각 두 줄 (2026-10-29 대표님 「숫자 짤림」) */
+.pmat-table td.intake-no {
+  overflow: visible;
+  text-overflow: clip;
+}
+.pmat-table td.intake-at {
+  white-space: normal;
+  line-height: 1.25;
+}
+.pmat-table td.intake-at b {
+  display: block;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.pmat-table td.intake-at span {
+  display: block;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
