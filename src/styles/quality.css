@@ -1750,3 +1750,15 @@ textarea.q-cell {
   height: 14px;
   color: var(--text-muted);
 }
+
+/* 기간 고르기 (2026-10-29) */
+.qdef-period {
+  width: 132px;
+  flex: 0 0 auto;
+}
+.q-period-note {
+  margin-left: 6px;
+  font-size: var(--font-sm);
+  font-weight: 500;
+  color: var(--text-muted);
+}

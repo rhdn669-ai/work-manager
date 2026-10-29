@@ -12,7 +12,8 @@ import { subscribePanels } from '../../services/productionService';
 import { BUPMOK, COMPANIES } from '../../domain/production';
 import { normalizeBoxKeys } from '../../domain/boxes';
 import { isDefect } from '../../domain/defectRule';
-import { NO_TYPE } from '../../domain/defectTypes';
+import { NO_TYPE, typeKeyOf } from '../../domain/defectTypes';
+import { PERIODS, periodWindow, inWindow } from '../../domain/qualityPeriod';
 import { shortStamp } from '../../domain/workers';
 import '../../styles/quality.css';
 
@@ -241,14 +242,15 @@ export default function QualityDefectsPage() {
   const co = COMPANIES.includes(sp.get('co')) ? sp.get('co') : 'all';
   const view = VIEWS.some((v) => v.value === sp.get('v')) ? sp.get('v') : 'card';
   const worker = sp.get('w') || ''; // 작업자 (2026-10-29 대표님 「작업자 별 필터」)
+  // 기간 — 품질보증 첫 화면과 같은 셈. 처음엔 전체 기간 (2026-10-29 대표님 「불량 모아보기도 기간 선택」)
+  const per = PERIODS.some((x) => x.value === sp.get('per')) ? sp.get('per') : 'all';
+  const win = useMemo(() => periodWindow(per), [per]);
   const patch = (o) => {
     const next = new URLSearchParams(sp);
     Object.entries(o).forEach(([k, v]) => (v && v !== 'all' && v !== 'card' ? next.set(k, v) : next.delete(k)));
     setSp(next, { replace: true });
   };
-
   // 유형 이름이 지금 목록에 있나 — 목록에 없는 이름(옛 이름)은 미지정으로 센다. 분포 차트와 같다
-  const known = useMemo(() => new Set(defectTypes.map((t) => t.label)), [defectTypes]);
 
   const all = useMemo(() => {
     const out = [];
@@ -273,13 +275,16 @@ export default function QualityDefectsPage() {
     return all.filter(({ p, it }) => {
       if (co !== 'all' && p.회사 !== co) return false;
       if (worker && (it.작업자 || '') !== worker) return false;
-      if (type === NO_TYPE ? known.has(it.유형) : type && it.유형 !== type) return false;
+      if (!inWindow(it.일자, win)) return false;
+      // 유형은 분포 차트와 같은 판정 — 옛 이름(「아이마킹 누락」 등)도 지금 유형으로 모은다
+      const k = typeKeyOf(it.유형);
+      if (type === NO_TYPE ? !!k : type && k !== typeKeyOf(type)) return false;
       if (!kw) return true;
       return [p.프로젝트, p.호기, it.내용, it.작업자, it.검수자, it.하위]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(kw));
     });
-  }, [all, co, type, known, q, worker]);
+  }, [all, co, type, q, worker, win]);
 
   // 작업자 명단 — 불량 기록에 실제로 있는 이름만, 많은 순
   const workerOptions = useMemo(() => {
@@ -317,7 +322,7 @@ export default function QualityDefectsPage() {
         <div className="qdef-title">
           <h2>불량 모아보기</h2>
           <span>
-            {typeName}
+            {PERIODS.find((x) => x.value === per)?.label} · {typeName}
             {co !== 'all' ? ` · ${co}` : ''}
             {worker ? ` · ${worker}` : ''} · <b>{list.length}건</b>
             {openN > 0 && <em> · 미조치 {openN}</em>}
@@ -339,6 +344,13 @@ export default function QualityDefectsPage() {
           options={workerOptions}
           className="qdef-type"
           ariaLabel="작업자"
+        />
+        <Select
+          value={per}
+          onChange={(v) => patch({ per: v })}
+          options={PERIODS}
+          className="qdef-period"
+          ariaLabel="기간"
         />
         <ViewSwitch
           options={[{ value: 'all', label: '전체' }, ...COMPANIES.map((c) => ({ value: c, label: c }))]}

@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { NCR_FORM_KEY } from '../../domain/productionQuality';
-import { NO_TYPE } from '../../domain/defectTypes';
+import { NO_TYPE, countByType, countUnclassified } from '../../domain/defectTypes';
+import { trendBuckets, inWindow } from '../../domain/qualityPeriod';
+import { collectPanelDefects } from '../../domain/productionQuality';
+import { normalizeBoxKeys } from '../../domain/boxes';
+import { subscribePanels } from '../../services/productionService';
 import Icon from '../../components/common/Icon';
 import { useAuth } from '../../contexts/useAuth';
 import { canProduction } from '../../utils/workspace';
@@ -15,8 +18,6 @@ import QualityAssetLedger from '../../components/quality/QualityAssetLedger';
 import QualityRecordLedger from '../../components/quality/QualityRecordLedger';
 import { subscribeAssets } from '../../services/qualityAssetService';
 import { backfillNcrFromPanels, subscribeAllRecords } from '../../services/qualityRecordService';
-import { seedDemo, clearDemo, countDemo } from '../../services/demoService';
-import { useDialog } from '../../components/common/useDialog';
 import { assetStatusOf, ASSET_STATUS } from '../../domain/qualityForms';
 import { FORM_FIELDS } from '../../domain/qualityFormFields';
 import ViewSwitch from '../../components/common/ViewSwitch';
@@ -40,31 +41,7 @@ const dateOf = (r) => r.inspectionDate || r.occurredDate || r.applyDate || r.tra
 // 서식키 → 탭키 (oqc.shipment → oqc)
 const tabOf = (formKey) => String(formKey || '').split('.')[0];
 
-// 'YYYY-MM-DD' — 로컬 날짜 그대로 (toISOString 은 UTC 라 하루 밀린다)
-const isoDay = (dt) =>
-  `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-
-// 추이 묶음 — 월별(최근 6개월) · 주간별(최근 12주, 월~일). 날짜가 from~to 안이면 그 묶음
-// (2026-10-26 대표님 「월별 주간별도 통계 할수있게」)
-function trendBuckets(period) {
-  if (period === 'week') {
-    const today = new Date();
-    const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
-    const out = [];
-    for (let i = 11; i >= 0; i--) {
-      const from = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - i * 7);
-      const to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 6);
-      out.push({
-        key: isoDay(from),
-        label: `${from.getMonth() + 1}/${from.getDate()}`,
-        from: isoDay(from),
-        to: isoDay(to),
-      });
-    }
-    return out;
-  }
-  return recentMonths(6).map((m) => ({ key: m, label: `${Number(m.slice(5))}월`, from: `${m}-01`, to: `${m}-31` }));
-}
+// 추이 묶음 안의 기록인가 — 실적 날짜로
 const inBucket = (r, b) => {
   const d = String(dateOf(r) || '').slice(0, 10);
   return !!d && d >= b.from && d <= b.to;
@@ -106,10 +83,9 @@ function EmptyBox({ text }) {
   );
 }
 
-function Overview({ assets, records, now }) {
+function Overview({ assets, records, panels, now, period: trendPeriod }) {
   const navigate = useNavigate();
   // ── 월별 불량률 추이 — 출하검사·부적합 실적의 (불량수/검사수)
-  const [trendPeriod, setTrendPeriod] = useState('month'); // 월별 · 주간별
   const buckets = useMemo(() => trendBuckets(trendPeriod), [trendPeriod]);
   // 전체 · 메티스 · 디에이치 — 발주사별로 불량률이 어떻게 다른지 나눠 본다
   const [trendView, setTrendView] = useState('all');
@@ -172,28 +148,25 @@ function Overview({ assets, records, now }) {
   // 현장에서 더한 유형까지 — 새 유형이 생기면 분포 차트에 바로 조각이 생긴다 (2026-09-28)
   const defectTypes = useDefectTypes();
   const slices = useMemo(() => {
-    // 부적합 실적만 센다 — 같은 불량이 출하검사 실적에도 올라가 있어 둘 다 더하면 두 배가 됐다
-    // (2026-10-29 실측: 크리닝 75건이 150건으로 보였다)
-    const ncr = records.filter((r) => r.formKey === NCR_FORM_KEY);
-    const src = sliceView === 'all' ? ncr : ncr.filter((r) => r.customerName === sliceView);
-    const byType = defectTypes.map((t) => ({
-      label: t.label,
-      color: t.color,
-      value: src.reduce((a, r) => a + (Number(r[t.key]) || 0), 0),
-    }));
+    // 호기의 불량 항목에서 바로 센다 — 위 기간(추이와 같은 기간) 안에 등록된 것만.
+    // 예전엔 부적합·출하검사 두 대장을 다 더해 두 배로 셌고(크리닝 75 → 150), 기간도 없었다 (2026-10-29)
+    const win = { from: buckets[0].from, to: buckets[buckets.length - 1].to };
+    const defects = panels
+      .filter((p) => sliceView === 'all' || p.회사 === sliceView)
+      .flatMap((p) => collectPanelDefects(normalizeBoxKeys(p)))
+      .filter((d) => inWindow(d.일자, win));
+    const counts = countByType(defects);
+    const byType = defectTypes.map((t) => ({ label: t.label, color: t.color, value: counts[t.key] || 0 }));
     // 유형을 고르지 않은 불량 — 이걸 빼 두면 총 불량 수와 분포 합계가 조용히 어긋난다.
     // 몇 건이 분류가 안 됐는지 눈에 보여야 현장에서 채워 넣을 수 있다 (2026-08-22 대표님).
-    const unclassified = src.reduce((a, r) => a + (Number(r.defectUnclassified) || 0), 0);
+    const unclassified = countUnclassified(defects);
     return [...byType, { label: '유형 미지정', color: 'var(--text-muted)', value: unclassified }].filter(
       (x) => x.value > 0,
     );
-  }, [records, sliceView, defectTypes]);
+  }, [panels, sliceView, defectTypes, buckets]);
   const sliceTotal = slices.reduce((a, x) => a + x.value, 0);
   // 발주사별로 유형 분포가 다른지 보려면 전환이 필요하다(추이 차트와 같은 방식)
-  const hasAnySlice = useMemo(
-    () => defectTypes.some((t) => records.some((r) => Number(r[t.key]) > 0)),
-    [records, defectTypes],
-  );
+  const hasAnySlice = useMemo(() => panels.some((p) => collectPanelDefects(normalizeBoxKeys(p)).length > 0), [panels]);
 
   // ── 최근 등록 (전 서식 통합, 최신 8건)
   const recent = useMemo(
@@ -267,18 +240,6 @@ function Overview({ assets, records, now }) {
                 onChange={setTrendView}
                 ariaLabel="불량률 추이 보기"
               />
-              {/* 묶는 단위 — 오른쪽 끝 */}
-              <span className="q-trend-period">
-                <ViewSwitch
-                  options={[
-                    { value: 'month', label: '월별' },
-                    { value: 'week', label: '주간별' },
-                  ]}
-                  value={trendPeriod}
-                  onChange={setTrendPeriod}
-                  ariaLabel="불량률 추이 단위"
-                />
-              </span>
             </div>
           )}
           {hasTrend ? (
@@ -290,7 +251,10 @@ function Overview({ assets, records, now }) {
 
         <div className="card q-chart-card">
           <div className="q-section-head">
-            <h3>불량 유형 분포</h3>
+            <h3>
+              불량 유형 분포{' '}
+              <small className="q-period-note">{trendPeriod === 'week' ? '최근 12주' : '최근 6개월'}</small>
+            </h3>
           </div>
           {hasAnySlice && (
             <div className="q-trend-switch">
@@ -310,7 +274,7 @@ function Overview({ assets, records, now }) {
                 navigate(
                   `/quality/defects?type=${encodeURIComponent(sl.label === '유형 미지정' ? NO_TYPE : sl.label)}${
                     sliceView !== 'all' ? `&co=${encodeURIComponent(sliceView)}` : ''
-                  }`,
+                  }&per=${trendPeriod}`,
                 )
               }
             />
@@ -439,6 +403,11 @@ export default function QualityPage() {
   const [records, setRecords] = useState([]);
   // 경과일 기준 시각 — 마운트 시 1회 고정(렌더마다 바뀌지 않게)
   const [now] = useState(() => Date.now());
+  // 기간 — 추이·분포가 같이 쓴다 (월별 최근 6개월 · 주간별 최근 12주)
+  const [period, setPeriod] = useState('month');
+  // 불량 유형 분포는 호기의 불량 항목에서 바로 센다 — 불량 모아보기와 같은 원본·같은 날짜 (2026-10-29)
+  const [panels, setPanels] = useState([]);
+  useEffect(() => subscribePanels(setPanels), []);
 
   // 자산·기록이 따로 온다 — 둘 다 와야 KPI·탭 건수가 0 이었다 채워지지 않는다 (2026-10-20)
   const { take, has: hasArrived } = useArrived();
@@ -530,44 +499,6 @@ export default function QualityPage() {
     return c;
   }, [records, assets]);
 
-  // 구조 확인용 가상 데이터 — demo:true 문서만 넣고 지운다(진짜 데이터는 안 건드림)
-  const { confirm, toast } = useDialog();
-  const [demoCount, setDemoCount] = useState(0);
-  const [demoBusy, setDemoBusy] = useState(false);
-  useEffect(() => {
-    if (isAdmin)
-      countDemo()
-        .then(setDemoCount)
-        .catch(() => setDemoCount(0));
-  }, [isAdmin, records, assets]);
-
-  const toggleDemo = async () => {
-    if (demoBusy) return;
-    const has = demoCount > 0;
-    const ok = await confirm(
-      has
-        ? `샘플 데이터 ${demoCount}건을 전부 지울까요?\n샘플로 넣은 것만 지워지고 실제 기록은 그대로 남습니다.`
-        : '생산현황·품질보증을 가상 데이터로 채울까요?\n전부 지어낸 값이며, 같은 버튼으로 언제든 한 번에 지울 수 있습니다.',
-    );
-    if (!ok) return;
-    setDemoBusy(true);
-    try {
-      if (has) {
-        const n = await clearDemo();
-        toast(`샘플 데이터 ${n}건을 지웠습니다.`, 'success', 0);
-      } else {
-        const c = await seedDemo();
-        toast(`샘플을 넣었습니다 — 판넬 ${c.판넬} · 자산 ${c.자산} · 기록 ${c.기록}건`, 'success', 0);
-      }
-      setDemoCount(await countDemo());
-    } catch (err) {
-      console.error('[demo] 실패:', err);
-      toast('샘플 처리 중 오류가 발생했습니다', 'error', 0);
-    } finally {
-      setDemoBusy(false);
-    }
-  };
-
   // 소탭 건수 — 기록은 formKey 그대로, 자산은 assets.<종류> 로 키를 맞춘다
   const subCounts = useMemo(() => {
     const c = {};
@@ -608,13 +539,18 @@ export default function QualityPage() {
 
       <div className="page-header">
         <h2>품질보증</h2>
-        {isAdmin && (
+        {/* 기간 — 불량률 추이와 불량 유형 분포가 같은 기간을 본다 (2026-10-29 대표님 「월별 주간별 첫페이지 값을 통일」) */}
+        {tabKey === 'overview' && (
           <div className="page-actions no-print">
-            {/* 구조 확인용 가상 데이터 — 넣은 것만 골라 한 번에 지운다 */}
-            <button type="button" className="btn btn-sm btn-outline" onClick={toggleDemo} disabled={demoBusy}>
-              <Icon name="doc" className="btn-ic" />
-              {demoBusy ? '처리 중…' : demoCount > 0 ? `샘플 데이터 지우기 (${demoCount})` : '샘플 데이터 넣기'}
-            </button>
+            <ViewSwitch
+              options={[
+                { value: 'month', label: '월별 · 최근 6개월' },
+                { value: 'week', label: '주간별 · 최근 12주' },
+              ]}
+              value={period}
+              onChange={setPeriod}
+              ariaLabel="품질 통계 기간"
+            />
           </div>
         )}
       </div>
@@ -626,7 +562,7 @@ export default function QualityPage() {
       </div>
 
       {tab.key === 'overview' ? (
-        <Overview assets={assets} records={records} now={now} />
+        <Overview assets={assets} records={records} panels={panels} now={now} period={period} />
       ) : (
         <TabBody key={tab.key} tab={tab} subCounts={subCounts} />
       )}

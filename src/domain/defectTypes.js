@@ -80,6 +80,8 @@ const OLD_LABELS = {
 
 // 라벨 → 키. 현장에서 고른 유형 문자열을 집계 키로 되돌린다. 더한 유형까지 — 부를 때마다 새로 만든다
 const keyOf = (label) => OLD_LABELS[label] || allDefectTypes().find((t) => t.label === label)?.key || null;
+// 밖에서 쓰는 이름 — 불량 모아보기가 분포 차트와 같은 판정(옛 이름 포함)으로 거르게 (2026-10-29)
+export const typeKeyOf = keyOf;
 
 // 유형을 고르지 않았거나 목록에 없는 이름으로 저장된 건수.
 // 이 수가 0이 아니면 「총 불량 수」와 「유형별 합계」가 어긋난다 — 조용히 사라지지 않게 밖으로 알린다.
