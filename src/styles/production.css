@@ -1071,6 +1071,13 @@
 .defect-card-top .defect-pick.defect-sub {
   flex-basis: 112px;
 }
+/* 대분류 — 유형을 좁혀 주는 칸. 안 골랐을 때도 빨갛지 않다(필수는 유형) */
+.defect-card-top .defect-pick.defect-grp-pick {
+  flex-basis: 124px;
+}
+.defect-card-top .defect-pick.defect-sub-pick {
+  flex-basis: 150px;
+}
 .defect-pick .ds-select,
 .defect-pick .ds-select__trigger,
 .defect-pick .ds-select__native {
@@ -3271,4 +3278,207 @@ body:has(.pr-page .mx-wrap) .main-content {
   display: block;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+
+/* ── 불량 유형 탭 — 대분류 카드 › 유형 줄 › 세부 칩 (2026-10-29 대표님) ── */
+.dtx-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.dtx-lede {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--font-base);
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.dtx-lede b {
+  color: var(--text);
+}
+.dtx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.dtx-group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 12px);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+.dtx-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+.dtx-group-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+}
+.dtx-group-n {
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+}
+.dtx-group-acts {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.dtx-types {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dtx-type {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light, var(--border));
+}
+.dtx-type-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.dtx .dtype-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 3px;
+}
+.dtx-type-name {
+  font-weight: 700;
+  color: var(--text);
+}
+.dtx-type-uses {
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.dtx-type-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.dtx-move {
+  width: 140px;
+}
+.dtx-move .ds-select__trigger,
+.dtx-move .ds-select__native {
+  min-height: 32px;
+  height: 32px;
+  font-size: var(--font-sm);
+}
+.dtx-subs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0 18px;
+}
+.dtx-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-card);
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+}
+.dtx-sub button {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.dtx-sub button svg {
+  width: 12px;
+  height: 12px;
+}
+.dtx-sub-add {
+  padding: 2px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+  cursor: pointer;
+}
+.dtx-sub-add:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.dtx-empty {
+  padding: 14px;
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+}
+.dtx-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-weight: 700;
+  cursor: pointer;
+}
+.dtx-add:hover {
+  background: var(--bg-subtle);
+}
+.dtx-hidden {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md, 12px);
+}
+.dtx-hidden h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.dtx-hidden p {
+  margin: 0 0 10px;
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+}
+.dtx-hidden ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dtx-hidden li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+}
+@media (max-width: 560px) {
+  .dtx-head {
+    flex-direction: column;
+  }
+  .dtx-move {
+    width: 110px;
+  }
 }

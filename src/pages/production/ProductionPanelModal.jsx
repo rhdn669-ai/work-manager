@@ -8,8 +8,6 @@ import {
   attachDefectPhoto,
   mutatePanelInsp,
   trashDefect,
-  countDefectTypeUse,
-  moveDefectType,
 } from '../../services/productionService';
 import { getToday } from '../../utils/dateUtils';
 import FileImage from '../../components/common/FileImage';
@@ -19,10 +17,8 @@ import Select from '../../components/common/Select';
 import { getBomProjects } from '../../services/bomService';
 import { makeBomLink, siblingsForCopy } from '../../domain/panelBom';
 import { OVERALL_CFG, AFTER_TURNON, subsOf, dirLocked, missingShipCert } from '../../domain/production';
-import { allDefectTypes, setCustomDefectTypes } from '../../domain/defectTypes';
-import { syncDefectTypeFields } from '../../domain/qualityFormFields';
-import { useDefectTypes } from '../../hooks/useDefectTypes';
-import { addDefectType, setDefectTypeHidden } from '../../services/defectTypeService';
+import { groupOfType, typeKeyOf } from '../../domain/defectTypes';
+import { useDefectTaxonomy } from '../../hooks/useDefectTypes';
 import WorkerPicker from '../../components/production/WorkerPicker';
 import PhotoMarker from '../../components/production/PhotoMarker';
 import { fixStage, newDefectId, defectIndex, stampNow, shortStamp } from '../../domain/workers';
@@ -46,8 +42,6 @@ function PhotoProgress({ pct }) {
 const mmddDot = (d) => (d ? String(d).slice(5).replace('-', '.') : '');
 
 // 유형 목록 끝의 「새 유형 추가」 — 실제 유형 이름과 겹치지 않는 값
-const ADD_TYPE = '__add_defect_type__';
-const MANAGE_TYPE = '__manage_defect_type__';
 
 // 조치 단계 배지 — 작업자에게 맡긴 불량이 지금 어디쯤인지 (2026-09-28 대표님 인터뷰)
 const STAGE_LABEL = { todo: '조치 중', redo: '다시 조치', wait: '확인 대기', done: '완료' };
@@ -92,61 +86,12 @@ export default function ProductionPanelModal({
   // MP 불량은 어느 항목(MAIN·PLC·I/O…)의 것인지 함께 적는다 — 대장·집계에 「MP · PLC」로 남는다
   // P/W BOX 는 층(1층·2층·3층)을 같은 자리에 적는다 (2026-10-20 대표님)
   const subOf = (part) => (subsOf(part) ? { 하위: sub || '' } : {});
-  // 불량 유형 — 기본 12종 + 현장에서 더한 것. 검수자(생산 권한)는 목록 끝에서 새 유형을 더한다
-  // (2026-09-28 대표님 「불량 유형 추가도 검수자가 가능하게 하고 집계랑 자동연동」)
-  const defectTypes = useDefectTypes();
-  const [addTypeFor, setAddTypeFor] = useState(null); // { part, round, id, index }
-  const [typeName, setTypeName] = useState('');
-  const [addingType, setAddingType] = useState(false);
-  // 유형 지우기 창 — 지운 유형은 고르는 목록에서만 빠지고 지난 불량·집계는 그대로 (2026-10-16 대표님)
-  const [manageTypes, setManageTypes] = useState(false);
-  const pickTypes = defectTypes.filter((t) => !t.hidden);
-  async function toggleTypeHidden(t, hide) {
-    try {
-      await setDefectTypeHidden(t.key, hide, checkerName);
-      toast(
-        hide ? `「${t.label}」 유형을 지웠습니다 — 아래에서 되살릴 수 있습니다` : `「${t.label}」 유형을 되살렸습니다`,
-        'success',
-      );
-    } catch {
-      toast('저장하지 못했습니다', 'error', 0);
-    }
-  }
-  // 이미 불량에 쓰인 유형은 옮길 유형을 골라야 지운다 — 그 불량들을 고른 유형으로 바꾼 뒤 목록에서 뺀다
-  // (2026-10-16 대표님 「기존에 등록되어있는 불량 유형을 삭제하는경우 다른 유형을 선택해야 삭제가 가능하게」)
-  const [delType, setDelType] = useState(null); // { t, uses: null(세는 중)|숫자 }
-  const [moveTo, setMoveTo] = useState('');
-  async function askDeleteType(t) {
-    setMoveTo('');
-    setDelType({ t, uses: null });
-    try {
-      const uses = await countDefectTypeUse(t.label);
-      setDelType((cur) => (cur?.t.key === t.key ? { t, uses } : cur));
-    } catch {
-      setDelType(null);
-      toast('불량 기록을 읽지 못했습니다', 'error', 0);
-    }
-  }
-  function runDeleteType() {
-    const { t, uses } = delType;
-    const to = moveTo;
-    setDelType(null);
-    if (!uses) {
-      toggleTypeHidden(t, true);
-      return;
-    }
-    // 여러 호기를 고치니 창은 바로 닫고 뒤에서 — 끝나면 결과만 알린다
-    (async () => {
-      try {
-        const n = await moveDefectType(t.label, to);
-        await setDefectTypeHidden(t.key, true, checkerName);
-        toast(`「${t.label}」 불량 ${n}건을 「${to}」(으)로 옮기고 유형을 지웠습니다`, 'success', 0);
-      } catch (err) {
-        console.error(err);
-        toast(`「${t.label}」 유형을 지우지 못했습니다 — 옮기다 멈췄을 수 있으니 다시 해 주세요`, 'error', 0);
-      }
-    })();
-  } // { type: 'add-photo'|'add-plain'|'item'|'box', part, round, index }
+  // 불량 유형 — 대분류 › 유형(필수) › 세부(고르지 않아도 됨). 더하고 지우기는 품질검수 「불량 유형」 탭에서
+  // (2026-10-29 대표님 「대분류 중분류 소분류」 · 「불량유형 탭 하나 신설해서 거기서 추가 및 삭제」)
+  const { types: defectTypes, taxonomy, subs: typeSubs } = useDefectTaxonomy();
+  // 유형을 아직 안 고른 줄에서 먼저 고른 대분류 — { 줄 키: 대분류 id }
+  const [rowGroup, setRowGroup] = useState({});
+  // { type: 'add-photo'|'add-plain'|'item'|'box', part, round, index }
 
   // 이 판넬에 달린 불량 사진을 차수·부품 순서대로 한 줄로 모은다.
   // 자료실과 같은 라이트박스를 쓰므로 { downloadURL, name } 모양으로 맞춘다.
@@ -346,37 +291,6 @@ export default function ProductionPanelModal({
     }
   }
 
-  // 새 유형 저장 → 이 불량에 바로 적용. 설정 구독이 돌아오기 전에 집계가 돌므로 공용 목록에 먼저 넣는다 —
-  // 안 그러면 방금 고른 유형이 품질 대장에 「유형 미지정」으로 한 번 잡힌다.
-  async function saveNewType(e) {
-    e.preventDefault();
-    const f = addTypeFor;
-    const name = typeName.trim();
-    if (!f || !name) return;
-    setAddingType(true);
-    try {
-      const t = await addDefectType(name, checkerName);
-      if (!t) {
-        toast(`「${name}」은(는) 이미 있는 유형입니다 — 목록에서 고르세요`, 'error');
-        return;
-      }
-      setCustomDefectTypes([...allDefectTypes().filter((x) => x.key.startsWith('defectX')), t]);
-      syncDefectTypeFields();
-      saveInspDerive(f.part, (n) => {
-        const list = n[`차${f.round}`]?.공정비고?.[f.part]?.항목 || [];
-        const x = list[defectIndex(list, { id: f.id, index: f.index })];
-        if (x) x.유형 = t.label;
-      });
-      setAddTypeFor(null);
-      toast(`「${t.label}」 유형을 더했습니다 — 품질 집계에도 바로 잡힙니다`, 'success');
-    } catch (err) {
-      console.error(err);
-      toast('유형을 저장하지 못했습니다', 'error', 0);
-    } finally {
-      setAddingType(false);
-    }
-  }
-
   const oc = OVERALL_CFG[p.overallStatus] || OVERALL_CFG['대기중'];
 
   // ── BOM 연결 — 이 호기가 어느 BOM(프로젝트·타입)을 쓰는지 (2026-09-03 대표님) ──
@@ -549,44 +463,88 @@ export default function ProductionPanelModal({
                       />
                     </span>
                   )}
-                  {/* 앱 공용 선택 상자 — OS 기본 목록이 다른 화면과 달리 투박했고 긴 이름이 잘렸다
-                      (2026-10-29 대표님 「펼쳐지는 목록 디자인이 투박함」 · 「글도짤림」) */}
-                  <span
-                    className={`defect-pick defect-type-pick ${it.유형 ? '' : 'is-empty'}`}
-                    data-need-type={isDefect(it) && !it.유형 && it.일자 === today() ? '1' : undefined}
-                  >
-                    <Select
-                      value={it.유형 || ''}
-                      disabled={!canDefect}
-                      ariaLabel="불량 유형"
-                      placeholder="유형 선택 *"
-                      options={[
-                        ...pickTypes.map((t) => ({ value: t.label, label: t.label })),
-                        // 목록에 없는 옛 이름으로 적힌 불량 — 고른 값이 빈칸으로 보이지 않게
-                        ...(it.유형 && !pickTypes.some((t) => t.label === it.유형)
-                          ? [{ value: it.유형, label: it.유형 }]
-                          : []),
-                        ...(canEdit
-                          ? [
-                              { value: ADD_TYPE, label: '＋ 새 유형 추가…' },
-                              { value: MANAGE_TYPE, label: '－ 유형 삭제…' },
-                            ]
-                          : []),
-                      ]}
-                      onChange={(v) => {
-                        if (v === MANAGE_TYPE) {
-                          setManageTypes(true);
-                          return;
-                        }
-                        if (v === ADD_TYPE) {
-                          setTypeName('');
-                          setAddTypeFor({ part, round, id: it.id, index: i });
-                          return;
-                        }
-                        mutSec((s) => withItem(s, it, i, (x) => (x.유형 = v)));
-                      }}
-                    />
-                  </span>
+                  {(() => {
+                    // 대분류 → 유형 → 세부. 대분류는 고르기 쉽게 좁혀 주는 칸이고 저장하지 않는다 —
+                    // 유형만 저장해 두면 묶음을 바꿔도 지난 불량이 새 묶음을 따라간다
+                    const rk = `${part}-${round}-${it.id || i}`;
+                    const g = groupOfType(it.유형, taxonomy)?.id || rowGroup[rk] || '';
+                    const inGroup = g ? taxonomy.find((x) => x.id === g)?.types || [] : defectTypes;
+                    const opts = inGroup.filter((t) => !t.hidden).map((t) => ({ value: t.label, label: t.label }));
+                    // 목록에 없는 옛 이름으로 적힌 불량 — 고른 값이 빈칸으로 보이지 않게
+                    if (it.유형 && !opts.some((o) => o.value === it.유형))
+                      opts.push({ value: it.유형, label: it.유형 });
+                    const subList = typeSubs[typeKeyOf(it.유형)] || [];
+                    return (
+                      <>
+                        <span className={`defect-pick defect-grp-pick ${g ? '' : 'is-soft'}`}>
+                          <Select
+                            value={g}
+                            disabled={!canDefect}
+                            ariaLabel="불량 대분류"
+                            placeholder="대분류"
+                            options={taxonomy
+                              .filter((x) => x.types.some((t) => !t.hidden))
+                              .map((x) => ({ value: x.id, label: x.label }))}
+                            onChange={(v) => {
+                              setRowGroup((m) => ({ ...m, [rk]: v }));
+                              // 다른 대분류로 바꾸면 고른 유형·세부는 비운다 — 안 맞는 유형이 남지 않게
+                              if (it.유형 && groupOfType(it.유형, taxonomy)?.id !== v)
+                                mutSec((s) =>
+                                  withItem(s, it, i, (x) => {
+                                    x.유형 = '';
+                                    delete x.세부;
+                                  }),
+                                );
+                            }}
+                          />
+                        </span>
+                        <span
+                          className={`defect-pick defect-type-pick ${it.유형 ? '' : 'is-empty'}`}
+                          data-need-type={isDefect(it) && !it.유형 && it.일자 === today() ? '1' : undefined}
+                        >
+                          <Select
+                            value={it.유형 || ''}
+                            disabled={!canDefect}
+                            ariaLabel="불량 유형"
+                            placeholder="유형 선택 *"
+                            options={opts}
+                            onChange={(v) =>
+                              mutSec((s) =>
+                                withItem(s, it, i, (x) => {
+                                  x.유형 = v;
+                                  // 세부는 유형마다 다르다 — 새 유형에 없는 세부면 비운다
+                                  if (x.세부 && !(typeSubs[typeKeyOf(v)] || []).includes(x.세부)) delete x.세부;
+                                }),
+                              )
+                            }
+                          />
+                        </span>
+                        {(subList.length > 0 || it.세부) && (
+                          <span className="defect-pick defect-sub-pick">
+                            <Select
+                              value={it.세부 || ''}
+                              disabled={!canDefect}
+                              ariaLabel="불량 세부"
+                              placeholder="세부 (선택)"
+                              options={[
+                                { value: '', label: '세부 없음' },
+                                ...subList.map((x) => ({ value: x, label: x })),
+                                ...(it.세부 && !subList.includes(it.세부) ? [{ value: it.세부, label: it.세부 }] : []),
+                              ]}
+                              onChange={(v) =>
+                                mutSec((s) =>
+                                  withItem(s, it, i, (x) => {
+                                    if (v) x.세부 = v;
+                                    else delete x.세부;
+                                  }),
+                                )
+                              }
+                            />
+                          </span>
+                        )}
+                      </>
+                    );
+                  })()}
                   <input
                     type="text"
                     defaultValue={it.내용 || ''}
@@ -1124,137 +1082,6 @@ export default function ProductionPanelModal({
           }}
         />
       )}
-
-      {/* 새 불량 유형 — 검수자가 현장에서 더한다. 품질 대장·분포 차트에 자동으로 붙는다 */}
-      <Modal isOpen={!!addTypeFor} onClose={() => setAddTypeFor(null)} title="새 불량 유형">
-        <form onSubmit={saveNewType}>
-          <p className="wk-pick-lede">
-            더한 유형은 모든 호기의 유형 목록에 나타나고, 품질보증 부적합·출하검사 실적과 불량 유형 분포에도 자동으로
-            집계됩니다.
-          </p>
-          <input
-            className="wk-search"
-            value={typeName}
-            onChange={(e) => setTypeName(e.target.value)}
-            placeholder="유형 이름 (예: 커넥터 체결 불량)"
-            aria-label="새 불량 유형 이름"
-            maxLength={20}
-            autoFocus
-          />
-          <div className="modal-actions">
-            <button
-              type="button"
-              className="btn btn-outline"
-              onClick={() => setAddTypeFor(null)}
-              style={{ marginLeft: 'auto' }}
-            >
-              취소
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={addingType || !typeName.trim()}>
-              <Icon name="plus" className="btn-ic" />
-              더하기
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* 유형 지우기 — 고르는 목록에서만 뺀다. 그 유형으로 적힌 지난 불량과 품질 집계는 그대로 남는다 */}
-      <Modal isOpen={manageTypes} onClose={() => setManageTypes(false)} title="불량 유형 삭제">
-        <p className="wk-pick-lede">
-          이미 불량에 쓰인 유형은 옮길 유형을 골라야 지울 수 있습니다. 그 불량들은 고른 유형으로 바뀌고, 지운 유형은
-          아래에서 언제든 되살릴 수 있습니다.
-        </p>
-        <ul className="dtype-list">
-          {pickTypes.map((t) => (
-            <li key={t.key} className="dtype-row">
-              <span className="dtype-dot" style={{ background: t.color }} />
-              <span className="dtype-label">{t.label}</span>
-              <button type="button" className="btn btn-sm btn-danger-outline" onClick={() => askDeleteType(t)}>
-                <Icon name="trash" className="btn-ic" />
-                삭제
-              </button>
-            </li>
-          ))}
-        </ul>
-        {defectTypes.some((t) => t.hidden) && (
-          <>
-            <div className="dtype-sub">지운 유형</div>
-            <ul className="dtype-list is-hidden">
-              {defectTypes
-                .filter((t) => t.hidden)
-                .map((t) => (
-                  <li key={t.key} className="dtype-row">
-                    <span className="dtype-dot" style={{ background: t.color }} />
-                    <span className="dtype-label">{t.label}</span>
-                    <button type="button" className="btn btn-sm btn-outline" onClick={() => toggleTypeHidden(t, false)}>
-                      되살리기
-                    </button>
-                  </li>
-                ))}
-            </ul>
-          </>
-        )}
-        <div className="modal-actions">
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={() => setManageTypes(false)}
-            style={{ marginLeft: 'auto' }}
-          >
-            닫기
-          </button>
-        </div>
-      </Modal>
-
-      {/* 유형 지우기 확인 — 쓰인 유형이면 옮길 유형을 골라야 「삭제」가 켜진다 */}
-      <Modal isOpen={!!delType} onClose={() => setDelType(null)} title="불량 유형 삭제">
-        {delType && (
-          <>
-            {delType.uses == null ? (
-              <p className="wk-pick-lede">「{delType.t.label}」(으)로 적힌 불량을 세는 중…</p>
-            ) : delType.uses === 0 ? (
-              <p className="wk-pick-lede">「{delType.t.label}」(으)로 적힌 불량이 없습니다. 바로 지웁니다.</p>
-            ) : (
-              <>
-                <p className="wk-pick-lede">
-                  「{delType.t.label}」(으)로 적힌 불량이 <b>{delType.uses}건</b> 있습니다. 이 불량들을 옮길 유형을
-                  골라야 지울 수 있습니다.
-                </p>
-                <div className="dtype-move">
-                  <span>옮길 유형</span>
-                  <Select
-                    value={moveTo}
-                    onChange={setMoveTo}
-                    placeholder="유형 선택"
-                    ariaLabel="옮길 유형"
-                    options={pickTypes
-                      .filter((x) => x.key !== delType.t.key)
-                      .map((x) => ({ value: x.label, label: x.label }))}
-                  />
-                </div>
-              </>
-            )}
-            <div className="modal-actions">
-              <button
-                type="button"
-                className="btn btn-outline"
-                onClick={() => setDelType(null)}
-                style={{ marginLeft: 'auto' }}
-              >
-                취소
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={delType.uses == null || (delType.uses > 0 && !moveTo)}
-                onClick={runDeleteType}
-              >
-                {delType.uses > 0 ? '옮기고 삭제' : '삭제'}
-              </button>
-            </div>
-          </>
-        )}
-      </Modal>
 
       {/* 작업자 고르기 — 이름을 누르면 바로 반영(새 불량이면 카메라가 곧장 열린다) */}
       <Modal

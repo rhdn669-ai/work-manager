@@ -8,10 +8,29 @@ const ref = doc(db, 'settings', 'defectTypes');
 
 export function subscribeDefectTypes(cb) {
   return onSnapshot(ref, (snap) => {
-    const list = snap.exists() ? snap.data()?.list : [];
-    const hidden = snap.exists() ? snap.data()?.hidden : [];
-    cb(Array.isArray(list) ? list : [], Array.isArray(hidden) ? hidden : []);
+    const d = snap.exists() ? snap.data() || {} : {};
+    cb(
+      Array.isArray(d.list) ? d.list : [],
+      Array.isArray(d.hidden) ? d.hidden : [],
+      // 대분류 묶음 · 소분류 — 없으면 화면이 초안(DEFAULT_GROUPS)을 쓴다 (2026-10-29)
+      Array.isArray(d.groups) ? d.groups : null,
+      d.subs && typeof d.subs === 'object' ? d.subs : {},
+    );
   });
+}
+
+/** 대분류 묶음 통째로 저장 — [{ id, label, keys }] (2026-10-29 대표님 「대분류 중분류 소분류」) */
+export async function saveDefectGroups(groups, by = '') {
+  await setDoc(
+    ref,
+    { groups: groups.map((g) => ({ id: g.id, label: g.label, keys: g.keys })), groupsBy: by, updatedAt: new Date() },
+    { merge: true },
+  );
+}
+
+/** 한 유형의 소분류 목록 저장 */
+export async function saveDefectSubs(typeKey, list, by = '') {
+  await setDoc(ref, { subs: { [typeKey]: list }, subsBy: by, updatedAt: new Date() }, { merge: true });
 }
 
 /** 유형 지우기·되살리기 — 고르는 목록에서만 빼고 넣는다. 이름·키는 남겨 지난 불량의 집계가 그대로 간다

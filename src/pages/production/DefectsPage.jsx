@@ -1,3 +1,4 @@
+import DefectTypesTab from '../../components/production/DefectTypesTab';
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
@@ -34,6 +35,8 @@ const TABS = [
   { value: 'list', label: '목록' },
   { value: 'stats', label: '현황' },
   { value: 'workers', label: '작업자 명단' },
+  // 대분류 › 유형 › 세부를 여기서 더하고 지운다 (2026-10-29 대표님 「불량유형 탭 하나 신설」)
+  { value: 'types', label: '불량 유형' },
 ];
 
 const unitNo = (p) => {
@@ -436,6 +439,8 @@ export default function DefectsPage() {
             })
           )}
         </div>
+      ) : tab === 'types' ? (
+        <DefectTypesTab panels={panels} canEdit={canEdit} checkerName={checker} />
       ) : canEdit ? (
         <WorkerRosterModal inline roster={roster || []} panels={panels} onClose={() => {}} />
       ) : (

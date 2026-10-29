@@ -13,7 +13,7 @@ import { COMPANIES } from '../../domain/production';
 import { defectRateTargetOf } from '../../domain/qualityGoalSeed';
 import { AreaChart, Donut, Sparkline } from '../../components/quality/QualityCharts';
 // 불량 유형 분포 — 등록 화면과 같은 목록을 쓴다 (유형을 더하면 차트도 함께 늘어난다)
-import { useDefectTypes } from '../../hooks/useDefectTypes';
+import { useDefectTaxonomy } from '../../hooks/useDefectTypes';
 import QualityAssetLedger from '../../components/quality/QualityAssetLedger';
 import QualityRecordLedger from '../../components/quality/QualityRecordLedger';
 import { subscribeAssets } from '../../services/qualityAssetService';
@@ -145,8 +145,10 @@ function Overview({ assets, records, panels, now, period: trendPeriod }) {
 
   // ── 불량 유형 분포
   const [sliceView, setSliceView] = useState('all');
+  // 유형별 · 대분류별 — 불량 유형 탭의 묶음을 그대로 쓴다 (2026-10-29 대표님 「품질보증이랑도 연계」)
+  const [sliceBy, setSliceBy] = useState('type');
   // 현장에서 더한 유형까지 — 새 유형이 생기면 분포 차트에 바로 조각이 생긴다 (2026-09-28)
-  const defectTypes = useDefectTypes();
+  const { types: defectTypes, taxonomy } = useDefectTaxonomy();
   const slices = useMemo(() => {
     // 호기의 불량 항목에서 바로 센다 — 위 기간(추이와 같은 기간) 안에 등록된 것만.
     // 예전엔 부적합·출하검사 두 대장을 다 더해 두 배로 셌고(크리닝 75 → 150), 기간도 없었다 (2026-10-29)
@@ -156,14 +158,23 @@ function Overview({ assets, records, panels, now, period: trendPeriod }) {
       .flatMap((p) => collectPanelDefects(normalizeBoxKeys(p)))
       .filter((d) => inWindow(d.일자, win));
     const counts = countByType(defects);
-    const byType = defectTypes.map((t) => ({ label: t.label, color: t.color, value: counts[t.key] || 0 }));
+    // 대분류로 보면 그 안 유형의 건수를 더한다 — 색은 묶음의 첫 유형 색
+    const byType =
+      sliceBy === 'group'
+        ? taxonomy.map((g) => ({
+            label: g.label,
+            group: g.id,
+            color: g.types[0]?.color || 'var(--text-muted)',
+            value: g.types.reduce((a, t) => a + (counts[t.key] || 0), 0),
+          }))
+        : defectTypes.map((t) => ({ label: t.label, color: t.color, value: counts[t.key] || 0 }));
     // 유형을 고르지 않은 불량 — 이걸 빼 두면 총 불량 수와 분포 합계가 조용히 어긋난다.
     // 몇 건이 분류가 안 됐는지 눈에 보여야 현장에서 채워 넣을 수 있다 (2026-08-22 대표님).
     const unclassified = countUnclassified(defects);
     return [...byType, { label: '유형 미지정', color: 'var(--text-muted)', value: unclassified }].filter(
       (x) => x.value > 0,
     );
-  }, [panels, sliceView, defectTypes, buckets]);
+  }, [panels, sliceView, sliceBy, defectTypes, taxonomy, buckets]);
   const sliceTotal = slices.reduce((a, x) => a + x.value, 0);
   // 발주사별로 유형 분포가 다른지 보려면 전환이 필요하다(추이 차트와 같은 방식)
   const hasAnySlice = useMemo(() => panels.some((p) => collectPanelDefects(normalizeBoxKeys(p)).length > 0), [panels]);
@@ -264,6 +275,17 @@ function Overview({ assets, records, panels, now, period: trendPeriod }) {
                 onChange={setSliceView}
                 ariaLabel="불량 유형 분포 보기"
               />
+              <span className="q-trend-period">
+                <ViewSwitch
+                  options={[
+                    { value: 'type', label: '유형' },
+                    { value: 'group', label: '대분류' },
+                  ]}
+                  value={sliceBy}
+                  onChange={setSliceBy}
+                  ariaLabel="분포 묶음"
+                />
+              </span>
             </div>
           )}
           {sliceTotal > 0 ? (
@@ -272,9 +294,9 @@ function Overview({ assets, records, panels, now, period: trendPeriod }) {
               total={sliceTotal}
               onPick={(sl) =>
                 navigate(
-                  `/quality/defects?type=${encodeURIComponent(sl.label === '유형 미지정' ? NO_TYPE : sl.label)}${
-                    sliceView !== 'all' ? `&co=${encodeURIComponent(sliceView)}` : ''
-                  }&per=${trendPeriod}`,
+                  `/quality/defects?type=${encodeURIComponent(
+                    sl.label === '유형 미지정' ? NO_TYPE : sl.group ? `grp:${sl.group}` : sl.label,
+                  )}${sliceView !== 'all' ? `&co=${encodeURIComponent(sliceView)}` : ''}&per=${trendPeriod}`,
                 )
               }
             />

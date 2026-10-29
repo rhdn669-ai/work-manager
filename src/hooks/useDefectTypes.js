@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { subscribeDefectTypes } from '../services/defectTypeService';
-import { allDefectTypes, setCustomDefectTypes } from '../domain/defectTypes';
+import { allDefectTypes, setCustomDefectTypes, buildTaxonomy, resolveGroups } from '../domain/defectTypes';
 import { syncDefectTypeFields } from '../domain/qualityFormFields';
 
 // 불량 유형 목록(기본 12종 + 현장에서 더한 것) — 쓰는 화면마다 부르면 된다.
@@ -22,4 +22,32 @@ export function useDefectTypes() {
     [],
   );
   return types;
+}
+
+/**
+ * 대분류·중분류(유형)·소분류를 함께 — { types, taxonomy: [{ id, label, types }], groups: [{ id, label, keys }], subs }
+ * 등록 화면·불량 유형 탭·품질보증이 같은 묶음을 본다 (2026-10-29 대표님 「품질보증이랑도 연계」)
+ */
+export function useDefectTaxonomy() {
+  const [state, setState] = useState(() => {
+    const types = allDefectTypes();
+    return { types, taxonomy: buildTaxonomy(types, null), groups: resolveGroups(types, null), subs: {} };
+  });
+  useEffect(
+    () =>
+      subscribeDefectTypes((list, hidden = [], saved = null, subs = {}) => {
+        setCustomDefectTypes(list);
+        syncDefectTypeFields();
+        const off = new Set(hidden);
+        const types = allDefectTypes().map((t) => (off.has(t.key) ? { ...t, hidden: true } : t));
+        setState({
+          types,
+          taxonomy: buildTaxonomy(types, saved),
+          groups: resolveGroups(types, saved),
+          subs: subs || {},
+        });
+      }),
+    [],
+  );
+  return state;
 }

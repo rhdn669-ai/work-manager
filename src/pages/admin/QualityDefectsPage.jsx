@@ -7,7 +7,7 @@ import FileImage from '../../components/common/FileImage';
 import { useAuth } from '../../contexts/useAuth';
 import { canProduction } from '../../utils/workspace';
 import { useArrived } from '../../utils/useArrived';
-import { useDefectTypes } from '../../hooks/useDefectTypes';
+import { useDefectTaxonomy } from '../../hooks/useDefectTypes';
 import { subscribePanels } from '../../services/productionService';
 import { BUPMOK, COMPANIES } from '../../domain/production';
 import { normalizeBoxKeys } from '../../domain/boxes';
@@ -133,7 +133,8 @@ function Lesson({ list, title, start, onClose }) {
               <span className="qles-case-no">사례 {at + 1}</span>
               <h1 className="qles-case-title">{textOf(x.it)}</h1>
               <p className="qles-case-sub">
-                {x.it.유형 || '유형 미지정'} · {panelName(x.p)} · {boxName(x)}
+                {x.it.유형 || '유형 미지정'}
+                {x.it.세부 ? ` › ${x.it.세부}` : ''} · {panelName(x.p)} · {boxName(x)}
                 {x.n === 2 ? ' · 2차 검수' : ''}
               </p>
             </div>
@@ -232,7 +233,7 @@ export default function QualityDefectsPage() {
   const navigate = useNavigate();
   const [sp, setSp] = useSearchParams();
   const { take, has } = useArrived();
-  const defectTypes = useDefectTypes();
+  const { taxonomy } = useDefectTaxonomy();
   const [panels, setPanels] = useState([]);
   const [q, setQ] = useState('');
   const [lesson, setLesson] = useState(null); // 교육 화면 시작 위치 (-1 = 요약)
@@ -278,13 +279,17 @@ export default function QualityDefectsPage() {
       if (!inWindow(it.일자, win)) return false;
       // 유형은 분포 차트와 같은 판정 — 옛 이름(「아이마킹 누락」 등)도 지금 유형으로 모은다
       const k = typeKeyOf(it.유형);
-      if (type === NO_TYPE ? !!k : type && k !== typeKeyOf(type)) return false;
+      if (type.startsWith('grp:')) {
+        // 대분류 전체 — 그 묶음 안 유형이면 (2026-10-29 「대분류 중분류 소분류」)
+        const g = taxonomy.find((x) => x.id === type.slice(4));
+        if (!g || !g.types.some((t) => t.key === k)) return false;
+      } else if (type === NO_TYPE ? !!k : type && k !== typeKeyOf(type)) return false;
       if (!kw) return true;
       return [p.프로젝트, p.호기, it.내용, it.작업자, it.검수자, it.하위]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(kw));
     });
-  }, [all, co, type, q, worker, win]);
+  }, [all, co, type, q, worker, win, taxonomy]);
 
   // 작업자 명단 — 불량 기록에 실제로 있는 이름만, 많은 순
   const workerOptions = useMemo(() => {
@@ -298,12 +303,21 @@ export default function QualityDefectsPage() {
 
   if (!canProduction(userProfile) && !isAdmin) return <Navigate to="/dashboard" replace />;
 
+  // 대분류마다 「대분류 전체」를 먼저, 그 아래 유형 — 고르기 목록이 묶음 순서대로
   const typeOptions = [
     { value: '', label: '유형 전체' },
-    ...defectTypes.map((t) => ({ value: t.label, label: t.label })),
+    ...taxonomy.flatMap((g) => [
+      { value: `grp:${g.id}`, label: `${g.label} 전체` },
+      ...g.types.filter((t) => !t.hidden).map((t) => ({ value: t.label, label: `  · ${t.label}` })),
+    ]),
     { value: NO_TYPE, label: '유형 미지정' },
   ];
-  const typeName = type === NO_TYPE ? '유형 미지정' : type || '전체 유형';
+  const typeName =
+    type === NO_TYPE
+      ? '유형 미지정'
+      : type.startsWith('grp:')
+        ? `${taxonomy.find((g) => g.id === type.slice(4))?.label || ''} 전체`
+        : type || '전체 유형';
   const openN = list.filter((x) => !x.it.완료).length;
   const openIn = (x) =>
     navigate(
@@ -387,7 +401,10 @@ export default function QualityDefectsPage() {
               </button>
               <div className="qdef-card-body">
                 <div className="qdef-card-top">
-                  <span className={`qdef-chip${x.it.유형 ? '' : ' is-none'}`}>{x.it.유형 || '유형 미지정'}</span>
+                  <span className={`qdef-chip${x.it.유형 ? '' : ' is-none'}`}>
+                    {x.it.유형 || '유형 미지정'}
+                    {x.it.세부 ? ` › ${x.it.세부}` : ''}
+                  </span>
                   <span className={`qdef-state ${x.it.완료 ? 'is-done' : 'is-open'}`}>
                     {x.it.완료 ? '조치완료' : '미조치'}
                   </span>
@@ -454,7 +471,10 @@ export default function QualityDefectsPage() {
                       {boxName(x)}
                       {x.n === 2 ? <span className="qdef-round">2차</span> : null}
                     </td>
-                    <td className="u-wrap">{x.it.유형 || <span className="qdef-none">미지정</span>}</td>
+                    <td className="u-wrap">
+                      {x.it.유형 || <span className="qdef-none">미지정</span>}
+                      {x.it.세부 ? <span className="qdef-co">{x.it.세부}</span> : null}
+                    </td>
                     <td className="u-wrap">
                       {textOf(x.it)}
                       {photos > 0 && (

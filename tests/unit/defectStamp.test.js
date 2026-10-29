@@ -19,3 +19,26 @@ describe('불량 등록·조치 시각', () => {
     expect(it2.조치일시).toBeUndefined();
   });
 });
+
+import { buildTaxonomy, resolveGroups, groupOfType, DEFECT_TYPES } from '../../src/domain/defectTypes';
+
+// 대분류 › 유형 › 세부 (2026-10-29 대표님)
+describe('불량 유형 묶음', () => {
+  it('설정이 없으면 초안 묶음 — 기본 유형은 모두 어딘가에 든다', () => {
+    const tx = buildTaxonomy(DEFECT_TYPES, null);
+    const inGroups = tx.filter((g) => g.id !== 'g-none').flatMap((g) => g.types.map((t) => t.label));
+    expect(inGroups).toContain('케이블');
+    expect(inGroups).toContain('크리닝');
+    expect(tx.find((g) => g.id === 'g-none')).toBeUndefined();
+  });
+  it('저장된 묶음이 이기고, 어디에도 없는 유형은 미분류로', () => {
+    const saved = [{ id: 'a', label: '배선', keys: ['defectCable', 'defectCable', 'nope'] }];
+    const g = resolveGroups(DEFECT_TYPES, saved);
+    expect(g[0].keys).toEqual(['defectCable']);
+    const tx = buildTaxonomy(DEFECT_TYPES, saved);
+    expect(tx.at(-1).label).toBe('미분류');
+    expect(groupOfType('케이블', tx).label).toBe('배선');
+    // 옛 이름도 지금 유형의 묶음으로
+    expect(groupOfType('아이마킹 누락', tx).label).toBe('미분류');
+  });
+});

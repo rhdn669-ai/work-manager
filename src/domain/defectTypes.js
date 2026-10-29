@@ -119,3 +119,64 @@ export function retypeDefects(insp, from, to = null) {
 
 // 「유형 미지정」을 주소로 넘길 때 쓰는 표 — 불량 모아보기 화면 (2026-10-29)
 export const NO_TYPE = '__none';
+
+// ── 대분류 · 중분류 · 소분류 (2026-10-29 대표님 「대분류 중분류 소분류 로 나누자」) ──
+// 중분류 = 지금의 「유형」(불량 항목의 유형 칸 · 품질 집계 키). 지난 불량의 집계가 그대로 간다.
+// 대분류 = 유형을 묶는 이름 — settings/defectTypes.groups 에 [{ id, label, keys: [유형 키…] }] 로 둔다.
+//          불량 항목에 따로 적지 않는다: 묶음을 바꾸면 지난 불량도 새 묶음으로 따라간다.
+// 소분류 = 유형 아래 세부 — settings/defectTypes.subs { 유형키: [이름…] }, 불량 항목의 「세부」(고르지 않아도 됨).
+// 설정이 없을 때 쓰는 초안 — 대표님이 「불량 유형」 탭에서 고친다
+export const DEFAULT_GROUPS = [
+  {
+    id: 'g-wiring',
+    label: '배선',
+    labels: ['케이블', '배선정리', '오배선', '케이블타이·후크밴드', 'DUCT 미준수', '넘버링', '발코'],
+  },
+  {
+    id: 'g-fasten',
+    label: '체결·조립',
+    labels: ['조립불량', 'Torque 체결미흡', '볼트체결', '핀 체결', '마운트', 'SMPS'],
+  },
+  { id: 'g-mark', label: '표시·라벨', labels: ['아이마킹', '라벨 누락', '라벨위치', '잔공 누락'] },
+  { id: 'g-clean', label: '청결', labels: ['크리닝'] },
+  { id: 'g-etc', label: '기타', labels: ['기타'] },
+];
+export const UNGROUPED = 'g-none';
+
+/** 설정의 대분류(없으면 초안)를 지금 유형 목록에 맞춰 [{ id, label, keys }] 로 */
+export function resolveGroups(types, saved) {
+  const byLabel = new Map(types.map((t) => [t.label, t.key]));
+  const valid = new Set(types.map((t) => t.key));
+  const base =
+    Array.isArray(saved) && saved.length
+      ? saved.map((g) => ({
+          id: String(g.id),
+          label: String(g.label || ''),
+          keys: (g.keys || []).filter((k) => valid.has(k)),
+        }))
+      : DEFAULT_GROUPS.map((g) => ({
+          id: g.id,
+          label: g.label,
+          keys: g.labels.map((l) => byLabel.get(l)).filter(Boolean),
+        }));
+  // 한 유형은 한 묶음에만 — 앞의 것이 이긴다
+  const seen = new Set();
+  return base.map((g) => ({ ...g, keys: g.keys.filter((k) => (seen.has(k) ? false : seen.add(k))) }));
+}
+
+/** 화면용 — [{ id, label, types: [유형…] }], 어느 묶음에도 없는 유형은 맨 끝 「미분류」 */
+export function buildTaxonomy(types, saved) {
+  const groups = resolveGroups(types, saved);
+  const byKey = new Map(types.map((t) => [t.key, t]));
+  const used = new Set(groups.flatMap((g) => g.keys));
+  const out = groups.map((g) => ({ id: g.id, label: g.label, types: g.keys.map((k) => byKey.get(k)).filter(Boolean) }));
+  const rest = types.filter((t) => !used.has(t.key));
+  if (rest.length) out.push({ id: UNGROUPED, label: '미분류', types: rest });
+  return out;
+}
+
+/** 유형 이름(옛 이름 포함) → 그 대분류 */
+export function groupOfType(label, taxonomy) {
+  const k = keyOf(label);
+  return k ? (taxonomy || []).find((g) => g.types.some((t) => t.key === k)) || null : null;
+}
