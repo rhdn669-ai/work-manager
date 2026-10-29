@@ -1206,13 +1206,57 @@ textarea.q-cell {
   font-variant-numeric: tabular-nums;
 }
 
-/* ── 불량 모아보기 (2026-10-29 대표님) ── */
+/* ── 불량 모아보기 (2026-10-29 대표님) ──
+   카드: 불량·조치 사진을 나란히 먼저 — 「무엇이 잘못됐고 어떻게 고쳤나」가 한눈에.
+   교육 화면: 어두운 전체 화면에 한 건씩 크게 — 회의실 화면·태블릿으로 재발 방지 교육 */
+.qdef-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.qdef-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.qdef-title h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.qdef-title span {
+  color: var(--text-secondary);
+  font-size: var(--font-base);
+}
+.qdef-title b {
+  color: var(--text);
+}
+.qdef-title em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--danger);
+}
+.qdef-lesson-btn {
+  flex: none;
+}
 .qdef-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
+}
+.qdef-type {
+  width: 170px;
+  flex: 0 0 auto;
+}
+.qdef-type select {
+  width: 100%;
+  height: 36px;
 }
 .qdef-search {
   flex: 1 1 200px;
@@ -1221,22 +1265,128 @@ textarea.q-cell {
   padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+  background: var(--bg-card);
   font: inherit;
 }
-.qdef-count {
-  display: inline-flex;
-  align-items: baseline;
+
+/* 카드 — 1340 탭에서 세 줄, 좁아지면 두 줄·한 줄 */
+.qdef-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: 14px;
+}
+.qdef-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-card);
+}
+.qdef-card-shots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: var(--border);
+  cursor: zoom-in;
+}
+.qdef-shot {
+  position: relative;
+  margin: 0;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--bg-subtle);
+}
+.qdef-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.qdef-shot figcaption {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: var(--font-xs);
+  font-weight: 700;
+}
+.qdef-shot.is-bad figcaption {
+  background: rgba(196, 42, 56, 0.9);
+}
+.qdef-shot.is-fix figcaption {
+  background: rgba(20, 113, 58, 0.9);
+}
+.qdef-shot-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+}
+.qdef-card-body {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
-  margin-left: auto;
+  padding: 12px 14px 14px;
+  flex: 1 1 auto;
+}
+.qdef-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.qdef-chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: var(--font-sm);
+  font-weight: 700;
+}
+.qdef-chip.is-none {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+.qdef-card-text {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--text);
+  word-break: keep-all;
+}
+.qdef-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--font-sm);
   color: var(--text-secondary);
 }
-.qdef-count em {
-  font-style: normal;
-  font-weight: 700;
-  color: var(--danger);
+.qdef-card-meta b {
+  color: var(--text);
 }
+.qdef-open {
+  align-self: flex-end;
+  margin-top: auto;
+}
+
+/* 표 보기 */
 .qdef-table td {
   vertical-align: middle;
+}
+.qdef-table th.col-action,
+.qdef-table td.col-action {
+  width: 72px;
+  min-width: 72px;
 }
 .qdef-date {
   font-variant-numeric: tabular-nums;
@@ -1256,10 +1406,16 @@ textarea.q-cell {
   color: var(--text-muted);
 }
 .qdef-photo {
-  margin-left: 6px;
-  font-size: var(--font-xs);
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-card);
   color: var(--primary);
+  font-size: var(--font-xs);
+  font-weight: 700;
   white-space: nowrap;
+  cursor: zoom-in;
 }
 .qdef-people span {
   display: block;
@@ -1269,6 +1425,7 @@ textarea.q-cell {
   color: var(--text-muted);
 }
 .qdef-state {
+  font-size: var(--font-sm);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -1277,6 +1434,268 @@ textarea.q-cell {
 }
 .qdef-state.is-done {
   color: var(--success);
+}
+
+/* 교육 화면 */
+.qles {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: #0b1424;
+  color: #e8edf5;
+}
+.qles-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: max(14px, env(safe-area-inset-top)) 24px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.qles-kicker {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: var(--font-sm);
+  font-weight: 800;
+}
+.qles-title {
+  font-size: 20px;
+  font-weight: 800;
+}
+.qles-count {
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 700;
+  color: #9fb0c8;
+  font-variant-numeric: tabular-nums;
+}
+.qles-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  cursor: pointer;
+}
+.qles-close svg {
+  width: 20px;
+  height: 20px;
+}
+.qles-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+  min-height: 0;
+  padding: 20px 24px;
+}
+.qles-shots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  min-height: 0;
+}
+.qles .qdef-shot {
+  aspect-ratio: auto;
+  height: 100%;
+  border-radius: 12px;
+  background: #050a14;
+}
+.qles .qdef-shot img {
+  object-fit: contain;
+}
+.qles .qdef-shot figcaption {
+  top: 12px;
+  left: 12px;
+  padding: 4px 12px;
+  font-size: 15px;
+}
+.qles .qdef-shot-empty {
+  color: #5d6b82;
+  font-size: 16px;
+}
+.qles-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  overflow-y: auto;
+}
+.qles .qdef-chip {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 15px;
+  padding: 4px 14px;
+}
+.qles-text {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #fff;
+  word-break: keep-all;
+}
+.qles-meta {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 16px;
+}
+.qles-meta dt {
+  color: #8ea0ba;
+}
+.qles-meta dd {
+  margin: 0;
+  color: #e8edf5;
+  font-weight: 600;
+}
+.qles-meta small {
+  color: #8ea0ba;
+  font-weight: 500;
+}
+.qles .qdef-state {
+  font-size: 16px;
+}
+.qles .qdef-state.is-done {
+  color: #6fdc9b;
+}
+.qles .qdef-state.is-open {
+  color: #ff8a92;
+}
+.qles-intro {
+  grid-column: 1 / -1;
+  align-self: center;
+  justify-self: center;
+  width: min(760px, 100%);
+}
+.qles-intro-big {
+  margin: 0 0 28px;
+  font-size: 34px;
+  font-weight: 500;
+  color: #c7d2e2;
+}
+.qles-intro-big b {
+  color: #fff;
+  font-weight: 800;
+}
+.qles-intro-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.qles-intro h4 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: #8ea0ba;
+}
+.qles-intro ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.qles-intro li {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 18px;
+}
+.qles-intro li b {
+  font-variant-numeric: tabular-nums;
+}
+.qles-hint {
+  margin: 28px 0 0;
+  color: #6f819c;
+  font-size: 14px;
+}
+.qles-foot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 24px max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.qles-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 110px;
+  height: 48px;
+  justify-content: center;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.qles-nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.qles-nav svg {
+  width: 18px;
+  height: 18px;
+}
+.qles-dots {
+  flex: 1 1 auto;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.qles-dots span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+/* 세로·좁은 화면 — 사진 위, 설명 아래 */
+@media (max-width: 900px) {
+  .qles-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+    overflow-y: auto;
+  }
+  .qles-shots {
+    min-height: 260px;
+  }
+  .qles-text {
+    font-size: 20px;
+  }
+}
+@media (max-width: 560px) {
+  .qdef-head {
+    flex-wrap: wrap;
+  }
+  .qdef-title {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .qles-shots {
+    grid-template-columns: 1fr;
+  }
+  .qles-head,
+  .qles-body,
+  .qles-foot {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qles-dots span {
+    transition: none;
+  }
 }
 /* 분포 목록 — 누르면 그 유형 불량 모아보기로 */
 .q-legend li.is-link {
@@ -1289,15 +1708,4 @@ textarea.q-cell {
   width: 14px;
   height: 14px;
   color: var(--text-muted);
-}
-/* 「열기」 하나뿐인 작업칸 — 공용 작업칸 폭(140)이면 내용 칸이 좁아진다 */
-.qdef-table th.col-action,
-.qdef-table td.col-action {
-  width: 72px;
-  min-width: 72px;
-}
-/* 유형 고르기 — 다른 걸러보기 단추와 같은 높이·넉넉한 폭 */
-.qdef-type {
-  width: 170px;
-  flex: 0 0 auto;
 }
