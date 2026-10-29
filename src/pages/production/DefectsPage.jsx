@@ -64,9 +64,9 @@ function unitDefect(p, boxes) {
   if (n > 0) return { cls: 'is-short', n };
   // 생산현황 BOX 칸이 모두 「검수완료」일 때만 없음 — 두 화면이 같은 잣대로 읽힌다
   const keys = boxes.map((b) => boxStage(p, b).key);
-  if (keys.every((k) => k === '검수완료' || k === '출하')) return { cls: 'is-ok', text: '없음' };
+  if (keys.every((k) => k === '검수완료' || k === '성적완료' || k === '출하')) return { cls: 'is-ok', text: '없음' };
   // 몇 BOX 라도 검수에 들어갔으면 「진행중」 — 하나도 안 봤을 때만 대기 (2026-10-20 대표님 472호기)
-  if (keys.some((k) => k === '검수' || k === '검수완료')) return { cls: 'is-prog', text: '진행중' };
+  if (keys.some((k) => k === '검수' || k === '검수완료' || k === '성적완료')) return { cls: 'is-prog', text: '진행중' };
   return { cls: 'is-wait', text: '대기' };
 }
 // 등록된 불량 전체 수(끝난 것 포함)

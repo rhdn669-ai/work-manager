@@ -3196,6 +3196,18 @@ body:has(.pr-page .mx-wrap) .main-content {
   background: #fff6db;
   color: #8a6100;
 }
+/* 성적완료 — 검수 끝 + 성적서 등록. 출하 바로 앞이라 초록(검수완료)과 네이비(출하) 사이 청록 (2026-10-29) */
+.mx-tag.is-cert {
+  background: #e2f3f4;
+  color: #0b6470;
+}
+.dreg-box.is-cert {
+  background: #f2fafb;
+  border-color: #cfe9ec;
+}
+.dreg-box.is-cert .dreg-box-stage {
+  color: #0b6470;
+}
 /* 출하 — 판넬을 내보낸 뒤. 네이비(앱 주색)로 «끝» */
 .mx-tag.is-ship {
   background: #e6ebf3;

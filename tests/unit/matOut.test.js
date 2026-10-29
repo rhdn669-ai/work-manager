@@ -165,3 +165,22 @@ describe('P/W BOX 층별 검수 (2026-10-20)', () => {
     expect(boxStage(three, 'P/W BOX').key).toBe('검수완료');
   });
 });
+
+describe('성적완료 — 검수완료와 출하 사이 (2026-10-29 대표님)', () => {
+  const done = {
+    회사: '디에이치',
+    프로젝트: 'YS-TEPS1026091',
+    박스입고: { 'P/W BOX': { 판금: 1, 자재_사급: 1, 자재_도급: 1 } },
+    검수: { 차1: { 공정비고: { 'P/W BOX': { 항목: [], 불량없음: true } } } },
+  };
+  it('검수가 끝나도 성적서가 없으면 검수완료, 올리면 성적완료', () => {
+    expect(boxStage(done, 'P/W BOX').key).toBe('검수완료');
+    const withCert = { ...done, 출고사진: { 'P/W BOX': { '성적서#2': 'u' } } };
+    expect(boxStage(withCert, 'P/W BOX').key).toBe('성적완료');
+  });
+  it('검수 전에 성적서만 먼저 올려도 성적완료가 아니다 · 출고하면 출하', () => {
+    const early = { ...done, 검수: {}, 출고사진: { 'P/W BOX': { 성적서: 'u' } } };
+    expect(boxStage(early, 'P/W BOX').key).not.toBe('성적완료');
+    expect(boxStage({ ...done, 출고사진: { 'P/W BOX': { 성적서: 'u' } }, 출고완료: true }, 'P/W BOX').key).toBe('출하');
+  });
+});

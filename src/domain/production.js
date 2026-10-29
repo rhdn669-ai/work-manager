@@ -335,6 +335,9 @@ export const STAGE_TONE = {
   검수: 'insp',
   불량: 'bad',
   검수완료: 'done',
+  // 검수가 끝나고 그 BOX 성적서까지 올렸다 — 출하 바로 앞 (2026-10-29 대표님 「검수완료 출하 사이에 성적서 완료」).
+  // 표 칸(66px)에 다섯 글자가 안 들어가 「성적완료」로 쓴다
+  성적완료: 'cert',
   출하: 'ship',
 };
 function boxItems(insp, box) {
@@ -360,7 +363,7 @@ export function boxStage(p, box, matItems = null) {
   const open = items.filter((it) => !it.완료).length;
   if (open > 0) return { key: '불량', n: open };
   if (shipped) return { key: '출하' };
-  if (deriveBoxStatus(p, box) === '완료') return { key: '검수완료' };
+  if (deriveBoxStatus(p, box) === '완료') return { key: hasShipCert(p, box) ? '성적완료' : '검수완료' };
   // 검수가 시작됐나 — 불량을 하나라도 올렸거나 「불량 없음」·검수자 기록이 있으면. 자재출고를 안 눌렀어도
   // 검수를 했으면 검수다 — 불량을 다 올리고 확인까지 했는데 「대기」로 보여 기록이 없는 줄 알았다
   // (2026-10-20 대표님 디에이치 080·081호기)
