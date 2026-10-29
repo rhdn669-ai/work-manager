@@ -14,7 +14,11 @@ const IN_KINDS = {
   'po-in': { label: '발주 입고', cls: 'status-badge--done', sign: 1 },
   back: { label: '호기에서 돌아옴', cls: 'status-badge--wait', sign: 1 },
   'po-cancel': { label: '입고 취소', cls: 'status-badge--cancel', sign: -1 },
+  // 통을 거치지 않고 호기에 바로 넣은 것 — 통에는 «들어옴→나감» 한 쌍으로 남는다 (2026-10-30 대표님)
+  direct: { label: '재고 없이 입고', cls: 'status-badge--wait', sign: 1 },
 };
+// 기록 → 구분 키. 재고 없이 입고의 «들어옴»은 따로 보인다
+const kindOf = (l) => (l?.direct && l?.kind === 'in' ? 'direct' : l?.kind);
 const TONG = { free: '사급', paid: '도급' };
 
 // 기록 시각 — 서버 층이 ISO 글자를 «toDate 가 있는 값»으로 바꿔 넘긴다. 글자로만 다루면 빈칸이 되고
@@ -58,7 +62,7 @@ export default function IntakeLogPage({ company = '' }) {
     ]) {
       for (const s of Object.values(map)) {
         (Array.isArray(s.log) ? s.log : []).forEach((l, i) => {
-          if (!IN_KINDS[l?.kind]) return;
+          if (!IN_KINDS[kindOf(l)]) return;
           out.push({ key: `${tong}-${s.id}-${i}`, tong, s, l, ms: msOf(l.at) });
         });
       }
@@ -85,7 +89,7 @@ export default function IntakeLogPage({ company = '' }) {
       </div>
     );
 
-  const sumIn = list.reduce((a, r) => a + IN_KINDS[r.l.kind].sign * (Number(r.l.n) || 0), 0);
+  const sumIn = list.reduce((a, r) => a + IN_KINDS[kindOf(r.l)].sign * (Number(r.l.n) || 0), 0);
 
   return (
     <div className="fstock">
@@ -147,7 +151,7 @@ export default function IntakeLogPage({ company = '' }) {
             </thead>
             <tbody>
               {list.map((r, i) => {
-                const k = IN_KINDS[r.l.kind];
+                const k = IN_KINDS[kindOf(r.l)];
                 const n = Number(r.l.n) || 0;
                 return (
                   <tr key={r.key}>

@@ -224,3 +224,28 @@ export async function noteOrderIntake(kind, company, item, n, { by = '', note = 
   );
   return apply ? delta : 0;
 }
+
+/**
+ * 재고 없이 입고 — 통 수량은 그대로 두고, 통을 거쳐 간 것과 똑같이 «들어옴 → 호기로 나감» 기록을 한 쌍 남긴다.
+ * 그래야 입고 이력·출납이 통을 거친 입고와 같은 모양으로 읽힌다
+ * (2026-10-30 대표님 「재고없이 입고도 기록 통 거쳐 가는거랑 동일하게 기록 남겨줘야함」).
+ */
+export async function noteDirectIntake(kind, company, item, n, { by = '', where = '' } = {}) {
+  const add = Math.max(0, Number(n) || 0);
+  if (!add || !item?.itemId) return 0;
+  const at = new Date().toISOString();
+  await setDoc(
+    docOf(kind, company, item.itemId),
+    {
+      ...itemFields(company, item),
+      updatedAt: serverTimestamp(),
+      updatedBy: by,
+      log: arrayUnion(
+        { at, by, kind: 'in', n: add, note: `${where} 재고 없이 입고`, direct: true },
+        { at, by, kind: 'out', n: add, note: where, fromOurs: 0, direct: true },
+      ),
+    },
+    { merge: true },
+  );
+  return add;
+}

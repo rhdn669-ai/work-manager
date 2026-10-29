@@ -17,7 +17,14 @@ import { subscribePanels, updatePanel } from '../../services/productionService';
 import { getBomProjectById, getBomBySite, bomItemsForVariant } from '../../services/bomService';
 import { strayRows } from '../../domain/variantShift';
 import { subscribePurchaseItems } from '../../services/purchaseService';
-import { subscribeStock, takeStock, returnStock, getStockQty, getStockSplit } from '../../services/stockService';
+import {
+  subscribeStock,
+  takeStock,
+  returnStock,
+  getStockQty,
+  getStockSplit,
+  noteDirectIntake,
+} from '../../services/stockService';
 import { ledgerOn, stockKindOf } from '../../domain/stockLedger';
 import {
   subscribePanelMaterials,
@@ -849,6 +856,14 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
       // 재고통 가는것, 통에서 가져온것과 동일하게」)
       if (d > 0 && skipTake(r)) {
         await setRowTallies(panelId, boxOf(r), r.id, { fromStock: kept + d, fromOurs: keptOurs });
+        // 통 기록도 통을 거쳐 간 것과 똑같이 «들어옴 → 나감» 한 쌍 — 수량은 그대로 (2026-10-30 대표님)
+        await noteDirectIntake(
+          kind,
+          company,
+          { itemId: r.itemId, code: r.code, name: r.name, spec: r.spec, unit: r.unit, drawingNo: r.drawingNo },
+          d,
+          { by: who, where },
+        );
         return true;
       }
       const have = d > 0 ? (ctx.split ? ctx.split.qty : await getStockQty(kind, company, r.itemId)) : 0;
