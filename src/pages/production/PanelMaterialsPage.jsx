@@ -242,10 +242,8 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
 
   const boxesWithRows = useMemo(() => {
     const forVariant = bomItemsForVariant(bomRowsFull, link?.variantKey || '');
-    // 메티스 짝수(정)는 ROBOT·MP·LOCAL·준비작업을 세지 않는다 — 탭·전체 표에서 뺀다
-    // (2026-10-30 대표님 「메티스 짝수 안세는 로봇 엠피 로컬 준비작업 안보이게」)
-    return CHECKABLE_BOXES.filter((b) => !(panel && noMatOut(panel, b)) && bomRowsForBox(forVariant, b).length > 0);
-  }, [bomRowsFull, link?.variantKey, panel]);
+    return CHECKABLE_BOXES.filter((b) => bomRowsForBox(forVariant, b).length > 0);
+  }, [bomRowsFull, link?.variantKey]);
   // 「전체」 — 모든 BOX 줄을 한 표에 BOX 구분줄과 함께 늘어놓는다. 저장은 줄마다 제 BOX 로 간다
   // (2026-09-16 대표님 「준비작업 앞에 박스 전체 필터 하나만 걸어줘」)
   // 검색어 — 표를 거르는 열쇠. boxList 가 먼저 쓰므로 여기서 선언한다 (TDZ 주의).
@@ -281,8 +279,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   const searching = !!q.trim();
   const ALL_BOXES = '전체';
   // 처음 열면 「전체」 — BOX 를 고르기 전에 호기 전체가 한눈에 (2026-09-16 대표님 「첫 호기체크 화면은 박스 전체 보이게」)
-  // 숨긴 BOX(메티스 짝수의 ROBOT·MP·LOCAL·준비작업)를 고른 채 들어오면 「전체」로
-  const box = sp.get('box') && !(panel && noMatOut(panel, sp.get('box'))) ? sp.get('box') : ALL_BOXES;
+  const box = sp.get('box') || ALL_BOXES;
   const allBoxes = box === ALL_BOXES;
   // 검색은 «고른 BOX 안에서» — 「전체」면 호기 전체에서 찾는다. 예전엔 검색하면 BOX 를 가리지 않아
   // (2026-09-17 「재고통처럼 바로 리스트」) BOX 를 골라 놓고 찾아도 전체로 돌아갔다
@@ -1417,10 +1414,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
         {/* BOX 칩 — 하나씩 떨어진 칩, 자재 출고 날짜는 이름 앞에 (2026-10-20 대표님 「전체를 한 테두리로
             두지말고 출고 일자로 앞에 표기」). 넘치면 줄을 바꾸지 않고 옆으로 민다 */}
         <div className="pmat-box-chips" role="tablist" aria-label="BOX">
-          {[
-            ALL_BOXES,
-            ...(boxesWithRows.length ? boxesWithRows : CHECKABLE_BOXES.filter((b) => !(panel && noMatOut(panel, b)))),
-          ].map((b) => {
+          {[ALL_BOXES, ...(boxesWithRows.length ? boxesWithRows : CHECKABLE_BOXES)].map((b) => {
             const all = b === ALL_BOXES;
             const o = !all && panel ? matOut(panel, b) : null;
             const n = all ? boxesWithRows.reduce((a2, x) => a2 + (shortByBox[x] || 0), 0) : shortByBox[b] || 0;
