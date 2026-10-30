@@ -280,8 +280,8 @@ describe('LOCAL·준비작업 단계 · 전체 출고 · 단계별 일자 (2026-
     expect(boxStage(p, '준비작업').key).toBe('검수완료');
     expect(boxStage({ ...p, 출고완료: true }, '준비작업').key).toBe('출하');
   });
-  it('화면 이름 — 출하는 전체 출고', () => {
-    expect(stageLabel({ key: '출하' })).toBe('전체 출고');
+  it('화면 이름 — 출하도 「출고」 (전체 출고 삭제)', () => {
+    expect(stageLabel({ key: '출하' })).toBe('출고');
     expect(stageLabel({ key: '불량', n: 2 })).toBe('불량 2');
     expect(stageLabel({ key: '검수' })).toBe('검수중');
   });
@@ -300,7 +300,6 @@ describe('LOCAL·준비작업 단계 · 전체 출고 · 단계별 일자 (2026-
       검수완료: '2026-10-30',
       성적완료: '2026-10-28',
       출고: '',
-      출하: '',
     });
     expect(boxStageDates(base('LOCAL'), 'LOCAL').map((r) => r.key)).toEqual(['자재완료', '자재출고']);
     expect(boxStageDates(base('준비작업'), '준비작업').map((r) => r.key)).not.toContain('성적완료');
@@ -334,5 +333,17 @@ describe('BOX 출고 (2026-10-30 대표님 「판넬 출고 처리 개별로」)
       'ROBOT',
     ]);
     expect(shipTargetsOf({ 회사: '메티스', 프로젝트: 'YS-TEPS0926232' })[0]).toBe('P/W BOX');
+  });
+});
+
+describe('준비작업 자재는 사급만 (2026-10-30 대표님 233호기 「검수 끝났는데 검수중」)', () => {
+  it('사급만 들어오고 불량 없음이면 검수완료', () => {
+    const p = {
+      회사: '메티스',
+      프로젝트: 'YS-TEPS0926233',
+      박스입고: { 준비작업: { 자재_사급: true, 자재_도급: false } },
+      검수: { 차1: { 공정비고: { 준비작업: { 항목: [], 불량없음: true, 확인일자: '2026-10-30' } } } },
+    };
+    expect(boxStage(p, '준비작업').key).toBe('검수완료');
   });
 });

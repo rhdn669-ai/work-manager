@@ -63,15 +63,13 @@ export default function BoxSummaryModal({
     updatePanel(p.id, { 박스출고: next }).catch(fail);
     // 마지막 BOX 까지 나갔으면 호기 전체 출고를 묻는다
     if (!p.출고완료 && shipTargetsOf(p).every((b) => next[b])) {
-      const ok = await confirm(
-        `${p.프로젝트 || '이 호기'} 의 BOX 가 모두 출고됐습니다. 호기를 「전체 출고」로 처리할까요?`,
-      );
+      const ok = await confirm(`${p.프로젝트 || '이 호기'} 의 BOX 가 모두 출고됐습니다. 호기를 출고완료로 처리할까요?`);
       if (ok) updatePanel(p.id, { 출고완료: true, 출고완료일: getToday(), 출고완료자: checkerName }).catch(fail);
     }
   };
   const unshipBox = async () => {
     const msg = p.출고완료
-      ? `${box} 출고를 취소하면 호기 「전체 출고」도 함께 풀립니다. 취소할까요?`
+      ? `${box} 출고를 취소하면 호기 출고완료도 함께 풀립니다. 취소할까요?`
       : `${box} 출고를 취소할까요?`;
     if (!(await confirm(msg))) return;
     const next = { ...(p.박스출고 || {}) };

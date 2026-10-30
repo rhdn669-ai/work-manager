@@ -670,14 +670,14 @@ export default function ProductionMatrix({
               <th scope="col" className="mx-sticky mx-c1" rowSpan={2}>
                 프로젝트
               </th>
-              <th scope="col" rowSpan={2}>
+              <th scope="col" rowSpan={2} className="mx-tight mx-col-dir">
                 정역
               </th>
-              <th scope="col" rowSpan={2}>
+              <th scope="col" rowSpan={2} className="mx-tight mx-col-mat">
                 자재
               </th>
               {/* 「기구」 열은 뺐다 (2026-10-20 대표님) — 기구제작은 판넬 창 기본정보에 남아 있다 */}
-              <th scope="col" rowSpan={2}>
+              <th scope="col" rowSpan={2} className="mx-tight mx-col-chuck">
                 CHUCK
               </th>
               {/* BOX 이름은 네이비 1행에만, 아래 두 줄은 다른 칸처럼 옅은 회색 — 남색이 3줄 내리 칠해져
@@ -686,7 +686,8 @@ export default function ProductionMatrix({
                   (2026-10-30 대표님 「단계 칸 지우고 이전처럼 2칸」) */}
               {fieldBoxes.map((b) => (
                 <th scope="col" key={b} rowSpan={2} className="mx-stage-th mx-box-start">
-                  {b}
+                  <span className="mx-field-name">{b}</span>
+                  <span className="mx-field-sub">단계</span>
                 </th>
               ))}
               {restBoxes.map((b) => (
@@ -907,9 +908,7 @@ const MatrixRow = memo(function MatrixRow({
             if (noMatOut(p, b)) {
               // 메티스 짝수 호기는 준비작업·LOCAL 을 하지 않는다 — 날짜가 있어도 감추고 못 누르게 빗금 칸
               // (2026-10-20 대표님 「준비작업 로컬 체크 안하기로 한 호기가 체크 되어있고 … 비활성으로」)
-              return (
-                <td key={b} className="mx-cell mx-boxmat mx-box-start mx-matout is-off" title={`이 호기는 ${b} 없음`} />
-              );
+              return <td key={b} className="mx-cell mx-box-start mx-matout is-off" title={`이 호기는 ${b} 없음`} />;
             }
             return (
               <StageCell

@@ -1506,6 +1506,7 @@
 }
 /* 메티스 짝수 호기 ROBOT·MP — 자재 출고가 없는 칸 */
 .mx-table td.mx-matout.is-off {
+  min-width: 64px; /* 단계 칸과 같은 폭 — 남는 폭도 같이 나눠 갖는다 (2026-10-30) */
   background: repeating-linear-gradient(135deg, transparent 0 5px, #f2f4f6 5px 6px);
 }
 /* 일정 입고일 상태색 — 미도달(파랑)·도달(노랑)·초과(빨강) */
@@ -2983,8 +2984,8 @@ body:has(.pr-page .mx-wrap) .main-content {
    회색 대기 · 파랑 자재중·자재완료·출고 · 노랑 검수 · 빨강 불량 N · 초록 완료 */
 .mx-table th.mx-stage-th {
   /* 1340px 태블릿에서 BOX 7칸이 일정 앞까지 한 화면에 들도록 — 84 → 66, CHUCK 72 → 56, 자재 150 → 142 (2026-10-20 실측) */
-  width: 64px; /* 66 → 64 (2026-10-30 일정 7칸 삭제 뒤 「순서·삭제」 켠 상태도 1340px 안에) */
-  min-width: 64px;
+  min-width: 64px; /* 66 → 64 (2026-10-30 일정 7칸 삭제 뒤 「순서·삭제」 켠 상태도 1340px 안에).
+     폭은 정하지 않는다 — 넓은 화면의 남는 폭을 BOX·일정 칸이 고르게 나눠 갖게 (기본 칸은 폭 고정) */
   vertical-align: middle;
   white-space: normal; /* 「H/T BOX 상」은 두 줄로 — 한 줄이면 칸이 71px 로 벌어진다 */
   line-height: 1.25;
@@ -2993,7 +2994,6 @@ body:has(.pr-page .mx-wrap) .main-content {
 }
 .mx-table td.mx-stage {
   position: relative;
-  width: 64px;
   min-width: 64px;
   padding-left: 2px;
   padding-right: 2px;
@@ -3464,7 +3464,6 @@ body:has(.pr-page .mx-wrap) .main-content {
 /* 일정 날짜 칸 — 「11.10」만 보이고 투명한 날짜 입력이 칸 전체를 덮어 누르면 달력이 열린다
    (2026-10-30 대표님 「일정 칸 줄이고 전체에 고르게 분배」) */
 .mx-table th.mx-date-th {
-  width: 64px;
   min-width: 64px;
 }
 .mx-date-text {
@@ -3481,11 +3480,30 @@ body:has(.pr-page .mx-wrap) .main-content {
   opacity: 0;
   cursor: pointer;
 }
-/* 진행·상태도 폭을 정해 둔다 — 정하지 않은 칸이 남는 폭을 다 먹어 끝 두 칸만 넓어졌다.
-   모든 칸에 폭이 있으면 남는 폭이 칸마다 고르게 나뉜다 (2026-10-30 대표님 「전체에 고르게 분배」) */
-.mx-table th.mx-prog-th {
-  width: 84px;
-}
+/* 진행·상태 — 최소 폭만. 남는 폭은 BOX·일정·진행·상태 칸이 고르게 (2026-10-30 대표님 「전체에 고르게 분배」) */
+.mx-table th.mx-prog-th,
 .mx-table th.mx-status-th {
+  min-width: 64px;
+}
+/* 「현장」 아래 LOCAL·MP·ROBOT — 이름 밑에 작게 「단계」 (2026-10-30 대표님 「이거 단계 표시는 어디감 상부에」) */
+.mx-field-name {
+  display: block;
+}
+.mx-field-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted, #8b95a1);
+}
+/* 기본 칸(No·프로젝트·정역·자재·CHUCK)은 폭을 못 박는다 — 넓은 화면에서 남는 폭을 이 칸들이 먹어 빈 곳이 컸다.
+   폭이 정해진 칸은 남는 폭을 받지 않는다 (2026-10-30 대표님 「여기 공백 너무 많이 잡음」) */
+.mx-table th.mx-tight.mx-col-dir {
   width: 64px;
+}
+.mx-table th.mx-tight.mx-col-mat {
+  width: 92px;
+}
+.mx-table th.mx-tight.mx-col-chuck {
+  width: 56px;
 }

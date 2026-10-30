@@ -44,6 +44,9 @@ export const JAIP_GROUPS = [
 ];
 // 자재입고 leaf 키 목록 (완료·일자·롤업 등 파생은 전부 이 목록 기반)
 export const JAIP = JAIP_GROUPS.flatMap((g) => g.leaves.map((l) => l.key));
+// BOX 마다 다 들어와야 하는 자재 — 준비작업은 사급만 있다(판금·도급 줄이 없다). 셋을 다 기다리면
+// 검수를 끝내도 「검수중」에 머물렀다 (2026-10-30 대표님 「검수 끝났는데 검수중떠있음」 233호기)
+export const matKeysOf = (box) => (box === '준비작업' ? ['자재_사급'] : JAIP);
 
 // 일정 그룹의 "자재입고" 항목별 입고일 — 2단 구조: 판금(단일)·하네스{사급·도급·제작}·자재{사급·도급}
 // 상단에 하네스/자재를 묶음 헤더로 표시. BOX별 체크(JAIP)와 별개. (2026-07-27 대표님)
@@ -347,7 +350,7 @@ export function deriveBoxStatus(p, box, inspOverride, matOverride) {
   const insp = inspOverride || p.검수;
   if (boxHasDefect(insp, box)) return '문제';
   const mat = matOverride || boxMat(p, box);
-  if (!JAIP.every((k) => mat[k])) return '대기';
+  if (!matKeysOf(box).every((k) => mat[k])) return '대기';
   return boxDefectChecked(insp, box) ? '완료' : '진행중';
 }
 
@@ -372,9 +375,10 @@ export const STAGE_TONE = {
   출고: 'ship',
   출하: 'ship',
 };
-// 단계 이름 — 저장·계산 열쇠는 「출하」 그대로, 화면에는 「전체 출고」 (2026-10-30 대표님 「출하 명칭을 전체 출고로 통일」)
+// 단계 이름 — 저장·계산 열쇠는 「출하」 그대로, 화면에는 BOX 출고와 같은 「출고」
+// (2026-10-30 대표님 「출하 명칭을 전체 출고로」 → 「출고랑 전체 출고 차이가 없으니 전체출고 삭제」)
 // 「검수」는 「검수중」으로 보인다 (2026-10-30 대표님 「검수를 검수중으로」)
-const STAGE_NAME = { 출하: '전체 출고', 검수: '검수중' };
+const STAGE_NAME = { 출하: '출고', 검수: '검수중' };
 /** 단계 색 — 현장 칸(LOCAL · 메티스 ROBOT·MP)은 자재출고가 마지막이라 초록(완료)
  *  (2026-10-30 대표님 「현장은 자재 출고 초록버튼」) */
 export const stageTone = (company, box, stage) =>
@@ -387,8 +391,9 @@ function boxItems(insp, box) {
 // 구성품을 한 개라도 체크했으면 자재중이다 — 없으면 대기로 보였다 (2026-10-20 대표님 254호기 S/D BOX)
 export function boxStage(p, box, matItems = null) {
   const mat = boxMat(p, box);
-  const has = JAIP.filter((k) => mat[k]).length;
-  const matsDone = has === JAIP.length;
+  const keys = matKeysOf(box);
+  const has = keys.filter((k) => mat[k]).length;
+  const matsDone = has === keys.length;
   const out = matOut(p, box);
   const started = has > 0 || Object.values(matItems || {}).some((it) => Number(it?.qty) > 0);
   const matStage = matsDone ? '자재완료' : started ? '자재중' : '대기';
@@ -424,7 +429,8 @@ export function boxStageDates(p, box) {
   const minOf = (xs) => xs.map(day).filter(Boolean).sort()[0] || '';
   const mat = boxMat(p, box);
   const md = boxMatDate(p, box);
-  const matDone = JAIP.every((k) => mat[k]) ? maxOf(JAIP.map((k) => md[k])) : '';
+  const keys = matKeysOf(box);
+  const matDone = keys.every((k) => mat[k]) ? maxOf(keys.map((k) => md[k])) : '';
   const out = matOut(p, box);
   const rows = [
     { key: '자재완료', date: matDone },
@@ -448,8 +454,8 @@ export function boxStageDates(p, box) {
     const v = boxShipPhotos(p, box);
     rows.push({ key: '성적완료', date: minOf(shipCertKeys(p, box).map((k) => v[`${k}_정보`]?.at)) });
   }
-  rows.push({ key: '출고', date: day(boxOut(p, box)?.at) });
-  rows.push({ key: '출하', date: day(p?.출고완료일 || p?.출하) });
+  // BOX 를 따로 내보냈으면 그날, 아니면 호기가 나간 날 — 「출고」 한 줄 (2026-10-30 「전체출고 삭제」)
+  rows.push({ key: '출고', date: day(boxOut(p, box)?.at || p?.출고완료일 || p?.출하) });
   return rows;
 }
 
