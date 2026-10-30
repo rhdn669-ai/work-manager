@@ -34,8 +34,6 @@ const VERDICT_KEYS = ['passFailResult', 'overallResult', 'finalResult', 'finalJu
 // 라벨('합격') → 배지 클래스
 const VERDICT_LABEL = Object.fromEntries(Object.values(VERDICT).map((v) => [v.label, v]));
 const verdictOf = (r) => VERDICT_KEYS.map((k) => r[k]).find(Boolean) || '';
-const ym = (d) => (d ? String(d).slice(0, 7) : '');
-const monthKey = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
 const dateOf = (r) => r.inspectionDate || r.occurredDate || r.applyDate || r.trainingDate || r.evalDate || '';
 
 // 서식키 → 탭키 (oqc.shipment → oqc)
@@ -46,17 +44,6 @@ const inBucket = (r, b) => {
   const d = String(dateOf(r) || '').slice(0, 10);
   return !!d && d >= b.from && d <= b.to;
 };
-
-// 최근 6개월 라벨
-function recentMonths(n = 6) {
-  const out = [];
-  const d = new Date();
-  for (let i = n - 1; i >= 0; i--) {
-    const t = new Date(d.getFullYear(), d.getMonth() - i, 1);
-    out.push(monthKey(t));
-  }
-  return out;
-}
 
 function KpiCard({ item }) {
   return (
@@ -145,10 +132,8 @@ function Overview({ assets, records, panels, now, period: trendPeriod }) {
 
   // ── 불량 유형 분포
   const [sliceView, setSliceView] = useState('all');
-  // 유형별 · 대분류별 — 불량 유형 탭의 묶음을 그대로 쓴다 (2026-10-29 대표님 「품질보증이랑도 연계」)
-  const [sliceBy, setSliceBy] = useState('type');
   // 현장에서 더한 유형까지 — 새 유형이 생기면 분포 차트에 바로 조각이 생긴다 (2026-09-28)
-  const { types: defectTypes, taxonomy } = useDefectTaxonomy();
+  const { taxonomy } = useDefectTaxonomy();
   const slices = useMemo(() => {
     // 호기의 불량 항목에서 바로 센다 — 위 기간(추이와 같은 기간) 안에 등록된 것만.
     // 예전엔 부적합·출하검사 두 대장을 다 더해 두 배로 셌고(크리닝 75 → 150), 기간도 없었다 (2026-10-29)
@@ -158,23 +143,21 @@ function Overview({ assets, records, panels, now, period: trendPeriod }) {
       .flatMap((p) => collectPanelDefects(normalizeBoxKeys(p)))
       .filter((d) => inWindow(d.일자, win));
     const counts = countByType(defects);
-    // 대분류로 보면 그 안 유형의 건수를 더한다 — 색은 묶음의 첫 유형 색
-    const byType =
-      sliceBy === 'group'
-        ? taxonomy.map((g) => ({
-            label: g.label,
-            group: g.id,
-            color: g.types[0]?.color || 'var(--text-muted)',
-            value: g.types.reduce((a, t) => a + (counts[t.key] || 0), 0),
-          }))
-        : defectTypes.map((t) => ({ label: t.label, color: t.color, value: counts[t.key] || 0 }));
+    // 대분류로만 보인다 — 그 안 유형의 건수를 더한다. 색은 묶음의 첫 유형 색
+    // (2026-10-30 대표님 「유형 없애고 대분류만 표시」)
+    const byType = taxonomy.map((g) => ({
+      label: g.label,
+      group: g.id,
+      color: g.types[0]?.color || 'var(--text-muted)',
+      value: g.types.reduce((a, t) => a + (counts[t.key] || 0), 0),
+    }));
     // 유형을 고르지 않은 불량 — 이걸 빼 두면 총 불량 수와 분포 합계가 조용히 어긋난다.
     // 몇 건이 분류가 안 됐는지 눈에 보여야 현장에서 채워 넣을 수 있다 (2026-08-22 대표님).
     const unclassified = countUnclassified(defects);
     return [...byType, { label: '유형 미지정', color: 'var(--text-muted)', value: unclassified }].filter(
       (x) => x.value > 0,
     );
-  }, [panels, sliceView, sliceBy, defectTypes, taxonomy, buckets]);
+  }, [panels, sliceView, taxonomy, buckets]);
   const sliceTotal = slices.reduce((a, x) => a + x.value, 0);
   // 발주사별로 유형 분포가 다른지 보려면 전환이 필요하다(추이 차트와 같은 방식)
   const hasAnySlice = useMemo(() => panels.some((p) => collectPanelDefects(normalizeBoxKeys(p)).length > 0), [panels]);
@@ -227,7 +210,7 @@ function Overview({ assets, records, panels, now, period: trendPeriod }) {
       <div className="q-grid-2 q-section">
         <div className="card q-chart-card">
           <div className="q-section-head">
-            <h3>{trendPeriod === 'week' ? '주간별' : '월별'} 불량률 추이</h3>
+            <h3>{trendPeriod === 'week' ? '주별' : '월별'} 불량률 추이</h3>
             {hasTrend && (
               <div className="q-chart-legend">
                 {seriesWithTarget.map((s2) => (
@@ -263,7 +246,7 @@ function Overview({ assets, records, panels, now, period: trendPeriod }) {
         <div className="card q-chart-card">
           <div className="q-section-head">
             <h3>
-              불량 유형 분포{' '}
+              불량 대분류 분포{' '}
               <small className="q-period-note">{trendPeriod === 'week' ? '최근 12주' : '최근 6개월'}</small>
             </h3>
           </div>
@@ -275,17 +258,6 @@ function Overview({ assets, records, panels, now, period: trendPeriod }) {
                 onChange={setSliceView}
                 ariaLabel="불량 유형 분포 보기"
               />
-              <span className="q-trend-period">
-                <ViewSwitch
-                  options={[
-                    { value: 'type', label: '유형' },
-                    { value: 'group', label: '대분류' },
-                  ]}
-                  value={sliceBy}
-                  onChange={setSliceBy}
-                  ariaLabel="분포 묶음"
-                />
-              </span>
             </div>
           )}
           {sliceTotal > 0 ? (
@@ -445,11 +417,13 @@ export default function QualityPage() {
 
   // ── KPI — 전부 실데이터. 기록이 없으면 0 이 나온다.
   const kpi = useMemo(() => {
-    const months = recentMonths(7);
+    // 숫자 카드도 위 기간을 따른다 — 월별이면 당월·지난달, 주별이면 이번 주·지난주
+    // (2026-10-30 대표님 「품질보증 메인화면 월별 주별로」)
+    const months = trendBuckets(period);
     const oqc = records.filter((r) => tabOf(r.formKey) === 'oqc');
 
     const rateOf = (m) => {
-      const rows = oqc.filter((r) => ym(dateOf(r)) === m);
+      const rows = oqc.filter((r) => inBucket(r, m));
       const insp = rows.reduce((a, r) => a + (Number(r.inspectedQty) || 0), 0);
       const def = rows.reduce((a, r) => a + (Number(r.defectQty) || 0), 0);
       return insp ? def / insp : 0;
@@ -462,7 +436,7 @@ export default function QualityPage() {
     const iqc = records.filter((r) => tabOf(r.formKey) === 'iqc');
     const passRate = iqc.length ? (iqc.filter((r) => verdictOf(r) === '합격').length / iqc.length) * 100 : 0;
     const passSpark = months.map((m) => {
-      const rows = iqc.filter((r) => ym(dateOf(r)) === m);
+      const rows = iqc.filter((r) => inBucket(r, m));
       return rows.length ? (rows.filter((r) => verdictOf(r) === '합격').length / rows.length) * 100 : 0;
     });
 
@@ -474,7 +448,7 @@ export default function QualityPage() {
     return [
       {
         key: 'index',
-        label: '당월 불량지수',
+        label: period === 'week' ? '금주 불량지수' : '당월 불량지수',
         value: cur.toFixed(2),
         delta: records.length ? `${diff <= 0 ? '▼' : '▲'} ${Math.abs(diff).toFixed(2)}` : '기록 없음',
         good: diff <= 0,
@@ -497,7 +471,7 @@ export default function QualityPage() {
         unit: '건',
         delta: openNcr ? '조치 대기' : '없음',
         good: openNcr === 0,
-        spark: months.map((m) => records.filter((r) => ym(dateOf(r)) === m && verdictOf(r) === '부적합').length),
+        spark: months.map((m) => records.filter((r) => inBucket(r, m) && verdictOf(r) === '부적합').length),
       },
       {
         key: 'cal',
@@ -509,7 +483,7 @@ export default function QualityPage() {
         spark: months.map(() => dueAssets),
       },
     ];
-  }, [records, assets]);
+  }, [records, assets, period]);
 
   // ── 탭 건수 — 실제 등록 건수
   const tabCounts = useMemo(() => {
@@ -566,8 +540,8 @@ export default function QualityPage() {
           <div className="page-actions no-print">
             <ViewSwitch
               options={[
-                { value: 'month', label: '월별 · 최근 6개월' },
-                { value: 'week', label: '주간별 · 최근 12주' },
+                { value: 'month', label: '월별' },
+                { value: 'week', label: '주별' },
               ]}
               value={period}
               onChange={setPeriod}
