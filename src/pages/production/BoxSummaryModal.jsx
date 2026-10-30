@@ -200,16 +200,23 @@ export default function BoxSummaryModal({
             </div>
           </section>
         )}
-        {/* 출고가 이 창의 주 동작 — 아래 단추 줄 오른쪽 끝에 하나만 (2026-10-30 대표님 「버튼이 필수적이지 않는 위치나 느낌」) */}
+        {/* 출고가 이 창의 주 동작 — 아래 단추 줄에 가로로 꽉 차게 하나만 (「출고로 명칭 변경하고 가로 길게」) (2026-10-30 대표님 「버튼이 필수적이지 않는 위치나 느낌」) */}
         {canShip && canEdit && (
           <div className="modal-actions bsum-actions">
             {shipped ? (
-              <button type="button" className="btn btn-outline" onClick={unshipBox}>
+              <button type="button" className="btn btn-outline btn-full" onClick={unshipBox}>
                 출고 취소
               </button>
             ) : (
-              <button type="button" className="btn btn-primary" disabled={!!block} onClick={shipBox} title={block}>
-                <Icon name="check" className="btn-ic" />이 BOX 출고
+              <button
+                type="button"
+                className="btn btn-primary btn-full"
+                disabled={!!block}
+                onClick={shipBox}
+                title={block}
+              >
+                <Icon name="check" className="btn-ic" />
+                출고
               </button>
             )}
           </div>

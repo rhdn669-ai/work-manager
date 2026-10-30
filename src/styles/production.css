@@ -3436,21 +3436,6 @@ body:has(.pr-page .mx-wrap) .main-content {
   }
 }
 
-/* 「현장」 묶음(LOCAL·MP·ROBOT) — 선을 더 긋지 않고 열 바탕을 한 톤 다르게 깔아 다른 BOX 와 나눈다
-   (2026-10-30 대표님 「로컬은 … 구분가능하게」 → 회색 틈·두 줄 선은 「없어보인다」「밤티」 · 「현장으로 묶고」) */
-.mx-table .mx-group-row th.mx-field {
-  background: #26467a;
-}
-.mx-table th.mx-field {
-  background: #e9eef5;
-}
-.mx-table td.mx-field {
-  background: #f5f8fb;
-}
-.mx-table td.mx-matout.is-off.mx-field {
-  background: repeating-linear-gradient(135deg, transparent 0 5px, #e6ebf1 5px 6px), #f5f8fb;
-}
-
 /* 이미 나간(출고완료·종결) 호기 — 「출고·종결 숨김」을 끄면 회색 음영으로 섞여 보인다.
    다른 줄 색(납기 경고·차례 어긋남)은 그대로 (2026-10-30 대표님) */
 .mx-table tbody tr.mx-shipped > td,
@@ -3464,14 +3449,6 @@ body:has(.pr-page .mx-wrap) .main-content {
 .mx-table tbody tr.mx-shipped.is-checked > td,
 .mx-table tbody tr.mx-shipped.is-checked > td.mx-sticky {
   background: var(--primary-softer, #f0f3f8);
-}
-/* 「현장」 아래 LOCAL·MP·ROBOT 이름 — 다른 BOX 이름처럼 남색 (2행) */
-.mx-table .mx-sub-row th.mx-field-name {
-  background: var(--primary, #002050);
-  color: #fff;
-  font-weight: 700;
-  border-bottom: none;
-  border-right-color: rgba(255, 255, 255, 0.14);
 }
 /* BOX 요약 창 칸 제목 + 그 칸으로 가는 단추 (2026-10-30 대표님 「각 위치 쪽으로」) */
 .bsum-head {

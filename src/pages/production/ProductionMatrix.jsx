@@ -50,6 +50,11 @@ import { fmtShort } from '../../utils/dateUtils';
 // BOX 상태는 하위(자재입고4·불량)에서 자동 산출. 셀 직접 입력. MP 하위 상세는 상세모달.
 // 좁은 칸 날짜는 앱 공통 짧은 표기 10.20 (2026-10-20 대표님)
 const mmdd = (d) => fmtShort(d).slice(-5); // 칸이 좁아 연도는 늘 뺀다
+// 일정 날짜는 연도 두 자리까지 「26.10.29」 (2026-10-30 대표님 「26.10.00 자릿수로 표현」)
+const yymmdd = (d) => {
+  const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[1].slice(2)}.${m[2]}.${m[3]}` : '';
+};
 // 정/역 인라인 토글 순서 (빈값 → 정 → 역 → 빈값)
 const DIR_CYCLE = ['', '정', '역'];
 const POINTER_OPTS = { activationConstraint: { distance: 6 } };
@@ -159,7 +164,7 @@ function Dt({ api, p, field, row }) {
       onChange={(e) => api.setField(p, { [field]: e.target.value })}
       onPaste={(e) => api.pasteColumn(e, field, row)}
       onFillStart={(e) => api.startFill(e, field, p[field] || '', row)}
-      display={mmdd(p[field])}
+      display={yymmdd(p[field])}
     />
   );
 }
@@ -640,12 +645,12 @@ export default function ProductionMatrix({
                   (2026-10-20 생산 메뉴 분리 · 명세 4-1). LOCAL·준비작업도 단계 칸 (2026-10-30 대표님) */}
               {/* LOCAL·MP·ROBOT 은 「현장」 한 머리글 아래 (2026-10-30 대표님) */}
               {fieldBoxes.length > 0 && (
-                <th scope="col" colSpan={fieldBoxes.length} className="mx-stage-th mx-field">
+                <th scope="col" colSpan={fieldBoxes.length} className="mx-stage-th">
                   현장
                 </th>
               )}
               {restBoxes.map((b) => (
-                <th scope="col" key={b} className={`mx-stage-th${matOnly(company, b) ? ' mx-field' : ''}`}>
+                <th scope="col" key={b} className="mx-stage-th">
                   {b}
                 </th>
               ))}
@@ -680,17 +685,12 @@ export default function ProductionMatrix({
               {/* 현장 아래 LOCAL·MP·ROBOT — 이름 칸이 맨 아래까지, 「단계」 줄은 두지 않는다
                   (2026-10-30 대표님 「단계 칸 지우고 이전처럼 2칸」) */}
               {fieldBoxes.map((b) => (
-                <th scope="col" key={b} rowSpan={2} className="mx-stage-th mx-box-start mx-field-name">
+                <th scope="col" key={b} rowSpan={2} className="mx-stage-th mx-box-start">
                   {b}
                 </th>
               ))}
               {restBoxes.map((b) => (
-                <th
-                  scope="col"
-                  key={b}
-                  rowSpan={2}
-                  className={`mx-stage-th mx-box-start${matOnly(company, b) ? ' mx-field' : ''}`}
-                >
+                <th scope="col" key={b} rowSpan={2} className="mx-stage-th mx-box-start">
                   단계
                 </th>
               ))}
@@ -908,11 +908,7 @@ const MatrixRow = memo(function MatrixRow({
               // 메티스 짝수 호기는 준비작업·LOCAL 을 하지 않는다 — 날짜가 있어도 감추고 못 누르게 빗금 칸
               // (2026-10-20 대표님 「준비작업 로컬 체크 안하기로 한 호기가 체크 되어있고 … 비활성으로」)
               return (
-                <td
-                  key={b}
-                  className={`mx-cell mx-boxmat mx-box-start mx-matout is-off${matOnly(api.company, b) ? ' mx-field' : ''}`}
-                  title={`이 호기는 ${b} 없음`}
-                />
+                <td key={b} className="mx-cell mx-boxmat mx-box-start mx-matout is-off" title={`이 호기는 ${b} 없음`} />
               );
             }
             return (
@@ -962,7 +958,7 @@ function StageCell({ stage, box, field = false, tone, onOpen }) {
   const label = stageLabel(stage);
   return (
     <td
-      className={`mx-cell mx-stage mx-box-start${field ? ' mx-field' : ''}`}
+      className="mx-cell mx-stage mx-box-start"
       onClick={onOpen}
       title={field ? `${box} — 눌러서 자재 현황 열기` : `${box} — 눌러서 자재·불량 요약 보기`}
     >
