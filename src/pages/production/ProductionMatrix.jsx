@@ -215,7 +215,17 @@ function DateCell({ value, cellCls, canEdit, onEnter, onChange, onPaste, onFillS
     <td className={cellCls} onMouseEnter={onEnter}>
       {canEdit ? (
         <>
-          <input type="date" className="mx-date-input" value={value} onChange={onChange} onPaste={onPaste} />
+          {/* 칸에는 「11.10」만 보이고, 누르면 달력이 열린다 — 연도까지 다 보이는 입력칸이 일정 칸을 넓혀
+              표가 화면을 넘었다 (2026-10-30 대표님 「일정 칸 줄이고 전체에 고르게 분배」) */}
+          <span className={`mx-date-text${value ? '' : ' is-empty'}`}>{display || '—'}</span>
+          <input
+            type="date"
+            className="mx-date-input is-overlay"
+            value={value}
+            onChange={onChange}
+            onPaste={onPaste}
+            onClick={(e) => e.currentTarget.showPicker?.()}
+          />
           <span className="cell-fill" title="드래그하여 아래로 채우기" onMouseDown={onFillStart} />
         </>
       ) : (
@@ -305,7 +315,6 @@ export default function ProductionMatrix({
   // 머리글 — 「현장」 묶음(LOCAL·MP·ROBOT)과 나머지 BOX
   const fieldBoxes = fieldBoxesOf(company);
   const restBoxes = boxesOf(company).filter((b) => !fieldBoxes.includes(b));
-  const grouped = fieldBoxes.length > 0;
   async function handleDragEnd({ active, over }) {
     if (!canDrag || !over || active.id === over.id) return;
     // 체크한 줄 중 하나를 끌면 체크한 줄 전부가 같이 간다 (2026-09-04 대표님)
@@ -635,15 +644,8 @@ export default function ProductionMatrix({
                   현장
                 </th>
               )}
-              {/* 현장 묶음이 있으면 BOX 이름도 남색 두 줄(1·2행)로 — 「단계」는 모두 3행에 나란히
-                  (2026-10-30 대표님 「이거 구분 단계도 상단에」) */}
               {restBoxes.map((b) => (
-                <th
-                  scope="col"
-                  key={b}
-                  rowSpan={grouped ? 2 : 1}
-                  className={`mx-stage-th${matOnly(company, b) ? ' mx-field' : ''}`}
-                >
+                <th scope="col" key={b} className={`mx-stage-th${matOnly(company, b) ? ' mx-field' : ''}`}>
                   {b}
                 </th>
               ))}
@@ -675,52 +677,42 @@ export default function ProductionMatrix({
               </th>
               {/* BOX 이름은 네이비 1행에만, 아래 두 줄은 다른 칸처럼 옅은 회색 — 남색이 3줄 내리 칠해져
                   머리글 결이 끊겼다 (2026-10-20 대표님 「거슬린다」) */}
+              {/* 현장 아래 LOCAL·MP·ROBOT — 이름 칸이 맨 아래까지, 「단계」 줄은 두지 않는다
+                  (2026-10-30 대표님 「단계 칸 지우고 이전처럼 2칸」) */}
               {fieldBoxes.map((b) => (
-                <th scope="col" key={b} className="mx-stage-th mx-box-start mx-field-name">
+                <th scope="col" key={b} rowSpan={2} className="mx-stage-th mx-box-start mx-field-name">
                   {b}
                 </th>
               ))}
-              {!grouped &&
-                restBoxes.map((b) => (
-                  <th
-                    scope="col"
-                    key={b}
-                    rowSpan={2}
-                    className={`mx-stage-th mx-box-start${matOnly(company, b) ? ' mx-field' : ''}`}
-                  >
-                    단계
-                  </th>
-                ))}
+              {restBoxes.map((b) => (
+                <th
+                  scope="col"
+                  key={b}
+                  rowSpan={2}
+                  className={`mx-stage-th mx-box-start${matOnly(company, b) ? ' mx-field' : ''}`}
+                >
+                  단계
+                </th>
+              ))}
               {/* 자재 납기(발주)와 헷갈려 「판넬납기」로 부른다 — 저장 필드명은 납기 그대로 */}
-              <th scope="col" rowSpan={2}>
+              <th scope="col" rowSpan={2} className="mx-date-th">
                 판넬납기
               </th>
-              <th scope="col" rowSpan={2}>
+              <th scope="col" rowSpan={2} className="mx-date-th">
                 턴온
               </th>
               {/* 턴온 뒤 마무리 일정 7칸(I/O CHECK~전체 출고)은 표에서 뺐다 — 저장된 날짜는 그대로
                   (2026-10-30 대표님 「7칸 전부삭제」) */}
-              <th scope="col" rowSpan={2}>
+              <th scope="col" rowSpan={2} className="mx-prog-th">
                 진행
               </th>
-              <th scope="col" rowSpan={2}>
+              <th scope="col" rowSpan={2} className="mx-status-th">
                 상태
               </th>
             </tr>
             {/* 3행: 자재 하위 leaf(사급·도급·출고) — MP 도 같은 칸 (2026-10-15) */}
             {/* 3행 — BOX 세부(사급·도급·출고)가 빠져 비어 있다. 1행 BOX·2행 칸들이 rowSpan 으로 덮는다 */}
-            <tr className="mx-sub-row mx-leaf-row">
-              {grouped &&
-                boxesOf(company).map((b) => (
-                  <th
-                    scope="col"
-                    key={b}
-                    className={`mx-stage-th mx-box-start${matOnly(company, b) ? ' mx-field' : ''}`}
-                  >
-                    단계
-                  </th>
-                ))}
-            </tr>
+            <tr className="mx-sub-row mx-leaf-row" />
           </thead>
           <tbody>
             <SortableContext items={rowIds} strategy={verticalListSortingStrategy}>
