@@ -253,6 +253,7 @@ export default function ProductionMatrix({
   editMode = false, // 「순서·삭제」 토글 — 켜야만 끌기 손잡이·고르기 체크박스가 나온다
   materials = {}, // { panelId: { box: items } } — BOX 단계 「자재중」 판단용 (2026-10-20)
   shortByPanel = {}, // { panelId: 도급 부족 줄 수 } — 구성품 버튼에 빨간 숫자 (2026-09-05 대표님)
+  shortBox = {}, // { panelId: { box: 모자란 줄 수 } } — BOX 칸 빨간 숫자 (2026-10-30)
 }) {
   const { toast, confirm } = useDialog();
 
@@ -733,6 +734,7 @@ export default function ProductionMatrix({
                     hasMaterials={!!onMaterials}
                     shortN={shortByPanel[p.id] || null}
                     matByBox={materials[p.id]}
+                    shortBox={shortBox[p.id]}
                     bomProjects={bomProjects}
                     defaultProjectId={defaultProjectId}
                     fillField={fillFieldFor(idx)}
@@ -764,6 +766,7 @@ const MatrixRow = memo(function MatrixRow({
   hasMaterials,
   shortN = null, // { paid, free } — 도급·사급 부족 줄 수
   matByBox = null, // 이 호기 BOX별 구성품 체크
+  shortBox = null, // 이 호기 BOX별 모자란 줄 수
   bomProjects,
   defaultProjectId,
   fillField, // 날짜 채우기 드래그 범위에 든 줄이면 그 열 이름 — 아니면 ''
@@ -917,6 +920,7 @@ const MatrixRow = memo(function MatrixRow({
                 box={b}
                 field={matOnly(api.company, b)}
                 tone={stageTone(api.company, b, boxStage(p, b, matByBox?.[b]))}
+                short={shortBox?.[b] || 0}
                 // LOCAL 은 자재뿐이라 누르면 바로 자재 현황 (2026-10-30 대표님 「누르면 자재쪽으로 이동」)
                 onOpen={() => (matOnly(api.company, b) ? api.onMaterials(p.id, b) : api.onOpen(p.id, 'box', b))}
               />
@@ -953,7 +957,9 @@ const boxesOf = (company) => matrixBoxesOf(company);
 const matOnly = (company, b) => b === 'LOCAL' || isLiteBox(company, b);
 
 // BOX 단계 한 칸 — 누르면 BOX 요약 창 (2026-10-20 생산 메뉴 분리 · 명세 4-2·4-3)
-function StageCell({ stage, box, field = false, tone, onOpen }) {
+function StageCell({ stage, box, field = false, tone, short = 0, onOpen }) {
+  // 자재 부족은 어느 단계든 빨간 숫자 하나로 (2026-10-30 대표님 「자재 건 어느 단계든 그냥 수량으로만」)
+  const n = short || stage.short || 0;
   const label = stageLabel(stage);
   return (
     <td
@@ -963,7 +969,11 @@ function StageCell({ stage, box, field = false, tone, onOpen }) {
     >
       <span className={`mx-tag mx-stage-tag is-${tone || STAGE_TONE[stage.key]}`}>
         {label}
-        {stage.short > 0 && <b className="mx-short-n">{stage.short}</b>}
+        {n > 0 && (
+          <b className="mx-short-n" title={`자재 ${n}줄 모자람`}>
+            {n}
+          </b>
+        )}
       </span>
     </td>
   );

@@ -83,7 +83,7 @@ describe('생산현황 BOX 단계 (2026-10-20)', () => {
     expect(boxStage(P({ 박스입고: { 'P/W BOX': { 판금: true } } }), 'P/W BOX').key).toBe('자재중');
     expect(boxStage(P({ 박스입고: { 'P/W BOX': full } }), 'P/W BOX').key).toBe('자재완료');
   });
-  it('출고 → 검수 (불량을 하나라도 올리면)', () => {
+  it('출고 → 검수완료 (올린 불량이 다 끝났으면 — 자재는 막지 않는다, 2026-10-30)', () => {
     const base = { 박스입고: { 'P/W BOX': full }, 자재출고: { 'P/W BOX': { at: '2026-10-20', short: 2 } } };
     const s1 = boxStage(P(base), 'P/W BOX');
     expect(s1).toEqual({ key: '자재출고', short: 2 });
@@ -97,7 +97,7 @@ describe('생산현황 BOX 단계 (2026-10-20)', () => {
         }),
         'P/W BOX',
       ).key,
-    ).toBe('검수');
+    ).toBe('검수완료');
   });
   it('안 끝난 불량이 있으면 불량 N 이 먼저', () => {
     const it2 = (완료) => ({ id: Math.random().toString(), 사진: 'x', 완료 });
@@ -155,15 +155,17 @@ describe('boxStage 자재중 — 구성품을 하나라도 체크했으면 (2026
 });
 
 describe('boxStage 검수 — 자재출고를 안 눌러도 불량을 올렸으면 (2026-10-20 디에이치 080호기)', () => {
-  it('끝난 불량만 있고 자재가 덜 찼으면 대기가 아니라 검수', () => {
+  it('끝난 불량만 있으면 자재가 덜 찼어도 검수완료 (2026-10-30 대표님 「자재 건은 수량으로만」)', () => {
     const p = {
       회사: '디에이치',
       프로젝트: 'YS-TEPS1026080',
       박스입고: {},
       검수: { 차1: { 공정비고: { 'P/W BOX': { 항목: [{ 내용: '마킹미흡', 완료: true }] } } } },
     };
-    expect(boxStage(p, 'P/W BOX').key).toBe('검수');
+    expect(boxStage(p, 'P/W BOX').key).toBe('검수완료');
     expect(boxStage(p, 'S/D BOX').key).toBe('대기');
+    // 불량은 남았는데 확인 안 한 것(검수자만 적힘)은 그대로 검수중
+    expect(boxStage({ ...p, 부품검수자: { 'L/D BOX': '김' } }, 'L/D BOX').key).toBe('검수');
   });
 });
 

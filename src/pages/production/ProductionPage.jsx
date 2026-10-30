@@ -502,6 +502,7 @@ export default function ProductionPage() {
                 bomProjects={bomProjects}
                 editMode={editMode}
                 shortByPanel={matStatus.shortByPanel}
+                shortBox={matStatus.shortBox}
                 materials={materials}
               />
 
