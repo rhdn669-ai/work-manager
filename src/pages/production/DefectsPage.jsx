@@ -10,7 +10,16 @@ import { subscribePanels } from '../../services/productionService';
 import { subscribeAllMaterials } from '../../services/panelMaterialsService';
 import { subscribeWorkers } from '../../services/workerService';
 import { activeWorkers, waitingChecks, defectStatsByWorker, STAGE_TEXT } from '../../domain/workers';
-import { BUPMOK, subsOf, sectionsOf, isLiteBox, boxStage, STAGE_TONE, floorChecked } from '../../domain/production';
+import {
+  BUPMOK,
+  subsOf,
+  sectionsOf,
+  subLabel,
+  isLiteBox,
+  boxStage,
+  STAGE_TONE,
+  floorChecked,
+} from '../../domain/production';
 import { PANEL_BOXES } from '../../domain/boxes';
 import { isDefect } from '../../domain/defectRule';
 import DefectBoard from '../../components/production/DefectBoard';
@@ -269,7 +278,7 @@ export default function DefectsPage() {
                     {box && (
                       <>
                         <Icon name="chevronRight" className="dreg-title-sep" />
-                        <b className="dreg-title-box">{`${box}${subsOf(box) && sub ? ` · ${sub}` : ''}`}</b>
+                        <b className="dreg-title-box">{`${box}${subsOf(box) && sub ? ` · ${subLabel(box, sub)}` : ''}`}</b>
                       </>
                     )}
                   </div>
@@ -328,7 +337,7 @@ export default function DefectsPage() {
                           onClick={() => patch({ sub: k })}
                         >
                           {fin && <Icon name="check" className="dreg-sub-ok" />}
-                          {k}
+                          {subLabel(box, k)}
                           {n > 0 && <em className="dreg-n">{n}</em>}
                         </button>
                       );

@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { recompute, matOut, isLiteBox, noMatOut, noMatCheck, BUPMOK, boxStage } from '../../src/domain/production';
+import {
+  recompute,
+  matOut,
+  isLiteBox,
+  noMatOut,
+  noMatCheck,
+  subLabel,
+  subNoneLabel,
+  BUPMOK,
+  boxStage,
+} from '../../src/domain/production';
 
 // 자재 출고 · 메티스 ROBOT·MP 정리 (2026-10-20 대표님)
 const allDone = (extra = {}) => ({
@@ -227,5 +237,14 @@ describe('메티스 짝수 — 자재 체크에서 빼는 BOX (2026-10-30 대표
   });
   it('홀수는 빼지 않는다', () => {
     expect(noMatCheck({ 회사: '메티스', 프로젝트: 'YS-TEPS0926233' }, 'LOCAL')).toBe(false);
+  });
+});
+
+describe('H/T 하 칸 이름 (2026-10-30 대표님 「히터하부 전체를 불량으로」)', () => {
+  it('전체는 불량으로 보이고 저장 값은 그대로', () => {
+    expect(subLabel('H/T BOX 하', '전체')).toBe('불량');
+    expect(subNoneLabel('H/T BOX 하', '전체')).toBe('불량 없음');
+    expect(subNoneLabel('H/T BOX 하', 'SMPS')).toBe('SMPS 불량 없음');
+    expect(subLabel('P/W BOX', '1층')).toBe('1층');
   });
 });

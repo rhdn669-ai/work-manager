@@ -16,7 +16,16 @@ import ImageLightbox from '../../components/common/ImageLightbox';
 import Select from '../../components/common/Select';
 import { getBomProjects } from '../../services/bomService';
 import { makeBomLink, siblingsForCopy } from '../../domain/panelBom';
-import { OVERALL_CFG, AFTER_TURNON, subsOf, sectionsOf, dirLocked, missingShipCert } from '../../domain/production';
+import {
+  OVERALL_CFG,
+  AFTER_TURNON,
+  subsOf,
+  sectionsOf,
+  subLabel,
+  subNoneLabel,
+  dirLocked,
+  missingShipCert,
+} from '../../domain/production';
 import { groupOfType, typeKeyOf } from '../../domain/defectTypes';
 import { useDefectTaxonomy } from '../../hooks/useDefectTypes';
 import WorkerPicker from '../../components/production/WorkerPicker';
@@ -460,7 +469,7 @@ export default function ProductionPanelModal({
                         disabled={!canDefect}
                         ariaLabel={part === 'MP' ? 'MP 하위 항목' : `${part} 칸`}
                         placeholder={part === 'MP' ? '항목 선택 *' : part === 'P/W BOX' ? '층 선택 *' : '칸 선택 *'}
-                        options={subsOf(part).map((k) => ({ value: k, label: k }))}
+                        options={subsOf(part).map((k) => ({ value: k, label: subLabel(part, k) }))}
                         onChange={(v) => mutSec((s) => withItem(s, it, i, (x) => (x.하위 = v)))}
                       />
                     </span>
@@ -791,13 +800,15 @@ export default function ProductionPanelModal({
                     }}
                   />
                   <span>
-                    {sub} 불량 없음
+                    {subNoneLabel(part, sub)}
                     <em>
                       {floorItems.length > 0
                         ? `이 ${part === 'P/W BOX' ? '층' : '칸'}에 등록된 불량이 있어 체크할 수 없습니다`
                         : rec
                           ? `${rec.확인자 || ''} · ${rec.확인일자 || ''}`
-                          : `확인 후 체크 — ${sectionsOf(part).join('·')}이(가) 다 끝나면 ${part}가 검수완료됩니다`}
+                          : `확인 후 체크 — ${sectionsOf(part)
+                              .map((k) => subLabel(part, k))
+                              .join('·')}이(가) 다 끝나면 ${part}가 검수완료됩니다`}
                     </em>
                   </span>
                 </label>
@@ -839,7 +850,7 @@ export default function ProductionPanelModal({
 
   const title =
     mode === 'defect'
-      ? `${p.프로젝트 || '호기'} ${part || ''}${subsOf(part) && sub ? ` · ${sub}` : ''} · 불량`
+      ? `${p.프로젝트 || '호기'} ${part || ''}${subsOf(part) && sub ? ` · ${subLabel(part, sub)}` : ''} · 불량`
       : `${p.프로젝트 || '호기'}${p.호기 ? ' ' + p.호기 : ''}`;
 
   // 오늘 올린 불량에 유형이 비어 있으면 창이 닫히지 않는다 — 내용은 비워도 된다. 예전 불량은 막지 않는다

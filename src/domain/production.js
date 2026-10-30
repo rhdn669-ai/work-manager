@@ -69,6 +69,12 @@ export const PW_FLOORS = ['1층', '2층', '3층'];
 export const HT_LOW_PARTS = ['전체', 'SMPS', '드라고', '단자대'];
 // 칸으로 나눠 검수하는 BOX — 칸마다 「불량 없음」, 칸이 다 끝나야 BOX 검수완료
 const SECTION_BOXES = { 'P/W BOX': PW_FLOORS, 'H/T BOX 하': HT_LOW_PARTS };
+// 화면 이름 — H/T 하의 「전체」 칸은 「불량」으로 보인다. 저장 값은 「전체」 그대로라 지난 기록이 그대로 맞는다
+// (2026-10-30 대표님 「히터하부 전체를 불량으로 명칭 변경」)
+const SUB_LABEL = { 'H/T BOX 하': { 전체: '불량' } };
+export const subLabel = (box, k) => SUB_LABEL[box]?.[k] || k;
+/** 「○○ 불량 없음」 — 칸 이름이 「불량」이면 그냥 「불량 없음」 */
+export const subNoneLabel = (box, k) => (subLabel(box, k) === '불량' ? '불량 없음' : `${subLabel(box, k)} 불량 없음`);
 /** 이 BOX 를 칸으로 나눠 검수하나 — 칸 목록, 아니면 null */
 export const sectionsOf = (box) => SECTION_BOXES[box] || null;
 const BOX_SUBS = { MP: MP_DEFECT_ITEMS, ...SECTION_BOXES };

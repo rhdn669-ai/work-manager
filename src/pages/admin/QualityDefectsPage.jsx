@@ -9,7 +9,7 @@ import { canProduction } from '../../utils/workspace';
 import { useArrived } from '../../utils/useArrived';
 import { useDefectTaxonomy } from '../../hooks/useDefectTypes';
 import { subscribePanels } from '../../services/productionService';
-import { BUPMOK, COMPANIES } from '../../domain/production';
+import { BUPMOK, COMPANIES, subLabel } from '../../domain/production';
 import { normalizeBoxKeys } from '../../domain/boxes';
 import { isDefect } from '../../domain/defectRule';
 import { NO_TYPE, typeKeyOf } from '../../domain/defectTypes';
@@ -27,7 +27,7 @@ const VIEWS = [
   { value: 'table', label: '표' },
 ];
 const panelName = (p) => [p.프로젝트, p.호기].filter(Boolean).join(' ');
-const boxName = (x) => `${x.box}${x.it.하위 ? ` · ${x.it.하위}` : ''}`;
+const boxName = (x) => `${x.box}${x.it.하위 ? ` · ${subLabel(x.box, x.it.하위)}` : ''}`;
 const textOf = (it) => it.내용 || (it.사진 ? '내용 없이 사진으로 등록' : '내용 없음');
 
 // 사진 칸 — 없으면 무엇이 없는지 글로
