@@ -15,10 +15,17 @@ export const BUPMOK = PANEL_BOXES;
  *    MP 는 자재 사급 + 불량(2026-09-28 대표님 「Mp에 불량등록이 안됨」)
  */
 export const MATERIAL_ONLY_BOXES = ['준비작업', 'LOCAL'];
-// 「현장」 묶음 — LOCAL·MP·ROBOT 은 맨 앞에 한 머리글로 묶는다. 준비작업은 다른 BOX 와 같은 단계로 이어진다
-// (2026-10-30 대표님 「준비작업도 나머지 판넬과 동일한 순서로」 · 「로컬 mp 로봇 3개는 상단에 현장으로 묶고」)
+// 생산현황 표 BOX 차례 — LOCAL 이 맨 앞, 준비작업은 다른 BOX 와 같은 단계로 이어진다
+// (2026-10-30 대표님 「준비작업도 나머지 판넬과 동일한 순서로」 · 「로컬은 왼쪽으로」)
+export const MATRIX_BOXES = ['LOCAL', '준비작업', ...PANEL_BOXES];
+// 메티스만 LOCAL·MP·ROBOT 을 「현장」 한 머리글로 묶어 맨 앞에 — 셋 다 자재로만 보낸다.
+// 디에이치는 묶지 않는다 (2026-10-30 대표님 「디에이치는 원복 하고 메티스는 3가지만 자재로 보낼거임」)
 export const FIELD_BOXES = ['LOCAL', 'MP', 'ROBOT'];
-export const MATRIX_BOXES = [...FIELD_BOXES, '준비작업', ...PANEL_BOXES.filter((b) => !FIELD_BOXES.includes(b))];
+export const fieldBoxesOf = (company) => (company === '메티스' ? FIELD_BOXES : []);
+export const matrixBoxesOf = (company) => {
+  const field = fieldBoxesOf(company);
+  return [...field, ...MATRIX_BOXES.filter((b) => !field.includes(b))];
+};
 // 자재 입고 항목 — 2단 구조: 판금(단일) · 자재{사급·도급}
 // 하네스{사급·제작}는 뺐다 — 표에서 칸이 없어졌고 BOX 상태도 하네스를 기다리지 않는다
 // (2026-10-20 대표님 「메티스 디에이치 공통 생산현황에서 기구 하네스 항목 삭제」). 옛 기록은 남겨 둔다.
@@ -359,6 +366,8 @@ export const STAGE_TONE = {
   // 검수가 끝나고 그 BOX 성적서까지 올렸다 — 출하 바로 앞 (2026-10-29 대표님 「검수완료 출하 사이에 성적서 완료」).
   // 표 칸(66px)에 다섯 글자가 안 들어가 「성적완료」로 쓴다
   성적완료: 'cert',
+  // BOX 하나만 먼저 내보냈다 — 호기 전체가 나가면 「전체 출고」(출하) (2026-10-30 대표님 「판넬 출고 처리 개별로」)
+  출고: 'ship',
   출하: 'ship',
 };
 // 단계 이름 — 저장·계산 열쇠는 「출하」 그대로, 화면에는 「전체 출고」 (2026-10-30 대표님 「출하 명칭을 전체 출고로 통일」)
@@ -378,17 +387,15 @@ export function boxStage(p, box, matItems = null) {
   const matStage = matsDone ? '자재완료' : started ? '자재중' : '대기';
   // 판넬을 내보냈으면(출고완료 · 2차 검수 끝) 출하 — 안 끝난 불량은 그래도 빨강으로 남긴다
   const shipped = !!(p?.출고완료 || p?.insp2done);
-  // LOCAL 은 자재까지만 — 대기 → 자재중 → 자재완료 → 자재출고 (2026-10-30 대표님)
-  if (box === 'LOCAL') return out ? { key: '자재출고', short: out.short || 0 } : { key: matStage };
-  if (isLiteBox(p?.회사, box)) {
-    if (shipped) return { key: '출하' };
-    const done = noMatOut(p, box) ? matsDone : !!out;
-    return { key: done ? '검수완료' : matStage };
-  }
+  // LOCAL · 메티스 ROBOT·MP 는 자재까지만 — 대기 → 자재중 → 자재완료 → 자재출고
+  // (2026-10-30 대표님 「메티스는 3가지만 자재로 보낼거임」)
+  if (box === 'LOCAL' || isLiteBox(p?.회사, box))
+    return out ? { key: '자재출고', short: out.short || 0 } : { key: matStage };
   const items = boxItems(p?.검수, box);
   const open = items.filter((it) => !it.완료).length;
   if (open > 0) return { key: '불량', n: open };
   if (shipped) return { key: '출하' };
+  if (boxOut(p, box)) return { key: '출고' };
   // 준비작업은 성적서가 없다 — 검수완료 다음 바로 전체 출고 (2026-10-30 대표님 「성적완료만 빼고」)
   if (deriveBoxStatus(p, box) === '완료')
     return { key: box !== '준비작업' && hasShipCert(p, box) ? '성적완료' : '검수완료' };
@@ -416,7 +423,7 @@ export function boxStageDates(p, box) {
     { key: '자재완료', date: matDone },
     { key: '자재출고', date: day(out?.at) },
   ];
-  if (box === 'LOCAL') return rows;
+  if (box === 'LOCAL' || isLiteBox(p?.회사, box)) return rows;
   const secs = [1, 2].map((r) => p?.검수?.[`차${r}`]?.공정비고?.[box]).filter(Boolean);
   const items = boxItems(p?.검수, box);
   const checks = secs.flatMap((s) => [
@@ -434,8 +441,23 @@ export function boxStageDates(p, box) {
     const v = boxShipPhotos(p, box);
     rows.push({ key: '성적완료', date: minOf(shipCertKeys(p, box).map((k) => v[`${k}_정보`]?.at)) });
   }
+  rows.push({ key: '출고', date: day(boxOut(p, box)?.at) });
   rows.push({ key: '출하', date: day(p?.출고완료일 || p?.출하) });
   return rows;
+}
+
+/* ── BOX 출고 (2026-10-30 대표님 「여기서 판넬 출고 처리 개별로 할수있게」) ──
+ * p.박스출고 = { 'P/W BOX': { at: '2026-10-30', by: '하수연' } }. 모든 BOX 가 나가면 호기 출고완료를 묻는다. */
+export const boxOut = (p, box) => (p?.박스출고 || {})[box] || null;
+/** 출고하는 BOX — 성적서 BOX 와 준비작업(메티스 짝수는 준비작업 없음) */
+export const shipTargetsOf = (p) => [...(noMatOut(p, '준비작업') ? [] : ['준비작업']), ...shipBoxesOf(p)];
+/** 이 BOX 를 지금 출고할 수 있나 — 못 하면 이유 */
+export function boxShipBlock(p, box) {
+  const st = boxStage(p, box).key;
+  if (st === '불량') return '안 끝난 불량이 있습니다';
+  if (!['검수완료', '성적완료'].includes(st)) return '검수완료 뒤에 출고할 수 있습니다';
+  if (box !== '준비작업' && !hasShipCert(p, box)) return '성적서를 먼저 등록해 주세요';
+  return '';
 }
 
 /* ── 로직 ── */

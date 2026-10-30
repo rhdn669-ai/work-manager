@@ -13,10 +13,15 @@ import {
   boxNoDefectChecked,
   boxStageDates,
   stageLabel,
+  boxOut,
+  boxShipBlock,
+  shipTargetsOf,
   STAGE_TONE,
 } from '../../domain/production';
 import { isDefect } from '../../domain/defectRule';
-import { fmtShort } from '../../utils/dateUtils';
+import { fmtShort, getToday } from '../../utils/dateUtils';
+import { updatePanel } from '../../services/productionService';
+import { useDialog } from '../../components/common/useDialog';
 
 // BOX 요약 창 — 생산현황에서 BOX 단계 칸을 누르면 (2026-10-20 생산 메뉴 분리 · 명세 4-3).
 // 자재 날짜 · 자재 출고 · 불량 건수 · 출고사진을 한눈에 보고, 고칠 일은 자재·불량 메뉴로 넘긴다.
@@ -26,8 +31,17 @@ const MAT_ROWS = [
   ['자재 도급', '자재_도급'],
 ];
 
-export default function BoxSummaryModal({ panel: p, box, matItems = null, onClose, onShip }) {
+export default function BoxSummaryModal({
+  panel: p,
+  box,
+  matItems = null,
+  canEdit = false,
+  checkerName = '',
+  onClose,
+  onShip,
+}) {
   const navigate = useNavigate();
+  const { toast, confirm } = useDialog();
   const stage = boxStage(p, box, matItems);
   const mat = boxMat(p, box);
   const dates = boxMatDate(p, box);
@@ -37,6 +51,35 @@ export default function BoxSummaryModal({ panel: p, box, matItems = null, onClos
   const noDefect = lite || box === 'LOCAL';
   const noShip = noDefect || box === 'MP' || box === '준비작업';
   const stageDates = boxStageDates(p, box);
+  // BOX 출고 — 성적서 BOX 와 준비작업만. 저장은 뒤에서, 실패할 때만 알린다
+  // (2026-10-30 대표님 「여기서 판넬 출고 처리 개별로 할수있게」)
+  const canShip = shipTargetsOf(p).includes(box);
+  const shipped = boxOut(p, box);
+  const block = boxShipBlock(p, box);
+  const fail = () => toast('출고 저장 중 오류가 발생했습니다', 'error', 0);
+  const shipBox = async () => {
+    const next = { ...(p.박스출고 || {}), [box]: { at: getToday(), by: checkerName } };
+    updatePanel(p.id, { 박스출고: next }).catch(fail);
+    // 마지막 BOX 까지 나갔으면 호기 전체 출고를 묻는다
+    if (!p.출고완료 && shipTargetsOf(p).every((b) => next[b])) {
+      const ok = await confirm(
+        `${p.프로젝트 || '이 호기'} 의 BOX 가 모두 출고됐습니다. 호기를 「전체 출고」로 처리할까요?`,
+      );
+      if (ok) updatePanel(p.id, { 출고완료: true, 출고완료일: getToday(), 출고완료자: checkerName }).catch(fail);
+    }
+  };
+  const unshipBox = async () => {
+    const msg = p.출고완료
+      ? `${box} 출고를 취소하면 호기 「전체 출고」도 함께 풀립니다. 취소할까요?`
+      : `${box} 출고를 취소할까요?`;
+    if (!(await confirm(msg))) return;
+    const next = { ...(p.박스출고 || {}) };
+    delete next[box];
+    updatePanel(p.id, {
+      박스출고: next,
+      ...(p.출고완료 ? { 출고완료: false, 출고완료일: '', 출고완료자: '' } : {}),
+    }).catch(fail);
+  };
   const items = [1, 2].flatMap((r) => p.검수?.[`차${r}`]?.공정비고?.[box]?.항목 || []).filter(isDefect);
   const open = items.filter((it) => !it.완료).length;
   const ships = shipPhotoCount(p, box);
@@ -120,6 +163,28 @@ export default function BoxSummaryModal({ panel: p, box, matItems = null, onClos
                 <Icon name="image" className="btn-ic" />
                 보기 · 등록
               </button>
+            </div>
+          </section>
+        )}
+        {canShip && (
+          <section className="bsum-sec">
+            <h4>출고</h4>
+            <div className="bsum-ship">
+              <span className={shipped ? 'bsum-ship-on' : 'bsum-ship-off'}>
+                {shipped
+                  ? `${fmtShort(shipped.at)}${shipped.by ? ` · ${shipped.by}` : ''} 출고`
+                  : block || '출고할 수 있습니다'}
+              </span>
+              {canEdit &&
+                (shipped ? (
+                  <button type="button" className="btn btn-sm btn-outline" onClick={unshipBox}>
+                    출고 취소
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-sm btn-primary" disabled={!!block} onClick={shipBox}>
+                    <Icon name="check" className="btn-ic" />이 BOX 출고
+                  </button>
+                ))}
             </div>
           </section>
         )}

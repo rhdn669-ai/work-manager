@@ -635,6 +635,8 @@ export default function ProductionPage() {
           panel={openPanel}
           box={openPart}
           matItems={materials[openPanel.id]?.[openPart]}
+          canEdit={canEdit}
+          checkerName={workerName}
           onClose={() => setOpenId(null)}
           onShip={() => setOpenMode('ship')}
         />

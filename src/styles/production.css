@@ -2050,11 +2050,6 @@ body:has(.pr-page .mx-wrap) .main-content {
   background: var(--grey-100, #f2f4f6);
   color: var(--text-light);
 }
-/* 강제 종결 — 위험 동작이라 글자만 빨강 */
-.mx-close-btn {
-  color: var(--danger, #d6303f);
-  border-color: rgba(214, 48, 63, 0.35);
-}
 
 /* ── 「순서·삭제」를 켠 동안만 No 칸에 체크박스가 하나 더 들어간다 ──
    44px 그대로면 손잡이·체크박스·번호가 겹쳐 눌리므로 칸을 넓히고,
@@ -3093,6 +3088,16 @@ body:has(.pr-page .mx-wrap) .main-content {
 }
 .bsum-actions {
   justify-content: flex-end;
+}
+.bsum-ship {
+  justify-content: space-between;
+}
+.bsum-ship-on {
+  color: var(--success, #15803d);
+}
+.bsum-ship-off {
+  font-weight: 500;
+  color: var(--text-muted, #8b95a1);
 }
 @media (max-width: 480px) {
   .bsum-list {

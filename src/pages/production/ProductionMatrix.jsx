@@ -26,9 +26,8 @@ import { misorderedIds } from '../../domain/panelOrder';
 import { moveMany, applyVisibleOrder } from '../../domain/moveMany';
 import { makeBomLink, defaultBomProjectId, variantOptionsFor, variantLabelOf } from '../../domain/panelBom';
 import {
-  MATRIX_BOXES,
-  MATERIAL_ONLY_BOXES,
-  FIELD_BOXES,
+  fieldBoxesOf,
+  matrixBoxesOf,
   JAIP,
   JAIP_GROUPS,
   OVERALL_CFG,
@@ -45,7 +44,7 @@ import {
   isLiteBox,
 } from '../../domain/production';
 import { splitPasted, mapPastedValues } from '../../utils/pasteColumn';
-import { getToday, fmtShort } from '../../utils/dateUtils';
+import { fmtShort } from '../../utils/dateUtils';
 
 // 엑셀식 가로 매트릭스 — 호기(행) × BOX(그룹: 판금·자재{사급·도급·출고}·불량·상태).
 // BOX 상태는 하위(자재입고4·불량)에서 자동 산출. 셀 직접 입력. MP 하위 상세는 상세모달.
@@ -58,8 +57,6 @@ const TOUCH_OPTS = { activationConstraint: { delay: 250, tolerance: 6 } };
 const KEY_OPTS = { coordinateGetter: sortableKeyboardCoordinates };
 // 이 폭 이하(태블릿 가로·세로, 폰)는 표를 자르지 않고 페이지 스크롤 — CSS 의 같은 값과 맞춘다
 const PAGE_SCROLL_MQ = '(max-width: 1180px)';
-// 한국 날짜 — toISOString 은 UTC 라 00~09시 체크가 전날로 찍혔다 (2026-10-16)
-const todayStr = () => getToday();
 
 // 글자 칸 — 표 «밖»에 둔다.
 //
@@ -306,8 +303,8 @@ export default function ProductionMatrix({
     [panels],
   );
   // 머리글 — 「현장」 묶음(LOCAL·MP·ROBOT)과 나머지 BOX
-  const fieldBoxes = boxesOf(company).filter((b) => FIELD_BOXES.includes(b));
-  const restBoxes = boxesOf(company).filter((b) => !FIELD_BOXES.includes(b));
+  const fieldBoxes = fieldBoxesOf(company);
+  const restBoxes = boxesOf(company).filter((b) => !fieldBoxes.includes(b));
   async function handleDragEnd({ active, over }) {
     if (!canDrag || !over || active.id === over.id) return;
     // 체크한 줄 중 하나를 끌면 체크한 줄 전부가 같이 간다 (2026-09-04 대표님)
@@ -498,25 +495,6 @@ export default function ProductionMatrix({
     });
   };
 
-  // 강제 종결 — 앞 공정이 안 끝났어도 출고완료로 닫는다 (2026-09-03 대표님). 다시 누르면 해제.
-  const forceClose = async (p) => {
-    if (!canEditCells) return;
-    const closing = !p.출고완료;
-    if (
-      closing &&
-      !(await confirm(
-        `${p.프로젝트 || '이 호기'} 를 진행과 무관하게 종결(출고완료)하시겠습니까? 목록에서 「출고 숨김」 대상이 됩니다.`,
-      ))
-    )
-      return;
-    setField(p, {
-      출고완료: closing,
-      출고완료일: closing ? todayStr() : '',
-      출고완료자: closing ? checkerName : '',
-      강제종결: closing ? { at: todayStr(), by: checkerName } : null,
-    });
-  };
-
   // 엑셀에서 한 열을 긁어 붙여넣기 — 누른 칸부터 아래로 채운다.
   // 줄이 표의 행보다 많으면 그만큼 판넬을 새로 만들어 이어 붙인다 (2026-08-12 대표님).
   // 날짜로 다룰 열인지 — 나머지(프로젝트·호기·자재)는 글자 그대로 넣는다
@@ -581,7 +559,6 @@ export default function ProductionMatrix({
     startFill,
     fillCls,
     company,
-    forceClose,
     pickVariant,
     onOpen,
     onRemove,
@@ -600,7 +577,6 @@ export default function ProductionMatrix({
       fillEnter: call('fillEnter'),
       startFill: call('startFill'),
       fillCls: call('fillCls'),
-      forceClose: call('forceClose'),
       pickVariant: call('pickVariant'),
       onOpen: call('onOpen'),
       onRemove: call('onRemove'),
@@ -659,14 +635,14 @@ export default function ProductionMatrix({
                 </th>
               )}
               {restBoxes.map((b) => (
-                <th scope="col" key={b} className="mx-stage-th">
+                <th scope="col" key={b} className={`mx-stage-th${matOnly(company, b) ? ' mx-field' : ''}`}>
                   {b}
                 </th>
               ))}
               <th scope="col" colSpan={2 + AFTER_TURNON.length}>
                 일정
               </th>
-              <th scope="col" colSpan={canEdit ? 3 : 2}>
+              <th scope="col" colSpan={2}>
                 판정
               </th>
             </tr>
@@ -697,7 +673,12 @@ export default function ProductionMatrix({
                 </th>
               ))}
               {restBoxes.map((b) => (
-                <th scope="col" key={b} rowSpan={2} className="mx-stage-th mx-box-start">
+                <th
+                  scope="col"
+                  key={b}
+                  rowSpan={2}
+                  className={`mx-stage-th mx-box-start${matOnly(company, b) ? ' mx-field' : ''}`}
+                >
                   단계
                 </th>
               ))}
@@ -720,11 +701,6 @@ export default function ProductionMatrix({
               <th scope="col" rowSpan={2}>
                 상태
               </th>
-              {canEdit && (
-                <th scope="col" rowSpan={2}>
-                  작업
-                </th>
-              )}
             </tr>
             {/* 3행: 자재 하위 leaf(사급·도급·출고) — MP 도 같은 칸 (2026-10-15) */}
             {/* 3행 — BOX 세부(사급·도급·출고)가 빠져 비어 있다. 1행 BOX·2행 칸들이 rowSpan 으로 덮는다 */}
@@ -744,7 +720,6 @@ export default function ProductionMatrix({
                     canDrag={canDrag}
                     selectable={selectable}
                     checked={sel.has(p.id)}
-                    canEdit={canEdit}
                     canEditCells={canEditCells}
                     hasMaterials={!!onMaterials}
                     shortN={shortByPanel[p.id] || null}
@@ -776,7 +751,6 @@ const MatrixRow = memo(function MatrixRow({
   canDrag,
   selectable, // 줄 고르기 체크박스를 보일지
   checked, // 이 줄을 골랐는지 (Set 이 아니라 참·거짓만 넘겨 memo 를 지킨다)
-  canEdit, // 작업 열(상세·종결)
   canEditCells, // 칸 수정 — 잠금을 푼 동안만
   hasMaterials,
   shortN = null, // { paid, free } — 도급·사급 부족 줄 수
@@ -922,13 +896,13 @@ const MatrixRow = memo(function MatrixRow({
             )}
           </td>
           {boxesOf(api.company).map((b) => {
-            if (MATERIAL_ONLY_BOXES.includes(b) && noMatOut(p, b)) {
+            if (noMatOut(p, b)) {
               // 메티스 짝수 호기는 준비작업·LOCAL 을 하지 않는다 — 날짜가 있어도 감추고 못 누르게 빗금 칸
               // (2026-10-20 대표님 「준비작업 로컬 체크 안하기로 한 호기가 체크 되어있고 … 비활성으로」)
               return (
                 <td
                   key={b}
-                  className={`mx-cell mx-boxmat mx-box-start mx-matout is-off${FIELD_BOXES.includes(b) ? ' mx-field' : ''}`}
+                  className={`mx-cell mx-boxmat mx-box-start mx-matout is-off${matOnly(api.company, b) ? ' mx-field' : ''}`}
                   title={`이 호기는 ${b} 없음`}
                 />
               );
@@ -938,9 +912,9 @@ const MatrixRow = memo(function MatrixRow({
                 key={b}
                 stage={boxStage(p, b, matByBox?.[b])}
                 box={b}
-                field={FIELD_BOXES.includes(b)}
+                field={matOnly(api.company, b)}
                 // LOCAL 은 자재뿐이라 누르면 바로 자재 현황 (2026-10-30 대표님 「누르면 자재쪽으로 이동」)
-                onOpen={() => (b === 'LOCAL' ? api.onMaterials(p.id, b) : api.onOpen(p.id, 'box', b))}
+                onOpen={() => (matOnly(api.company, b) ? api.onMaterials(p.id, b) : api.onOpen(p.id, 'box', b))}
               />
             );
           })}
@@ -965,29 +939,6 @@ const MatrixRow = memo(function MatrixRow({
               {p.overallStatus}
             </span>
           </td>
-          {canEdit && (
-            <td className="mx-cell mx-actions">
-              {/* PC 표에는 기본정보(BOM 연결·비고·일정)를 여는 길이 불량·출고 칸뿐이었다.
-            상세를 바로 여는 버튼을 둔다 (2026-09-03 대표님 「호기별 자재」 ②) */}
-              <button
-                type="button"
-                className={`btn btn-sm ${p.출고완료 ? 'btn-outline' : 'btn-outline mx-close-btn'}`}
-                onClick={() => api.forceClose(p)}
-                title={p.출고완료 ? '종결(출고완료)을 해제' : '앞 공정과 무관하게 종결(출고완료)'}
-              >
-                {p.출고완료 ? '종결 해제' : '종결'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm btn-outline"
-                onClick={() => api.onOpen(p.id, 'info')}
-                title="기본정보 · BOM 연결"
-              >
-                상세
-              </button>
-              {/* 행별 삭제 버튼은 뺐다 — 삭제는 「순서·삭제」 켜고 체크 → 선택 삭제 (2026-09-04 대표님) */}
-            </td>
-          )}
         </>
       )}
     </SortableTr>
@@ -996,7 +947,9 @@ const MatrixRow = memo(function MatrixRow({
 
 // 표에 그릴 BOX — 메티스는 ROBOT·MP 를 뺀다. 불량·검수가 없어 단계 칸이 늘 자재 이야기뿐이었다
 // (2026-10-20 대표님 「생산현황에서 제거」). 진행률에서도 이미 빠져 있다
-const boxesOf = (company) => MATRIX_BOXES.filter((b) => !isLiteBox(company, b));
+const boxesOf = (company) => matrixBoxesOf(company);
+// 자재만 보는 칸 — LOCAL 과 메티스 ROBOT·MP. 옅은 바탕으로 나누고, 누르면 바로 자재 현황
+const matOnly = (company, b) => b === 'LOCAL' || isLiteBox(company, b);
 
 // BOX 단계 한 칸 — 누르면 BOX 요약 창 (2026-10-20 생산 메뉴 분리 · 명세 4-2·4-3)
 function StageCell({ stage, box, field = false, onOpen }) {
@@ -1005,7 +958,7 @@ function StageCell({ stage, box, field = false, onOpen }) {
     <td
       className={`mx-cell mx-stage mx-box-start${field ? ' mx-field' : ''}`}
       onClick={onOpen}
-      title={box === 'LOCAL' ? 'LOCAL — 눌러서 자재 현황 열기' : `${box} — 눌러서 자재·불량 요약 보기`}
+      title={field ? `${box} — 눌러서 자재 현황 열기` : `${box} — 눌러서 자재·불량 요약 보기`}
     >
       <span className={`mx-tag mx-stage-tag is-${STAGE_TONE[stage.key]}`}>
         {label}
