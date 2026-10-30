@@ -28,6 +28,7 @@ import { makeBomLink, defaultBomProjectId, variantOptionsFor, variantLabelOf } f
 import {
   MATRIX_BOXES,
   MATERIAL_ONLY_BOXES,
+  FIELD_BOXES,
   JAIP,
   JAIP_GROUPS,
   OVERALL_CFG,
@@ -297,8 +298,16 @@ export default function ProductionMatrix({
   // 모든 줄을 다시 그려 memo 가 무의미해진다.
   const idsKey = panels.map((p) => p.id).join('|');
   const rowIds = useMemo(() => idsKey.split('|').filter(Boolean), [idsKey]);
-  // 납기 날짜 차례와 어긋난 줄 — 잠그지 않고 색으로만 알린다
-  const misordered = useMemo(() => misorderedIds(panels), [panels]);
+  // 납기 날짜 차례와 어긋난 줄 — 잠그지 않고 색으로만 알린다.
+  // 이미 나간 호기는 셈에서 뺀다 — 「출고·종결 숨김」을 꺼도 나머지 줄 색이 숨겼을 때와 같다
+  // (2026-10-30 대표님 「출고종결 표시 시에 … 기존껀 색 건들지말기」)
+  const misordered = useMemo(
+    () => misorderedIds(panels.filter((p) => p.overallStatus !== '출고완료' && p.overallStatus !== '출고숨김')),
+    [panels],
+  );
+  // 머리글 — 「현장」 묶음(LOCAL·MP·ROBOT)과 나머지 BOX
+  const fieldBoxes = boxesOf(company).filter((b) => FIELD_BOXES.includes(b));
+  const restBoxes = boxesOf(company).filter((b) => !FIELD_BOXES.includes(b));
   async function handleDragEnd({ active, over }) {
     if (!canDrag || !over || active.id === over.id) return;
     // 체크한 줄 중 하나를 끌면 체크한 줄 전부가 같이 간다 (2026-09-04 대표님)
@@ -643,8 +652,14 @@ export default function ProductionMatrix({
               </th>
               {/* BOX 는 단계 한 칸 — 자재·불량 세부는 자재·불량 메뉴와 BOX 요약 창으로 옮겼다
                   (2026-10-20 생산 메뉴 분리 · 명세 4-1). LOCAL·준비작업도 단계 칸 (2026-10-30 대표님) */}
-              {boxesOf(company).map((b) => (
-                <th scope="col" key={b} className={`mx-stage-th${b === 'LOCAL' ? ' mx-local' : ''}`}>
+              {/* LOCAL·MP·ROBOT 은 「현장」 한 머리글 아래 (2026-10-30 대표님) */}
+              {fieldBoxes.length > 0 && (
+                <th scope="col" colSpan={fieldBoxes.length} className="mx-stage-th mx-field">
+                  현장
+                </th>
+              )}
+              {restBoxes.map((b) => (
+                <th scope="col" key={b} className="mx-stage-th">
                   {b}
                 </th>
               ))}
@@ -676,13 +691,13 @@ export default function ProductionMatrix({
               </th>
               {/* BOX 이름은 네이비 1행에만, 아래 두 줄은 다른 칸처럼 옅은 회색 — 남색이 3줄 내리 칠해져
                   머리글 결이 끊겼다 (2026-10-20 대표님 「거슬린다」) */}
-              {boxesOf(company).map((b) => (
-                <th
-                  scope="col"
-                  key={b}
-                  rowSpan={2}
-                  className={`mx-stage-th mx-box-start${b === 'LOCAL' ? ' mx-local' : ''}`}
-                >
+              {fieldBoxes.map((b) => (
+                <th scope="col" key={b} rowSpan={2} className="mx-stage-th mx-box-start mx-field">
+                  {b}
+                </th>
+              ))}
+              {restBoxes.map((b) => (
+                <th scope="col" key={b} rowSpan={2} className="mx-stage-th mx-box-start">
                   단계
                 </th>
               ))}
@@ -782,7 +797,8 @@ const MatrixRow = memo(function MatrixRow({
       key={p.id}
       id={p.id}
       disabled={!canDrag}
-      className={`${od ? 'mx-od' : urg ? 'mx-urg' : ''}${mis ? ' mx-misorder' : ''}${checked ? ' is-checked' : ''}`}
+      // 이미 나간 호기는 음영 (2026-10-30 대표님 「출고종결 표시 시에 이미 나간것들은 음영 처리로」)
+      className={`${od ? 'mx-od' : urg ? 'mx-urg' : ''}${mis ? ' mx-misorder' : ''}${isDone ? ' mx-shipped' : ''}${checked ? ' is-checked' : ''}`}
     >
       {({ handleProps }) => (
         <>
@@ -912,7 +928,7 @@ const MatrixRow = memo(function MatrixRow({
               return (
                 <td
                   key={b}
-                  className={`mx-cell mx-boxmat mx-box-start mx-matout is-off${b === 'LOCAL' ? ' mx-local' : ''}`}
+                  className={`mx-cell mx-boxmat mx-box-start mx-matout is-off${FIELD_BOXES.includes(b) ? ' mx-field' : ''}`}
                   title={`이 호기는 ${b} 없음`}
                 />
               );
@@ -922,7 +938,7 @@ const MatrixRow = memo(function MatrixRow({
                 key={b}
                 stage={boxStage(p, b, matByBox?.[b])}
                 box={b}
-                local={b === 'LOCAL'}
+                field={FIELD_BOXES.includes(b)}
                 // LOCAL 은 자재뿐이라 누르면 바로 자재 현황 (2026-10-30 대표님 「누르면 자재쪽으로 이동」)
                 onOpen={() => (b === 'LOCAL' ? api.onMaterials(p.id, b) : api.onOpen(p.id, 'box', b))}
               />
@@ -983,11 +999,11 @@ const MatrixRow = memo(function MatrixRow({
 const boxesOf = (company) => MATRIX_BOXES.filter((b) => !isLiteBox(company, b));
 
 // BOX 단계 한 칸 — 누르면 BOX 요약 창 (2026-10-20 생산 메뉴 분리 · 명세 4-2·4-3)
-function StageCell({ stage, box, local = false, onOpen }) {
+function StageCell({ stage, box, field = false, onOpen }) {
   const label = stageLabel(stage);
   return (
     <td
-      className={`mx-cell mx-stage mx-box-start${local ? ' mx-local' : ''}`}
+      className={`mx-cell mx-stage mx-box-start${field ? ' mx-field' : ''}`}
       onClick={onOpen}
       title={box === 'LOCAL' ? 'LOCAL — 눌러서 자재 현황 열기' : `${box} — 눌러서 자재·불량 요약 보기`}
     >

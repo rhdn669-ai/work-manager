@@ -1670,51 +1670,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 월별 대수 — 회사 탭 바로 아래 한 줄. 자리를 거의 먹지 않게 칩으로만 늘어놓는다.
-   회사마다 세는 날이 달라(메티스=출하, 디에이치=I/O CHECK) 기준을 작게 함께 적는다. */
-.pr-month-load {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 10px;
-}
-.pr-month-load-title {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--primary);
-}
-.pr-month-load-title em {
-  font-style: normal;
-  font-weight: 400;
-  font-size: 13px;
-  color: var(--text-secondary, #8a94a6);
-}
-.pr-month-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--primary-soft, #e8edf5);
-  color: var(--primary);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.pr-month-chip b {
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-@media (max-width: 480px) {
-  .pr-month-load-title em {
-    display: none;
-  }
-}
-
 /* 프로젝트·호기·자재 — 표에서 바로 고친다. 평소엔 글자처럼 보이고 누르면 입력칸이 된다. */
 .mx-proj-input,
 .mx-text-input {
@@ -2064,13 +2019,6 @@ body:has(.pr-page .mx-wrap) .main-content {
     max-height: none;
     min-height: 0;
     overscroll-behavior: auto;
-  }
-  /* 상단을 한 단 줄여 표가 더 위에서 시작하게 */
-  .pr-month-load {
-    margin-bottom: 6px;
-  }
-  .pr-month-load-title em {
-    display: none;
   }
   .board-toolbar {
     margin-bottom: var(--space-3);
@@ -3483,19 +3431,32 @@ body:has(.pr-page .mx-wrap) .main-content {
   }
 }
 
-/* LOCAL 은 자재만 보는 칸 — 선을 더 긋지 않고 열 바탕을 한 톤 다르게 깔아 다른 BOX 와 나눈다
-   (2026-10-30 대표님 「로컬은 … 구분가능하게」 → 회색 틈·두 줄 선은 「없어보인다」「밤티」) */
-.mx-table .mx-group-row th.mx-local {
+/* 「현장」 묶음(LOCAL·MP·ROBOT) — 선을 더 긋지 않고 열 바탕을 한 톤 다르게 깔아 다른 BOX 와 나눈다
+   (2026-10-30 대표님 「로컬은 … 구분가능하게」 → 회색 틈·두 줄 선은 「없어보인다」「밤티」 · 「현장으로 묶고」) */
+.mx-table .mx-group-row th.mx-field {
   background: #26467a;
 }
-.mx-table th.mx-local {
+.mx-table th.mx-field {
   background: #e9eef5;
 }
-.mx-table td.mx-local {
+.mx-table td.mx-field {
   background: #f5f8fb;
 }
-.mx-table td.mx-matout.is-off.mx-local {
-  background:
-    repeating-linear-gradient(135deg, transparent 0 5px, #e6ebf1 5px 6px),
-    #f5f8fb;
+.mx-table td.mx-matout.is-off.mx-field {
+  background: repeating-linear-gradient(135deg, transparent 0 5px, #e6ebf1 5px 6px), #f5f8fb;
+}
+
+/* 이미 나간(출고완료·종결) 호기 — 「출고·종결 숨김」을 끄면 회색 음영으로 섞여 보인다.
+   다른 줄 색(납기 경고·차례 어긋남)은 그대로 (2026-10-30 대표님) */
+.mx-table tbody tr.mx-shipped > td,
+.mx-table tbody tr.mx-shipped > td.mx-sticky {
+  background: #eef0f3;
+}
+.mx-table tbody tr.mx-shipped > td {
+  color: var(--text-muted, #8b95a1);
+}
+/* 체크한 줄은 나간 호기여도 고른 색이 먼저 */
+.mx-table tbody tr.mx-shipped.is-checked > td,
+.mx-table tbody tr.mx-shipped.is-checked > td.mx-sticky {
+  background: var(--primary-softer, #f0f3f8);
 }

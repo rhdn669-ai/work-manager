@@ -260,8 +260,8 @@ describe('LOCAL·준비작업 단계 · 전체 출고 · 단계별 일자 (2026-
     박스입고일자: { [box]: { 판금: '2026-10-01', 자재_사급: '2026-10-05', 자재_도급: '2026-10-03' } },
     ...extra,
   });
-  it('표 차례는 LOCAL 이 맨 앞, 그다음 준비작업', () => {
-    expect(MATRIX_BOXES.slice(0, 2)).toEqual(['LOCAL', '준비작업']);
+  it('표 차례는 현장(LOCAL·MP·ROBOT)이 맨 앞, 그다음 준비작업', () => {
+    expect(MATRIX_BOXES.slice(0, 4)).toEqual(['LOCAL', 'MP', 'ROBOT', '준비작업']);
   });
   it('LOCAL 은 자재출고에서 멈춘다 — 판넬을 내보내도 전체 출고로 안 넘어간다', () => {
     const p = base('LOCAL', { 자재출고: { LOCAL: { at: '2026-10-29', short: 0 } }, 출고완료: true });

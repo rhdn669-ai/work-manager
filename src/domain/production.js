@@ -15,9 +15,10 @@ export const BUPMOK = PANEL_BOXES;
  *    MP 는 자재 사급 + 불량(2026-09-28 대표님 「Mp에 불량등록이 안됨」)
  */
 export const MATERIAL_ONLY_BOXES = ['준비작업', 'LOCAL'];
-// LOCAL 을 맨 앞에 따로 두고, 준비작업은 다른 BOX 와 같은 단계로 이어진다
-// (2026-10-30 대표님 「준비작업도 나머지 판넬과 동일한 순서로」 · 「로컬은 왼쪽으로 다른 것들과 살짝 띄워서」)
-export const MATRIX_BOXES = ['LOCAL', '준비작업', ...PANEL_BOXES];
+// 「현장」 묶음 — LOCAL·MP·ROBOT 은 맨 앞에 한 머리글로 묶는다. 준비작업은 다른 BOX 와 같은 단계로 이어진다
+// (2026-10-30 대표님 「준비작업도 나머지 판넬과 동일한 순서로」 · 「로컬 mp 로봇 3개는 상단에 현장으로 묶고」)
+export const FIELD_BOXES = ['LOCAL', 'MP', 'ROBOT'];
+export const MATRIX_BOXES = [...FIELD_BOXES, '준비작업', ...PANEL_BOXES.filter((b) => !FIELD_BOXES.includes(b))];
 // 자재 입고 항목 — 2단 구조: 판금(단일) · 자재{사급·도급}
 // 하네스{사급·제작}는 뺐다 — 표에서 칸이 없어졌고 BOX 상태도 하네스를 기다리지 않는다
 // (2026-10-20 대표님 「메티스 디에이치 공통 생산현황에서 기구 하네스 항목 삭제」). 옛 기록은 남겨 둔다.
