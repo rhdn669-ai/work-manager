@@ -3483,12 +3483,19 @@ body:has(.pr-page .mx-wrap) .main-content {
   }
 }
 
-/* LOCAL 은 자재만 보는 칸이라 다른 BOX 와 나눈다 — 준비작업 왼쪽에 두 줄 구분선.
-   처음엔 회색 6px 틈이었는데 칸이 끊겨 보였다 (2026-10-30 대표님 「너무 없어보이게 나눴는데」) */
-.mx-table th.mx-local-gap,
-.mx-table td.mx-local-gap {
-  border-left: 3px double #b0b8c1;
+/* LOCAL 은 자재만 보는 칸 — 선을 더 긋지 않고 열 바탕을 한 톤 다르게 깔아 다른 BOX 와 나눈다
+   (2026-10-30 대표님 「로컬은 … 구분가능하게」 → 회색 틈·두 줄 선은 「없어보인다」「밤티」) */
+.mx-table .mx-group-row th.mx-local {
+  background: #26467a;
 }
-.mx-group-row th.mx-local-gap {
-  border-left: 3px double rgba(255, 255, 255, 0.45);
+.mx-table th.mx-local {
+  background: #e9eef5;
+}
+.mx-table td.mx-local {
+  background: #f5f8fb;
+}
+.mx-table td.mx-matout.is-off.mx-local {
+  background:
+    repeating-linear-gradient(135deg, transparent 0 5px, #e6ebf1 5px 6px),
+    #f5f8fb;
 }

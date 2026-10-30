@@ -644,7 +644,7 @@ export default function ProductionMatrix({
               {/* BOX 는 단계 한 칸 — 자재·불량 세부는 자재·불량 메뉴와 BOX 요약 창으로 옮겼다
                   (2026-10-20 생산 메뉴 분리 · 명세 4-1). LOCAL·준비작업도 단계 칸 (2026-10-30 대표님) */}
               {boxesOf(company).map((b) => (
-                <th scope="col" key={b} className={`mx-stage-th${b === '준비작업' ? ' mx-local-gap' : ''}`}>
+                <th scope="col" key={b} className={`mx-stage-th${b === 'LOCAL' ? ' mx-local' : ''}`}>
                   {b}
                 </th>
               ))}
@@ -681,7 +681,7 @@ export default function ProductionMatrix({
                   scope="col"
                   key={b}
                   rowSpan={2}
-                  className={`mx-stage-th mx-box-start${b === '준비작업' ? ' mx-local-gap' : ''}`}
+                  className={`mx-stage-th mx-box-start${b === 'LOCAL' ? ' mx-local' : ''}`}
                 >
                   단계
                 </th>
@@ -912,7 +912,7 @@ const MatrixRow = memo(function MatrixRow({
               return (
                 <td
                   key={b}
-                  className={`mx-cell mx-boxmat mx-box-start mx-matout is-off${b === '준비작업' ? ' mx-local-gap' : ''}`}
+                  className={`mx-cell mx-boxmat mx-box-start mx-matout is-off${b === 'LOCAL' ? ' mx-local' : ''}`}
                   title={`이 호기는 ${b} 없음`}
                 />
               );
@@ -922,7 +922,7 @@ const MatrixRow = memo(function MatrixRow({
                 key={b}
                 stage={boxStage(p, b, matByBox?.[b])}
                 box={b}
-                gap={b === '준비작업'}
+                local={b === 'LOCAL'}
                 // LOCAL 은 자재뿐이라 누르면 바로 자재 현황 (2026-10-30 대표님 「누르면 자재쪽으로 이동」)
                 onOpen={() => (b === 'LOCAL' ? api.onMaterials(p.id, b) : api.onOpen(p.id, 'box', b))}
               />
@@ -983,11 +983,11 @@ const MatrixRow = memo(function MatrixRow({
 const boxesOf = (company) => MATRIX_BOXES.filter((b) => !isLiteBox(company, b));
 
 // BOX 단계 한 칸 — 누르면 BOX 요약 창 (2026-10-20 생산 메뉴 분리 · 명세 4-2·4-3)
-function StageCell({ stage, box, gap = false, onOpen }) {
+function StageCell({ stage, box, local = false, onOpen }) {
   const label = stageLabel(stage);
   return (
     <td
-      className={`mx-cell mx-stage mx-box-start${gap ? ' mx-local-gap' : ''}`}
+      className={`mx-cell mx-stage mx-box-start${local ? ' mx-local' : ''}`}
       onClick={onOpen}
       title={box === 'LOCAL' ? 'LOCAL — 눌러서 자재 현황 열기' : `${box} — 눌러서 자재·불량 요약 보기`}
     >
