@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fmtShort } from '../../utils/dateUtils';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { getBomProjects, getBomBySite } from '../../services/bomService';
 import { rowsForPanel } from '../../domain/panelBom';
 import { subscribeAllMaterials } from '../../services/panelMaterialsService';
@@ -134,7 +134,20 @@ export default function ProductionPage() {
       .catch(() => setBomProjects([]));
   }, []);
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState('현황');
+  // 보기(현황·자재·통계)는 주소에 싣는다 — 자재 칸을 눌러 자재 체크로 갔다가 뒤로 오면 보던 탭 그대로
+  // (2026-10-30 대표님 「자재 칸으로 이동해서 뒤로가기 하면 현황페이지로 넘어가버림」)
+  const [viewSp, setViewSp] = useSearchParams();
+  const view = VIEWS.includes(viewSp.get('view')) ? viewSp.get('view') : '현황';
+  const setView = (v) =>
+    setViewSp(
+      (prev) => {
+        const n = new URLSearchParams(prev);
+        if (v === '현황') n.delete('view');
+        else n.set('view', v);
+        return n;
+      },
+      { replace: true },
+    );
   const [q, setQ] = useState('');
   // 메티스 · 디에이치 — 불량·자재 메뉴와 고른 회사를 함께 기억한다 (2026-10-20)
   const [company, setCompany] = useProdCompany();

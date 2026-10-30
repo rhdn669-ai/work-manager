@@ -116,7 +116,8 @@ export default function MaterialStageMatrix({ panels, company, materials = {}, s
                 if (noMatCheck(p, b))
                   return <td key={b} className="mx-cell mx-box-start mx-matout is-off" title={`이 호기는 ${b} 없음`} />;
                 const st = boxMatStage(p, b, materials[p.id]?.[b]);
-                const n = st.key === '자재중' ? shortBox[p.id]?.[b] || 0 : 0;
+                // 어느 단계든 모자란 줄 수 — 출고한 BOX 도 (2026-10-30 대표님 「여기도 출고된것 부족 수량 빨간동그라미」)
+                const n = shortBox[p.id]?.[b] || 0;
                 const date = yymmdd(st.date);
                 return (
                   <td
@@ -125,10 +126,12 @@ export default function MaterialStageMatrix({ panels, company, materials = {}, s
                     onClick={() => onMaterials(p.id, b)}
                     title={`${b} — ${st.key}${n ? ` · ${n}줄 모자람` : ''}${date ? ` · ${date}` : ''} (눌러서 자재 체크)`}
                   >
+                    {/* 현황 탭과 같은 꼴 — 태그는 단계, 그 아래 그날 (2026-10-30 대표님 「생산현황처럼 현 상태 아래 일자」) */}
                     <span className={`mx-tag mx-stage-tag is-${TONE[st.key]}`}>
-                      {(st.key === '자재완료' || st.key === '자재출고') && date ? date : st.key}
+                      {st.key}
                       {n > 0 && <b className="mx-short-n">{n}</b>}
                     </span>
+                    {st.date && <span className="mx-stage-date">{String(st.date).slice(5, 10).replace('-', '.')}</span>}
                   </td>
                 );
               })}
