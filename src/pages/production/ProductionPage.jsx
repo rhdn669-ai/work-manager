@@ -501,7 +501,6 @@ export default function ProductionPage() {
                 orderPool={panels.filter((p) => !p.회사 || p.회사 === company)}
                 bomProjects={bomProjects}
                 editMode={editMode}
-                shortByPanel={matStatus.shortByPanel}
                 shortBox={matStatus.shortBox}
                 materials={materials}
               />

@@ -40,6 +40,7 @@ import {
   STAGE_TONE,
   stageLabel,
   stageTone,
+  stageDateOf,
   noMatOut,
   isLiteBox,
 } from '../../domain/production';
@@ -252,7 +253,6 @@ export default function ProductionMatrix({
   checkerName = '', // 종결 등 기록에 남길 이름
   editMode = false, // 「순서·삭제」 토글 — 켜야만 끌기 손잡이·고르기 체크박스가 나온다
   materials = {}, // { panelId: { box: items } } — BOX 단계 「자재중」 판단용 (2026-10-20)
-  shortByPanel = {}, // { panelId: 도급 부족 줄 수 } — 구성품 버튼에 빨간 숫자 (2026-09-05 대표님)
   shortBox = {}, // { panelId: { box: 모자란 줄 수 } } — BOX 칸 빨간 숫자 (2026-10-30)
 }) {
   const { toast, confirm } = useDialog();
@@ -659,9 +659,7 @@ export default function ProductionMatrix({
               <th scope="col" colSpan={2}>
                 일정
               </th>
-              <th scope="col" colSpan={2}>
-                판정
-              </th>
+              <th scope="col">판정</th>
             </tr>
             {/* 2행: 자재 그룹(판금·자재) + 불량·상태 — 하위 없는 칸은 rowSpan 2 */}
             <tr className="mx-sub-row">
@@ -705,9 +703,6 @@ export default function ProductionMatrix({
               </th>
               {/* 턴온 뒤 마무리 일정 7칸(I/O CHECK~전체 출고)은 표에서 뺐다 — 저장된 날짜는 그대로
                   (2026-10-30 대표님 「7칸 전부삭제」) */}
-              <th scope="col" rowSpan={2} className="mx-prog-th">
-                진행
-              </th>
               <th scope="col" rowSpan={2} className="mx-status-th">
                 상태
               </th>
@@ -731,8 +726,6 @@ export default function ProductionMatrix({
                     selectable={selectable}
                     checked={sel.has(p.id)}
                     canEditCells={canEditCells}
-                    hasMaterials={!!onMaterials}
-                    shortN={shortByPanel[p.id] || null}
                     matByBox={materials[p.id]}
                     shortBox={shortBox[p.id]}
                     bomProjects={bomProjects}
@@ -763,8 +756,6 @@ const MatrixRow = memo(function MatrixRow({
   selectable, // 줄 고르기 체크박스를 보일지
   checked, // 이 줄을 골랐는지 (Set 이 아니라 참·거짓만 넘겨 memo 를 지킨다)
   canEditCells, // 칸 수정 — 잠금을 푼 동안만
-  hasMaterials,
-  shortN = null, // { paid, free } — 도급·사급 부족 줄 수
   matByBox = null, // 이 호기 BOX별 구성품 체크
   shortBox = null, // 이 호기 BOX별 모자란 줄 수
   bomProjects,
@@ -821,33 +812,7 @@ const MatrixRow = memo(function MatrixRow({
               ) : (
                 <ProjectName name={p.프로젝트} className="mx-proj-name" />
               )}
-              {/* 구성품 입고 체크 — BOX 마다 두지 않고 호기당 하나 (2026-09-03 대표님
-            「개별로 두지말고 프로젝트 명 칸 옆에」). BOM 을 연결한 호기만 */}
-              {hasMaterials && p.bomLink?.projectId && (
-                <button
-                  type="button"
-                  className={`mx-mat-btn${shortN ? ' has-short' : ''}`}
-                  title={
-                    shortN
-                      ? `도급 ${shortN.paid}줄 · 사급 ${shortN.free}줄 부족 — 구성품 입고 체크`
-                      : '구성품 입고 체크 (BOM)'
-                  }
-                  aria-label="구성품 입고 체크"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    api.onMaterials(p.id);
-                  }}
-                >
-                  <Icon name="list" />
-                  {/* 도급(빨강)·사급(주황)을 따로 (2026-09-05 대표님) */}
-                  {shortN && (
-                    <b className="mx-mat-short">
-                      {shortN.paid > 0 && <span className="is-paid">{shortN.paid}</span>}
-                      {shortN.free > 0 && <span className="is-free">{shortN.free}</span>}
-                    </b>
-                  )}
-                </button>
-              )}
+              {/* 구성품 단추는 뺐다 — 자재는 「자재」 탭과 BOX 칸 빨간 숫자로 본다 (2026-10-30 대표님 「이제 이건 삭제해도 될듯」) */}
             </div>
           </td>
           <CycleCell
@@ -921,6 +886,7 @@ const MatrixRow = memo(function MatrixRow({
                 field={matOnly(api.company, b)}
                 tone={stageTone(api.company, b, boxStage(p, b, matByBox?.[b]))}
                 short={shortBox?.[b] || 0}
+                date={stageDateOf(p, b)}
                 // LOCAL 은 자재뿐이라 누르면 바로 자재 현황 (2026-10-30 대표님 「누르면 자재쪽으로 이동」)
                 onOpen={() => (matOnly(api.company, b) ? api.onMaterials(p.id, b) : api.onOpen(p.id, 'box', b))}
               />
@@ -928,17 +894,6 @@ const MatrixRow = memo(function MatrixRow({
           })}
           <Dt api={api} row={idx} p={p} field="납기" />
           <Dt api={api} row={idx} p={p} field="턴온" />
-          <td className="mx-cell mx-prog">
-            <div className="mx-prog-wrap">
-              <div className="mx-prog-track">
-                <div
-                  className={`mx-prog-fill${p.progress >= 100 ? ' is-done' : ''}`}
-                  style={{ width: `${Math.min(100, Number(p.progress) || 0)}%` }}
-                />
-              </div>
-              <span className="mx-prog-num">{p.progress}%</span>
-            </div>
-          </td>
           <td className="mx-cell">
             <span className="badge badge-sm" style={{ background: oc.bg, color: oc.fg }}>
               {p.overallStatus}
@@ -957,7 +912,7 @@ const boxesOf = (company) => matrixBoxesOf(company);
 const matOnly = (company, b) => b === 'LOCAL' || isLiteBox(company, b);
 
 // BOX 단계 한 칸 — 누르면 BOX 요약 창 (2026-10-20 생산 메뉴 분리 · 명세 4-2·4-3)
-function StageCell({ stage, box, field = false, tone, short = 0, onOpen }) {
+function StageCell({ stage, box, field = false, tone, short = 0, date = '', onOpen }) {
   // 자재 부족은 어느 단계든 빨간 숫자 하나로 (2026-10-30 대표님 「자재 건 어느 단계든 그냥 수량으로만」)
   const n = short || stage.short || 0;
   const label = stageLabel(stage);
@@ -975,6 +930,8 @@ function StageCell({ stage, box, field = false, tone, short = 0, onOpen }) {
           </b>
         )}
       </span>
+      {/* 그 단계가 된 날 — 태그 옆에 (2026-10-30 대표님 「각 상태 버튼 옆에 현 버튼 찍힌 날짜」) */}
+      {date && <span className="mx-stage-date">{date.slice(5).replace('-', '.')}</span>}
     </td>
   );
 }

@@ -3515,3 +3515,20 @@ body:has(.pr-page .mx-wrap) .main-content {
   color: var(--text-muted, #8b95a1);
   text-align: right;
 }
+/* BOX 칸 — 단계 태그 아래에 그 단계가 된 날 (2026-10-30 대표님).
+   날짜가 있는 줄·없는 줄이 같은 높이여야 스크롤 계산(ROW_H 53)이 맞는다 — 칸 높이를 53 으로 고정 */
+.mx-table td.mx-stage {
+  white-space: nowrap;
+  height: 53px;
+}
+.mx-stage-date {
+  /* 옆에 두면 BOX 칸이 90px 로 벌어져 탭 A9+(1340px)에서 표가 127px 넘쳤다 — 태그 바로 아래 한 줄로.
+     행 높이(53px) 안에 들어간다 */
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  line-height: 12px; /* 행 높이 53px(스크롤 계산값) 그대로 */
+  font-weight: 600;
+  color: var(--text-muted, #8b95a1);
+  font-variant-numeric: tabular-nums;
+}

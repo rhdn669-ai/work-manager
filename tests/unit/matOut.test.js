@@ -78,10 +78,12 @@ describe('하네스 뺀 뒤 BOX 상태 (2026-10-20)', () => {
 describe('생산현황 BOX 단계 (2026-10-20)', () => {
   const full = { 판금: true, 자재_사급: true, 자재_도급: true };
   const P = (extra) => ({ 회사: '디에이치', 프로젝트: 'X-231', ...extra });
-  it('대기 → 자재중 → 자재완료', () => {
+  it('현황 칸은 자재가 들어와도 대기 — 자재는 수량으로만 (2026-10-30 대표님)', () => {
     expect(boxStage(P({}), 'P/W BOX').key).toBe('대기');
-    expect(boxStage(P({ 박스입고: { 'P/W BOX': { 판금: true } } }), 'P/W BOX').key).toBe('자재중');
-    expect(boxStage(P({ 박스입고: { 'P/W BOX': full } }), 'P/W BOX').key).toBe('자재완료');
+    expect(boxStage(P({ 박스입고: { 'P/W BOX': { 판금: true } } }), 'P/W BOX').key).toBe('대기');
+    expect(boxStage(P({ 박스입고: { 'P/W BOX': full } }), 'P/W BOX').key).toBe('대기');
+    // 자재 탭은 그대로 자재중 · 자재완료
+    expect(boxMatStage(P({ 박스입고: { 'P/W BOX': { 판금: true } } }), 'P/W BOX').key).toBe('자재중');
   });
   it('출고 → 검수완료 (올린 불량이 다 끝났으면 — 자재는 막지 않는다, 2026-10-30)', () => {
     const base = { 박스입고: { 'P/W BOX': full }, 자재출고: { 'P/W BOX': { at: '2026-10-20', short: 2 } } };
@@ -139,18 +141,19 @@ describe('메티스 짝수 호기 준비작업·LOCAL (2026-10-20)', () => {
   it('짝수는 없음, 홀수·디에이치는 있음', () => {
     // 준비작업은 정방향도 LAN 을 받아 출고한다 (2026-10-30 대표님)
     expect(noMatOut({ 회사: '메티스', 프로젝트: 'YS-TEPS0926472' }, '준비작업')).toBe(false);
-    expect(noMatOut({ 회사: '메티스', 프로젝트: 'YS-TEPS0926472' }, 'LOCAL')).toBe(true);
+    expect(noMatOut({ 회사: '메티스', 프로젝트: 'YS-TEPS0926472' }, 'LOCAL')).toBe(false); // LOCAL 판금 (2026-10-30)
+    expect(noMatOut({ 회사: '메티스', 프로젝트: 'YS-TEPS0926472' }, 'ROBOT')).toBe(true);
     expect(noMatOut({ 회사: '메티스', 프로젝트: 'YS-TEPS0926471' }, '준비작업')).toBe(false);
     expect(noMatOut({ 회사: '디에이치', 프로젝트: 'X-472' }, 'LOCAL')).toBe(false);
   });
 });
 
 describe('boxStage 자재중 — 구성품을 하나라도 체크했으면 (2026-10-20 254호기)', () => {
-  it('판금·사급·도급이 다 안 찼어도 구성품 체크가 있으면 자재중, 없으면 대기', () => {
+  it('자재 탭 — 판금·사급·도급이 다 안 찼어도 구성품 체크가 있으면 자재중, 없으면 대기', () => {
     const p = { 회사: '메티스', 프로젝트: 'YS-TEPS0926254', 박스입고: {} };
-    expect(boxStage(p, 'S/D BOX').key).toBe('대기');
-    expect(boxStage(p, 'S/D BOX', { a: { qty: 1 } }).key).toBe('자재중');
-    expect(boxStage(p, 'S/D BOX', { a: { qty: 0 } }).key).toBe('대기');
+    expect(boxMatStage(p, 'S/D BOX').key).toBe('대기');
+    expect(boxMatStage(p, 'S/D BOX', { a: { qty: 1 } }).key).toBe('자재중');
+    expect(boxMatStage(p, 'S/D BOX', { a: { qty: 0 } }).key).toBe('대기');
   });
 });
 
@@ -209,8 +212,9 @@ describe('성적완료 — 검수완료와 출하 사이 (2026-10-29 대표님)'
 describe('메티스 짝수 — 자재 출고가 없는 BOX (탭은 보인다 · 2026-10-30 대표님 「숨기지말고 다시 돌려줘」)', () => {
   const even = { 회사: '메티스', 프로젝트: 'YS-TEPS0926232' };
   const odd = { 회사: '메티스', 프로젝트: 'YS-TEPS0926233' };
-  it('짝수는 ROBOT·MP·LOCAL 출고가 없고 준비작업·나머지는 있다', () => {
-    expect(['ROBOT', 'MP', 'LOCAL'].every((b) => noMatOut(even, b))).toBe(true);
+  it('짝수는 ROBOT·MP 출고가 없고 LOCAL·준비작업·나머지는 있다', () => {
+    expect(['ROBOT', 'MP'].every((b) => noMatOut(even, b))).toBe(true);
+    expect(noMatOut(even, 'LOCAL')).toBe(false);
     expect(noMatOut(even, '준비작업')).toBe(false);
     expect(noMatOut(even, 'P/W BOX')).toBe(false);
   });
@@ -243,8 +247,9 @@ describe('H/T BOX 하 칸 검수 — 전체·SMPS·드라고·단자대 (2026-10
 
 describe('메티스 짝수 — 자재 체크에서 빼는 BOX (2026-10-30 대표님 「로봇 엠피 로컬은 빼도되겠다」)', () => {
   const even = { 회사: '메티스', 프로젝트: 'YS-TEPS0926232' };
-  it('짝수는 ROBOT·MP·LOCAL 을 빼고 준비작업은 남긴다', () => {
-    expect(['ROBOT', 'MP', 'LOCAL'].every((b) => noMatCheck(even, b))).toBe(true);
+  it('짝수는 ROBOT·MP 를 빼고 LOCAL(판금)·준비작업은 남긴다', () => {
+    expect(['ROBOT', 'MP'].every((b) => noMatCheck(even, b))).toBe(true);
+    expect(noMatCheck(even, 'LOCAL')).toBe(false);
     expect(noMatCheck(even, '준비작업')).toBe(false);
   });
   it('홀수는 빼지 않는다', () => {
@@ -356,19 +361,17 @@ describe('준비작업 자재는 사급만 (2026-10-30 대표님 233호기 「�
   });
 });
 
-describe('자재 탭 단계 (2026-10-30 대표님 「자재중, 자재완료, 자재출고, 출하」)', () => {
+describe('자재 탭 단계 (2026-10-30 대표님 「자재중, 자재완료, 자재출고」 · 「출하 삭제」)', () => {
   const full = { 판금: true, 자재_사급: true, 자재_도급: true };
   const d = { 판금: '2026-10-01', 자재_사급: '2026-10-05', 자재_도급: '2026-10-03' };
-  it('대기 → 자재중 → 자재완료(마지막 입고일) → 자재출고(그날) → 출하', () => {
+  it('대기 → 자재중 → 자재완료(마지막 입고일) → 자재출고(그날)', () => {
     expect(boxMatStage({}, 'P/W BOX').key).toBe('대기');
     expect(boxMatStage({ 박스입고: { 'P/W BOX': { 판금: true } } }, 'P/W BOX').key).toBe('자재중');
     const done = { 박스입고: { 'P/W BOX': full }, 박스입고일자: { 'P/W BOX': d } };
     expect(boxMatStage(done, 'P/W BOX')).toEqual({ key: '자재완료', date: '2026-10-05' });
     const out = { ...done, 자재출고: { 'P/W BOX': { at: '2026-10-20', short: 0 } } };
     expect(boxMatStage(out, 'P/W BOX')).toMatchObject({ key: '자재출고', date: '2026-10-20' });
-    expect(boxMatStage({ ...out, 출고완료: true, 출고완료일: '2026-10-30' }, 'P/W BOX')).toEqual({
-      key: '출하',
-      date: '2026-10-30',
-    });
+    // 판넬이 나가도 자재 단계 그대로 — 「출하」는 없다 (2026-10-30 대표님 「출하 삭제」)
+    expect(boxMatStage({ ...out, 출고완료: true, 출고완료일: '2026-10-30' }, 'P/W BOX').key).toBe('자재출고');
   });
 });

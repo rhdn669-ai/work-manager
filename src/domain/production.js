@@ -132,11 +132,12 @@ export const isLiteBox = (company, box) => company === '메티스' && LITE_BOXES
 // 메티스 짝수 호기(정)는 ROBOT·MP·LOCAL·준비작업 자재 출고가 없다
 // (2026-10-20 대표님 「메티스 짝수는 로봇 mp 자재 출고도 표시 안함」 · 「메티스 짝수 로컬 준비작업도 자재출고 관리 x」)
 // 준비작업은 뺀다 — 정방향도 준비작업 LAN 을 받아 자재 출고한다 (2026-10-30 대표님 「정방향도 준비작업 랜이 목록에 있으니 자재출고 버튼 활성화」)
-const NO_OUT_EVEN = [...LITE_BOXES, 'LOCAL'];
+// LOCAL 도 뺀다 — 정방향도 LOCAL 판금을 받는다 (2026-10-30 대표님 「정방향도 판금때문에 로컬 살려야겠네」)
+const NO_OUT_EVEN = LITE_BOXES;
 export const noMatOut = (p, box) => p?.회사 === '메티스' && NO_OUT_EVEN.includes(box) && autoDir(p?.프로젝트) === '정';
 // 메티스 짝수(정)는 ROBOT·MP·LOCAL 자재 체크도 하지 않는다 — 자재 현황 탭·표에서 뺀다.
 // 준비작업은 남긴다 — 정방향 LAN 줄을 체크한다 (2026-10-30 대표님 「메티스정방향 로봇 엠피 로컬은 빼도되겠다」)
-const NO_CHECK_EVEN = [...LITE_BOXES, 'LOCAL'];
+const NO_CHECK_EVEN = LITE_BOXES; // LOCAL 은 다시 센다 (2026-10-30 「정방향도 판금때문에 로컬 살려야겠네」)
 export const noMatCheck = (p, box) =>
   p?.회사 === '메티스' && NO_CHECK_EVEN.includes(box) && autoDir(p?.프로젝트) === '정';
 
@@ -424,7 +425,9 @@ export function boxStage(p, box, matItems = null) {
     items.length > 0 || boxNoDefectChecked(p?.검수, box) || usesFloors(p?.검수, box) || !!(p?.부품검수자 || {})[box];
   if (inspected) return { key: '검수' };
   if (out) return { key: '자재출고', short: out.short || 0 };
-  return { key: matStage };
+  // 현황 칸은 자재중·자재완료를 쓰지 않는다 — 자재는 빨간 숫자(모자란 줄 수)와 「자재」 탭으로 본다
+  // (2026-10-30 대표님 「자재 건 어느 단계든 그냥 수량으로만」 · 「체크한게 없는데 자재중으로 뜸」)
+  return { key: '대기' };
 }
 
 /** 단계별 일자 — BOX 요약 창 (2026-10-30 대표님 「안에 단계별 일자 다 보이게」).
@@ -465,10 +468,16 @@ export function boxStageDates(p, box) {
   return rows;
 }
 
-/* ── 자재 단계 — 생산현황 「자재」 탭 (2026-10-30 대표님 「자재중, 자재완료, 자재출고, 출하」) ──
- * { key, date } — 판넬이 나갔으면 출하, 자재 출고했으면 그날, 자재가 다 찼으면 마지막 입고일. */
+/** 지금 단계가 된 날 — 생산현황 BOX 칸 태그 옆 (2026-10-30 대표님 「각 상태 버튼 옆에 현 버튼 찍힌 날짜」) */
+export function stageDateOf(p, box) {
+  const key = boxStage(p, box).key;
+  const k = key === '출하' ? '출고' : key;
+  return boxStageDates(p, box).find((r) => r.key === k)?.date || '';
+}
+
+/* ── 자재 단계 — 생산현황 「자재」 탭 (2026-10-30 대표님 「자재중, 자재완료, 자재출고」 · 「출하 삭제」) ──
+ * { key, date } — 자재 출고했으면 그날, 자재가 다 찼으면 마지막 입고일. 판넬이 나가도 자재 단계 그대로. */
 export function boxMatStage(p, box, matItems = null) {
-  if (p?.출고완료) return { key: '출하', date: p.출고완료일 || '' };
   const out = matOut(p, box);
   if (out) return { key: '자재출고', date: out.at || '', short: out.short || 0 };
   const mat = boxMat(p, box);

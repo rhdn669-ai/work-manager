@@ -7,8 +7,8 @@ import { materialBoxesOf, fieldBoxesOf, boxMatStage, noMatCheck } from '../../do
 // 생산현황 「자재」 탭 — 호기 × BOX 자재 단계 (2026-10-30 대표님 「생산현황 안에서 자재 현황 탭」).
 // 생산현황 표와 같은 꼴로, 칸에는 단계 하나 — 자재중이면 모자란 줄 수(빨간 숫자), 자재완료·자재출고는 그날.
 // 메티스 현장(LOCAL·MP·ROBOT)은 생산현황 표에서 빼고 여기서만 본다. 칸을 누르면 그 호기·BOX 자재 체크로.
-const MAT_FLOW = ['대기', '자재중', '자재완료', '자재출고', '출하'];
-const TONE = { 대기: 'wait', 자재중: 'mat', 자재완료: 'mat', 자재출고: 'done', 출하: 'ship' };
+const MAT_FLOW = ['대기', '자재중', '자재완료', '자재출고']; // 「출하」는 뺐다 (2026-10-30 대표님 「출하 삭제」)
+const TONE = { 대기: 'wait', 자재중: 'mat', 자재완료: 'mat', 자재출고: 'done' };
 
 const yymmdd = (d) => {
   const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
