@@ -18,6 +18,8 @@ import {
   isLiteBox,
   boxStage,
   STAGE_TONE,
+  stageLabel,
+  noMatOut,
   floorChecked,
 } from '../../domain/production';
 import { PANEL_BOXES } from '../../domain/boxes';
@@ -140,10 +142,14 @@ export default function DefectsPage() {
     return companyPanels.filter((p) => !shippedOf(p) && (!needle || String(p.프로젝트 || '').includes(needle)));
   }, [companyPanels, q]);
   const picked = panels.find((p) => p.id === panelId) || null;
-  const boxes = PANEL_BOXES.filter((b) => !isLiteBox(company, b));
+  // 준비작업도 검수한다 — 맨 앞에 (2026-10-30 대표님 「준비작업도 나머지 판넬과 동일한 순서로」).
+  // 메티스 짝수 호기는 준비작업이 없다 — 그 호기에서만 뺀다
+  const companyBoxes = ['준비작업', ...PANEL_BOXES.filter((b) => !isLiteBox(company, b))];
+  const boxesFor = (p) => companyBoxes.filter((b) => !(b === '준비작업' && noMatOut(p, b)));
+  const boxes = picked ? boxesFor(picked) : companyBoxes;
 
   // 현황 탭
-  const workerStats = useMemo(() => defectStatsByWorker(companyPanels, BUPMOK), [companyPanels]);
+  const workerStats = useMemo(() => defectStatsByWorker(companyPanels, ['준비작업', ...BUPMOK]), [companyPanels]);
   const maxRate = Math.max(...workerStats.map((s) => s.rate || 0), 1);
 
   if (userProfile && !allowed) return <Navigate to="/dashboard" replace />;
@@ -184,7 +190,7 @@ export default function DefectsPage() {
               <div className="pstrip-fade">
                 <div className="pstrip-scroll" role="tablist" aria-label="호기">
                   {units.map((p, i) => {
-                    const st = unitDefect(p, boxes);
+                    const st = unitDefect(p, boxesFor(p));
                     return (
                       <button
                         key={p.id}
@@ -234,7 +240,7 @@ export default function DefectsPage() {
               </div>
               <ul>
                 {units.map((p, i) => {
-                  const st = unitDefect(p, boxes);
+                  const st = unitDefect(p, boxesFor(p));
                   return (
                     <li key={p.id}>
                       <button
@@ -307,7 +313,7 @@ export default function DefectsPage() {
                         <span className="dreg-box-name">{b}</span>
                         <span className="dreg-box-stage">
                           <Icon name={tone === 'done' ? 'check' : tone === 'bad' ? 'alert' : 'clock'} />
-                          {st.key === '불량' ? `불량 ${n}건` : st.key}
+                          {st.key === '불량' ? `불량 ${n}건` : stageLabel(st)}
                         </span>
                         <span className="dreg-box-meta">
                           {total > 0 ? `등록 ${total} · 확인 ${total - n}` : '등록한 불량 없음'}

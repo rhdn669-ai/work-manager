@@ -17,7 +17,8 @@ export function collectPanelDefects(panel) {
   const insp = panel?.검수 || {};
   const out = [];
   [1, 2].forEach((n) => {
-    BUPMOK.forEach((box) => {
+    // 준비작업 불량도 모은다 (2026-10-30 대표님 「준비작업도 나머지 판넬과 동일한 순서로」 — 검수 추가)
+    ['준비작업', ...BUPMOK].forEach((box) => {
       const items = insp[`차${n}`]?.공정비고?.[box]?.항목 || [];
       items.forEach((it) => {
         if (!isDefect(it)) return; // 앱 전체 같은 규칙(domain/defectRule)

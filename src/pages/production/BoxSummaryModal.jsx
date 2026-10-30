@@ -11,6 +11,8 @@ import {
   shipPhotoCount,
   shipCertKeys,
   boxNoDefectChecked,
+  boxStageDates,
+  stageLabel,
   STAGE_TONE,
 } from '../../domain/production';
 import { isDefect } from '../../domain/defectRule';
@@ -31,6 +33,10 @@ export default function BoxSummaryModal({ panel: p, box, matItems = null, onClos
   const dates = boxMatDate(p, box);
   const out = matOut(p, box);
   const lite = isLiteBox(p.회사, box);
+  // LOCAL 은 자재뿐 — 불량·출고사진이 없다. 준비작업은 불량은 보고 성적서는 없다 (2026-10-30 대표님)
+  const noDefect = lite || box === 'LOCAL';
+  const noShip = noDefect || box === 'MP' || box === '준비작업';
+  const stageDates = boxStageDates(p, box);
   const items = [1, 2].flatMap((r) => p.검수?.[`차${r}`]?.공정비고?.[box]?.항목 || []).filter(isDefect);
   const open = items.filter((it) => !it.완료).length;
   const ships = shipPhotoCount(p, box);
@@ -38,7 +44,7 @@ export default function BoxSummaryModal({ panel: p, box, matItems = null, onClos
     onClose();
     navigate(path);
   };
-  const label = stage.key === '불량' ? `불량 ${stage.n}` : stage.key;
+  const label = stageLabel(stage);
 
   return (
     <Modal isOpen onClose={onClose} title={`${p.프로젝트 || '호기'} · ${box}`}>
@@ -46,6 +52,18 @@ export default function BoxSummaryModal({ panel: p, box, matItems = null, onClos
         <div className="bsum-stage">
           단계 <span className={`mx-tag mx-stage-tag is-${STAGE_TONE[stage.key]}`}>{label}</span>
         </div>
+        {/* 단계별 일자 — 기록이 없는 단계는 「—」 (2026-10-30 대표님 「안에 단계별 일자 다 보이게」) */}
+        <section className="bsum-sec">
+          <h4>단계별 일자</h4>
+          <dl className="bsum-list">
+            {stageDates.map((r) => (
+              <div key={r.key}>
+                <dt>{stageLabel({ key: r.key })}</dt>
+                <dd className={r.date ? 'is-on' : ''}>{r.date ? fmtShort(r.date) : '—'}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
         <section className="bsum-sec">
           <h4>자재</h4>
           <dl className="bsum-list">
@@ -67,7 +85,7 @@ export default function BoxSummaryModal({ panel: p, box, matItems = null, onClos
             </div>
           </dl>
         </section>
-        {!lite && (
+        {!noDefect && (
           <section className="bsum-sec">
             <h4>불량</h4>
             <dl className="bsum-list">
@@ -90,7 +108,7 @@ export default function BoxSummaryModal({ panel: p, box, matItems = null, onClos
             </dl>
           </section>
         )}
-        {box !== 'MP' && !lite && (
+        {!noShip && (
           <section className="bsum-sec">
             <h4>출고사진</h4>
             <div className="bsum-ship">
@@ -112,16 +130,16 @@ export default function BoxSummaryModal({ panel: p, box, matItems = null, onClos
             onClick={() => go(`/production/materials?tab=check&panel=${p.id}&box=${encodeURIComponent(box)}`)}
           >
             <Icon name="archive" className="btn-ic" />
-            자재 체크로
+            자재체크 이동
           </button>
-          {!lite && (
+          {!noDefect && (
             <button
               type="button"
               className="btn btn-primary"
               onClick={() => go(`/production/defects?tab=register&panel=${p.id}&box=${encodeURIComponent(box)}`)}
             >
               <Icon name="alert" className="btn-ic" />
-              불량으로
+              불량 이동
             </button>
           )}
         </div>

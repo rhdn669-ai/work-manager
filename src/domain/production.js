@@ -15,7 +15,9 @@ export const BUPMOK = PANEL_BOXES;
  *    MP 는 자재 사급 + 불량(2026-09-28 대표님 「Mp에 불량등록이 안됨」)
  */
 export const MATERIAL_ONLY_BOXES = ['준비작업', 'LOCAL'];
-export const MATRIX_BOXES = [...MATERIAL_ONLY_BOXES, ...PANEL_BOXES];
+// LOCAL 을 맨 앞에 따로 두고, 준비작업은 다른 BOX 와 같은 단계로 이어진다
+// (2026-10-30 대표님 「준비작업도 나머지 판넬과 동일한 순서로」 · 「로컬은 왼쪽으로 다른 것들과 살짝 띄워서」)
+export const MATRIX_BOXES = ['LOCAL', '준비작업', ...PANEL_BOXES];
 // 자재 입고 항목 — 2단 구조: 판금(단일) · 자재{사급·도급}
 // 하네스{사급·제작}는 뺐다 — 표에서 칸이 없어졌고 BOX 상태도 하네스를 기다리지 않는다
 // (2026-10-20 대표님 「메티스 디에이치 공통 생산현황에서 기구 하네스 항목 삭제」). 옛 기록은 남겨 둔다.
@@ -94,7 +96,7 @@ export const AFTER_TURNON = [
   { key: '고객검수', label: '고객검수' },
   { key: '출하검수', label: '출하검수' },
   { key: '포장', label: '포장' },
-  { key: '출하', label: '출하' },
+  { key: '출하', label: '전체 출고' }, // 저장은 출하 그대로 (2026-10-30 대표님 「출하 명칭을 전체 출고로 통일」)
 ];
 export const AFTER_TURNON_KEYS = AFTER_TURNON.map((f) => f.key);
 
@@ -358,6 +360,9 @@ export const STAGE_TONE = {
   성적완료: 'cert',
   출하: 'ship',
 };
+// 단계 이름 — 저장·계산 열쇠는 「출하」 그대로, 화면에는 「전체 출고」 (2026-10-30 대표님 「출하 명칭을 전체 출고로 통일」)
+export const stageLabel = (stage) =>
+  stage.key === '불량' ? `불량 ${stage.n}` : stage.key === '출하' ? '전체 출고' : stage.key;
 function boxItems(insp, box) {
   return [1, 2].flatMap((r) => insp?.[`차${r}`]?.공정비고?.[box]?.항목 || []).filter(isDefect);
 }
@@ -372,6 +377,8 @@ export function boxStage(p, box, matItems = null) {
   const matStage = matsDone ? '자재완료' : started ? '자재중' : '대기';
   // 판넬을 내보냈으면(출고완료 · 2차 검수 끝) 출하 — 안 끝난 불량은 그래도 빨강으로 남긴다
   const shipped = !!(p?.출고완료 || p?.insp2done);
+  // LOCAL 은 자재까지만 — 대기 → 자재중 → 자재완료 → 자재출고 (2026-10-30 대표님)
+  if (box === 'LOCAL') return out ? { key: '자재출고', short: out.short || 0 } : { key: matStage };
   if (isLiteBox(p?.회사, box)) {
     if (shipped) return { key: '출하' };
     const done = noMatOut(p, box) ? matsDone : !!out;
@@ -381,7 +388,9 @@ export function boxStage(p, box, matItems = null) {
   const open = items.filter((it) => !it.완료).length;
   if (open > 0) return { key: '불량', n: open };
   if (shipped) return { key: '출하' };
-  if (deriveBoxStatus(p, box) === '완료') return { key: hasShipCert(p, box) ? '성적완료' : '검수완료' };
+  // 준비작업은 성적서가 없다 — 검수완료 다음 바로 전체 출고 (2026-10-30 대표님 「성적완료만 빼고」)
+  if (deriveBoxStatus(p, box) === '완료')
+    return { key: box !== '준비작업' && hasShipCert(p, box) ? '성적완료' : '검수완료' };
   // 검수가 시작됐나 — 불량을 하나라도 올렸거나 「불량 없음」·검수자 기록이 있으면. 자재출고를 안 눌렀어도
   // 검수를 했으면 검수다 — 불량을 다 올리고 확인까지 했는데 「대기」로 보여 기록이 없는 줄 알았다
   // (2026-10-20 대표님 디에이치 080·081호기)
@@ -390,6 +399,42 @@ export function boxStage(p, box, matItems = null) {
   if (inspected) return { key: '검수' };
   if (out) return { key: '자재출고', short: out.short || 0 };
   return { key: matStage };
+}
+
+/** 단계별 일자 — BOX 요약 창 (2026-10-30 대표님 「안에 단계별 일자 다 보이게」).
+ *  { key, date } 차례대로. 기록이 없으면 date 는 '' — 그 BOX 에 없는 단계는 아예 뺀다 */
+export function boxStageDates(p, box) {
+  const day = (v) => String(v || '').slice(0, 10);
+  const maxOf = (xs) => xs.map(day).filter(Boolean).sort().pop() || '';
+  const minOf = (xs) => xs.map(day).filter(Boolean).sort()[0] || '';
+  const mat = boxMat(p, box);
+  const md = boxMatDate(p, box);
+  const matDone = JAIP.every((k) => mat[k]) ? maxOf(JAIP.map((k) => md[k])) : '';
+  const out = matOut(p, box);
+  const rows = [
+    { key: '자재완료', date: matDone },
+    { key: '자재출고', date: day(out?.at) },
+  ];
+  if (box === 'LOCAL') return rows;
+  const secs = [1, 2].map((r) => p?.검수?.[`차${r}`]?.공정비고?.[box]).filter(Boolean);
+  const items = boxItems(p?.검수, box);
+  const checks = secs.flatMap((s) => [
+    s.불량없음 ? s.확인일자 : '',
+    ...Object.values(s.층불량없음 || {}).map((x) => x?.확인일자),
+  ]);
+  const st = boxStage(p, box).key;
+  const doneKeys = ['검수완료', '성적완료', '출하'];
+  rows.push({ key: '검수', date: minOf([...items.map((it) => it.일자), ...checks]) });
+  rows.push({
+    key: '검수완료',
+    date: doneKeys.includes(st) ? maxOf([...checks, ...items.map((it) => it.조치일시 || it.완료일 || '')]) : '',
+  });
+  if (box !== '준비작업' && !isLiteBox(p?.회사, box)) {
+    const v = boxShipPhotos(p, box);
+    rows.push({ key: '성적완료', date: minOf(shipCertKeys(p, box).map((k) => v[`${k}_정보`]?.at)) });
+  }
+  rows.push({ key: '출하', date: day(p?.출고완료일 || p?.출하) });
+  return rows;
 }
 
 /* ── 로직 ── */

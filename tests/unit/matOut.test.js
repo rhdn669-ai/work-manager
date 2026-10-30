@@ -9,6 +9,9 @@ import {
   subNoneLabel,
   BUPMOK,
   boxStage,
+  boxStageDates,
+  stageLabel,
+  MATRIX_BOXES,
 } from '../../src/domain/production';
 
 // 자재 출고 · 메티스 ROBOT·MP 정리 (2026-10-20 대표님)
@@ -246,5 +249,52 @@ describe('H/T 하 칸 이름 (2026-10-30 대표님 「히터하부 전체를 불
     expect(subNoneLabel('H/T BOX 하', '전체')).toBe('불량 없음');
     expect(subNoneLabel('H/T BOX 하', 'SMPS')).toBe('SMPS 불량 없음');
     expect(subLabel('P/W BOX', '1층')).toBe('1층');
+  });
+});
+
+describe('LOCAL·준비작업 단계 · 전체 출고 · 단계별 일자 (2026-10-30 대표님)', () => {
+  const mats = (d) => ({ 판금: true, 자재_사급: true, 자재_도급: true, _d: d });
+  const base = (box, extra = {}) => ({
+    회사: '디에이치',
+    박스입고: { [box]: mats() },
+    박스입고일자: { [box]: { 판금: '2026-10-01', 자재_사급: '2026-10-05', 자재_도급: '2026-10-03' } },
+    ...extra,
+  });
+  it('표 차례는 LOCAL 이 맨 앞, 그다음 준비작업', () => {
+    expect(MATRIX_BOXES.slice(0, 2)).toEqual(['LOCAL', '준비작업']);
+  });
+  it('LOCAL 은 자재출고에서 멈춘다 — 판넬을 내보내도 전체 출고로 안 넘어간다', () => {
+    const p = base('LOCAL', { 자재출고: { LOCAL: { at: '2026-10-29', short: 0 } }, 출고완료: true });
+    expect(boxStage(p, 'LOCAL').key).toBe('자재출고');
+    expect(boxStage(base('LOCAL'), 'LOCAL').key).toBe('자재완료');
+  });
+  it('준비작업은 검수를 거치고 성적서가 있어도 성적완료가 없다', () => {
+    const sec = { 차1: { 공정비고: { 준비작업: { 항목: [], 불량없음: true, 확인일자: '2026-10-30' } } } };
+    const p = base('준비작업', { 검수: sec, 출고사진: { 준비작업: { 성적서: 'u' } } });
+    expect(boxStage(p, '준비작업').key).toBe('검수완료');
+    expect(boxStage({ ...p, 출고완료: true }, '준비작업').key).toBe('출하');
+  });
+  it('화면 이름 — 출하는 전체 출고', () => {
+    expect(stageLabel({ key: '출하' })).toBe('전체 출고');
+    expect(stageLabel({ key: '불량', n: 2 })).toBe('불량 2');
+  });
+  it('단계별 일자', () => {
+    const sec = { 차1: { 공정비고: { 'P/W BOX': { 항목: [], 불량없음: true, 확인일자: '2026-10-30' } } } };
+    const p = base('P/W BOX', {
+      검수: sec,
+      자재출고: { 'P/W BOX': { at: '2026-10-20', short: 0 } },
+      출고사진: { 'P/W BOX': { 성적서: 'u', 성적서_정보: { at: '2026-10-28' } } },
+    });
+    const d = Object.fromEntries(boxStageDates(p, 'P/W BOX').map((r) => [r.key, r.date]));
+    expect(d).toEqual({
+      자재완료: '2026-10-05',
+      자재출고: '2026-10-20',
+      검수: '2026-10-30',
+      검수완료: '2026-10-30',
+      성적완료: '2026-10-28',
+      출하: '',
+    });
+    expect(boxStageDates(base('LOCAL'), 'LOCAL').map((r) => r.key)).toEqual(['자재완료', '자재출고']);
+    expect(boxStageDates(base('준비작업'), '준비작업').map((r) => r.key)).not.toContain('성적완료');
   });
 });

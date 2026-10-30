@@ -3482,3 +3482,10 @@ body:has(.pr-page .mx-wrap) .main-content {
     width: 110px;
   }
 }
+
+/* LOCAL 은 자재만 보는 칸이라 다른 BOX 와 살짝 띄운다 — 준비작업 왼쪽에 회색 틈
+   (2026-10-30 대표님 「로컬은 왼쪽으로 다른 것들과 살짝 띄워서 구분가능하게」) */
+.mx-table th.mx-local-gap,
+.mx-table td.mx-local-gap {
+  border-left: 6px solid var(--bg, #f2f4f6);
+}

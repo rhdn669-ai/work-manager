@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import Icon from '../common/Icon';
-import { STAGE_TONE } from '../../domain/production';
+import { STAGE_TONE, stageLabel } from '../../domain/production';
 import '../../styles/production.css';
 
 // BOX 단계가 어떤 순서로 흐르는지 — 생산현황·불량 화면 위쪽에 둔다 (2026-10-20 대표님
@@ -13,7 +13,7 @@ export default function StageFlow({ className = '' }) {
       {FLOW.map((s, i) => (
         <Fragment key={s}>
           {i > 0 && <Icon name="chevronRight" className="stage-flow-sep" />}
-          <span className={`mx-tag mx-stage-tag is-${STAGE_TONE[s]}`}>{s}</span>
+          <span className={`mx-tag mx-stage-tag is-${STAGE_TONE[s]}`}>{stageLabel({ key: s })}</span>
         </Fragment>
       ))}
       <span className="stage-flow-bad">

@@ -32,8 +32,6 @@ import {
   JAIP_GROUPS,
   OVERALL_CFG,
   getDday,
-  boxMat,
-  boxMatDate,
   MP_DEFECT_ITEMS,
   AFTER_TURNON,
   AFTER_TURNON_KEYS,
@@ -41,8 +39,8 @@ import {
   dirLocked,
   boxStage,
   STAGE_TONE,
+  stageLabel,
   noMatOut,
-  matOut,
   isLiteBox,
 } from '../../domain/production';
 import { splitPasted, mapPastedValues } from '../../utils/pasteColumn';
@@ -644,18 +642,12 @@ export default function ProductionMatrix({
                 기본
               </th>
               {/* BOX 는 단계 한 칸 — 자재·불량 세부는 자재·불량 메뉴와 BOX 요약 창으로 옮겼다
-                  (2026-10-20 생산 메뉴 분리 · 명세 4-1). 준비작업·LOCAL 은 자재 사급 한 칸 그대로 */}
-              {boxesOf(company).map((b) =>
-                MATERIAL_ONLY_BOXES.includes(b) ? (
-                  <th scope="col" key={b}>
-                    {b}
-                  </th>
-                ) : (
-                  <th scope="col" key={b} className="mx-stage-th">
-                    {b}
-                  </th>
-                ),
-              )}
+                  (2026-10-20 생산 메뉴 분리 · 명세 4-1). LOCAL·준비작업도 단계 칸 (2026-10-30 대표님) */}
+              {boxesOf(company).map((b) => (
+                <th scope="col" key={b} className={`mx-stage-th${b === '준비작업' ? ' mx-local-gap' : ''}`}>
+                  {b}
+                </th>
+              ))}
               <th scope="col" colSpan={2 + AFTER_TURNON.length}>
                 일정
               </th>
@@ -682,25 +674,18 @@ export default function ProductionMatrix({
               <th scope="col" rowSpan={2}>
                 CHUCK
               </th>
-              {boxesOf(company).map((b) =>
-                MATERIAL_ONLY_BOXES.includes(b) ? (
-                  // 준비작업·LOCAL — 자재 사급 한 칸만. 두 칸이 나란히 「자재 사급 · 자재 사급」으로 읽혀
-                  // 어느 BOX 것인지 위에 작게 적는다 (2026-09-28 점검)
-                  <Fragment key={b}>
-                    <th scope="col" className="mx-sub-th mx-box-start" rowSpan={2}>
-                      <span className="mx-sub-owner">{b === '준비작업' ? '준비' : b}</span>
-                      {/* 이름만 「자재 출고일」 — 저장은 자재_사급 그대로 (2026-10-20 대표님 「자재 사급 말고 자재 출고 일로」) */}
-                      자재 출고일
-                    </th>
-                  </Fragment>
-                ) : (
-                  // BOX 이름은 네이비 1행에만, 아래 두 줄은 다른 칸처럼 옅은 회색 — 남색이 3줄 내리 칠해져
-                  // 머리글 결이 끊겼다 (2026-10-20 대표님 「거슬린다」)
-                  <th scope="col" key={b} rowSpan={2} className="mx-stage-th mx-box-start">
-                    단계
-                  </th>
-                ),
-              )}
+              {/* BOX 이름은 네이비 1행에만, 아래 두 줄은 다른 칸처럼 옅은 회색 — 남색이 3줄 내리 칠해져
+                  머리글 결이 끊겼다 (2026-10-20 대표님 「거슬린다」) */}
+              {boxesOf(company).map((b) => (
+                <th
+                  scope="col"
+                  key={b}
+                  rowSpan={2}
+                  className={`mx-stage-th mx-box-start${b === '준비작업' ? ' mx-local-gap' : ''}`}
+                >
+                  단계
+                </th>
+              ))}
               {/* 자재 납기(발주)와 헷갈려 「판넬납기」로 부른다 — 저장 필드명은 납기 그대로 */}
               <th scope="col" rowSpan={2}>
                 판넬납기
@@ -925,40 +910,11 @@ const MatrixRow = memo(function MatrixRow({
               // 메티스 짝수 호기는 준비작업·LOCAL 을 하지 않는다 — 날짜가 있어도 감추고 못 누르게 빗금 칸
               // (2026-10-20 대표님 「준비작업 로컬 체크 안하기로 한 호기가 체크 되어있고 … 비활성으로」)
               return (
-                <td key={b} className="mx-cell mx-boxmat mx-box-start mx-matout is-off" title={`이 호기는 ${b} 없음`} />
-              );
-            }
-            if (MATERIAL_ONLY_BOXES.includes(b)) {
-              // 준비작업·LOCAL — 자재 사급 한 칸 (2026-09-05 대표님)
-              // 자재 출고한 날을 보인다 — 모자란 채로 내보냈으면 빨간 숫자. 출고 기록이 없는 옛 호기는 자재 완료일
-              // (2026-10-30 대표님 「251호기 준비작업 출고 했는데 생산현황에 왜 표시안됨」 → A안)
-              const o = matOut(p, b);
-              const on = !!boxMat(p, b).자재_사급;
-              const dt = boxMatDate(p, b).자재_사급;
-              return (
-                <Fragment key={b}>
-                  <td
-                    className="mx-cell mx-boxmat mx-box-start"
-                    style={{ cursor: 'pointer' }}
-                    // 누르면 그 호기·BOX 의 자재 현황으로 (2026-10-30 대표님 「누르면 자재쪽으로 이동」)
-                    onClick={() => api.onMaterials(p.id, b)}
-                    title={`${b} 자재 현황 열기`}
-                  >
-                    {o ? (
-                      <span
-                        className="mx-tag mx-stage-tag is-done"
-                        title={o.short > 0 ? `${o.short}종 모자란 채로 출고` : ''}
-                      >
-                        {mmdd(o.at) || <Icon name="check" />}
-                        {o.short > 0 && <b className="mx-short-n">{o.short}</b>}
-                      </span>
-                    ) : on ? (
-                      <span className="mx-tag is-done">{mmdd(dt) || <Icon name="check" />}</span>
-                    ) : (
-                      ''
-                    )}
-                  </td>
-                </Fragment>
+                <td
+                  key={b}
+                  className={`mx-cell mx-boxmat mx-box-start mx-matout is-off${b === '준비작업' ? ' mx-local-gap' : ''}`}
+                  title={`이 호기는 ${b} 없음`}
+                />
               );
             }
             return (
@@ -966,7 +922,9 @@ const MatrixRow = memo(function MatrixRow({
                 key={b}
                 stage={boxStage(p, b, matByBox?.[b])}
                 box={b}
-                onOpen={() => api.onOpen(p.id, 'box', b)}
+                gap={b === '준비작업'}
+                // LOCAL 은 자재뿐이라 누르면 바로 자재 현황 (2026-10-30 대표님 「누르면 자재쪽으로 이동」)
+                onOpen={() => (b === 'LOCAL' ? api.onMaterials(p.id, b) : api.onOpen(p.id, 'box', b))}
               />
             );
           })}
@@ -1025,10 +983,14 @@ const MatrixRow = memo(function MatrixRow({
 const boxesOf = (company) => MATRIX_BOXES.filter((b) => !isLiteBox(company, b));
 
 // BOX 단계 한 칸 — 누르면 BOX 요약 창 (2026-10-20 생산 메뉴 분리 · 명세 4-2·4-3)
-function StageCell({ stage, box, onOpen }) {
-  const label = stage.key === '불량' ? `불량 ${stage.n}` : stage.key;
+function StageCell({ stage, box, gap = false, onOpen }) {
+  const label = stageLabel(stage);
   return (
-    <td className="mx-cell mx-stage mx-box-start" onClick={onOpen} title={`${box} — 눌러서 자재·불량 요약 보기`}>
+    <td
+      className={`mx-cell mx-stage mx-box-start${gap ? ' mx-local-gap' : ''}`}
+      onClick={onOpen}
+      title={box === 'LOCAL' ? 'LOCAL — 눌러서 자재 현황 열기' : `${box} — 눌러서 자재·불량 요약 보기`}
+    >
       <span className={`mx-tag mx-stage-tag is-${STAGE_TONE[stage.key]}`}>
         {label}
         {stage.short > 0 && <b className="mx-short-n">{stage.short}</b>}
