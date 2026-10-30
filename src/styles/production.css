@@ -3485,17 +3485,6 @@ body:has(.pr-page .mx-wrap) .main-content {
 .mx-table th.mx-status-th {
   min-width: 64px;
 }
-/* 「현장」 아래 LOCAL·MP·ROBOT — 이름 밑에 작게 「단계」 (2026-10-30 대표님 「이거 단계 표시는 어디감 상부에」) */
-.mx-field-name {
-  display: block;
-}
-.mx-field-sub {
-  display: block;
-  margin-top: 2px;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--text-muted, #8b95a1);
-}
 /* 기본 칸(No·프로젝트·정역·자재·CHUCK)은 폭을 못 박는다 — 넓은 화면에서 남는 폭을 이 칸들이 먹어 빈 곳이 컸다.
    폭이 정해진 칸은 남는 폭을 받지 않는다 (2026-10-30 대표님 「여기 공백 너무 많이 잡음」) */
 .mx-table th.mx-tight.mx-col-dir {
@@ -3506,4 +3495,23 @@ body:has(.pr-page .mx-wrap) .main-content {
 }
 .mx-table th.mx-tight.mx-col-chuck {
   width: 72px;
+}
+/* 단계 흐름 두 줄 — BOX · 현장 (2026-10-30 대표님 「이 순서 현장 전용껏도 표시해야지」) */
+.stage-flows {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start; /* 두 줄의 「BOX」·「현장」 이름이 위아래로 맞게 */
+  gap: 6px;
+  margin-left: auto;
+}
+.stage-flows .stage-flow {
+  margin-left: 0;
+}
+.stage-flow-label {
+  min-width: 30px;
+  margin-right: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted, #8b95a1);
+  text-align: right;
 }

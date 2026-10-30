@@ -33,6 +33,7 @@ import {
   napgiColorOf,
   unresolvedDefectParts,
   jaipRollup,
+  fieldBoxesOf,
 } from '../../domain/production';
 import '../../styles/production.css';
 import '../../styles/workers.css';
@@ -455,7 +456,8 @@ export default function ProductionPage() {
             >
               출고·종결 숨김
             </button>
-            <StageFlow />
+            {/* 메티스는 현장(LOCAL·MP·ROBOT) 흐름도 한 줄 더 */}
+            <StageFlow field={fieldBoxesOf(company).length > 0} />
           </div>
 
           {loading ? (

@@ -686,8 +686,7 @@ export default function ProductionMatrix({
                   (2026-10-30 대표님 「단계 칸 지우고 이전처럼 2칸」) */}
               {fieldBoxes.map((b) => (
                 <th scope="col" key={b} rowSpan={2} className="mx-stage-th mx-box-start">
-                  <span className="mx-field-name">{b}</span>
-                  <span className="mx-field-sub">단계</span>
+                  {b}
                 </th>
               ))}
               {restBoxes.map((b) => (
