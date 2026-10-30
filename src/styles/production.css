@@ -3483,9 +3483,12 @@ body:has(.pr-page .mx-wrap) .main-content {
   }
 }
 
-/* LOCAL 은 자재만 보는 칸이라 다른 BOX 와 살짝 띄운다 — 준비작업 왼쪽에 회색 틈
-   (2026-10-30 대표님 「로컬은 왼쪽으로 다른 것들과 살짝 띄워서 구분가능하게」) */
+/* LOCAL 은 자재만 보는 칸이라 다른 BOX 와 나눈다 — 준비작업 왼쪽에 두 줄 구분선.
+   처음엔 회색 6px 틈이었는데 칸이 끊겨 보였다 (2026-10-30 대표님 「너무 없어보이게 나눴는데」) */
 .mx-table th.mx-local-gap,
 .mx-table td.mx-local-gap {
-  border-left: 6px solid var(--bg, #f2f4f6);
+  border-left: 3px double #b0b8c1;
+}
+.mx-group-row th.mx-local-gap {
+  border-left: 3px double rgba(255, 255, 255, 0.45);
 }
