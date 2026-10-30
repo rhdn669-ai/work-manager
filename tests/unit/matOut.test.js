@@ -197,3 +197,24 @@ describe('메티스 짝수 — 자재 체크에서 숨기는 BOX (2026-10-30 대
     expect(noMatOut({ 회사: '디에이치', 프로젝트: 'YS-TEPS1026080' }, 'ROBOT')).toBe(false);
   });
 });
+
+describe('H/T BOX 하 칸 검수 — 전체·SMPS·드라고·단자대 (2026-10-30 대표님)', () => {
+  const base = {
+    회사: '디에이치',
+    프로젝트: 'YS-TEPS1026092',
+    박스입고: { 'H/T BOX 하': { 판금: 1, 자재_사급: 1, 자재_도급: 1 } },
+  };
+  const sec = (s) => ({ ...base, 검수: { 차1: { 공정비고: { 'H/T BOX 하': s } } } });
+  it('칸으로 검수하면 네 칸이 다 끝나야 검수완료', () => {
+    const three = sec({ 항목: [{ 내용: 'a', 하위: 'SMPS', 완료: true }], 층불량없음: { 전체: {}, 드라고: {} } });
+    expect(boxStage(three, 'H/T BOX 하').key).toBe('검수');
+    const four = sec({
+      항목: [{ 내용: 'a', 하위: 'SMPS', 완료: true }],
+      층불량없음: { 전체: {}, 드라고: {}, 단자대: {} },
+    });
+    expect(boxStage(four, 'H/T BOX 하').key).toBe('검수완료');
+  });
+  it('칸 기록이 없는 옛 BOX 는 예전처럼 불량 없음 하나로', () => {
+    expect(boxStage(sec({ 항목: [], 불량없음: true }), 'H/T BOX 하').key).toBe('검수완료');
+  });
+});

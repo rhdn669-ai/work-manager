@@ -16,7 +16,7 @@ import ImageLightbox from '../../components/common/ImageLightbox';
 import Select from '../../components/common/Select';
 import { getBomProjects } from '../../services/bomService';
 import { makeBomLink, siblingsForCopy } from '../../domain/panelBom';
-import { OVERALL_CFG, AFTER_TURNON, subsOf, dirLocked, missingShipCert } from '../../domain/production';
+import { OVERALL_CFG, AFTER_TURNON, subsOf, sectionsOf, dirLocked, missingShipCert } from '../../domain/production';
 import { groupOfType, typeKeyOf } from '../../domain/defectTypes';
 import { useDefectTaxonomy } from '../../hooks/useDefectTypes';
 import WorkerPicker from '../../components/production/WorkerPicker';
@@ -379,7 +379,9 @@ export default function ProductionPanelModal({
             <em className="defect-untyped-warn">
               {part === 'MP'
                 ? '항목(MAIN·PLC…)을 고르지 않은 불량이 있습니다 — 어느 부위 불량인지 남지 않습니다'
-                : '층을 고르지 않은 불량이 있습니다 — 어느 층 불량인지 남지 않습니다'}
+                : part === 'P/W BOX'
+                  ? '층을 고르지 않은 불량이 있습니다 — 어느 층 불량인지 남지 않습니다'
+                  : '칸을 고르지 않은 불량이 있습니다 — 어느 칸 불량인지 남지 않습니다'}
             </em>
           )}
           {items.some((it) => isDefect(it) && !it.유형) && (
@@ -456,8 +458,8 @@ export default function ProductionPanelModal({
                       <Select
                         value={it.하위 || ''}
                         disabled={!canDefect}
-                        ariaLabel={part === 'MP' ? 'MP 하위 항목' : 'P/W BOX 층'}
-                        placeholder={part === 'MP' ? '항목 선택 *' : '층 선택 *'}
+                        ariaLabel={part === 'MP' ? 'MP 하위 항목' : `${part} 칸`}
+                        placeholder={part === 'MP' ? '항목 선택 *' : part === 'P/W BOX' ? '층 선택 *' : '칸 선택 *'}
                         options={subsOf(part).map((k) => ({ value: k, label: k }))}
                         onChange={(v) => mutSec((s) => withItem(s, it, i, (x) => (x.하위 = v)))}
                       />
@@ -764,10 +766,11 @@ export default function ProductionPanelModal({
           {/* 「불량 없음」 — 들여다봤고 불량이 없다는 표시.
               이걸 체크해야 박스가 완료로 넘어간다. 자재만 들어온 상태는 완료가 아니다.
               (2026-08-22 대표님: 상태는 불량 확인까지 되어야 완료) */}
-          {/* P/W BOX 층 — 층마다 「불량 없음」. 세 층이 다 끝나야 BOX 가 검수완료 (2026-10-20 대표님) */}
+          {/* 칸으로 나눠 검수하는 BOX(P/W 층 · H/T 하 칸) — 칸마다 「불량 없음」. 다 끝나야 BOX 가 검수완료
+              (2026-10-20 대표님 P/W · 2026-10-30 대표님 H/T 하) */}
           {canDefect &&
             round === 1 &&
-            part === 'P/W BOX' &&
+            sectionsOf(part) &&
             sub &&
             (() => {
               const floorItems = items.filter((it) => isDefect(it) && it.하위 === sub);
@@ -791,16 +794,16 @@ export default function ProductionPanelModal({
                     {sub} 불량 없음
                     <em>
                       {floorItems.length > 0
-                        ? '이 층에 등록된 불량이 있어 체크할 수 없습니다'
+                        ? `이 ${part === 'P/W BOX' ? '층' : '칸'}에 등록된 불량이 있어 체크할 수 없습니다`
                         : rec
                           ? `${rec.확인자 || ''} · ${rec.확인일자 || ''}`
-                          : '확인 후 체크 — 세 층이 다 끝나면 P/W BOX 가 검수완료됩니다'}
+                          : `확인 후 체크 — ${sectionsOf(part).join('·')}이(가) 다 끝나면 ${part}가 검수완료됩니다`}
                     </em>
                   </span>
                 </label>
               );
             })()}
-          {canDefect && round === 1 && !(part === 'P/W BOX' && sub) && (
+          {canDefect && round === 1 && !(sectionsOf(part) && sub) && (
             <label className={`defect-none-row${items.length > 0 ? ' is-disabled' : ''}`}>
               <input
                 type="checkbox"

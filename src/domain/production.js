@@ -65,7 +65,13 @@ export const MP_DEFECT_ITEMS = ['MAIN', ...MP_SUBS];
 // P/W BOX 는 3층 구조라 층마다 검수한다 (2026-10-20 대표님 「1층 2층 3층으로 검수 단계를 나눠야」).
 // 불량의 하위 칸(MP 의 MAIN·PLC… 와 같은 자리)에 층을 적는다. 층이 없는 옛 기록은 「층 미지정」
 export const PW_FLOORS = ['1층', '2층', '3층'];
-const BOX_SUBS = { MP: MP_DEFECT_ITEMS, 'P/W BOX': PW_FLOORS };
+// H/T BOX 하도 칸으로 나눠 검수한다 — P/W 층과 같은 방식 (2026-10-30 대표님 「ht하부 전체 smps 드라고 단자대 순서로 분리해서 검수체크」)
+export const HT_LOW_PARTS = ['전체', 'SMPS', '드라고', '단자대'];
+// 칸으로 나눠 검수하는 BOX — 칸마다 「불량 없음」, 칸이 다 끝나야 BOX 검수완료
+const SECTION_BOXES = { 'P/W BOX': PW_FLOORS, 'H/T BOX 하': HT_LOW_PARTS };
+/** 이 BOX 를 칸으로 나눠 검수하나 — 칸 목록, 아니면 null */
+export const sectionsOf = (box) => SECTION_BOXES[box] || null;
+const BOX_SUBS = { MP: MP_DEFECT_ITEMS, ...SECTION_BOXES };
 /** 이 BOX 의 하위 칸 목록(MP 항목·P/W 층) — 없으면 null */
 export const subsOf = (box) => BOX_SUBS[box] || null;
 // 진행률에서 MP가 차지하는 고정 비중(12.5%). 하위 9종으로 다시 분할, 나머지 부품은 87.5% 균등.
@@ -283,7 +289,7 @@ export function boxNoDefectChecked(insp, box) {
 export function boxDefectChecked(insp, box) {
   // P/W BOX 를 층으로 검수하기 시작했으면 세 층이 모두 끝나야 한다 (2026-10-20 대표님 「세 층 모두」).
   // 층 기록이 하나도 없는 옛 BOX 는 예전 기준 그대로 — 이미 검수완료였던 BOX 가 되돌아가지 않게
-  if (usesFloors(insp, box)) return PW_FLOORS.every((f) => floorChecked(insp, box, f));
+  if (usesFloors(insp, box)) return sectionsOf(box).every((f) => floorChecked(insp, box, f));
   return boxNoDefectChecked(insp, box) || boxDefectResolved(insp, box);
 }
 
@@ -294,9 +300,10 @@ export function floorNoDefect(insp, box, floor) {
 }
 /** 층으로 검수하고 있나 — 층을 적은 불량이나 층 「불량 없음」이 하나라도 있으면 */
 export function usesFloors(insp, box) {
-  if (box !== 'P/W BOX') return false;
+  const parts = sectionsOf(box);
+  if (!parts) return false;
   return secsOf(insp, box).some(
-    (s) => Object.values(s.층불량없음 || {}).some(Boolean) || (s.항목 || []).some((it) => PW_FLOORS.includes(it?.하위)),
+    (s) => Object.values(s.층불량없음 || {}).some(Boolean) || (s.항목 || []).some((it) => parts.includes(it?.하위)),
   );
 }
 /** 그 층 검수가 끝났나 — 그 층 불량이 모두 처리됐거나, 불량이 없고 「불량 없음」을 체크했거나 */

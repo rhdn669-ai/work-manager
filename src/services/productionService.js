@@ -18,7 +18,7 @@ import { db } from '../config/data';
 import { storage } from '../config/firebase';
 import { trashGeneric } from './trashService';
 import { shrinkImage } from '../utils/imageResize';
-import { recompute, deriveBoxStatus, withAutoDir } from '../domain/production';
+import { recompute, deriveBoxStatus, withAutoDir, subsOf } from '../domain/production';
 import { newDefectId, defectIndex, markFixed, stampNow } from '../domain/workers';
 import { retypeDefects } from '../domain/defectTypes';
 import { syncPanelNcr, removePanelNcr } from './qualityRecordService';
@@ -320,7 +320,7 @@ export async function attachDefectPhoto(
           ...(worker ? { 작업자: worker } : {}),
           // MP 하위 항목(PLC…) — 표의 그 칸이 자동으로 「문제」가 된다 (2026-09-28 A안)
           // P/W BOX 는 층(1층·2층·3층) (2026-10-20 대표님)
-          ...(part === 'MP' || part === 'P/W BOX' ? { 하위: sub || '' } : {}),
+          ...(subsOf(part) ? { 하위: sub || '' } : {}), // MP 항목 · P/W 층 · H/T 하 칸
         });
         return true;
       }

@@ -10,7 +10,7 @@ import { subscribePanels } from '../../services/productionService';
 import { subscribeAllMaterials } from '../../services/panelMaterialsService';
 import { subscribeWorkers } from '../../services/workerService';
 import { activeWorkers, waitingChecks, defectStatsByWorker, STAGE_TEXT } from '../../domain/workers';
-import { BUPMOK, subsOf, isLiteBox, boxStage, STAGE_TONE, floorChecked } from '../../domain/production';
+import { BUPMOK, subsOf, sectionsOf, isLiteBox, boxStage, STAGE_TONE, floorChecked } from '../../domain/production';
 import { PANEL_BOXES } from '../../domain/boxes';
 import { isDefect } from '../../domain/defectRule';
 import DefectBoard from '../../components/production/DefectBoard';
@@ -313,11 +313,11 @@ export default function DefectsPage() {
                   })}
                 </div>
                 {subsOf(box) && (
-                  <div className="dreg-subs" role="tablist" aria-label={box === 'MP' ? 'MP 항목' : 'P/W BOX 층'}>
+                  <div className="dreg-subs" role="tablist" aria-label={box === 'MP' ? 'MP 항목' : `${box} 칸`}>
                     {subsOf(box).map((k) => {
                       const n = openCount(picked, box, k);
                       // P/W 층은 끝났는지도 — 세 층이 다 끝나야 BOX 검수완료
-                      const fin = box === 'P/W BOX' && n === 0 && floorChecked(picked.검수, box, k);
+                      const fin = !!sectionsOf(box) && n === 0 && floorChecked(picked.검수, box, k);
                       return (
                         <button
                           key={k}
