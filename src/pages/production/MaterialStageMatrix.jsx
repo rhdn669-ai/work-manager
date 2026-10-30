@@ -115,7 +115,11 @@ export default function MaterialStageMatrix({ panels, company, materials = {}, s
                 // 메티스 짝수 ROBOT·MP·LOCAL 은 자재 체크를 안 한다 — 빗금
                 if (noMatCheck(p, b))
                   return <td key={b} className="mx-cell mx-box-start mx-matout is-off" title={`이 호기는 ${b} 없음`} />;
-                const st = boxMatStage(p, b, materials[p.id]?.[b]);
+                let st = boxMatStage(p, b, materials[p.id]?.[b]);
+                // BOM 으로 셌을 때 모자란 줄이 없으면 자재완료 — 판금·사급·도급 세 묶음을 다 기다리면
+                // 정방향 LOCAL 처럼 사급·도급 줄이 「역만」인 BOX 가 영영 자재중이었다
+                // (2026-10-30 대표님 「정방향 로컬 셀게 없는데 자재중 떠있음」)
+                if (st.key === '자재중' && shortBox[p.id] && !shortBox[p.id][b]) st = { key: '자재완료', date: '' };
                 // 어느 단계든 모자란 줄 수 — 출고한 BOX 도 (2026-10-30 대표님 「여기도 출고된것 부족 수량 빨간동그라미」)
                 const n = shortBox[p.id]?.[b] || 0;
                 const date = yymmdd(st.date);
