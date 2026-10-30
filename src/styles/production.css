@@ -3491,7 +3491,7 @@ body:has(.pr-page .mx-wrap) .main-content {
   width: 64px;
 }
 .mx-table th.mx-tight.mx-col-mat {
-  width: 92px;
+  width: 142px; /* 칸(.mx-jaje.mx-variant)과 같게 — 「T5391 / MT8311」이 잘리지 않는 폭 */
 }
 .mx-table th.mx-tight.mx-col-chuck {
   width: 72px;

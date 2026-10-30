@@ -104,7 +104,7 @@ export default function MaterialStageMatrix({ panels, company, materials = {}, s
                   <span className="mx-cell-empty">·</span>
                 )}
               </td>
-              <td className="mx-cell mx-jaje">
+              <td className="mx-cell mx-jaje mx-variant">
                 {variantLabelOf(p) ? (
                   <span className="mx-variant-badge">{variantLabelOf(p)}</span>
                 ) : (
