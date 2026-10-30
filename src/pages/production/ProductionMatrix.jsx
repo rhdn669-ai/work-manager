@@ -34,7 +34,6 @@ import {
   getDday,
   boxMat,
   boxMatDate,
-  deriveBoxStatus,
   MP_DEFECT_ITEMS,
   AFTER_TURNON,
   AFTER_TURNON_KEYS,
@@ -43,6 +42,7 @@ import {
   boxStage,
   STAGE_TONE,
   noMatOut,
+  matOut,
   isLiteBox,
 } from '../../domain/production';
 import { splitPasted, mapPastedValues } from '../../utils/pasteColumn';
@@ -510,42 +510,6 @@ export default function ProductionMatrix({
     });
   };
 
-  // BOX 자재입고 항목 토글 → 박스입고 + 체크일자 갱신 + 박스 상태 자동 산출
-  const toggleBoxMat = async (p, box, k) => {
-    if (!canEditCells) return;
-    // 도급 자재는 손으로 켜지 않는다 — 발주서 입고·도급 배정이 채운다. 손으로 켜면 자재 체크 화면이
-    // 계산값으로 도로 덮어써서 「켰는데 꺼져 있다」가 생겼다 (2026-09-05 대표님 안 B 0단계)
-    // 사급도 같다 — 자재 현황에서 체크가 다 차면 저절로 켜진다 (2026-10-20 대표님 「사급 도급은 직접 체크 하는거 아님」)
-    if (k === '자재_도급' || k === '자재_사급') {
-      toast(`${k === '자재_도급' ? '도급' : '사급'} 자재는 「자재 현황」에서 체크하면 자동으로 채워집니다`, 'error');
-      return;
-    }
-    const cur = boxMat(p, box);
-    const on = !cur[k];
-    // 켜진 칸을 지우기 전에 한 번 묻는다 — 자재 체크가 자동으로 찍은 날짜가 스치는 손에 지워졌고,
-    // 다시 켜지면 그날 날짜로 새로 찍혀 원래 완료일이 사라졌다
-    // (2026-10-16 대표님 「일정 자동등록인데 누르면 지워져버림」)
-    if (!on) {
-      const d = boxMatDate(p, box)[k];
-      const label = k.replace('_', ' ');
-      const ok = await confirm({
-        title: '기록 지우기',
-        message: `${p.프로젝트 || '이 호기'} ${box} 「${label}」${d ? ` ${mmdd(d)}` : ''} 기록을 지울까요?`,
-      });
-      if (!ok) return;
-    }
-    const nextMat = { ...cur, [k]: on };
-    const nextBoxIn = { ...(p.박스입고 || {}), [box]: nextMat };
-    const curDate = boxMatDate(p, box);
-    const nextBoxDate = { ...(p.박스입고일자 || {}), [box]: { ...curDate, [k]: on ? todayStr() : '' } };
-    const st = deriveBoxStatus(p, box, p.검수, nextMat);
-    setField(p, {
-      박스입고: nextBoxIn,
-      박스입고일자: nextBoxDate,
-      부품상태: { ...(p.부품상태 || {}), [box]: st },
-    });
-  };
-
   // 엑셀에서 한 열을 긁어 붙여넣기 — 누른 칸부터 아래로 채운다.
   // 줄이 표의 행보다 많으면 그만큼 판넬을 새로 만들어 이어 붙인다 (2026-08-12 대표님).
   // 날짜로 다룰 열인지 — 나머지(프로젝트·호기·자재)는 글자 그대로 넣는다
@@ -609,7 +573,6 @@ export default function ProductionMatrix({
     fillEnter,
     startFill,
     fillCls,
-    toggleBoxMat,
     company,
     forceClose,
     pickVariant,
@@ -630,7 +593,6 @@ export default function ProductionMatrix({
       fillEnter: call('fillEnter'),
       startFill: call('startFill'),
       fillCls: call('fillCls'),
-      toggleBoxMat: call('toggleBoxMat'),
       forceClose: call('forceClose'),
       pickVariant: call('pickVariant'),
       onOpen: call('onOpen'),
@@ -968,20 +930,34 @@ const MatrixRow = memo(function MatrixRow({
             }
             if (MATERIAL_ONLY_BOXES.includes(b)) {
               // 준비작업·LOCAL — 자재 사급 한 칸 (2026-09-05 대표님)
+              // 자재 출고한 날을 보인다 — 모자란 채로 내보냈으면 빨간 숫자. 출고 기록이 없는 옛 호기는 자재 완료일
+              // (2026-10-30 대표님 「251호기 준비작업 출고 했는데 생산현황에 왜 표시안됨」 → A안)
+              const o = matOut(p, b);
               const on = !!boxMat(p, b).자재_사급;
               const dt = boxMatDate(p, b).자재_사급;
               return (
                 <Fragment key={b}>
                   <td
                     className="mx-cell mx-boxmat mx-box-start"
-                    style={{ cursor: canEditCells ? 'pointer' : 'default' }}
-                    onClick={() => api.toggleBoxMat(p, b, '자재_사급')}
-                    title={`${b} 자재 출고일`}
+                    style={{ cursor: 'pointer' }}
+                    // 누르면 그 호기·BOX 의 자재 현황으로 (2026-10-30 대표님 「누르면 자재쪽으로 이동」)
+                    onClick={() => api.onMaterials(p.id, b)}
+                    title={`${b} 자재 현황 열기`}
                   >
-                    {on ? <span className="mx-tag is-done">{mmdd(dt) || <Icon name="check" />}</span> : ''}
+                    {o ? (
+                      <span
+                        className="mx-tag mx-stage-tag is-done"
+                        title={o.short > 0 ? `${o.short}종 모자란 채로 출고` : ''}
+                      >
+                        {mmdd(o.at) || <Icon name="check" />}
+                        {o.short > 0 && <b className="mx-short-n">{o.short}</b>}
+                      </span>
+                    ) : on ? (
+                      <span className="mx-tag is-done">{mmdd(dt) || <Icon name="check" />}</span>
+                    ) : (
+                      ''
+                    )}
                   </td>
-                  {/* 준비작업·LOCAL 의 자재 출고는 자재 현황에서만 본다 — 표에는 두지 않는다
-                    (2026-10-20 대표님 「생산현황에는 표시 안해도됨」) */}
                 </Fragment>
               );
             }

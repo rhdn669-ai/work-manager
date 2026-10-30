@@ -491,8 +491,12 @@ export default function ProductionPage() {
                 checkerName={workerName}
                 onOpen={openModal}
                 onRemove={handleRemove}
-                onMaterials={(id) =>
-                  navigate(`/production/materials?tab=check&panel=${id}&company=${encodeURIComponent(company)}`)
+                onMaterials={(id, box) =>
+                  navigate(
+                    `/production/materials?tab=check&panel=${id}&company=${encodeURIComponent(company)}${
+                      box ? `&box=${encodeURIComponent(box)}` : ''
+                    }`,
+                  )
                 }
                 orderPool={panels.filter((p) => !p.회사 || p.회사 === company)}
                 bomProjects={bomProjects}
