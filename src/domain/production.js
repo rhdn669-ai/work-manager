@@ -109,6 +109,11 @@ export const isLiteBox = (company, box) => company === '메티스' && LITE_BOXES
 // (2026-10-20 대표님 「메티스 짝수는 로봇 mp 자재 출고도 표시 안함」 · 「메티스 짝수 로컬 준비작업도 자재출고 관리 x」)
 const NO_OUT_EVEN = [...LITE_BOXES, ...MATERIAL_ONLY_BOXES];
 export const noMatOut = (p, box) => p?.회사 === '메티스' && NO_OUT_EVEN.includes(box) && autoDir(p?.프로젝트) === '정';
+// 메티스 짝수(정)는 ROBOT·MP·LOCAL 자재 체크도 하지 않는다 — 자재 현황 탭·표에서 뺀다.
+// 준비작업은 남긴다 — 정방향 LAN 줄을 체크한다 (2026-10-30 대표님 「메티스정방향 로봇 엠피 로컬은 빼도되겠다」)
+const NO_CHECK_EVEN = [...LITE_BOXES, 'LOCAL'];
+export const noMatCheck = (p, box) =>
+  p?.회사 === '메티스' && NO_CHECK_EVEN.includes(box) && autoDir(p?.프로젝트) === '정';
 
 /* ── 부품 작업 상태 4단계 ── */
 export const TASK_STATES = ['대기', '진행중', '완료', '문제'];
