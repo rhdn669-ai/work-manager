@@ -43,7 +43,6 @@ import WorkerTasks from '../../components/production/WorkerTasks';
 import StageFlow from '../../components/production/StageFlow';
 import MaterialStageMatrix, { MatFlow } from './MaterialStageMatrix';
 import CompanyTabs from '../../components/production/CompanyTabs';
-import SummaryCard from '../../components/production/SummaryCard';
 import { useProdCompany } from '../../utils/prodCompany';
 
 /* ── 공용 조각 (legacy 이식) ── */
@@ -108,7 +107,7 @@ const mmdd = (d) => (d ? fmtShort(d).slice(-5) : '-'); // 앱 공통 짧은 표�
 // 불량 목록·불량현황은 「불량」 메뉴로, 자재는 「자재」 메뉴로 옮겼다 — 생산현황은 일정·진행만
 // (2026-10-20 대표님 「본인 업무 별로 분리」, docs/specs/2026-10-20-생산메뉴-분리-명세.md)
 // 「자재」 — 호기 × BOX 자재 단계 (2026-10-30 대표님 「생산현황 안에서 자재 현황 탭」)
-const VIEWS = ['현황', '자재', '통계'];
+const VIEWS = ['현황', '자재']; // 「통계」는 뺐다 (2026-10-30 대표님 「통계 삭제」)
 
 export default function ProductionPage() {
   const { userProfile, isAdmin } = useAuth();
@@ -280,21 +279,6 @@ export default function ProductionPage() {
     }
     setPick(new Set());
   }
-
-  /* ── 통계 파생 ── */
-  const stats = useMemo(() => {
-    const target = panels.filter((p) => !p.회사 || p.회사 === company);
-    const byStatus = Object.fromEntries(OVERALL_ORDER.map((s) => [s, 0]));
-    let urgent = 0;
-    for (const p of target) {
-      byStatus[p.overallStatus] = (byStatus[p.overallStatus] || 0) + 1;
-      const d = getDday(p.납기);
-      // 「긴급」은 목록 필터와 같은 기준(D-7) — 두 곳 숫자가 달랐다 (2026-09-28 점검)
-      if (d <= 7 && p.overallStatus !== '출고완료' && p.overallStatus !== '출고숨김') urgent++;
-    }
-    const active = target.filter((p) => p.overallStatus !== '출고완료' && p.overallStatus !== '출고숨김').length;
-    return { byStatus, urgent, active, total: target.length };
-  }, [panels, company]);
 
   // 이 회사 호기가 쓰는 BOM 줄 — 프로젝트마다 한 번
   const companyPanels = useMemo(() => panels.filter((p) => !p.회사 || p.회사 === company), [panels, company]);
@@ -618,35 +602,6 @@ export default function ProductionPage() {
             </>
           )}
         </>
-      )}
-
-      {view === '통계' && (
-        <div className="ws-view">
-          <div className="summary-grid">
-            <SummaryCard label="전체 호기" value={stats.total} tone="primary" />
-            <SummaryCard label="진행 중" value={stats.active} tone="progress" />
-            <SummaryCard label="긴급(D-7)" value={stats.urgent} tone="danger" />
-          </div>
-          <section className="card st-card">
-            <h3 className="st-title">종합상태 분포</h3>
-            <div className="st-rows">
-              {OVERALL_ORDER.map((s) => {
-                const n = stats.byStatus[s] || 0;
-                const pct = stats.total ? Math.round((n / stats.total) * 100) : 0;
-                const c = OVERALL_CFG[s];
-                return (
-                  <div key={s} className="st-row">
-                    <span className="st-label">{s}</span>
-                    <div className="prog-track st-bar">
-                      <div className="st-bar-fill" style={{ width: `${pct}%`, background: c.fg }} />
-                    </div>
-                    <b className="st-num">{n}</b>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        </div>
       )}
 
       {/* 출고사진 — 표의 「출고사진」 칸을 누르면 그 박스 다섯 면을 등록·확인한다 */}
