@@ -244,8 +244,15 @@ export default function QualityDefectsPage() {
   const view = VIEWS.some((v) => v.value === sp.get('v')) ? sp.get('v') : 'card';
   const worker = sp.get('w') || ''; // 작업자 (2026-10-29 대표님 「작업자 별 필터」)
   // 기간 — 품질보증 첫 화면과 같은 셈. 처음엔 전체 기간 (2026-10-29 대표님 「불량 모아보기도 기간 선택」)
-  const per = PERIODS.some((x) => x.value === sp.get('per')) ? sp.get('per') : 'all';
-  const win = useMemo(() => periodWindow(per), [per]);
+  // 품질보증에서 고른 달·주를 그대로 받는다 — per=range&from=…&to=… (2026-10-30)
+  const rFrom = sp.get('from') || '';
+  const rTo = sp.get('to') || '';
+  const hasRange = /^\d{4}-\d\d-\d\d$/.test(rFrom) && /^\d{4}-\d\d-\d\d$/.test(rTo);
+  const periodOptions = hasRange
+    ? [{ value: 'range', label: `${rFrom.slice(5).replace('-', '.')} ~ ${rTo.slice(5).replace('-', '.')}` }, ...PERIODS]
+    : PERIODS;
+  const per = periodOptions.some((x) => x.value === sp.get('per')) ? sp.get('per') : 'all';
+  const win = per === 'range' ? { from: rFrom, to: rTo } : periodWindow(per);
   const patch = (o) => {
     const next = new URLSearchParams(sp);
     Object.entries(o).forEach(([k, v]) => (v && v !== 'all' && v !== 'card' ? next.set(k, v) : next.delete(k)));
@@ -336,7 +343,7 @@ export default function QualityDefectsPage() {
         <div className="qdef-title">
           <h2>불량 모아보기</h2>
           <span>
-            {PERIODS.find((x) => x.value === per)?.label} · {typeName}
+            {periodOptions.find((x) => x.value === per)?.label} · {typeName}
             {co !== 'all' ? ` · ${co}` : ''}
             {worker ? ` · ${worker}` : ''} · <b>{list.length}건</b>
             {openN > 0 && <em> · 미조치 {openN}</em>}
@@ -362,7 +369,7 @@ export default function QualityDefectsPage() {
         <Select
           value={per}
           onChange={(v) => patch({ per: v })}
-          options={PERIODS}
+          options={periodOptions}
           className="qdef-period"
           ariaLabel="기간"
         />

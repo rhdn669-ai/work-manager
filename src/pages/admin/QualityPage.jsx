@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { NO_TYPE, countByType, countUnclassified } from '../../domain/defectTypes';
-import { trendBuckets, inWindow } from '../../domain/qualityPeriod';
+import { trendBuckets, inWindow, shiftAnchor, anchorBucket } from '../../domain/qualityPeriod';
 import { collectPanelDefects } from '../../domain/productionQuality';
 import { normalizeBoxKeys } from '../../domain/boxes';
 import { subscribePanels } from '../../services/productionService';
@@ -70,10 +70,11 @@ function EmptyBox({ text }) {
   );
 }
 
-function Overview({ assets, records, panels, now, period: trendPeriod }) {
+function Overview({ assets, records, panels, now, period: trendPeriod, anchor }) {
   const navigate = useNavigate();
   // ── 월별 불량률 추이 — 출하검사·부적합 실적의 (불량수/검사수)
-  const buckets = useMemo(() => trendBuckets(trendPeriod), [trendPeriod]);
+  // 고른 달·주까지 최근 6개월·12주 — 맨 끝 칸이 고른 달·주
+  const buckets = useMemo(() => trendBuckets(trendPeriod, anchor), [trendPeriod, anchor]);
   // 전체 · 메티스 · 디에이치 — 발주사별로 불량률이 어떻게 다른지 나눠 본다
   const [trendView, setTrendView] = useState('all');
   const rateOf = (rows) => {
@@ -137,7 +138,8 @@ function Overview({ assets, records, panels, now, period: trendPeriod }) {
   const slices = useMemo(() => {
     // 호기의 불량 항목에서 바로 센다 — 위 기간(추이와 같은 기간) 안에 등록된 것만.
     // 예전엔 부적합·출하검사 두 대장을 다 더해 두 배로 셌고(크리닝 75 → 150), 기간도 없었다 (2026-10-29)
-    const win = { from: buckets[0].from, to: buckets[buckets.length - 1].to };
+    // 고른 달·주 한 칸만 센다 (2026-10-30 대표님 「해당하는 월,주를 보여주는게 맞는듯」)
+    const win = { from: buckets[buckets.length - 1].from, to: buckets[buckets.length - 1].to };
     const defects = panels
       .filter((p) => sliceView === 'all' || p.회사 === sliceView)
       .flatMap((p) => collectPanelDefects(normalizeBoxKeys(p)))
@@ -246,8 +248,7 @@ function Overview({ assets, records, panels, now, period: trendPeriod }) {
         <div className="card q-chart-card">
           <div className="q-section-head">
             <h3>
-              불량 대분류 분포{' '}
-              <small className="q-period-note">{trendPeriod === 'week' ? '최근 12주' : '최근 6개월'}</small>
+              불량 분포 <small className="q-period-note">{anchorBucket(trendPeriod, anchor).label}</small>
             </h3>
           </div>
           {hasAnySlice && (
@@ -268,7 +269,7 @@ function Overview({ assets, records, panels, now, period: trendPeriod }) {
                 navigate(
                   `/quality/defects?type=${encodeURIComponent(
                     sl.label === '유형 미지정' ? NO_TYPE : sl.group ? `grp:${sl.group}` : sl.label,
-                  )}${sliceView !== 'all' ? `&co=${encodeURIComponent(sliceView)}` : ''}&per=${trendPeriod}`,
+                  )}${sliceView !== 'all' ? `&co=${encodeURIComponent(sliceView)}` : ''}&per=range&from=${buckets[buckets.length - 1].from}&to=${buckets[buckets.length - 1].to}`,
                 )
               }
             />
@@ -399,6 +400,10 @@ export default function QualityPage() {
   const [now] = useState(() => Date.now());
   // 기간 — 추이·분포가 같이 쓴다 (월별 최근 6개월 · 주간별 최근 12주)
   const [period, setPeriod] = useState('month');
+  // 고른 달·주 — ‹ › 로 넘긴다. 처음엔 오늘이 든 달·주
+  const [anchor, setAnchor] = useState(() => new Date());
+  const sel = anchorBucket(period, anchor);
+  const isNow = sel.key === anchorBucket(period, new Date()).key;
   // 불량 유형 분포는 호기의 불량 항목에서 바로 센다 — 불량 모아보기와 같은 원본·같은 날짜 (2026-10-29)
   const [panels, setPanels] = useState([]);
   useEffect(() => subscribePanels(setPanels), []);
@@ -419,7 +424,7 @@ export default function QualityPage() {
   const kpi = useMemo(() => {
     // 숫자 카드도 위 기간을 따른다 — 월별이면 당월·지난달, 주별이면 이번 주·지난주
     // (2026-10-30 대표님 「품질보증 메인화면 월별 주별로」)
-    const months = trendBuckets(period);
+    const months = trendBuckets(period, anchor);
     const oqc = records.filter((r) => tabOf(r.formKey) === 'oqc');
 
     const rateOf = (m) => {
@@ -448,7 +453,7 @@ export default function QualityPage() {
     return [
       {
         key: 'index',
-        label: period === 'week' ? '금주 불량지수' : '당월 불량지수',
+        label: isNow ? (period === 'week' ? '금주 불량지수' : '당월 불량지수') : `${sel.label} 불량지수`,
         value: cur.toFixed(2),
         delta: records.length ? `${diff <= 0 ? '▼' : '▲'} ${Math.abs(diff).toFixed(2)}` : '기록 없음',
         good: diff <= 0,
@@ -483,7 +488,7 @@ export default function QualityPage() {
         spark: months.map(() => dueAssets),
       },
     ];
-  }, [records, assets, period]);
+  }, [records, assets, period, anchor, isNow, sel.label]);
 
   // ── 탭 건수 — 실제 등록 건수
   const tabCounts = useMemo(() => {
@@ -538,13 +543,31 @@ export default function QualityPage() {
         {/* 기간 — 불량률 추이와 불량 유형 분포가 같은 기간을 본다 (2026-10-29 대표님 「월별 주간별 첫페이지 값을 통일」) */}
         {tabKey === 'overview' && (
           <div className="page-actions no-print">
+            {/* 고른 달·주 — 앞뒤로 넘긴다. 미래로는 못 간다 */}
+            <div className="q-anchor">
+              <button type="button" onClick={() => setAnchor((d) => shiftAnchor(period, d, -1))} aria-label="이전">
+                <Icon name="chevronLeft" />
+              </button>
+              <span className="q-anchor-label">{sel.label}</span>
+              <button
+                type="button"
+                onClick={() => setAnchor((d) => shiftAnchor(period, d, 1))}
+                disabled={isNow}
+                aria-label="다음"
+              >
+                <Icon name="chevronRight" />
+              </button>
+            </div>
             <ViewSwitch
               options={[
                 { value: 'month', label: '월별' },
                 { value: 'week', label: '주별' },
               ]}
               value={period}
-              onChange={setPeriod}
+              onChange={(v) => {
+                setPeriod(v);
+                setAnchor(new Date()); // 단위를 바꾸면 이번 달·주로
+              }}
               ariaLabel="품질 통계 기간"
             />
           </div>
@@ -558,7 +581,7 @@ export default function QualityPage() {
       </div>
 
       {tab.key === 'overview' ? (
-        <Overview assets={assets} records={records} panels={panels} now={now} period={period} />
+        <Overview assets={assets} records={records} panels={panels} now={now} period={period} anchor={anchor} />
       ) : (
         <TabBody key={tab.key} tab={tab} subCounts={subCounts} />
       )}

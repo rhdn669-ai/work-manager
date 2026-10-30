@@ -19,3 +19,18 @@ describe('품질 통계 기간', () => {
     expect(inWindow('2026-10-29 14:05', { from: '2026-10-01', to: '2026-10-31' })).toBe(true);
   });
 });
+
+import { shiftAnchor, anchorBucket } from '../../src/domain/qualityPeriod';
+
+describe('고른 달·주 (2026-10-30 대표님 「해당하는 월,주」)', () => {
+  const d = new Date(2026, 9, 29);
+  it('월별 — 그 달 한 칸, 앞뒤로 넘기기', () => {
+    expect(anchorBucket('month', d)).toMatchObject({ from: '2026-10-01', label: '2026년 10월' });
+    expect(anchorBucket('month', shiftAnchor('month', d, -1)).label).toBe('2026년 9월');
+    expect(anchorBucket('month', shiftAnchor('month', new Date(2026, 0, 31), -1)).label).toBe('2025년 12월');
+  });
+  it('주별 — 월~일 한 주', () => {
+    expect(anchorBucket('week', d)).toMatchObject({ from: '2026-10-26', to: '2026-11-01', label: '10/26 ~ 11/1' });
+    expect(anchorBucket('week', shiftAnchor('week', d, -1)).from).toBe('2026-10-19');
+  });
+});

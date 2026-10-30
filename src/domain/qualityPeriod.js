@@ -66,3 +66,22 @@ export function inWindow(date, win) {
   const d = String(date || '').slice(0, 10);
   return !!d && d >= win.from && d <= win.to;
 }
+
+/** 기준일을 한 칸(달·주) 앞뒤로 — ‹ › 단추 (2026-10-30 대표님 「월별,주별이면 해당하는 월,주를 보여주는게 맞는듯」) */
+export function shiftAnchor(period, d, step) {
+  return period === 'week'
+    ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * step)
+    : new Date(d.getFullYear(), d.getMonth() + step, 1);
+}
+/** 기준일이 속한 달·주 한 칸 — { from, to, label } */
+export function anchorBucket(period, d) {
+  const b = trendBuckets(period, d);
+  const last = b[b.length - 1];
+  if (period === 'week') {
+    const [, fm, fd] = last.from.split('-').map(Number);
+    const [, tm, td] = last.to.split('-').map(Number);
+    return { ...last, label: `${fm}/${fd} ~ ${tm}/${td}` };
+  }
+  const [y, m] = last.key.split('-').map(Number);
+  return { ...last, label: `${y}년 ${m}월` };
+}

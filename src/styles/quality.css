@@ -1762,3 +1762,45 @@ textarea.q-cell {
   font-weight: 500;
   color: var(--text-muted);
 }
+
+/* 고른 달·주 — ‹ 2026년 10월 › (2026-10-30) */
+.q-anchor {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+}
+.q-anchor button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.q-anchor button:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  color: var(--primary);
+}
+.q-anchor button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.q-anchor button svg {
+  width: 16px;
+  height: 16px;
+}
+.q-anchor-label {
+  min-width: 108px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
