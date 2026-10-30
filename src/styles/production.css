@@ -3157,15 +3157,16 @@ body:has(.pr-page .mx-wrap) .main-content {
 }
 /* 성적완료 — 검수 끝 + 성적서 등록. 출하 바로 앞이라 초록(검수완료)과 네이비(출하) 사이 청록 (2026-10-29) */
 .mx-tag.is-cert {
-  background: #e2f3f4;
-  color: #0b6470;
+  /* 청록은 검수완료(초록)와 붙어 보였다 → 보라 (2026-10-30 대표님 「성적완료 검수완료 색 구분이 잘안됨」) */
+  background: #f1eafd;
+  color: #6b3fc9;
 }
 .dreg-box.is-cert {
-  background: #f2fafb;
-  border-color: #cfe9ec;
+  background: #faf7ff;
+  border-color: #e4d8fa;
 }
 .dreg-box.is-cert .dreg-box-stage {
-  color: #0b6470;
+  color: #6b3fc9;
 }
 /* 출하 — 판넬을 내보낸 뒤. 네이비(앱 주색)로 «끝» */
 .mx-tag.is-ship {
