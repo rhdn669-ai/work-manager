@@ -373,6 +373,10 @@ export const STAGE_TONE = {
 // 단계 이름 — 저장·계산 열쇠는 「출하」 그대로, 화면에는 「전체 출고」 (2026-10-30 대표님 「출하 명칭을 전체 출고로 통일」)
 // 「검수」는 「검수중」으로 보인다 (2026-10-30 대표님 「검수를 검수중으로」)
 const STAGE_NAME = { 출하: '전체 출고', 검수: '검수중' };
+/** 단계 색 — 현장 칸(LOCAL · 메티스 ROBOT·MP)은 자재출고가 마지막이라 초록(완료)
+ *  (2026-10-30 대표님 「현장은 자재 출고 초록버튼」) */
+export const stageTone = (company, box, stage) =>
+  stage.key === '자재출고' && (box === 'LOCAL' || isLiteBox(company, box)) ? 'done' : STAGE_TONE[stage.key];
 export const stageLabel = (stage) => (stage.key === '불량' ? `불량 ${stage.n}` : STAGE_NAME[stage.key] || stage.key);
 function boxItems(insp, box) {
   return [1, 2].flatMap((r) => insp?.[`차${r}`]?.공정비고?.[box]?.항목 || []).filter(isDefect);

@@ -40,6 +40,7 @@ import {
   boxStage,
   STAGE_TONE,
   stageLabel,
+  stageTone,
   noMatOut,
   isLiteBox,
 } from '../../domain/production';
@@ -305,6 +306,7 @@ export default function ProductionMatrix({
   // 머리글 — 「현장」 묶음(LOCAL·MP·ROBOT)과 나머지 BOX
   const fieldBoxes = fieldBoxesOf(company);
   const restBoxes = boxesOf(company).filter((b) => !fieldBoxes.includes(b));
+  const grouped = fieldBoxes.length > 0;
   async function handleDragEnd({ active, over }) {
     if (!canDrag || !over || active.id === over.id) return;
     // 체크한 줄 중 하나를 끌면 체크한 줄 전부가 같이 간다 (2026-09-04 대표님)
@@ -634,8 +636,15 @@ export default function ProductionMatrix({
                   현장
                 </th>
               )}
+              {/* 현장 묶음이 있으면 BOX 이름도 남색 두 줄(1·2행)로 — 「단계」는 모두 3행에 나란히
+                  (2026-10-30 대표님 「이거 구분 단계도 상단에」) */}
               {restBoxes.map((b) => (
-                <th scope="col" key={b} className={`mx-stage-th${matOnly(company, b) ? ' mx-field' : ''}`}>
+                <th
+                  scope="col"
+                  key={b}
+                  rowSpan={grouped ? 2 : 1}
+                  className={`mx-stage-th${matOnly(company, b) ? ' mx-field' : ''}`}
+                >
                   {b}
                 </th>
               ))}
@@ -668,20 +677,21 @@ export default function ProductionMatrix({
               {/* BOX 이름은 네이비 1행에만, 아래 두 줄은 다른 칸처럼 옅은 회색 — 남색이 3줄 내리 칠해져
                   머리글 결이 끊겼다 (2026-10-20 대표님 「거슬린다」) */}
               {fieldBoxes.map((b) => (
-                <th scope="col" key={b} rowSpan={2} className="mx-stage-th mx-box-start mx-field">
+                <th scope="col" key={b} className="mx-stage-th mx-box-start mx-field-name">
                   {b}
                 </th>
               ))}
-              {restBoxes.map((b) => (
-                <th
-                  scope="col"
-                  key={b}
-                  rowSpan={2}
-                  className={`mx-stage-th mx-box-start${matOnly(company, b) ? ' mx-field' : ''}`}
-                >
-                  단계
-                </th>
-              ))}
+              {!grouped &&
+                restBoxes.map((b) => (
+                  <th
+                    scope="col"
+                    key={b}
+                    rowSpan={2}
+                    className={`mx-stage-th mx-box-start${matOnly(company, b) ? ' mx-field' : ''}`}
+                  >
+                    단계
+                  </th>
+                ))}
               {/* 자재 납기(발주)와 헷갈려 「판넬납기」로 부른다 — 저장 필드명은 납기 그대로 */}
               <th scope="col" rowSpan={2}>
                 판넬납기
@@ -704,7 +714,18 @@ export default function ProductionMatrix({
             </tr>
             {/* 3행: 자재 하위 leaf(사급·도급·출고) — MP 도 같은 칸 (2026-10-15) */}
             {/* 3행 — BOX 세부(사급·도급·출고)가 빠져 비어 있다. 1행 BOX·2행 칸들이 rowSpan 으로 덮는다 */}
-            <tr className="mx-sub-row mx-leaf-row" />
+            <tr className="mx-sub-row mx-leaf-row">
+              {grouped &&
+                boxesOf(company).map((b) => (
+                  <th
+                    scope="col"
+                    key={b}
+                    className={`mx-stage-th mx-box-start${matOnly(company, b) ? ' mx-field' : ''}`}
+                  >
+                    단계
+                  </th>
+                ))}
+            </tr>
           </thead>
           <tbody>
             <SortableContext items={rowIds} strategy={verticalListSortingStrategy}>
@@ -913,6 +934,7 @@ const MatrixRow = memo(function MatrixRow({
                 stage={boxStage(p, b, matByBox?.[b])}
                 box={b}
                 field={matOnly(api.company, b)}
+                tone={stageTone(api.company, b, boxStage(p, b, matByBox?.[b]))}
                 // LOCAL 은 자재뿐이라 누르면 바로 자재 현황 (2026-10-30 대표님 「누르면 자재쪽으로 이동」)
                 onOpen={() => (matOnly(api.company, b) ? api.onMaterials(p.id, b) : api.onOpen(p.id, 'box', b))}
               />
@@ -952,7 +974,7 @@ const boxesOf = (company) => matrixBoxesOf(company);
 const matOnly = (company, b) => b === 'LOCAL' || isLiteBox(company, b);
 
 // BOX 단계 한 칸 — 누르면 BOX 요약 창 (2026-10-20 생산 메뉴 분리 · 명세 4-2·4-3)
-function StageCell({ stage, box, field = false, onOpen }) {
+function StageCell({ stage, box, field = false, tone, onOpen }) {
   const label = stageLabel(stage);
   return (
     <td
@@ -960,7 +982,7 @@ function StageCell({ stage, box, field = false, onOpen }) {
       onClick={onOpen}
       title={field ? `${box} — 눌러서 자재 현황 열기` : `${box} — 눌러서 자재·불량 요약 보기`}
     >
-      <span className={`mx-tag mx-stage-tag is-${STAGE_TONE[stage.key]}`}>
+      <span className={`mx-tag mx-stage-tag is-${tone || STAGE_TONE[stage.key]}`}>
         {label}
         {stage.short > 0 && <b className="mx-short-n">{stage.short}</b>}
       </span>

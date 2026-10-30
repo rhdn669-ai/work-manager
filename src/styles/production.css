@@ -3465,3 +3465,22 @@ body:has(.pr-page .mx-wrap) .main-content {
 .mx-table tbody tr.mx-shipped.is-checked > td.mx-sticky {
   background: var(--primary-softer, #f0f3f8);
 }
+/* 「현장」 아래 LOCAL·MP·ROBOT 이름 — 다른 BOX 이름처럼 남색 (2행) */
+.mx-table .mx-sub-row th.mx-field-name {
+  background: var(--primary, #002050);
+  color: #fff;
+  font-weight: 700;
+  border-bottom: none;
+  border-right-color: rgba(255, 255, 255, 0.14);
+}
+/* BOX 요약 창 칸 제목 + 그 칸으로 가는 단추 (2026-10-30 대표님 「각 위치 쪽으로」) */
+.bsum-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.bsum-head h4 {
+  margin: 0;
+}

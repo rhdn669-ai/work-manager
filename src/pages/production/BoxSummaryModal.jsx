@@ -13,6 +13,7 @@ import {
   boxNoDefectChecked,
   boxStageDates,
   stageLabel,
+  stageTone,
   boxOut,
   boxShipBlock,
   shipTargetsOf,
@@ -93,7 +94,7 @@ export default function BoxSummaryModal({
     <Modal isOpen onClose={onClose} title={`${p.프로젝트 || '호기'} · ${box}`}>
       <div className="bsum">
         <div className="bsum-stage">
-          단계 <span className={`mx-tag mx-stage-tag is-${STAGE_TONE[stage.key]}`}>{label}</span>
+          단계 <span className={`mx-tag mx-stage-tag is-${stageTone(p.회사, box, stage)}`}>{label}</span>
         </div>
         {/* 단계별 일자 — 기록이 없는 단계는 「—」 (2026-10-30 대표님 「안에 단계별 일자 다 보이게」) */}
         <section className="bsum-sec">
@@ -107,8 +108,19 @@ export default function BoxSummaryModal({
             ))}
           </dl>
         </section>
+        {/* 이동 단추는 그 칸 제목 옆에 (2026-10-30 대표님 「각 위치 쪽으로」) */}
         <section className="bsum-sec">
-          <h4>자재</h4>
+          <div className="bsum-head">
+            <h4>자재</h4>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline"
+              onClick={() => go(`/production/materials?tab=check&panel=${p.id}&box=${encodeURIComponent(box)}`)}
+            >
+              <Icon name="archive" className="btn-ic" />
+              자재체크 이동
+            </button>
+          </div>
           <dl className="bsum-list">
             {MAT_ROWS.map(([name, k]) => (
               <div key={k}>
@@ -130,7 +142,17 @@ export default function BoxSummaryModal({
         </section>
         {!noDefect && (
           <section className="bsum-sec">
-            <h4>불량</h4>
+            <div className="bsum-head">
+              <h4>불량</h4>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline"
+                onClick={() => go(`/production/defects?tab=register&panel=${p.id}&box=${encodeURIComponent(box)}`)}
+              >
+                <Icon name="alert" className="btn-ic" />
+                불량 이동
+              </button>
+            </div>
             <dl className="bsum-list">
               <div>
                 <dt>안 끝난 불량</dt>
@@ -175,39 +197,23 @@ export default function BoxSummaryModal({
                   ? `${fmtShort(shipped.at)}${shipped.by ? ` · ${shipped.by}` : ''} 출고`
                   : block || '출고할 수 있습니다'}
               </span>
-              {canEdit &&
-                (shipped ? (
-                  <button type="button" className="btn btn-sm btn-outline" onClick={unshipBox}>
-                    출고 취소
-                  </button>
-                ) : (
-                  <button type="button" className="btn btn-sm btn-primary" disabled={!!block} onClick={shipBox}>
-                    <Icon name="check" className="btn-ic" />이 BOX 출고
-                  </button>
-                ))}
             </div>
           </section>
         )}
-        <div className="modal-actions bsum-actions">
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={() => go(`/production/materials?tab=check&panel=${p.id}&box=${encodeURIComponent(box)}`)}
-          >
-            <Icon name="archive" className="btn-ic" />
-            자재체크 이동
-          </button>
-          {!noDefect && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => go(`/production/defects?tab=register&panel=${p.id}&box=${encodeURIComponent(box)}`)}
-            >
-              <Icon name="alert" className="btn-ic" />
-              불량 이동
-            </button>
-          )}
-        </div>
+        {/* 출고가 이 창의 주 동작 — 아래 단추 줄 오른쪽 끝에 하나만 (2026-10-30 대표님 「버튼이 필수적이지 않는 위치나 느낌」) */}
+        {canShip && canEdit && (
+          <div className="modal-actions bsum-actions">
+            {shipped ? (
+              <button type="button" className="btn btn-outline" onClick={unshipBox}>
+                출고 취소
+              </button>
+            ) : (
+              <button type="button" className="btn btn-primary" disabled={!!block} onClick={shipBox} title={block}>
+                <Icon name="check" className="btn-ic" />이 BOX 출고
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </Modal>
   );
