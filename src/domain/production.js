@@ -371,8 +371,9 @@ export const STAGE_TONE = {
   출하: 'ship',
 };
 // 단계 이름 — 저장·계산 열쇠는 「출하」 그대로, 화면에는 「전체 출고」 (2026-10-30 대표님 「출하 명칭을 전체 출고로 통일」)
-export const stageLabel = (stage) =>
-  stage.key === '불량' ? `불량 ${stage.n}` : stage.key === '출하' ? '전체 출고' : stage.key;
+// 「검수」는 「검수중」으로 보인다 (2026-10-30 대표님 「검수를 검수중으로」)
+const STAGE_NAME = { 출하: '전체 출고', 검수: '검수중' };
+export const stageLabel = (stage) => (stage.key === '불량' ? `불량 ${stage.n}` : STAGE_NAME[stage.key] || stage.key);
 function boxItems(insp, box) {
   return [1, 2].flatMap((r) => insp?.[`차${r}`]?.공정비고?.[box]?.항목 || []).filter(isDefect);
 }

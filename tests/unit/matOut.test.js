@@ -283,6 +283,7 @@ describe('LOCAL·준비작업 단계 · 전체 출고 · 단계별 일자 (2026-
   it('화면 이름 — 출하는 전체 출고', () => {
     expect(stageLabel({ key: '출하' })).toBe('전체 출고');
     expect(stageLabel({ key: '불량', n: 2 })).toBe('불량 2');
+    expect(stageLabel({ key: '검수' })).toBe('검수중');
   });
   it('단계별 일자', () => {
     const sec = { 차1: { 공정비고: { 'P/W BOX': { 항목: [], 불량없음: true, 확인일자: '2026-10-30' } } } };
