@@ -22,12 +22,15 @@ export const MATRIX_BOXES = ['LOCAL', '준비작업', ...PANEL_BOXES];
 // 디에이치는 묶지 않는다 (2026-10-30 대표님 「디에이치는 원복 하고 메티스는 3가지만 자재로 보낼거임」)
 export const FIELD_BOXES = ['LOCAL', 'MP', 'ROBOT'];
 export const fieldBoxesOf = (company) => (company === '메티스' ? FIELD_BOXES : []);
-// 디에이치는 LOCAL 칸을 두지 않는다 (2026-10-30 대표님 「디에이치 로컬 삭제」)
-export const matrixBoxesOf = (company) => {
+// 생산현황 「자재」 탭의 BOX — 메티스는 현장(LOCAL·MP·ROBOT)이 맨 앞. 디에이치는 LOCAL 칸을 두지 않는다
+// (2026-10-30 대표님 「디에이치 로컬 삭제」 · 「현장 3개는 자재현황으로 넘기고싶음」)
+export const materialBoxesOf = (company) => {
   const field = fieldBoxesOf(company);
   if (company === '디에이치') return MATRIX_BOXES.filter((b) => b !== 'LOCAL');
   return [...field, ...MATRIX_BOXES.filter((b) => !field.includes(b))];
 };
+// 생산현황 「현황」 표의 BOX — 메티스 현장 세 칸은 자재 탭으로 넘겼다
+export const matrixBoxesOf = (company) => materialBoxesOf(company).filter((b) => !fieldBoxesOf(company).includes(b));
 // 자재 입고 항목 — 2단 구조: 판금(단일) · 자재{사급·도급}
 // 하네스{사급·제작}는 뺐다 — 표에서 칸이 없어졌고 BOX 상태도 하네스를 기다리지 않는다
 // (2026-10-20 대표님 「메티스 디에이치 공통 생산현황에서 기구 하네스 항목 삭제」). 옛 기록은 남겨 둔다.
@@ -128,7 +131,8 @@ export const LITE_BOXES = ['ROBOT', 'MP'];
 export const isLiteBox = (company, box) => company === '메티스' && LITE_BOXES.includes(box);
 // 메티스 짝수 호기(정)는 ROBOT·MP·LOCAL·준비작업 자재 출고가 없다
 // (2026-10-20 대표님 「메티스 짝수는 로봇 mp 자재 출고도 표시 안함」 · 「메티스 짝수 로컬 준비작업도 자재출고 관리 x」)
-const NO_OUT_EVEN = [...LITE_BOXES, ...MATERIAL_ONLY_BOXES];
+// 준비작업은 뺀다 — 정방향도 준비작업 LAN 을 받아 자재 출고한다 (2026-10-30 대표님 「정방향도 준비작업 랜이 목록에 있으니 자재출고 버튼 활성화」)
+const NO_OUT_EVEN = [...LITE_BOXES, 'LOCAL'];
 export const noMatOut = (p, box) => p?.회사 === '메티스' && NO_OUT_EVEN.includes(box) && autoDir(p?.프로젝트) === '정';
 // 메티스 짝수(정)는 ROBOT·MP·LOCAL 자재 체크도 하지 않는다 — 자재 현황 탭·표에서 뺀다.
 // 준비작업은 남긴다 — 정방향 LAN 줄을 체크한다 (2026-10-30 대표님 「메티스정방향 로봇 엠피 로컬은 빼도되겠다」)
@@ -457,6 +461,29 @@ export function boxStageDates(p, box) {
   // BOX 를 따로 내보냈으면 그날, 아니면 호기가 나간 날 — 「출고」 한 줄 (2026-10-30 「전체출고 삭제」)
   rows.push({ key: '출고', date: day(boxOut(p, box)?.at || p?.출고완료일 || p?.출하) });
   return rows;
+}
+
+/* ── 자재 단계 — 생산현황 「자재」 탭 (2026-10-30 대표님 「자재중, 자재완료, 자재출고, 출하」) ──
+ * { key, date } — 판넬이 나갔으면 출하, 자재 출고했으면 그날, 자재가 다 찼으면 마지막 입고일. */
+export function boxMatStage(p, box, matItems = null) {
+  if (p?.출고완료) return { key: '출하', date: p.출고완료일 || '' };
+  const out = matOut(p, box);
+  if (out) return { key: '자재출고', date: out.at || '', short: out.short || 0 };
+  const mat = boxMat(p, box);
+  const md = boxMatDate(p, box);
+  const keys = matKeysOf(box);
+  if (keys.every((k) => mat[k]))
+    return {
+      key: '자재완료',
+      date:
+        keys
+          .map((k) => md[k])
+          .filter(Boolean)
+          .sort()
+          .pop() || '',
+    };
+  const started = keys.some((k) => mat[k]) || Object.values(matItems || {}).some((it) => Number(it?.qty) > 0);
+  return { key: started ? '자재중' : '대기' };
 }
 
 /* ── BOX 출고 (2026-10-30 대표님 「여기서 판넬 출고 처리 개별로 할수있게」) ──

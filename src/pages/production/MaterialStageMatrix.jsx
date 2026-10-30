@@ -1,0 +1,141 @@
+import { Fragment } from 'react';
+import ProjectName from '../../components/common/ProjectName';
+import Icon from '../../components/common/Icon';
+import { variantLabelOf } from '../../domain/panelBom';
+import { materialBoxesOf, fieldBoxesOf, boxMatStage, noMatCheck } from '../../domain/production';
+
+// 생산현황 「자재」 탭 — 호기 × BOX 자재 단계 (2026-10-30 대표님 「생산현황 안에서 자재 현황 탭」).
+// 생산현황 표와 같은 꼴로, 칸에는 단계 하나 — 자재중이면 모자란 줄 수(빨간 숫자), 자재완료·자재출고는 그날.
+// 메티스 현장(LOCAL·MP·ROBOT)은 생산현황 표에서 빼고 여기서만 본다. 칸을 누르면 그 호기·BOX 자재 체크로.
+const MAT_FLOW = ['대기', '자재중', '자재완료', '자재출고', '출하'];
+const TONE = { 대기: 'wait', 자재중: 'mat', 자재완료: 'mat', 자재출고: 'done', 출하: 'ship' };
+
+const yymmdd = (d) => {
+  const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[1].slice(2)}.${m[2]}.${m[3]}` : '';
+};
+
+export function MatFlow() {
+  return (
+    <div className="stage-flow" aria-label="자재 단계 순서">
+      {MAT_FLOW.map((s, i) => (
+        <Fragment key={s}>
+          {i > 0 && <Icon name="chevronRight" className="stage-flow-sep" />}
+          <span className={`mx-tag mx-stage-tag is-${TONE[s]}`}>{s}</span>
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
+export default function MaterialStageMatrix({ panels, company, materials = {}, shortBox = {}, onMaterials }) {
+  const boxes = materialBoxesOf(company);
+  const field = fieldBoxesOf(company).filter((b) => boxes.includes(b));
+  const rest = boxes.filter((b) => !field.includes(b));
+  return (
+    <div className="mx-wrap card editmode-off">
+      <table className="mx-table mx-mat-table">
+        <thead>
+          <tr className="mx-group-row">
+            <th scope="col" className="mx-sticky" colSpan={4}>
+              기본
+            </th>
+            {field.length > 0 && (
+              <th scope="col" colSpan={field.length} className="mx-stage-th">
+                현장
+              </th>
+            )}
+            {rest.map((b) => (
+              <th scope="col" key={b} className="mx-stage-th">
+                {b}
+              </th>
+            ))}
+          </tr>
+          <tr className="mx-sub-row">
+            <th scope="col" className="mx-sticky col-no">
+              No
+            </th>
+            <th scope="col" className="mx-sticky mx-c1">
+              프로젝트
+            </th>
+            <th scope="col" className="mx-tight mx-col-dir">
+              정역
+            </th>
+            <th scope="col" className="mx-tight mx-col-mat">
+              자재
+            </th>
+            {field.map((b) => (
+              <th scope="col" key={b} className="mx-stage-th mx-box-start">
+                {b}
+              </th>
+            ))}
+            {rest.map((b) => (
+              <th scope="col" key={b} className="mx-stage-th mx-box-start">
+                자재
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {panels.length === 0 && (
+            <tr>
+              <td colSpan={4 + boxes.length} className="mx-cell mx-mat-empty">
+                호기가 없습니다
+              </td>
+            </tr>
+          )}
+          {panels.map((p, i) => (
+            <tr
+              key={p.id}
+              className={p.overallStatus === '출고완료' || p.overallStatus === '출고숨김' ? 'mx-shipped' : ''}
+            >
+              <td className="mx-sticky col-no">
+                <span className="no-num">{i + 1}</span>
+              </td>
+              <td className="mx-sticky mx-c1 mx-proj">
+                <div className="mx-proj-wrap">
+                  <ProjectName name={p.프로젝트} className="mx-proj-name" />
+                </div>
+              </td>
+              <td className="mx-cell mx-dir">
+                {p.정역 ? (
+                  <span className={`dir-badge ${p.정역 === '정' ? 'jung' : 'yeok'}`}>{p.정역}</span>
+                ) : (
+                  <span className="mx-cell-empty">·</span>
+                )}
+              </td>
+              <td className="mx-cell mx-jaje">
+                {variantLabelOf(p) ? (
+                  <span className="mx-variant-badge">{variantLabelOf(p)}</span>
+                ) : (
+                  <span className="mx-cell-empty">·</span>
+                )}
+              </td>
+              {boxes.map((b) => {
+                // 메티스 짝수 ROBOT·MP·LOCAL 은 자재 체크를 안 한다 — 빗금
+                if (noMatCheck(p, b))
+                  return <td key={b} className="mx-cell mx-box-start mx-matout is-off" title={`이 호기는 ${b} 없음`} />;
+                const st = boxMatStage(p, b, materials[p.id]?.[b]);
+                const n = st.key === '자재중' ? shortBox[p.id]?.[b] || 0 : 0;
+                const date = yymmdd(st.date);
+                return (
+                  <td
+                    key={b}
+                    className="mx-cell mx-stage mx-box-start"
+                    onClick={() => onMaterials(p.id, b)}
+                    title={`${b} — ${st.key}${n ? ` · ${n}줄 모자람` : ''}${date ? ` · ${date}` : ''} (눌러서 자재 체크)`}
+                  >
+                    <span className={`mx-tag mx-stage-tag is-${TONE[st.key]}`}>
+                      {(st.key === '자재완료' || st.key === '자재출고') && date ? date : st.key}
+                      {n > 0 && <b className="mx-short-n">{n}</b>}
+                    </span>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

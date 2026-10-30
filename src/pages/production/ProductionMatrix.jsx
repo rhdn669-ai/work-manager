@@ -318,7 +318,8 @@ export default function ProductionMatrix({
     [panels],
   );
   // 머리글 — 「현장」 묶음(LOCAL·MP·ROBOT)과 나머지 BOX
-  const fieldBoxes = fieldBoxesOf(company);
+  // 메티스 현장 세 칸은 자재 탭으로 넘겨 지금은 비어 있다 — 표 칸 목록을 따른다
+  const fieldBoxes = boxesOf(company).filter((b) => fieldBoxesOf(company).includes(b));
   const restBoxes = boxesOf(company).filter((b) => !fieldBoxes.includes(b));
   async function handleDragEnd({ active, over }) {
     if (!canDrag || !over || active.id === over.id) return;

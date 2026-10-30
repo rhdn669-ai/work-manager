@@ -13,6 +13,8 @@ import {
   stageLabel,
   MATRIX_BOXES,
   matrixBoxesOf,
+  materialBoxesOf,
+  boxMatStage,
   boxShipBlock,
   shipTargetsOf,
 } from '../../src/domain/production';
@@ -135,7 +137,8 @@ describe('생산 팀 첫 화면 (2026-10-20)', () => {
 
 describe('메티스 짝수 호기 준비작업·LOCAL (2026-10-20)', () => {
   it('짝수는 없음, 홀수·디에이치는 있음', () => {
-    expect(noMatOut({ 회사: '메티스', 프로젝트: 'YS-TEPS0926472' }, '준비작업')).toBe(true);
+    // 준비작업은 정방향도 LAN 을 받아 출고한다 (2026-10-30 대표님)
+    expect(noMatOut({ 회사: '메티스', 프로젝트: 'YS-TEPS0926472' }, '준비작업')).toBe(false);
     expect(noMatOut({ 회사: '메티스', 프로젝트: 'YS-TEPS0926472' }, 'LOCAL')).toBe(true);
     expect(noMatOut({ 회사: '메티스', 프로젝트: 'YS-TEPS0926471' }, '준비작업')).toBe(false);
     expect(noMatOut({ 회사: '디에이치', 프로젝트: 'X-472' }, 'LOCAL')).toBe(false);
@@ -204,8 +207,9 @@ describe('성적완료 — 검수완료와 출하 사이 (2026-10-29 대표님)'
 describe('메티스 짝수 — 자재 출고가 없는 BOX (탭은 보인다 · 2026-10-30 대표님 「숨기지말고 다시 돌려줘」)', () => {
   const even = { 회사: '메티스', 프로젝트: 'YS-TEPS0926232' };
   const odd = { 회사: '메티스', 프로젝트: 'YS-TEPS0926233' };
-  it('짝수는 ROBOT·MP·LOCAL·준비작업 출고가 없고 나머지는 있다', () => {
-    expect(['ROBOT', 'MP', 'LOCAL', '준비작업'].every((b) => noMatOut(even, b))).toBe(true);
+  it('짝수는 ROBOT·MP·LOCAL 출고가 없고 준비작업·나머지는 있다', () => {
+    expect(['ROBOT', 'MP', 'LOCAL'].every((b) => noMatOut(even, b))).toBe(true);
+    expect(noMatOut(even, '준비작업')).toBe(false);
     expect(noMatOut(even, 'P/W BOX')).toBe(false);
   });
   it('홀수·디에이치는 출고가 있다', () => {
@@ -263,11 +267,13 @@ describe('LOCAL·준비작업 단계 · 전체 출고 · 단계별 일자 (2026-
     박스입고일자: { [box]: { 판금: '2026-10-01', 자재_사급: '2026-10-05', 자재_도급: '2026-10-03' } },
     ...extra,
   });
-  it('표 차례 — 디에이치는 LOCAL·준비작업…ROBOT·MP, 메티스는 현장(LOCAL·MP·ROBOT) 먼저', () => {
+  it('표 차례 — 현황 표는 메티스 현장 3칸을 빼고, 자재 탭은 현장(LOCAL·MP·ROBOT) 먼저', () => {
     expect(MATRIX_BOXES.slice(0, 2)).toEqual(['LOCAL', '준비작업']);
     expect(matrixBoxesOf('디에이치')).toEqual(MATRIX_BOXES.filter((b) => b !== 'LOCAL'));
-    expect(matrixBoxesOf('메티스').slice(0, 4)).toEqual(['LOCAL', 'MP', 'ROBOT', '준비작업']);
-    expect(matrixBoxesOf('메티스')).toHaveLength(MATRIX_BOXES.length);
+    expect(matrixBoxesOf('메티스')[0]).toBe('준비작업');
+    expect(matrixBoxesOf('메티스')).not.toContain('MP');
+    expect(materialBoxesOf('메티스').slice(0, 4)).toEqual(['LOCAL', 'MP', 'ROBOT', '준비작업']);
+    expect(materialBoxesOf('메티스')).toHaveLength(MATRIX_BOXES.length);
   });
   it('LOCAL 은 자재출고에서 멈춘다 — 판넬을 내보내도 전체 출고로 안 넘어간다', () => {
     const p = base('LOCAL', { 자재출고: { LOCAL: { at: '2026-10-29', short: 0 } }, 출고완료: true });
@@ -322,7 +328,7 @@ describe('BOX 출고 (2026-10-30 대표님 「판넬 출고 처리 개별로」)
     expect(boxStage({ ...o, 출고완료: true }, 'P/W BOX').key).toBe('출하');
     expect(boxStageDates(o, 'P/W BOX').find((r) => r.key === '출고').date).toBe('2026-10-30');
   });
-  it('출고 대상 — 준비작업 + 성적서 BOX(MP 제외), 메티스 짝수는 준비작업 없음', () => {
+  it('출고 대상 — 준비작업 + 성적서 BOX(MP 제외), 메티스 짝수도 준비작업 있음', () => {
     expect(shipTargetsOf({ 회사: '디에이치' })).toEqual([
       '준비작업',
       'P/W BOX',
@@ -332,7 +338,7 @@ describe('BOX 출고 (2026-10-30 대표님 「판넬 출고 처리 개별로」)
       'S/D BOX',
       'ROBOT',
     ]);
-    expect(shipTargetsOf({ 회사: '메티스', 프로젝트: 'YS-TEPS0926232' })[0]).toBe('P/W BOX');
+    expect(shipTargetsOf({ 회사: '메티스', 프로젝트: 'YS-TEPS0926232' })[0]).toBe('준비작업');
   });
 });
 
@@ -345,5 +351,22 @@ describe('준비작업 자재는 사급만 (2026-10-30 대표님 233호기 「�
       검수: { 차1: { 공정비고: { 준비작업: { 항목: [], 불량없음: true, 확인일자: '2026-10-30' } } } },
     };
     expect(boxStage(p, '준비작업').key).toBe('검수완료');
+  });
+});
+
+describe('자재 탭 단계 (2026-10-30 대표님 「자재중, 자재완료, 자재출고, 출하」)', () => {
+  const full = { 판금: true, 자재_사급: true, 자재_도급: true };
+  const d = { 판금: '2026-10-01', 자재_사급: '2026-10-05', 자재_도급: '2026-10-03' };
+  it('대기 → 자재중 → 자재완료(마지막 입고일) → 자재출고(그날) → 출하', () => {
+    expect(boxMatStage({}, 'P/W BOX').key).toBe('대기');
+    expect(boxMatStage({ 박스입고: { 'P/W BOX': { 판금: true } } }, 'P/W BOX').key).toBe('자재중');
+    const done = { 박스입고: { 'P/W BOX': full }, 박스입고일자: { 'P/W BOX': d } };
+    expect(boxMatStage(done, 'P/W BOX')).toEqual({ key: '자재완료', date: '2026-10-05' });
+    const out = { ...done, 자재출고: { 'P/W BOX': { at: '2026-10-20', short: 0 } } };
+    expect(boxMatStage(out, 'P/W BOX')).toMatchObject({ key: '자재출고', date: '2026-10-20' });
+    expect(boxMatStage({ ...out, 출고완료: true, 출고완료일: '2026-10-30' }, 'P/W BOX')).toEqual({
+      key: '출하',
+      date: '2026-10-30',
+    });
   });
 });

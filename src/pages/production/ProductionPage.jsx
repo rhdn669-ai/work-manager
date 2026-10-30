@@ -4,7 +4,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { getBomProjects, getBomBySite } from '../../services/bomService';
 import { rowsForPanel } from '../../domain/panelBom';
 import { subscribeAllMaterials } from '../../services/panelMaterialsService';
-import { panelShortageBySupply } from '../../domain/paidSets';
+import { panelShortageBySupply, shortByBox } from '../../domain/paidSets';
 import Icon from '../../components/common/Icon';
 import ProjectName from '../../components/common/ProjectName';
 import TrashModal from '../../components/common/TrashModal';
@@ -33,7 +33,6 @@ import {
   napgiColorOf,
   unresolvedDefectParts,
   jaipRollup,
-  fieldBoxesOf,
 } from '../../domain/production';
 import '../../styles/production.css';
 import '../../styles/workers.css';
@@ -42,6 +41,7 @@ import { activeWorkers } from '../../domain/workers';
 import WorkerPicker from '../../components/production/WorkerPicker';
 import WorkerTasks from '../../components/production/WorkerTasks';
 import StageFlow from '../../components/production/StageFlow';
+import MaterialStageMatrix, { MatFlow } from './MaterialStageMatrix';
 import CompanyTabs from '../../components/production/CompanyTabs';
 import SummaryCard from '../../components/production/SummaryCard';
 import { useProdCompany } from '../../utils/prodCompany';
@@ -107,7 +107,8 @@ const mmdd = (d) => (d ? fmtShort(d).slice(-5) : '-'); // 앱 공통 짧은 표�
 
 // 불량 목록·불량현황은 「불량」 메뉴로, 자재는 「자재」 메뉴로 옮겼다 — 생산현황은 일정·진행만
 // (2026-10-20 대표님 「본인 업무 별로 분리」, docs/specs/2026-10-20-생산메뉴-분리-명세.md)
-const VIEWS = ['현황', '통계'];
+// 「자재」 — 호기 × BOX 자재 단계 (2026-10-30 대표님 「생산현황 안에서 자재 현황 탭」)
+const VIEWS = ['현황', '자재', '통계'];
 
 export default function ProductionPage() {
   const { userProfile, isAdmin } = useAuth();
@@ -301,6 +302,7 @@ export default function ProductionPage() {
   // 도급·사급을 따로 센다 (2026-09-05 대표님 「여기도 사급 도급 표시가 필요」)
   const matStatus = useMemo(() => {
     const shortByPanel = {};
+    const shortBox = {};
     let paid = 0;
     let free = 0;
     let unassigned = 0;
@@ -315,8 +317,9 @@ export default function ProductionPage() {
       paid += paidShort;
       free += s.free.short;
       if (paidShort > 0 || s.free.short > 0) shortByPanel[p.id] = { paid: paidShort, free: s.free.short };
+      shortBox[p.id] = shortByBox(rows, materials[p.id] || {}, !!p.paidSet); // 자재 탭 BOX 칸 빨간 숫자
     }
-    return { shortByPanel, paid, free, short: paid + free, unassigned };
+    return { shortByPanel, shortBox, paid, free, short: paid + free, unassigned };
   }, [companyPanels, bomRowsByProject, materials]);
 
   if (userProfile && !allowed) return <Navigate to="/dashboard" replace />;
@@ -434,7 +437,7 @@ export default function ProductionPage() {
         />
       </CompanyTabs>
 
-      {view === '현황' && (
+      {(view === '현황' || view === '자재') && (
         <>
           <div className="board-toolbar">
             <div className="search-box">
@@ -456,8 +459,8 @@ export default function ProductionPage() {
             >
               출고·종결 숨김
             </button>
-            {/* 메티스는 현장(LOCAL·MP·ROBOT) 흐름도 한 줄 더 */}
-            <StageFlow field={fieldBoxesOf(company).length > 0} />
+            {/* 현장(LOCAL·MP·ROBOT)은 자재 탭으로 옮겨 현황 흐름은 한 줄 — 자재 탭은 자재 흐름 */}
+            {view === '자재' ? <MatFlow /> : <StageFlow />}
           </div>
 
           {loading ? (
@@ -467,6 +470,18 @@ export default function ProductionPage() {
               <Icon name="list" className="empty-ic" />
               <div>표시할 호기가 없습니다</div>
             </div>
+          ) : view === '자재' ? (
+            <MaterialStageMatrix
+              panels={filtered}
+              company={company}
+              materials={materials}
+              shortBox={matStatus.shortBox}
+              onMaterials={(id, box) =>
+                navigate(
+                  `/production/materials?tab=check&panel=${id}&company=${encodeURIComponent(company)}&box=${encodeURIComponent(box)}`,
+                )
+              }
+            />
           ) : (
             <>
               <ProductionMatrix

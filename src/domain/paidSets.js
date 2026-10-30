@@ -213,6 +213,22 @@ export function setsForGroup(lotsByName, { variantKey, variantLabel, projectName
 // 갈래는 셋 — 도급·사급·판금. entered 는 「그 갈래에 수량을 하나라도 적었나」로,
 // 아직 아무것도 안 적은 갈래는 「대기」로 보여 준다 (2026-09-14 대표님 「도급도 수량 하나도
 // 안넣은거 대기로」). 예전에는 도급만, 그것도 옛 배정 기록으로 「대기」를 판정했다.
+/** BOX 마다 모자란 줄 수 — 생산현황 「자재」 탭의 빨간 숫자 (2026-10-30 대표님 「비는것 수량만」).
+ *  도급은 배정한 호기만 센다(배정 전은 부족이 아니라 미배정) — panelShortageBySupply 와 같은 잣대 */
+export function shortByBox(rows, materials, paidAssigned = true) {
+  const out = {};
+  for (const r of rows || []) {
+    const box = String(r.box || '').trim();
+    if (!CHECKABLE_BOXES.includes(box)) continue;
+    const t = r?.supplyType || '';
+    if (t !== 'made' && t !== 'free' && !paidAssigned) continue;
+    const rec = materials?.[r.box || '']?.[r.id];
+    if (rec?.skip) continue;
+    if ((Number(rec?.qty) || 0) < (Number(r.qty) || 0)) out[box] = (out[box] || 0) + 1;
+  }
+  return out;
+}
+
 export function panelShortageBySupply(rows, materials) {
   const out = {
     paid: { short: 0, total: 0, entered: 0 },
