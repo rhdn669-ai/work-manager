@@ -22,8 +22,10 @@ export const MATRIX_BOXES = ['LOCAL', '준비작업', ...PANEL_BOXES];
 // 디에이치는 묶지 않는다 (2026-10-30 대표님 「디에이치는 원복 하고 메티스는 3가지만 자재로 보낼거임」)
 export const FIELD_BOXES = ['LOCAL', 'MP', 'ROBOT'];
 export const fieldBoxesOf = (company) => (company === '메티스' ? FIELD_BOXES : []);
+// 디에이치는 LOCAL 칸을 두지 않는다 (2026-10-30 대표님 「디에이치 로컬 삭제」)
 export const matrixBoxesOf = (company) => {
   const field = fieldBoxesOf(company);
+  if (company === '디에이치') return MATRIX_BOXES.filter((b) => b !== 'LOCAL');
   return [...field, ...MATRIX_BOXES.filter((b) => !field.includes(b))];
 };
 // 자재 입고 항목 — 2단 구조: 판금(단일) · 자재{사급·도급}

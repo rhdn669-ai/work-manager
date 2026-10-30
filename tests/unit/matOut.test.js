@@ -265,7 +265,7 @@ describe('LOCAL·준비작업 단계 · 전체 출고 · 단계별 일자 (2026-
   });
   it('표 차례 — 디에이치는 LOCAL·준비작업…ROBOT·MP, 메티스는 현장(LOCAL·MP·ROBOT) 먼저', () => {
     expect(MATRIX_BOXES.slice(0, 2)).toEqual(['LOCAL', '준비작업']);
-    expect(matrixBoxesOf('디에이치')).toEqual(MATRIX_BOXES);
+    expect(matrixBoxesOf('디에이치')).toEqual(MATRIX_BOXES.filter((b) => b !== 'LOCAL'));
     expect(matrixBoxesOf('메티스').slice(0, 4)).toEqual(['LOCAL', 'MP', 'ROBOT', '준비작업']);
     expect(matrixBoxesOf('메티스')).toHaveLength(MATRIX_BOXES.length);
   });

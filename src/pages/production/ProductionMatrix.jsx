@@ -33,7 +33,6 @@ import {
   OVERALL_CFG,
   getDday,
   MP_DEFECT_ITEMS,
-  AFTER_TURNON,
   AFTER_TURNON_KEYS,
   emptyPanel,
   dirLocked,
@@ -648,7 +647,7 @@ export default function ProductionMatrix({
                   {b}
                 </th>
               ))}
-              <th scope="col" colSpan={2 + AFTER_TURNON.length}>
+              <th scope="col" colSpan={2}>
                 일정
               </th>
               <th scope="col" colSpan={2}>
@@ -699,12 +698,8 @@ export default function ProductionMatrix({
               <th scope="col" rowSpan={2}>
                 턴온
               </th>
-              {/* 턴온 뒤 마무리 일정 — 조정부터 출하까지 현장 흐름 순서 (2026-08-12 대표님) */}
-              {AFTER_TURNON.map((f) => (
-                <th scope="col" key={f.key} rowSpan={2}>
-                  {f.label}
-                </th>
-              ))}
+              {/* 턴온 뒤 마무리 일정 7칸(I/O CHECK~전체 출고)은 표에서 뺐다 — 저장된 날짜는 그대로
+                  (2026-10-30 대표님 「7칸 전부삭제」) */}
               <th scope="col" rowSpan={2}>
                 진행
               </th>
@@ -942,9 +937,6 @@ const MatrixRow = memo(function MatrixRow({
           })}
           <Dt api={api} row={idx} p={p} field="납기" />
           <Dt api={api} row={idx} p={p} field="턴온" />
-          {AFTER_TURNON.map((f) => (
-            <Dt api={api} row={idx} key={f.key} p={p} field={f.key} />
-          ))}
           <td className="mx-cell mx-prog">
             <div className="mx-prog-wrap">
               <div className="mx-prog-track">
