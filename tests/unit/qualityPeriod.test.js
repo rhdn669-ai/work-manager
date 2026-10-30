@@ -34,3 +34,17 @@ describe('고른 달·주 (2026-10-30 대표님 「해당하는 월,주」)', ()
     expect(anchorBucket('week', shiftAnchor('week', d, -1)).from).toBe('2026-10-19');
   });
 });
+
+describe('일별 (2026-10-30 대표님 「월,주,일 별까지」)', () => {
+  const d = new Date(2026, 9, 30);
+  it('최근 14일, 맨 끝이 기준일', () => {
+    const b = trendBuckets('day', d);
+    expect(b).toHaveLength(14);
+    expect(b[13]).toMatchObject({ from: '2026-10-30', to: '2026-10-30', label: '10/30' });
+    expect(b[0].from).toBe('2026-10-17');
+  });
+  it('‹ › 는 하루씩, 이름은 요일까지', () => {
+    expect(anchorBucket('day', d).label).toBe('10월 30일 (금)');
+    expect(anchorBucket('day', shiftAnchor('day', new Date(2026, 10, 1), -1)).from).toBe('2026-10-31');
+  });
+});

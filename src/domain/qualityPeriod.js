@@ -7,8 +7,20 @@ export const isoDay = (dt) =>
 
 const mondayOf = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
 
-/** 추이 묶음 — 'month' 최근 6개월 · 'week' 최근 12주(월~일). 날짜가 from~to 안이면 그 묶음 */
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+
+/** 추이 묶음 — 'month' 최근 6개월 · 'week' 최근 12주(월~일) · 'day' 최근 14일. 날짜가 from~to 안이면 그 묶음 */
 export function trendBuckets(period, today = new Date()) {
+  if (period === 'day') {
+    // 일별 (2026-10-30 대표님 「품질보증 월,주,일 별까지 볼수있게」)
+    const out = [];
+    for (let i = 13; i >= 0; i--) {
+      const t = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+      const k = isoDay(t);
+      out.push({ key: k, label: `${t.getMonth() + 1}/${t.getDate()}`, from: k, to: k });
+    }
+    return out;
+  }
   if (period === 'week') {
     const monday = mondayOf(today);
     const out = [];
@@ -69,6 +81,7 @@ export function inWindow(date, win) {
 
 /** 기준일을 한 칸(달·주) 앞뒤로 — ‹ › 단추 (2026-10-30 대표님 「월별,주별이면 해당하는 월,주를 보여주는게 맞는듯」) */
 export function shiftAnchor(period, d, step) {
+  if (period === 'day') return new Date(d.getFullYear(), d.getMonth(), d.getDate() + step);
   return period === 'week'
     ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * step)
     : new Date(d.getFullYear(), d.getMonth() + step, 1);
@@ -77,6 +90,7 @@ export function shiftAnchor(period, d, step) {
 export function anchorBucket(period, d) {
   const b = trendBuckets(period, d);
   const last = b[b.length - 1];
+  if (period === 'day') return { ...last, label: `${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})` };
   if (period === 'week') {
     const [, fm, fd] = last.from.split('-').map(Number);
     const [, tm, td] = last.to.split('-').map(Number);

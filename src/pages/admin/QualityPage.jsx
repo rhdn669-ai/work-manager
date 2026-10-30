@@ -212,7 +212,7 @@ function Overview({ assets, records, panels, now, period: trendPeriod, anchor })
       <div className="q-grid-2 q-section">
         <div className="card q-chart-card">
           <div className="q-section-head">
-            <h3>{trendPeriod === 'week' ? '주별' : '월별'} 불량률 추이</h3>
+            <h3>{{ month: '월별', week: '주별', day: '일별' }[trendPeriod]} 불량률 추이</h3>
             {hasTrend && (
               <div className="q-chart-legend">
                 {seriesWithTarget.map((s2) => (
@@ -241,7 +241,7 @@ function Overview({ assets, records, panels, now, period: trendPeriod, anchor })
           {hasTrend ? (
             <AreaChart labels={buckets.map((b) => b.label)} series={seriesWithTarget} unit="%" />
           ) : (
-            <EmptyBox text="출하검사·부적합 실적이 쌓이면 월별 추이가 표시됩니다." />
+            <EmptyBox text="출하검사·부적합 실적이 쌓이면 추이가 표시됩니다." />
           )}
         </div>
 
@@ -453,7 +453,9 @@ export default function QualityPage() {
     return [
       {
         key: 'index',
-        label: isNow ? (period === 'week' ? '금주 불량지수' : '당월 불량지수') : `${sel.label} 불량지수`,
+        label: isNow
+          ? { month: '당월 불량지수', week: '금주 불량지수', day: '금일 불량지수' }[period]
+          : `${sel.label} 불량지수`,
         value: cur.toFixed(2),
         delta: records.length ? `${diff <= 0 ? '▼' : '▲'} ${Math.abs(diff).toFixed(2)}` : '기록 없음',
         good: diff <= 0,
@@ -562,11 +564,12 @@ export default function QualityPage() {
               options={[
                 { value: 'month', label: '월별' },
                 { value: 'week', label: '주별' },
+                { value: 'day', label: '일별' },
               ]}
               value={period}
               onChange={(v) => {
                 setPeriod(v);
-                setAnchor(new Date()); // 단위를 바꾸면 이번 달·주로
+                setAnchor(new Date()); // 단위를 바꾸면 이번 달·주·오늘로
               }}
               ariaLabel="품질 통계 기간"
             />
