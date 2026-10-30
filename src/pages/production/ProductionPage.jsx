@@ -4,7 +4,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { getBomProjects, getBomBySite } from '../../services/bomService';
 import { rowsForPanel } from '../../domain/panelBom';
 import { subscribeAllMaterials } from '../../services/panelMaterialsService';
-import { panelShortageBySupply, shortByBox } from '../../domain/paidSets';
+import { panelShortageBySupply, shortByBox, sheetShortByGroup } from '../../domain/paidSets';
 import Icon from '../../components/common/Icon';
 import ProjectName from '../../components/common/ProjectName';
 import TrashModal from '../../components/common/TrashModal';
@@ -33,6 +33,7 @@ import {
   napgiColorOf,
   unresolvedDefectParts,
   jaipRollup,
+  noMatCheck,
 } from '../../domain/production';
 import '../../styles/production.css';
 import '../../styles/workers.css';
@@ -300,6 +301,7 @@ export default function ProductionPage() {
   const matStatus = useMemo(() => {
     const shortByPanel = {};
     const shortBox = {};
+    const sheet = {};
     let paid = 0;
     let free = 0;
     let unassigned = 0;
@@ -315,8 +317,9 @@ export default function ProductionPage() {
       free += s.free.short;
       if (paidShort > 0 || s.free.short > 0) shortByPanel[p.id] = { paid: paidShort, free: s.free.short };
       shortBox[p.id] = shortByBox(rows, materials[p.id] || {}, !!p.paidSet); // 자재 탭 BOX 칸 빨간 숫자
+      sheet[p.id] = sheetShortByGroup(rows, materials[p.id] || {}, (b) => noMatCheck(p, b)); // 자재 탭 판금 두 칸
     }
-    return { shortByPanel, shortBox, paid, free, short: paid + free, unassigned };
+    return { shortByPanel, shortBox, sheet, paid, free, short: paid + free, unassigned };
   }, [companyPanels, bomRowsByProject, materials]);
 
   if (userProfile && !allowed) return <Navigate to="/dashboard" replace />;
@@ -473,9 +476,15 @@ export default function ProductionPage() {
               company={company}
               materials={materials}
               shortBox={matStatus.shortBox}
+              sheet={matStatus.sheet}
               onMaterials={(id, box) =>
                 navigate(
                   `/production/materials?tab=check&panel=${id}&company=${encodeURIComponent(company)}&box=${encodeURIComponent(box)}`,
+                )
+              }
+              onSheet={(id) =>
+                navigate(
+                  `/production/materials?tab=check&panel=${id}&company=${encodeURIComponent(company)}&sup=${encodeURIComponent('판금')}`,
                 )
               }
             />

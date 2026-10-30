@@ -5,6 +5,7 @@
 // 빼고, 세트당 수량으로 나눈 몫 가운데 최솟값이다.
 import { isFreeIssue } from '../services/bomService';
 import { CHECKABLE_BOXES } from './panelBom';
+import { sheetGroupOf } from './production';
 
 /** 호기 이름 끝 숫자 — YS-TEPS0926273 → 926273. 없으면 -1 */
 export function panelSeq(name) {
@@ -214,17 +215,37 @@ export function setsForGroup(lotsByName, { variantKey, variantLabel, projectName
 // 아직 아무것도 안 적은 갈래는 「대기」로 보여 준다 (2026-09-14 대표님 「도급도 수량 하나도
 // 안넣은거 대기로」). 예전에는 도급만, 그것도 옛 배정 기록으로 「대기」를 판정했다.
 /** BOX 마다 모자란 줄 수 — 생산현황 「자재」 탭의 빨간 숫자 (2026-10-30 대표님 「비는것 수량만」).
- *  도급은 배정한 호기만 센다(배정 전은 부족이 아니라 미배정) — panelShortageBySupply 와 같은 잣대 */
+ *  도급은 배정한 호기만 센다(배정 전은 부족이 아니라 미배정) — panelShortageBySupply 와 같은 잣대.
+ *  판금은 세지 않는다 — 판금은 「판금」 두 묶음 칸에서 따로 센다(sheetShortByGroup) */
 export function shortByBox(rows, materials, paidAssigned = true) {
   const out = {};
   for (const r of rows || []) {
     const box = String(r.box || '').trim();
     if (!CHECKABLE_BOXES.includes(box)) continue;
     const t = r?.supplyType || '';
-    if (t !== 'made' && t !== 'free' && !paidAssigned) continue;
+    if (t === 'made') continue;
+    if (t !== 'free' && !paidAssigned) continue;
     const rec = materials?.[r.box || '']?.[r.id];
     if (rec?.skip) continue;
     if ((Number(rec?.qty) || 0) < (Number(r.qty) || 0)) out[box] = (out[box] || 0) + 1;
+  }
+  return out;
+}
+
+/** 판금 묶음(로컬·박스)마다 { total, got, short } — total 판금 줄 수, got 하나라도 받은 줄 수, short 모자란 줄 수.
+ *  skipBox(box) 가 참인 BOX 는 뺀다(메티스 정방향 ROBOT·MP 처럼 체크 안 하는 BOX) */
+export function sheetShortByGroup(rows, materials, skipBox = () => false) {
+  const out = {};
+  for (const r of rows || []) {
+    const box = String(r.box || '').trim();
+    if ((r?.supplyType || '') !== 'made' || !CHECKABLE_BOXES.includes(box) || skipBox(box)) continue;
+    const rec = materials?.[r.box || '']?.[r.id];
+    if (rec?.skip) continue;
+    const g = (out[sheetGroupOf(box)] ||= { total: 0, got: 0, short: 0 });
+    const got = Number(rec?.qty) || 0;
+    g.total += 1;
+    if (got > 0) g.got += 1;
+    if (got < (Number(r.qty) || 0)) g.short += 1;
   }
   return out;
 }

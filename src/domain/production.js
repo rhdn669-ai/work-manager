@@ -125,6 +125,15 @@ export const MP_WEIGHT = 0.125;
  * 모두 체크해야 출고하게 막지 않는다 — 모자란 채로 먼저 내보내는 일이 현장에 흔하다(검토 3종 2026-10-20). */
 export const matOut = (p, box) => (p?.자재출고 || {})[box] || null;
 
+/* ── 판금 출고 — 두 묶음 (2026-10-30 대표님 「박스 판금과 로봇엠피로컬 판금으로 2묶음」 ·
+ * 「박스눌렀을때 출고랑 판금 눌렀을때 출고 묶음」) ──
+ * BOX 의 [자재 출고]는 도급·사급만, 판금은 묶음째 따로 내보낸다.
+ * p.판금출고 = { 로컬: { at, by, short }, 박스: { at, by, short } } — short = 그 묶음의 모자란 판금 줄 수 */
+export const SHEET_GROUPS = ['로컬', '박스'];
+export const SHEET_GROUP_HINT = { 로컬: 'LOCAL·MP·ROBOT 판금', 박스: '준비작업·P/W·H/T·L/D·S/D 판금' };
+export const sheetGroupOf = (box) => (FIELD_BOXES.includes(box) ? '로컬' : '박스');
+export const sheetOut = (p, g) => (p?.판금출고 || {})[g] || null;
+
 // 메티스는 ROBOT·MP 에 불량·상태·출고사진·MP 하위 칸을 두지 않고, 진행률·종합상태에서도 뺀다
 // (2026-10-20 대표님 「메티스 한정 불량 상태 출고사진 mp 하위항목 삭제」). 기록은 지우지 않는다.
 export const LITE_BOXES = ['ROBOT', 'MP'];

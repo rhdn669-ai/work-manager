@@ -205,3 +205,31 @@ describe('묶음(타입)별 세트 수 (2026-09-05 안 B 1단계)', () => {
     expect(setsForGroup({}, { variantKey: 'a', variantLabel: 'X', projectName: 'Y' }).total).toBe(0);
   });
 });
+
+describe('판금 두 묶음 (2026-10-30)', async () => {
+  const { shortByBox, sheetShortByGroup } = await import('../../src/domain/paidSets');
+  const { sheetGroupOf, sheetOut } = await import('../../src/domain/production');
+  const rows = [
+    { id: 'a', box: 'P/W BOX', supplyType: 'made', qty: 1 },
+    { id: 'b', box: 'P/W BOX', supplyType: 'free', qty: 2 },
+    { id: 'c', box: 'LOCAL', supplyType: 'made', qty: 1 },
+    { id: 'd', box: 'MP', supplyType: 'made', qty: 1 },
+  ];
+  const mats = { 'P/W BOX': { a: { qty: 1 } }, LOCAL: { c: { qty: 0 } } };
+  it('BOX 칸은 판금을 세지 않는다', () => {
+    expect(shortByBox(rows, mats)).toEqual({ 'P/W BOX': 1 });
+  });
+  it('판금은 로컬(LOCAL·MP·ROBOT)·박스 두 묶음', () => {
+    expect(sheetGroupOf('MP')).toBe('로컬');
+    expect(sheetGroupOf('준비작업')).toBe('박스');
+    expect(sheetShortByGroup(rows, mats)).toEqual({
+      박스: { total: 1, got: 1, short: 0 },
+      로컬: { total: 2, got: 0, short: 2 },
+    });
+    expect(sheetShortByGroup(rows, mats, (b) => b === 'MP').로컬.total).toBe(1);
+  });
+  it('sheetOut', () => {
+    expect(sheetOut({ 판금출고: { 로컬: { at: '2026-10-30' } } }, '로컬').at).toBe('2026-10-30');
+    expect(sheetOut({}, '박스')).toBe(null);
+  });
+});

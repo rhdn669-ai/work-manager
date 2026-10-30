@@ -24480,6 +24480,10 @@ a.lib-row-name:hover {
 .pmat-out-done.is-short {
   color: #c42a38;
 }
+/* 판금 출고 두 묶음(로컬·박스) — 묶음마다 「✓ 로컬 10.30 출고 ×」 */
+.pmat-out .pmat-out {
+  margin-left: 0;
+}
 .pmat-out-hint {
   font-size: 13px;
   color: var(--text-muted);

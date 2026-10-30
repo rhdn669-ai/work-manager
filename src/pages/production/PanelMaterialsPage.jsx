@@ -66,7 +66,15 @@ import { stockMoves } from '../../domain/stockSync';
 import { MADE, MADE_TYPE, isMade, inKindTab } from '../../domain/itemKind';
 import { localStamp } from '../../utils/printText';
 import { getToday, fmtShort } from '../../utils/dateUtils';
-import { matOut, noMatOut, noMatCheck } from '../../domain/production';
+import {
+  matOut,
+  noMatOut,
+  noMatCheck,
+  sheetOut,
+  sheetGroupOf,
+  SHEET_GROUPS,
+  SHEET_GROUP_HINT,
+} from '../../domain/production';
 
 // 호기 자재 체크 — 이 호기, 이 BOX 의 BOM 구성품이 몇 개 들어왔는지
 // (2026-09-03 대표님 「호기별로 자재 사급 도급 리스트 … 구성품 체크 수량」).
@@ -84,9 +92,10 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   const [sp, setSp] = useSearchParams();
   // 주소에 담는 값들 — 화면 안에 담으면 호기를 바꿀 때(key={panelId}) 기본값으로 돌아간다.
   // 아래쪽 어디서든 쓰이므로 «맨 위»에 둔다 (2026-09-16: 아래에 두었다가 선언 전 참조로 화면이 안 떴다)
-  const putParam = (k, v) => {
+  const putParam = (k, v) => putParams({ [k]: v });
+  const putParams = (kv) => {
     const q = new URLSearchParams(sp);
-    q.set(k, v);
+    for (const [k, v] of Object.entries(kv)) q.set(k, v);
     setSp(q, { replace: true });
   };
   const supplyTab = sp.get('sup') || 'paid'; // 'paid' | 'free' | MADE
@@ -292,6 +301,8 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   // 주소의 다른 값(고른 호기·탭)은 그대로 두고 box 만 바꾼다 —
   // 예전엔 통째로 갈아 끼워 BOX 를 누르면 첫 호기로 튀었다 (2026-09-05 대표님)
   const setBox = (b) => putParam('box', b);
+  // 「판금」 칩 — 전체 BOX 의 판금 줄 (2026-10-30 대표님)
+  const sheetView = allBoxes && supplyTab === MADE;
 
   // ── 이 BOX 의 구성품 (타입 → BOX 순으로 거른다) ──
   const rows = useMemo(() => {
@@ -386,7 +397,8 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     return out;
   }, [bomRowsFull, link?.variantKey, received, inTab, inScope]);
 
-  // 자재 출고 때 모자란 종류 수 — 도급·사급·판금을 모두 센다(탭과 무관). 줄이 없는 BOX 는 세지 않는다
+  // 자재 출고 때 모자란 종류 수 — 도급·사급만 센다(탭과 무관). 판금은 묶음째 따로 나간다(sheetShort).
+  // 줄이 없는 BOX 는 세지 않는다 (2026-10-30 대표님 「박스눌렀을때 출고랑 판금 눌렀을때 출고 묶음」)
   const outShortByBox = useMemo(() => {
     const forVariant = bomItemsForVariant(bomRowsFull, link?.variantKey || '');
     const out = {};
@@ -395,11 +407,27 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
       if (list.length === 0) continue;
       const got = received[b] || {};
       out[b] = list.filter(
-        (r) => inScope(r) && !isSkipped(got, r.id) && shortageOf(r.qty, receivedQty(got, r.id)) > 0,
+        (r) => !isMade(r) && inScope(r) && !isSkipped(got, r.id) && shortageOf(r.qty, receivedQty(got, r.id)) > 0,
       ).length;
     }
     return out;
   }, [bomRowsFull, link?.variantKey, received, inScope]);
+  // 판금 묶음(로컬·박스)마다 판금 줄 수·모자란 줄 수 — 체크 안 하는 BOX(메티스 정방향 ROBOT·MP)는 뺀다
+  const sheetShort = useMemo(() => {
+    const forVariant = bomItemsForVariant(bomRowsFull, link?.variantKey || '');
+    const out = {};
+    for (const b of boxesWithRows) {
+      const got = received[b] || {};
+      for (const r of bomRowsForBox(forVariant, b)) {
+        if (!isMade(r) || !inScope(r) || isSkipped(got, r.id)) continue;
+        const g = (out[sheetGroupOf(b)] ||= { total: 0, short: 0 });
+        g.total += 1;
+        if (shortageOf(r.qty, receivedQty(got, r.id)) > 0) g.short += 1;
+      }
+    }
+    return out;
+  }, [bomRowsFull, link?.variantKey, received, inScope, boxesWithRows]);
+  const sheetShortN = SHEET_GROUPS.reduce((a, g) => a + (sheetShort[g]?.short || 0), 0);
 
   // 완료 / 부족만 보기 (2026-09-05 대표님 「완료 부족 토글」)
   // 보기(전체·부족·완료)도 같은 까닭으로 주소에 둔다
@@ -685,6 +713,37 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
       toast('자재 출고 저장에 실패했습니다', 'error', 0),
     );
   };
+  // ── 판금 출고 — 묶음(로컬·박스)째 (2026-10-30 대표님 「판금 눌렀을때 출고 묶음」) ──
+  const toggleSheetOut = async (g) => {
+    if (!panel) return;
+    const cur = sheetOut(panel, g);
+    if (cur) {
+      const ok = await confirm({
+        title: '판금 출고 취소',
+        message: `${g} 판금 출고(${fmtShort(cur.at)}) 기록을 지울까요?`,
+      });
+      if (!ok) return;
+    }
+    const next = cur ? null : { at: getToday(), by: by(), short: sheetShort[g]?.short || 0 };
+    updatePanel(panel.id, { 판금출고: { ...(panel.판금출고 || {}), [g]: next } }).catch(() =>
+      toast('판금 출고 저장에 실패했습니다', 'error', 0),
+    );
+  };
+  // 체크가 바뀌면 나간 묶음의 모자란 줄 수를 다시 맞춘다 — BOX 자재 출고와 같은 방식
+  useEffect(() => {
+    if (!panel?.판금출고 || rows.length === 0) return;
+    if (!boxList.some((b) => Object.keys(received[b] || {}).length)) return;
+    const next = { ...panel.판금출고 };
+    let changed = false;
+    for (const [g, o] of Object.entries(panel.판금출고)) {
+      const n = sheetShort[g]?.short;
+      if (!o || n === undefined || o.short === n) continue;
+      next[g] = { ...o, short: n };
+      changed = true;
+    }
+    if (changed) updatePanel(panel.id, { 판금출고: next }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panel, sheetShort, rows.length]);
   // 이 호기에서 자재 출고할 BOX(BOM 에 줄이 있고, 메티스 짝수의 ROBOT·MP·LOCAL·준비작업은 빼고)가 다 나갔으면
   // 그날 — 호기 자재 체크 목록에서 숨기는 기준 (2026-10-20 대표님 「자재 출고 전체 완료 되면 자재체크 화면에서는 숨김」)
   const allOutDate = (map) => {
@@ -1417,6 +1476,20 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
         {/* BOX 칩 — 하나씩 떨어진 칩, 자재 출고 날짜는 이름 앞에 (2026-10-20 대표님 「전체를 한 테두리로
             두지말고 출고 일자로 앞에 표기」). 넘치면 줄을 바꾸지 않고 옆으로 민다 */}
         <div className="pmat-box-chips" role="tablist" aria-label="BOX">
+          {/* 판금 — 맨 앞. 모든 BOX 의 판금 줄을 한 표로 보고, 묶음(로컬·박스)째 출고한다
+              (2026-10-30 대표님 「앞에 판금 탭」 · 「판금 눌렀을때 출고 묶음」) */}
+          {SHEET_GROUPS.some((g) => sheetShort[g]) && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sheetView}
+              className={`pmat-box-chip${sheetView ? ' on' : ''}`}
+              onClick={() => !sheetView && putParams({ box: ALL_BOXES, sup: MADE })}
+            >
+              <span className="pmat-box-name">{MADE}</span>
+              {sheetShortN > 0 && <span className="pmat-box-n">{sheetShortN}</span>}
+            </button>
+          )}
           {[
             ALL_BOXES,
             ...(boxesWithRows.length ? boxesWithRows : CHECKABLE_BOXES.filter((b) => !(panel && noMatCheck(panel, b)))),
@@ -1429,9 +1502,10 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                 key={b}
                 type="button"
                 role="tab"
-                aria-selected={box === b}
-                className={`pmat-box-chip${box === b ? ' on' : ''}`}
-                onClick={() => box !== b && setBox(b)}
+                aria-selected={box === b && !sheetView}
+                className={`pmat-box-chip${box === b && !sheetView ? ' on' : ''}`}
+                // 판금 보기에서 BOX 를 누르면 그 BOX 의 도급으로 — BOX 는 도급·사급 출고 자리다
+                onClick={() => (sheetView ? putParams({ box: b, sup: 'paid' }) : box !== b && setBox(b))}
               >
                 {o && (
                   <span
@@ -1565,6 +1639,46 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
             어긋나고, 한 번에 밀면 사유가 통째로 비게 된다 (2026-09-15 대표님) */}
         {/* 자재 출고 — BOX 하나를 볼 때만, 이 줄 맨 오른쪽(액션은 우측). BOX 탭 줄에 두면 태블릿(1340px)에서
             한 줄을 따로 먹어 표가 밀렸다 (2026-10-20 교육자료 캡처 중 발견) */}
+        {panel && sheetView && (
+          <div className="pmat-out">
+            {SHEET_GROUPS.filter((g) => sheetShort[g] || sheetOut(panel, g)).map((g) => {
+              const o = sheetOut(panel, g);
+              const n = sheetShort[g]?.short || 0;
+              return o ? (
+                <span key={g} className="pmat-out">
+                  <span
+                    className={`pmat-out-done${o.short > 0 ? ' is-short' : ''}`}
+                    title={`${SHEET_GROUP_HINT[g]} — ${o.by ? `${o.by} 출고` : '출고'}${o.short > 0 ? ` · ${o.short}줄 모자란 채로 나감` : ''}`}
+                  >
+                    <Icon name="check" />
+                    {g} {fmtShort(o.at)} 출고
+                    {o.short > 0 && <b className="pmat-out-n">{o.short}</b>}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline pmat-out-cancel"
+                    onClick={() => toggleSheetOut(g)}
+                    aria-label={`${g} 판금 출고 취소`}
+                    title={`${g} 판금 출고 취소`}
+                  >
+                    <Icon name="close" />
+                  </button>
+                </span>
+              ) : (
+                <button
+                  key={g}
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={() => toggleSheetOut(g)}
+                  title={`${SHEET_GROUP_HINT[g]}${n > 0 ? ` — 아직 ${n}줄 모자랍니다` : ''}`}
+                >
+                  <Icon name="check" className="btn-ic" />
+                  {g} 판금 출고
+                </button>
+              );
+            })}
+          </div>
+        )}
         {panel && box !== ALL_BOXES && box in outShortByBox && !noMatOut(panel, box) && (
           <div className="pmat-out">
             {matOut(panel, box) ? (
