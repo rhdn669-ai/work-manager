@@ -45,6 +45,8 @@ import {
   isGrayForPanel,
   isHiddenForPanel,
   isMatStarted,
+  panelUsesRow,
+  panelNeedOf,
 } from '../../domain/panelBom';
 import {
   OUT_WHYS,
@@ -1331,22 +1333,23 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
         // (2026-09-17 대표님 「209 호기 120AA 한개 … 467호기에서 왜 리스트가안뜨냐」)
         if (dir === 'earlier') {
           if (i >= myAt) return false;
-          const ks = Array.isArray(row?.variantKeys) ? row.variantKeys : [];
-          if (ks.length > 0 && !ks.includes(p.bomLink?.variantKey || '')) return false;
-          // 이미 다 채운 호기는 뺀다 — 줄 까닭이 없다
+          if (!row) return true;
+          // 그 호기 타입·방향이 안 쓰는 줄이면 뺀다 — 타입별 수량 0·반대 방향 전용 줄까지
+          // (2026-11-02 대표님 「필요없는호기도 목록에뜨네」)
+          if (!panelUsesRow(row, p)) return false;
+          // 이미 다 채운 호기·그 호기에서 「제외」한 줄도 뺀다 — 줄 까닭이 없다
           // (2026-09-17 대표님 「앞 호기에 입고 수량이 다찬건 리스트에 안뜨게해」).
           // 10/1 에 «이미 채움 · 기록만»으로 띄웠다가 10/02 대표님 「이미 채워진 호기는 목록안뜨게」로 되돌림
-          if (!row) return true;
-          const need = Number(row.qty) || 0;
-          const has = Number(allMaterials[p.id]?.[boxOf(row)]?.[row.id]?.qty) || 0;
-          return need <= 0 || has < need;
+          const rec = allMaterials[p.id]?.[boxOf(row)]?.[row.id];
+          if (rec?.skip) return false;
+          const need = panelNeedOf(row, p);
+          return need <= 0 || (Number(rec?.qty) || 0) < need;
         }
         if (i < myAt) return false; // 앞 호기에서는 안 가져온다
         if (!row) return true;
         // 그 호기에 «입고로 잡혀 있는» 줄만 — 수량이 있어도 그 호기 타입이 안 쓰는 줄(보라 줄)이나
         // 「제외」한 줄은 입고가 아니다 (2026-10-06 대표님 「뒷호기중에 입고로 잡혀있는 품목의 호기만뜨게」)
-        const ks = Array.isArray(row?.variantKeys) ? row.variantKeys : [];
-        if (ks.length > 0 && !ks.includes(p.bomLink?.variantKey || '')) return false;
+        if (!panelUsesRow(row, p)) return false;
         const rec = allMaterials[p.id]?.[boxOf(row)]?.[row.id];
         return !rec?.skip && (Number(rec?.qty) || 0) > 0;
       })
@@ -1358,13 +1361,12 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     const mates = allPanels.filter((p) => (!p.회사 || p.회사 === company) && p.bomLink?.projectId === link?.projectId);
     const myAt = mates.findIndex((p) => p.id === panelId);
     if (myAt <= 0 || !row) return null;
-    const ks = Array.isArray(row?.variantKeys) ? row.variantKeys : [];
-    const need = Number(row.qty) || 0;
     let full = 0;
     let type = 0;
     for (const p of mates.slice(0, myAt)) {
-      if (ks.length > 0 && !ks.includes(p.bomLink?.variantKey || '')) type += 1;
-      else if (need > 0 && (Number(allMaterials[p.id]?.[boxOf(row)]?.[row.id]?.qty) || 0) >= need) full += 1;
+      const rec = allMaterials[p.id]?.[boxOf(row)]?.[row.id];
+      if (!panelUsesRow(row, p) || rec?.skip) type += 1;
+      else if (panelNeedOf(row, p) > 0 && (Number(rec?.qty) || 0) >= panelNeedOf(row, p)) full += 1;
     }
     return { total: myAt, full, type };
   };
@@ -2611,7 +2613,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                       <p className="field-hint pmat-mate-skip">
                         앞 호기 {sk.total}대 중 {sk.full > 0 && `이미 채움 ${sk.full}대`}
                         {sk.full > 0 && sk.type > 0 && ' · '}
-                        {sk.type > 0 && `이 자재를 안 쓰는 타입 ${sk.type}대`}는 목록에서 뺐습니다.
+                        {sk.type > 0 && `이 자재를 안 쓰는 호기(타입·방향·제외) ${sk.type}대`}는 목록에서 뺐습니다.
                       </p>
                     );
                   })()}

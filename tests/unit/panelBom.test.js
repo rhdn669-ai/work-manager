@@ -9,6 +9,8 @@ import {
   defaultBomProjectId,
   variantOptionsFor,
   variantLabelOf,
+  panelUsesRow,
+  panelNeedOf,
 } from '../../src/domain/panelBom';
 import { BOX_OPTIONS } from '../../src/domain/boxes';
 
@@ -139,5 +141,22 @@ describe('정·역 — 옛 skipForward 줄과 호기의 정역', () => {
     expect(rowsForPanel(rows, fwd).map((r) => r.id)).toEqual(['b', 'c', 'd']);
     expect(rowsForPanel(rows, rev).map((r) => r.id)).toEqual(['a', 'b', 'c', 'd']);
     expect(rowsForPanel(rows, { 정역: '정', bomLink: { variantKey: 'vX' } }).map((r) => r.id)).toEqual(['b', 'c']);
+  });
+});
+
+// 2026-11-02 대표님 「이미 입고된 호기, 필요없는호기도 목록에뜨네」 — 상대 호기 목록이 타입별 수량·방향을 본다
+describe('panelUsesRow · panelNeedOf', () => {
+  // 실데이터 모양: D106-60174B 줄 — 역방향 전용, M7H 0 · T5391 1
+  const row = { id: 'r', qty: 1, dirs: ['역'], variantKeys: [], qtyByVariant: { vM7H: 0, vT5391: 1 } };
+  const pan = (vk, d) => ({ 정역: d, bomLink: { variantKey: vk } });
+  it('타입별 수량 0 인 타입은 안 쓴다', () => {
+    expect(panelUsesRow(row, pan('vM7H', '역'))).toBe(false);
+  });
+  it('반대 방향 전용 줄은 안 쓴다', () => {
+    expect(panelUsesRow(row, pan('vT5391', '정'))).toBe(false);
+  });
+  it('타입·방향이 맞으면 쓰고, 필요 수량은 그 타입 값', () => {
+    expect(panelUsesRow(row, pan('vT5391', '역'))).toBe(true);
+    expect(panelNeedOf({ ...row, qtyByVariant: { vT5391: 3 } }, pan('vT5391', '역'))).toBe(3);
   });
 });

@@ -208,6 +208,18 @@ export function rowsForPanel(rows, panel) {
   return rowsForVariant(rows, key).filter((r) => !isOutOfScope(r, panel));
 }
 
+/** 그 호기가 이 줄을 쓰나 — 타입별 수량(0 이면 안 씀)과 방향(정·역)까지 본다.
+ *  옛 variantKeys 만 보면 «M7H 0개»·«역방향 전용» 줄에도 안 쓰는 호기가 상대 호기로 떴다
+ *  (2026-11-02 대표님 「이미 입고된 호기, 필요없는호기도 목록에뜨네」) */
+export function panelUsesRow(row, panel) {
+  return rowInVariant(row, panel?.bomLink?.variantKey || '') && !isOutOfScope(row, panel);
+}
+
+/** 그 호기 타입에서 이 줄이 몇 개 필요한가 */
+export function panelNeedOf(row, panel) {
+  return qtyForVariant(row, panel?.bomLink?.variantKey || '');
+}
+
 export function bomRowsForBox(rows, box) {
   const b = String(box || '').trim();
   return (rows || []).filter((r) => String(r.box || '').trim() === b);
