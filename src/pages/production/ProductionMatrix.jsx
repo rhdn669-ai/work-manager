@@ -170,6 +170,44 @@ function Dt({ api, p, field, row }) {
   );
 }
 
+// 판넬 납품일 — 손으로 찍은 날(p.납품일)이 없으면 출고완료일. 아래에 예정납기와의 차이(+늦음/−빠름)
+// (2026-11-02 대표님 「판넬예정납기, 판넬 납품일 따로 찍어주고 + - 일수도」)
+const dayDiff = (a, b) => Math.round((new Date(`${a}T00:00:00`) - new Date(`${b}T00:00:00`)) / 86400000);
+function Napum({ api, p, row }) {
+  const cur = p.납품일 || p.출고완료일 || '';
+  const diff = cur && p.납기 ? dayDiff(cur.slice(0, 10), p.납기.slice(0, 10)) : null;
+  return (
+    <DateCell
+      value={cur.slice(0, 10)}
+      cellCls={`mx-cell mx-date${api.fillCls('납품일', row)}`}
+      canEdit={api.canEditCells}
+      onEnter={() => api.fillEnter(row)}
+      onChange={(e) => api.setField(p, { 납품일: e.target.value })}
+      onPaste={(e) => api.pasteColumn(e, '납품일', row)}
+      onFillStart={(e) => api.startFill(e, '납품일', p.납품일 || '', row)}
+      display={
+        cur ? (
+          <>
+            {yymmdd(cur)}
+            {diff !== null && (
+              <span
+                className={`mx-date-diff${diff > 0 ? ' is-late' : diff < 0 ? ' is-early' : ''}`}
+                title={
+                  diff > 0 ? `예정납기보다 ${diff}일 늦음` : diff < 0 ? `예정납기보다 ${-diff}일 빠름` : '예정납기 당일'
+                }
+              >
+                {diff > 0 ? `+${diff}` : diff}
+              </span>
+            )}
+          </>
+        ) : (
+          ''
+        )
+      }
+    />
+  );
+}
+
 // 일정 항목별 입고일 — p.자재입고일[itemKey]. D-day 로 색: 미도달·도달·초과
 function Ipgo({ api, p, itemKey, row }) {
   const cur = (p.자재입고일 || {})[itemKey] || '';
@@ -515,7 +553,8 @@ export default function ProductionMatrix({
   // 엑셀에서 한 열을 긁어 붙여넣기 — 누른 칸부터 아래로 채운다.
   // 줄이 표의 행보다 많으면 그만큼 판넬을 새로 만들어 이어 붙인다 (2026-08-12 대표님).
   // 날짜로 다룰 열인지 — 나머지(프로젝트·호기·자재)는 글자 그대로 넣는다
-  const isDateField = (f) => f === '납기' || f === '턴온' || f === '자재입고' || AFTER_TURNON_KEYS.includes(f);
+  const isDateField = (f) =>
+    f === '납기' || f === '납품일' || f === '턴온' || f === '자재입고' || AFTER_TURNON_KEYS.includes(f);
 
   const pasteColumn = async (e, field, startRow, toPatch) => {
     if (!canEditCells) return;
@@ -656,7 +695,7 @@ export default function ProductionMatrix({
                   {b}
                 </th>
               ))}
-              <th scope="col" colSpan={2}>
+              <th scope="col" colSpan={3}>
                 일정
               </th>
               <th scope="col">판정</th>
@@ -696,7 +735,15 @@ export default function ProductionMatrix({
               ))}
               {/* 자재 납기(발주)와 헷갈려 「판넬납기」로 부른다 — 저장 필드명은 납기 그대로 */}
               <th scope="col" rowSpan={2} className="mx-date-th">
-                판넬납기
+                판넬예정납기
+              </th>
+              <th
+                scope="col"
+                rowSpan={2}
+                className="mx-date-th"
+                title="출고완료일이 자동으로 들어갑니다 — 눌러서 고칠 수 있습니다"
+              >
+                판넬납품일
               </th>
               <th scope="col" rowSpan={2} className="mx-date-th">
                 턴온
@@ -893,6 +940,7 @@ const MatrixRow = memo(function MatrixRow({
             );
           })}
           <Dt api={api} row={idx} p={p} field="납기" />
+          <Napum api={api} row={idx} p={p} />
           <Dt api={api} row={idx} p={p} field="턴온" />
           <td className="mx-cell">
             <span className="badge badge-sm" style={{ background: oc.bg, color: oc.fg }}>

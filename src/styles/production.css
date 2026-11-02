@@ -3471,6 +3471,19 @@ body:has(.pr-page .mx-wrap) .main-content {
 .mx-date-text {
   font-variant-numeric: tabular-nums;
 }
+.mx-date-diff {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-muted, #6b7684);
+}
+.mx-date-diff.is-late {
+  color: #c42a38;
+}
+.mx-date-diff.is-early {
+  color: #1b64da;
+}
 .mx-date-text.is-empty {
   color: var(--text-muted, #b0b8c1);
 }
