@@ -403,12 +403,12 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     const forVariant = bomItemsForVariant(bomRowsFull, link?.variantKey || '');
     const out = {};
     for (const b of CHECKABLE_BOXES) {
-      const list = bomRowsForBox(forVariant, b);
+      // 셀 도급·사급 줄이 없는 BOX(메티스 정방향 LOCAL 처럼 판금뿐)는 자재 출고가 없다 — 판금 묶음 출고로 나간다
+      // (2026-11-02 대표님 「정방향 로컬은 자재 출고 버튼이 필요없는거 아닌가?」)
+      const list = bomRowsForBox(forVariant, b).filter((r) => !isMade(r) && inScope(r));
       if (list.length === 0) continue;
       const got = received[b] || {};
-      out[b] = list.filter(
-        (r) => !isMade(r) && inScope(r) && !isSkipped(got, r.id) && shortageOf(r.qty, receivedQty(got, r.id)) > 0,
-      ).length;
+      out[b] = list.filter((r) => !isSkipped(got, r.id) && shortageOf(r.qty, receivedQty(got, r.id)) > 0).length;
     }
     return out;
   }, [bomRowsFull, link?.variantKey, received, inScope]);

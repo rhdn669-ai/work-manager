@@ -133,6 +133,11 @@ export const SHEET_GROUPS = ['로컬', '박스'];
 export const SHEET_GROUP_HINT = { 로컬: 'LOCAL·MP·ROBOT 판금', 박스: '준비작업·P/W·H/T·L/D·S/D 판금' };
 export const sheetGroupOf = (box) => (FIELD_BOXES.includes(box) ? '로컬' : '박스');
 export const sheetOut = (p, g) => (p?.판금출고 || {})[g] || null;
+// 메티스 정방향 LOCAL 은 도급·사급 줄이 없어 판금뿐 — 「로컬 판금 출고」가 곧 LOCAL 자재출고다
+// (2026-11-02 대표님 「정방향 로컬은 자재 출고 버튼이 필요없는거 아닌가?」 → a안)
+const sheetOnlyLocal = (p, box) => box === 'LOCAL' && p?.회사 === '메티스' && autoDir(p?.프로젝트) === '정';
+/** BOX 자재출고 기록 — 정방향 LOCAL 은 BOX 기록이 없으면 로컬 판금 출고로 대신한다 */
+export const boxOutOf = (p, box) => matOut(p, box) || (sheetOnlyLocal(p, box) ? sheetOut(p, '로컬') : null);
 
 // 메티스는 ROBOT·MP 에 불량·상태·출고사진·MP 하위 칸을 두지 않고, 진행률·종합상태에서도 뺀다
 // (2026-10-20 대표님 「메티스 한정 불량 상태 출고사진 mp 하위항목 삭제」). 기록은 지우지 않는다.
@@ -408,7 +413,7 @@ export function boxStage(p, box, matItems = null) {
   const keys = matKeysOf(box);
   const has = keys.filter((k) => mat[k]).length;
   const matsDone = has === keys.length;
-  const out = matOut(p, box);
+  const out = boxOutOf(p, box);
   const started = has > 0 || Object.values(matItems || {}).some((it) => Number(it?.qty) > 0);
   const matStage = matsDone ? '자재완료' : started ? '자재중' : '대기';
   // 판넬을 내보냈으면(출고완료 · 2차 검수 끝) 출하 — 안 끝난 불량은 그래도 빨강으로 남긴다
@@ -449,7 +454,7 @@ export function boxStageDates(p, box) {
   const md = boxMatDate(p, box);
   const keys = matKeysOf(box);
   const matDone = keys.every((k) => mat[k]) ? maxOf(keys.map((k) => md[k])) : '';
-  const out = matOut(p, box);
+  const out = boxOutOf(p, box);
   const rows = [
     { key: '자재완료', date: matDone },
     { key: '자재출고', date: day(out?.at) },
@@ -487,7 +492,7 @@ export function stageDateOf(p, box) {
 /* ── 자재 단계 — 생산현황 「자재」 탭 (2026-10-30 대표님 「자재중, 자재완료, 자재출고」 · 「출하 삭제」) ──
  * { key, date } — 자재 출고했으면 그날, 자재가 다 찼으면 마지막 입고일. 판넬이 나가도 자재 단계 그대로. */
 export function boxMatStage(p, box, matItems = null) {
-  const out = matOut(p, box);
+  const out = boxOutOf(p, box);
   if (out) return { key: '자재출고', date: out.at || '', short: out.short || 0 };
   const mat = boxMat(p, box);
   const md = boxMatDate(p, box);

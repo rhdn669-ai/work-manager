@@ -375,3 +375,15 @@ describe('자재 탭 단계 (2026-10-30 대표님 「자재중, 자재완료, �
     expect(boxMatStage({ ...out, 출고완료: true, 출고완료일: '2026-10-30' }, 'P/W BOX').key).toBe('자재출고');
   });
 });
+
+describe('정방향 LOCAL — 로컬 판금 출고가 자재출고 (2026-11-02)', () => {
+  it('BOX 기록이 없으면 로컬 판금 출고로', async () => {
+    const { boxOutOf, boxMatStage } = await import('../../src/domain/production');
+    const even = { 회사: '메티스', 프로젝트: 'YS-TEPS0926252', 판금출고: { 로컬: { at: '2026-11-02', short: 0 } } };
+    const odd = { ...even, 프로젝트: 'YS-TEPS0926251' };
+    expect(boxOutOf(even, 'LOCAL').at).toBe('2026-11-02');
+    expect(boxMatStage(even, 'LOCAL').key).toBe('자재출고');
+    expect(boxOutOf(odd, 'LOCAL')).toBe(null);
+    expect(boxOutOf(even, 'MP')).toBe(null);
+  });
+});
