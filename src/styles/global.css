@@ -26183,6 +26183,21 @@ a.lib-row-name:hover {
   background: #fdebec;
   color: #c42a38;
 }
+/* 판금 칩 — 묶음 날짜 둘(로·박)을 나란히 */
+.pmat-box-outs {
+  position: absolute;
+  top: -8px;
+  left: 6px;
+  display: flex;
+  gap: 3px;
+}
+.pmat-box-outs .pmat-box-out {
+  position: static;
+  white-space: nowrap;
+}
+.pmat-box-chip.has-outs2 {
+  min-width: 118px;
+}
 .pmat-box-n {
   position: absolute;
   top: -8px;

@@ -427,6 +427,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     }
     return out;
   }, [bomRowsFull, link?.variantKey, received, inScope, boxesWithRows]);
+  const sheetOuts = panel ? SHEET_GROUPS.map((g) => [g, sheetOut(panel, g)]).filter(([, o]) => o) : [];
   const sheetShortN = SHEET_GROUPS.reduce((a, g) => a + (sheetShort[g]?.short || 0), 0);
 
   // 완료 / 부족만 보기 (2026-09-05 대표님 「완료 부족 토글」)
@@ -1483,9 +1484,24 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
               type="button"
               role="tab"
               aria-selected={sheetView}
-              className={`pmat-box-chip${sheetView ? ' on' : ''}`}
+              className={`pmat-box-chip${sheetView ? ' on' : ''}${sheetOuts.length > 1 ? ' has-outs2' : ''}`}
               onClick={() => !sheetView && putParams({ box: ALL_BOXES, sup: MADE })}
             >
+              {/* 나간 묶음마다 「로 10.30」「박 10.29」 — BOX 칩과 같은 꼴, 모자란 채 나갔으면 빨강
+                  (2026-11-02 대표님 「판금은 출고날짜 안찍히나?」 → A안) */}
+              {sheetOuts.length > 0 && (
+                <span className="pmat-box-outs">
+                  {sheetOuts.map(([g, o]) => (
+                    <span
+                      key={g}
+                      className={`pmat-box-out${o.short > 0 ? ' is-short' : ''}`}
+                      title={`${SHEET_GROUP_HINT[g]} 출고${o.short > 0 ? ` — ${o.short}줄 모자람` : ''}`}
+                    >
+                      {g[0]} {fmtShort(o.at)}
+                    </span>
+                  ))}
+                </span>
+              )}
               <span className="pmat-box-name">{MADE}</span>
               {sheetShortN > 0 && <span className="pmat-box-n">{sheetShortN}</span>}
             </button>
