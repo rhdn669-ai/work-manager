@@ -387,3 +387,23 @@ describe('정방향 LOCAL — 로컬 판금 출고가 자재출고 (2026-11-02)'
     expect(boxOutOf(even, 'MP')).toBe(null);
   });
 });
+
+describe('검수완료 날짜 — 불량 조치로 끝난 BOX (2026-11-02)', () => {
+  it('확인일을 쓴다', async () => {
+    const { boxStageDates } = await import('../../src/domain/production');
+    const p = {
+      회사: '메티스',
+      프로젝트: 'YS-TEPS0926471',
+      검수: {
+        차1: {
+          공정비고: {
+            'L/D BOX': {
+              항목: [{ 유형: '배선정리', 완료: true, 일자: '2026-10-19', 조치일: '2026-10-19', 확인일: '2026-10-20' }],
+            },
+          },
+        },
+      },
+    };
+    expect(boxStageDates(p, 'L/D BOX').find((r) => r.key === '검수완료').date).toBe('2026-10-20');
+  });
+});

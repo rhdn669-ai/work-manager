@@ -476,7 +476,11 @@ export function boxStageDates(p, box) {
   rows.push({ key: '검수', date: minOf([...items.map((it) => it.일자), ...checks]) });
   rows.push({
     key: '검수완료',
-    date: doneKeys.includes(st) ? maxOf([...checks, ...items.map((it) => it.조치일시 || it.완료일 || '')]) : '',
+    // 불량을 고쳐 끝난 BOX 는 확인일(없으면 조치일) — 저장 이름은 확인일·조치일이다. 예전엔 없는 이름(조치일시·완료일)을
+    // 읽어 「불량 없음」으로 끝난 BOX 만 날짜가 찍혔다 (2026-11-02 대표님 「일자 안찍히는건 뭐야」)
+    date: doneKeys.includes(st)
+      ? maxOf([...checks, ...items.map((it) => it.확인일 || it.조치일 || it.조치일시 || it.완료일 || '')])
+      : '',
   });
   if (box !== '준비작업' && !isLiteBox(p?.회사, box)) {
     const v = boxShipPhotos(p, box);

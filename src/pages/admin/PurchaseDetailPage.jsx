@@ -406,7 +406,7 @@ export default function PurchaseDetailPage() {
   const [payReqModal, setPayReqModal] = useState(null); // 결제 요청 시 마감일 입력 모달 { supplierName, due } | null
   // 업체가 보낸 답장 — 5분마다 도는 수집기가 담아 둔 것 (2026-09-01 대표님)
   const [replies, setReplies] = useState([]);
-  const [openReply, setOpenReply] = useState(''); // 답장을 펼쳐 둔 업체
+  const [openReply, setOpenReply] = useState(null); // 답장을 펼쳐 둔 업체 줄 { key, name, contact }
   const mailOpenRef = useRef({}); // 업체별 「메일 발송」 열기 — 답장 상자의 「메일 다시 발송」이 부른다
   // 메일 발송 진행 상태 — 업체별 맵 { [업체명]: 진행률% } (동시 발송 각각 추적)
   const [mailSending, setMailSending] = useState({});
@@ -1768,15 +1768,26 @@ export default function PurchaseDetailPage() {
     return supplierKey(supplierName, null);
   }
 
-  // 그 업체가 보낸 답장만 골라낸다
-  function supReplies(name) {
+  // 담당이 갈린 업체(텔콤 델타·COSEL)는 «그 담당 주소로 나간 메일»에 온 답장만 — 업체명만 보면 한 통의 답장이
+  // 두 줄에 다 잡혔다 (2026-11-02 대표님 「다른 메일로 나가는데 같은 답장으로 잡히네」).
+  // 답장은 threadKey 로 우리가 보낸 메일(받는 주소 to)을 찾아 가린다. 짝을 못 찾은 답장은 예전처럼 업체로 붙인다
+  const toMine = (to, contact) =>
+    String(to || '')
+      .toLowerCase()
+      .split(/[,;\s]+/)
+      .includes(String(contact).toLowerCase());
+  // 우리가 보낸 메일 — 담당이 있으면 그 주소로 보낸 것만
+  function supSent(name, contact = null) {
     const key = payKey(name);
-    return replies.filter((r) => payKey(r.vendor || '') === key);
+    return sentMails.filter((r) => payKey(r.vendor || '') === key && (!contact || toMine(r.to, contact)));
   }
-  // 그 업체에 우리가 보낸 메일
-  function supSent(name) {
+  // 그 업체(담당)가 보낸 답장만 골라낸다
+  function supReplies(name, contact = null) {
     const key = payKey(name);
-    return sentMails.filter((r) => payKey(r.vendor || '') === key);
+    const mine = replies.filter((r) => payKey(r.vendor || '') === key);
+    if (!contact) return mine;
+    const toOf = Object.fromEntries(sentMails.map((t) => [t.id, t.to]));
+    return mine.filter((r) => !toOf[r.threadKey] || toMine(toOf[r.threadKey], contact));
   }
 
   // 발주시 선결제 업체인데 아직 결제 요청을 안 눌렀는가.
@@ -3433,8 +3444,9 @@ export default function PurchaseDetailPage() {
                                   bodyText, // 늘 쓰는 문구 — 모달에 채워 두고 이 건만 고쳐 보낸다
                                 );
                               };
-                              mailOpenRef.current[sup.name] = openMail;
-                              const nReply = supReplies(sup.name).length;
+                              const rowKey = supplierKey(sup.name, sup.contact ?? null);
+                              mailOpenRef.current[rowKey] = openMail;
+                              const nReply = supReplies(sup.name, sup.contact ?? null).length;
                               // 답장이 왔으면 「메일 발송」 자리를 「답장 N」이 쓴다 — 버튼이 늘어 줄이 잘렸다
                               // (2026-10-01 대표님). 다시 보낼 때는 펼친 답장 상자의 「메일 다시 발송」
                               if (nReply > 0 && sendingPct == null)
@@ -3442,7 +3454,13 @@ export default function PurchaseDetailPage() {
                                   <button
                                     type="button"
                                     className="btn btn-sm purchase-sup-mail po-act-reply"
-                                    onClick={() => setOpenReply((v) => (v === sup.name ? '' : sup.name))}
+                                    onClick={() =>
+                                      setOpenReply((v) =>
+                                        v?.key === rowKey
+                                          ? null
+                                          : { key: rowKey, name: sup.name, contact: sup.contact ?? null },
+                                      )
+                                    }
                                     title="업체가 보낸 답장 — 눌러서 읽기 · 회신"
                                   >
                                     <Icon name="inbox" className="btn-ic" />
@@ -3544,28 +3562,35 @@ export default function PurchaseDetailPage() {
                     );
                   })}
                   {/* 답장 본문 — 표 안이라 한 칸을 통째로 쓴다 */}
-                  {openReply && supReplies(openReply).length > 0 && (
+                  {openReply && supReplies(openReply.name, openReply.contact).length > 0 && (
                     <tr className="po-reply-row">
                       <td colSpan={99}>
                         <div className="po-reply-box">
                           <div className="po-reply-head">
-                            <strong>{openReply}</strong> 답장
+                            <strong>{openReply.name}</strong> 답장
                             <span className="po-reply-actions">
                               <button
                                 type="button"
                                 className="btn btn-sm btn-outline"
-                                onClick={() => mailOpenRef.current[openReply]?.()}
+                                onClick={() => mailOpenRef.current[openReply.key]?.()}
                                 title="발주서 메일을 다시 보냅니다"
                               >
                                 <Icon name="mail" className="btn-ic" />
                                 메일 다시 발송
                               </button>
-                              <button type="button" className="btn btn-sm btn-outline" onClick={() => setOpenReply('')}>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline"
+                                onClick={() => setOpenReply(null)}
+                              >
                                 닫기
                               </button>
                             </span>
                           </div>
-                          <MailReplyList replies={supReplies(openReply)} sent={supSent(openReply)} />
+                          <MailReplyList
+                            replies={supReplies(openReply.name, openReply.contact)}
+                            sent={supSent(openReply.name, openReply.contact)}
+                          />
                         </div>
                       </td>
                     </tr>
