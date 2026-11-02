@@ -230,7 +230,10 @@ describe('판금 두 묶음 (2026-10-30)', async () => {
       박스: { total: 1, got: 1, short: 0 },
       로컬: { total: 2, got: 0, short: 2 },
     });
-    expect(sheetShortByGroup(rows, mats, (b) => b === 'MP').로컬.total).toBe(1);
+    // 메티스 정방향(짝수)은 ROBOT·MP BOX 체크가 없어도 판금은 센다 — ROBOT 판금은 로컬 묶음으로 (2026-11-02)
+    const fwd = { 회사: '메티스', 프로젝트: 'YS-TEPS0926232' };
+    expect(sheetGroupOf('ROBOT', fwd)).toBe('로컬');
+    expect(sheetShortByGroup(robot, { ROBOT: { r: { qty: 1 } } }, fwd)).toEqual({ 로컬: { total: 1, got: 1, short: 0 } });
   });
   it('sheetOut', () => {
     expect(sheetOut({ 판금출고: { 로컬: { at: '2026-10-30' } } }, '로컬').at).toBe('2026-10-30');

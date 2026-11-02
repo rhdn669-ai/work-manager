@@ -233,16 +233,18 @@ export function shortByBox(rows, materials, paidAssigned = true) {
 }
 
 /** 판금 묶음(로컬·박스)마다 { total, got, short } — total 판금 줄 수, got 하나라도 받은 줄 수, short 모자란 줄 수.
- *  skipBox(box) 가 참인 BOX 는 뺀다(메티스 정방향 ROBOT·MP 처럼 체크 안 하는 BOX) */
-export function sheetShortByGroup(rows, materials, skipBox = () => false) {
+ *  체크 안 하는 BOX(메티스 정방향 ROBOT·MP)의 판금도 센다 — BOX 는 빠져도 판금은 받는다
+ *  (2026-11-02 대표님 「정방향 판금 수량이 사라진게 있네 판금 안에 수량은 원복」) */
+export function sheetShortByGroup(rows, materials, panel = null) {
   const out = {};
   for (const r of rows || []) {
     const box = String(r.box || '').trim();
-    if ((r?.supplyType || '') !== 'made' || !CHECKABLE_BOXES.includes(box) || skipBox(box)) continue;
-    if (!sheetGroupOf(box)) continue; // ROBOT 판금은 ROBOT 자재 출고로
+    if ((r?.supplyType || '') !== 'made' || !CHECKABLE_BOXES.includes(box)) continue;
+    const gk = sheetGroupOf(box, panel);
+    if (!gk) continue; // ROBOT 판금은 ROBOT 자재 출고로
     const rec = materials?.[r.box || '']?.[r.id];
     if (rec?.skip) continue;
-    const g = (out[sheetGroupOf(box)] ||= { total: 0, got: 0, short: 0 });
+    const g = (out[gk] ||= { total: 0, got: 0, short: 0 });
     const got = Number(rec?.qty) || 0;
     g.total += 1;
     if (got > 0) g.got += 1;

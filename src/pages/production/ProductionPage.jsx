@@ -33,7 +33,6 @@ import {
   napgiColorOf,
   unresolvedDefectParts,
   jaipRollup,
-  noMatCheck,
 } from '../../domain/production';
 import '../../styles/production.css';
 import '../../styles/workers.css';
@@ -317,7 +316,7 @@ export default function ProductionPage() {
       free += s.free.short;
       if (paidShort > 0 || s.free.short > 0) shortByPanel[p.id] = { paid: paidShort, free: s.free.short };
       shortBox[p.id] = shortByBox(rows, materials[p.id] || {}, !!p.paidSet); // 자재 탭 BOX 칸 빨간 숫자
-      sheet[p.id] = sheetShortByGroup(rows, materials[p.id] || {}, (b) => noMatCheck(p, b)); // 자재 탭 판금 두 칸
+      sheet[p.id] = sheetShortByGroup(rows, materials[p.id] || {}, p); // 자재 탭 판금 두 칸
     }
     return { shortByPanel, shortBox, sheet, paid, free, short: paid + free, unassigned };
   }, [companyPanels, bomRowsByProject, materials]);

@@ -258,6 +258,12 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     // (2026-10-30 대표님 「메티스정방향 로봇 엠피 로컬은 빼도되겠다」)
     return CHECKABLE_BOXES.filter((b) => !(panel && noMatCheck(panel, b)) && bomRowsForBox(forVariant, b).length > 0);
   }, [bomRowsFull, link?.variantKey, panel]);
+  // 판금이 있는 BOX — 체크 안 하는 BOX(메티스 정방향 ROBOT·MP)도 판금은 받으니 넣는다
+  // (2026-11-02 대표님 「정방향 판금 수량이 사라진게 있네 판금 안에 수량은 원복」)
+  const sheetBoxes = useMemo(() => {
+    const forVariant = bomItemsForVariant(bomRowsFull, link?.variantKey || '');
+    return CHECKABLE_BOXES.filter((b) => bomRowsForBox(forVariant, b).some(isMade));
+  }, [bomRowsFull, link?.variantKey]);
   // 「전체」 — 모든 BOX 줄을 한 표에 BOX 구분줄과 함께 늘어놓는다. 저장은 줄마다 제 BOX 로 간다
   // (2026-09-16 대표님 「준비작업 앞에 박스 전체 필터 하나만 걸어줘」)
   // 검색어 — 표를 거르는 열쇠. boxList 가 먼저 쓰므로 여기서 선언한다 (TDZ 주의).
@@ -300,12 +306,12 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   // (2026-09-17 「재고통처럼 바로 리스트」) BOX 를 골라 놓고 찾아도 전체로 돌아갔다
   // (2026-09-28 대표님 「해당 박스필터를 놓고검색했을때 안뜨고 전체로돌아감」 → 「고른 BOX 안에서만」).
   // 고른 BOX 에 없으면 다른 BOX 에 몇 줄 있는지 알린다(hitOtherBox).
-  const boxList = allBoxes ? boxesWithRows : [box];
+  // 「판금」 칩 — 전체 BOX 의 판금 줄 (2026-10-30 대표님)
+  const sheetView = allBoxes && supplyTab === MADE;
+  const boxList = sheetView ? sheetBoxes : allBoxes ? boxesWithRows : [box];
   // 주소의 다른 값(고른 호기·탭)은 그대로 두고 box 만 바꾼다 —
   // 예전엔 통째로 갈아 끼워 BOX 를 누르면 첫 호기로 튀었다 (2026-09-05 대표님)
   const setBox = (b) => putParam('box', b);
-  // 「판금」 칩 — 전체 BOX 의 판금 줄 (2026-10-30 대표님)
-  const sheetView = allBoxes && supplyTab === MADE;
 
   // ── 이 BOX 의 구성품 (타입 → BOX 순으로 거른다) ──
   const rows = useMemo(() => {
@@ -334,14 +340,14 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     );
     return [...mine, ...stray];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bomRowsFull, link?.variantKey, box, boxesWithRows, received, panel, showGray]);
+  }, [bomRowsFull, link?.variantKey, box, boxesWithRows, sheetBoxes, sheetView, received, panel, showGray]);
   // 지금 감춰 둔 「안셈」 줄이 몇 개인가 — 단추에 적어 «뭔가 빠져 있다»를 알린다
   const grayCount = useMemo(() => {
     if (!panel) return 0;
     const forVariant = bomItemsForVariant(bomRowsFull, link?.variantKey || '');
     return boxList.reduce((n, b) => n + bomRowsForBox(forVariant, b).filter((r) => isGrayForPanel(r, panel)).length, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bomRowsFull, link?.variantKey, box, boxesWithRows, panel]);
+  }, [bomRowsFull, link?.variantKey, box, boxesWithRows, sheetBoxes, sheetView, panel]);
   const boxOf = (r) => r?._box || box;
   // 줄 기록은 «그 줄이 속한 BOX» 에서 읽는다. 「전체」에서 BOX 들을 한 사전으로 합쳤더니,
   // 같은 품목이 두 BOX 에 쓰이면 뒤 BOX 가 이겨 앞 BOX 의 수량·통 누계가 화면에서 사라졌다
@@ -416,21 +422,22 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     }
     return out;
   }, [bomRowsFull, link?.variantKey, received, inScope]);
-  // 판금 묶음(로컬·박스)마다 판금 줄 수·모자란 줄 수 — 체크 안 하는 BOX(메티스 정방향 ROBOT·MP)는 뺀다
+  // 판금 묶음(로컬·박스)마다 판금 줄 수·모자란 줄 수 — 체크 안 하는 BOX(메티스 정방향 ROBOT·MP)의 판금도 센다
   const sheetShort = useMemo(() => {
     const forVariant = bomItemsForVariant(bomRowsFull, link?.variantKey || '');
     const out = {};
-    for (const b of boxesWithRows) {
+    for (const b of sheetBoxes) {
       const got = received[b] || {};
+      const gk = sheetGroupOf(b, panel);
       for (const r of bomRowsForBox(forVariant, b)) {
-        if (!isMade(r) || !sheetGroupOf(b) || !inScope(r) || isSkipped(got, r.id)) continue;
-        const g = (out[sheetGroupOf(b)] ||= { total: 0, short: 0 });
+        if (!isMade(r) || !gk || !inScope(r) || isSkipped(got, r.id)) continue;
+        const g = (out[gk] ||= { total: 0, short: 0 });
         g.total += 1;
         if (shortageOf(r.qty, receivedQty(got, r.id)) > 0) g.short += 1;
       }
     }
     return out;
-  }, [bomRowsFull, link?.variantKey, received, inScope, boxesWithRows]);
+  }, [bomRowsFull, link?.variantKey, received, inScope, sheetBoxes, panel]);
   const sheetOuts = panel ? SHEET_GROUPS.map((g) => [g, sheetOut(panel, g)]).filter(([, o]) => o) : [];
   const sheetShortN = SHEET_GROUPS.reduce((a, g) => a + (sheetShort[g]?.short || 0), 0);
 
