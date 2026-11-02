@@ -65,10 +65,6 @@ export default function MaterialStageMatrix({
             <th scope="col" className="mx-sticky" colSpan={4}>
               기본
             </th>
-            {/* 판금은 BOX 와 따로 두 묶음으로 내보낸다 — 맨 앞에 (2026-10-30 대표님 「앞에 판금 탭 해서 로컬, 박스 출하일 표시」) */}
-            <th scope="col" colSpan={SHEET_GROUPS.length} className="mx-stage-th">
-              판금
-            </th>
             {field.length > 0 && (
               <th scope="col" colSpan={field.length} className="mx-stage-th">
                 현장
@@ -79,6 +75,10 @@ export default function MaterialStageMatrix({
                 {b}
               </th>
             ))}
+            {/* 판금은 BOX 와 따로 두 묶음으로 내보낸다 — 맨 오른쪽에 (2026-10-30 「로컬, 박스 출하일 표시」 · 2026-11-02 대표님 「판금 을 제일 우측으로」) */}
+            <th scope="col" colSpan={SHEET_GROUPS.length} className="mx-stage-th">
+              판금
+            </th>
           </tr>
           <tr className="mx-sub-row">
             <th scope="col" className="mx-sticky col-no">
@@ -93,11 +93,6 @@ export default function MaterialStageMatrix({
             <th scope="col" className="mx-tight mx-col-mat">
               자재
             </th>
-            {SHEET_GROUPS.map((g) => (
-              <th scope="col" key={g} className="mx-stage-th mx-box-start" title={SHEET_GROUP_HINT[g]}>
-                {g}
-              </th>
-            ))}
             {field.map((b) => (
               <th scope="col" key={b} className="mx-stage-th mx-box-start">
                 {b}
@@ -106,6 +101,11 @@ export default function MaterialStageMatrix({
             {rest.map((b) => (
               <th scope="col" key={b} className="mx-stage-th mx-box-start">
                 자재
+              </th>
+            ))}
+            {SHEET_GROUPS.map((g) => (
+              <th scope="col" key={g} className="mx-stage-th mx-box-start" title={SHEET_GROUP_HINT[g]}>
+                {g}
               </th>
             ))}
           </tr>
@@ -145,6 +145,34 @@ export default function MaterialStageMatrix({
                   <span className="mx-cell-empty">·</span>
                 )}
               </td>
+              {boxes.map((b) => {
+                // 메티스 짝수 ROBOT·MP·LOCAL 은 자재 체크를 안 한다 — 빗금
+                if (noMatCheck(p, b))
+                  return <td key={b} className="mx-cell mx-box-start mx-matout is-off" title={`이 호기는 ${b} 없음`} />;
+                let st = boxMatStage(p, b, materials[p.id]?.[b]);
+                // BOM 으로 셌을 때 모자란 줄이 없으면 자재완료 — 판금·사급·도급 세 묶음을 다 기다리면
+                // 정방향 LOCAL 처럼 사급·도급 줄이 「역만」인 BOX 가 영영 자재중이었다
+                // (2026-10-30 대표님 「정방향 로컬 셀게 없는데 자재중 떠있음」)
+                if (st.key === '자재중' && shortBox[p.id] && !shortBox[p.id][b]) st = { key: '자재완료', date: '' };
+                // 어느 단계든 모자란 줄 수 — 출고한 BOX 도 (2026-10-30 대표님 「여기도 출고된것 부족 수량 빨간동그라미」)
+                const n = shortBox[p.id]?.[b] || 0;
+                const date = yymmdd(st.date);
+                return (
+                  <td
+                    key={b}
+                    className="mx-cell mx-stage mx-box-start"
+                    onClick={() => onMaterials(p.id, b)}
+                    title={`${b} — ${st.key}${n ? ` · ${n}줄 모자람` : ''}${date ? ` · ${date}` : ''} (눌러서 자재 체크)`}
+                  >
+                    {/* 현황 탭과 같은 꼴 — 태그는 단계, 그 아래 그날 (2026-10-30 대표님 「생산현황처럼 현 상태 아래 일자」) */}
+                    <span className={`mx-tag mx-stage-tag is-${TONE[st.key]}`}>
+                      {st.key}
+                      {n > 0 && <b className="mx-short-n">{n}</b>}
+                    </span>
+                    {st.date && <span className="mx-stage-date">{String(st.date).slice(5, 10).replace('-', '.')}</span>}
+                  </td>
+                );
+              })}
               {SHEET_GROUPS.map((g) => {
                 const st = sheetStage(p, g, sheet[p.id]?.[g]);
                 // 출고 끝난 호기는 세지 않는다(BOM 을 안 읽음) — 빈 칸
@@ -169,34 +197,6 @@ export default function MaterialStageMatrix({
                     <span className={`mx-tag mx-stage-tag is-${st.tone}`}>
                       {st.key}
                       {st.n > 0 && <b className="mx-short-n">{st.n}</b>}
-                    </span>
-                    {st.date && <span className="mx-stage-date">{String(st.date).slice(5, 10).replace('-', '.')}</span>}
-                  </td>
-                );
-              })}
-              {boxes.map((b) => {
-                // 메티스 짝수 ROBOT·MP·LOCAL 은 자재 체크를 안 한다 — 빗금
-                if (noMatCheck(p, b))
-                  return <td key={b} className="mx-cell mx-box-start mx-matout is-off" title={`이 호기는 ${b} 없음`} />;
-                let st = boxMatStage(p, b, materials[p.id]?.[b]);
-                // BOM 으로 셌을 때 모자란 줄이 없으면 자재완료 — 판금·사급·도급 세 묶음을 다 기다리면
-                // 정방향 LOCAL 처럼 사급·도급 줄이 「역만」인 BOX 가 영영 자재중이었다
-                // (2026-10-30 대표님 「정방향 로컬 셀게 없는데 자재중 떠있음」)
-                if (st.key === '자재중' && shortBox[p.id] && !shortBox[p.id][b]) st = { key: '자재완료', date: '' };
-                // 어느 단계든 모자란 줄 수 — 출고한 BOX 도 (2026-10-30 대표님 「여기도 출고된것 부족 수량 빨간동그라미」)
-                const n = shortBox[p.id]?.[b] || 0;
-                const date = yymmdd(st.date);
-                return (
-                  <td
-                    key={b}
-                    className="mx-cell mx-stage mx-box-start"
-                    onClick={() => onMaterials(p.id, b)}
-                    title={`${b} — ${st.key}${n ? ` · ${n}줄 모자람` : ''}${date ? ` · ${date}` : ''} (눌러서 자재 체크)`}
-                  >
-                    {/* 현황 탭과 같은 꼴 — 태그는 단계, 그 아래 그날 (2026-10-30 대표님 「생산현황처럼 현 상태 아래 일자」) */}
-                    <span className={`mx-tag mx-stage-tag is-${TONE[st.key]}`}>
-                      {st.key}
-                      {n > 0 && <b className="mx-short-n">{n}</b>}
                     </span>
                     {st.date && <span className="mx-stage-date">{String(st.date).slice(5, 10).replace('-', '.')}</span>}
                   </td>
