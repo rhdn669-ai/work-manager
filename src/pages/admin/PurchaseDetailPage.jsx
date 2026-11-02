@@ -1204,6 +1204,11 @@ export default function PurchaseDetailPage() {
       amount: (Number(ln.qty) || 0) * (Number(ln.unitPrice) || 0),
     }));
     const totalAmount = items.reduce((s, it) => s + it.amount, 0);
+    // 공통 문구를 그대로 둔 본문은 비워 저장한다 — 공통 문구를 고치면 이 건에도 따라가게 (2026-10-14 방침 유지)
+    const mailBody =
+      (f.mailBody || '').trim() === renderPoMailBody(mailTpl, purchaseRef.current?.contactName).trim()
+        ? ''
+        : f.mailBody || '';
     const site = sites.find((s) => s.id === f.siteId);
     // 품목에서 구매처가 도출되면 그 값으로, 아니면 기존(등록 시 수동 선택) 구매처 유지
     const derived = deriveSupplier(items, itemMaster, suppliers);
@@ -1229,7 +1234,7 @@ export default function PurchaseDetailPage() {
         setLots: f.setLots || [],
         bomLinks: f.bomLinks || [], // BOM 직결 (안 B 3단계)
         bomProjectId: f.bomProjectId || '',
-        mailBody: f.mailBody || '',
+        mailBody,
         deletedItems: f.deletedItems || [],
       });
       const updated = {
@@ -1245,7 +1250,7 @@ export default function PurchaseDetailPage() {
         setLots: f.setLots || [],
         bomLinks: f.bomLinks || [],
         bomProjectId: f.bomProjectId || '',
-        mailBody: f.mailBody || '',
+        mailBody,
         deletedItems: f.deletedItems || [],
         title: f.title.trim(),
         siteId: f.siteId,
@@ -3140,6 +3145,12 @@ export default function PurchaseDetailPage() {
                 <textarea
                   aria-label="발주서 메일 본문 (공통 문구 — 수정 가능)"
                   value={form.mailBody}
+                  // 비어 있으면 누르는 순간 공통 문구를 실제 글로 채운다 — 흐린 안내 글(placeholder)만 보여
+                  // 고칠 수 없었다 (2026-11-02 대표님 「수정이 안됨」). 손대지 않으면 저장 때 다시 비운다
+                  onFocus={() => {
+                    if (!form.mailBody)
+                      setForm((f) => ({ ...f, mailBody: renderPoMailBody(mailTpl, purchase.contactName) }));
+                  }}
                   onChange={(e) => {
                     setForm((f) => ({ ...f, mailBody: e.target.value }));
                     scheduleAutoSave();
