@@ -72,6 +72,7 @@ import {
   noMatCheck,
   sheetOut,
   sheetGroupOf,
+  SHEET_WITH_BOX,
   SHEET_GROUPS,
   SHEET_GROUP_HINT,
 } from '../../domain/production';
@@ -405,7 +406,8 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     for (const b of CHECKABLE_BOXES) {
       // 셀 도급·사급 줄이 없는 BOX(메티스 정방향 LOCAL 처럼 판금뿐)는 자재 출고가 없다 — 판금 묶음 출고로 나간다
       // (2026-11-02 대표님 「정방향 로컬은 자재 출고 버튼이 필요없는거 아닌가?」)
-      const list = bomRowsForBox(forVariant, b).filter((r) => !isMade(r) && inScope(r));
+      // ROBOT 은 판금도 자재 출고에 넣는다 (2026-11-02 대표님 「로봇 자재 출고 처리시 판금 포함」)
+      const list = bomRowsForBox(forVariant, b).filter((r) => (!isMade(r) || SHEET_WITH_BOX.includes(b)) && inScope(r));
       if (list.length === 0) continue;
       const got = received[b] || {};
       out[b] = list.filter((r) => !isSkipped(got, r.id) && shortageOf(r.qty, receivedQty(got, r.id)) > 0).length;
@@ -419,7 +421,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     for (const b of boxesWithRows) {
       const got = received[b] || {};
       for (const r of bomRowsForBox(forVariant, b)) {
-        if (!isMade(r) || !inScope(r) || isSkipped(got, r.id)) continue;
+        if (!isMade(r) || !sheetGroupOf(b) || !inScope(r) || isSkipped(got, r.id)) continue;
         const g = (out[sheetGroupOf(b)] ||= { total: 0, short: 0 });
         g.total += 1;
         if (shortageOf(r.qty, receivedQty(got, r.id)) > 0) g.short += 1;
@@ -1734,7 +1736,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                 title={outShortByBox[box] > 0 ? `아직 ${outShortByBox[box]}종 모자랍니다` : undefined}
               >
                 <Icon name="check" className="btn-ic" />
-                자재 출고
+                자재 출고{SHEET_WITH_BOX.includes(box) ? ' (판금 포함)' : ''}
               </button>
             )}
           </div>

@@ -5,7 +5,7 @@
 // 빼고, 세트당 수량으로 나눈 몫 가운데 최솟값이다.
 import { isFreeIssue } from '../services/bomService';
 import { CHECKABLE_BOXES } from './panelBom';
-import { sheetGroupOf } from './production';
+import { sheetGroupOf, SHEET_WITH_BOX } from './production';
 
 /** 호기 이름 끝 숫자 — YS-TEPS0926273 → 926273. 없으면 -1 */
 export function panelSeq(name) {
@@ -223,8 +223,8 @@ export function shortByBox(rows, materials, paidAssigned = true) {
     const box = String(r.box || '').trim();
     if (!CHECKABLE_BOXES.includes(box)) continue;
     const t = r?.supplyType || '';
-    if (t === 'made') continue;
-    if (t !== 'free' && !paidAssigned) continue;
+    if (t === 'made' && !SHEET_WITH_BOX.includes(box)) continue; // ROBOT 은 판금도 BOX 에서 센다
+    if (t !== 'made' && t !== 'free' && !paidAssigned) continue;
     const rec = materials?.[r.box || '']?.[r.id];
     if (rec?.skip) continue;
     if ((Number(rec?.qty) || 0) < (Number(r.qty) || 0)) out[box] = (out[box] || 0) + 1;
@@ -239,6 +239,7 @@ export function sheetShortByGroup(rows, materials, skipBox = () => false) {
   for (const r of rows || []) {
     const box = String(r.box || '').trim();
     if ((r?.supplyType || '') !== 'made' || !CHECKABLE_BOXES.includes(box) || skipBox(box)) continue;
+    if (!sheetGroupOf(box)) continue; // ROBOT 판금은 ROBOT 자재 출고로
     const rec = materials?.[r.box || '']?.[r.id];
     if (rec?.skip) continue;
     const g = (out[sheetGroupOf(box)] ||= { total: 0, got: 0, short: 0 });

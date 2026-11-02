@@ -3534,3 +3534,13 @@ body:has(.pr-page .mx-wrap) .main-content {
   color: var(--text-muted, #8b95a1);
   font-variant-numeric: tabular-nums;
 }
+
+/* 머리글 아래 작은 덧말 — ROBOT 「판금 포함」 (2026-11-02) */
+.mx-th-note {
+  display: block;
+  margin-top: 1px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted, #6b7684);
+  white-space: nowrap;
+}

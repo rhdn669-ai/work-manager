@@ -222,6 +222,10 @@ describe('판금 두 묶음 (2026-10-30)', async () => {
   it('판금은 로컬(LOCAL·MP·ROBOT)·박스 두 묶음', () => {
     expect(sheetGroupOf('MP')).toBe('로컬');
     expect(sheetGroupOf('준비작업')).toBe('박스');
+    expect(sheetGroupOf('ROBOT')).toBe(null);
+    const robot = [{ id: 'r', box: 'ROBOT', supplyType: 'made', qty: 1 }];
+    expect(shortByBox(robot, {})).toEqual({ ROBOT: 1 });
+    expect(sheetShortByGroup(robot, {})).toEqual({});
     expect(sheetShortByGroup(rows, mats)).toEqual({
       박스: { total: 1, got: 1, short: 0 },
       로컬: { total: 2, got: 0, short: 2 },

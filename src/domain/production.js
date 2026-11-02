@@ -130,8 +130,13 @@ export const matOut = (p, box) => (p?.자재출고 || {})[box] || null;
  * BOX 의 [자재 출고]는 도급·사급만, 판금은 묶음째 따로 내보낸다.
  * p.판금출고 = { 로컬: { at, by, short }, 박스: { at, by, short } } — short = 그 묶음의 모자란 판금 줄 수 */
 export const SHEET_GROUPS = ['로컬', '박스'];
-export const SHEET_GROUP_HINT = { 로컬: 'LOCAL·MP·ROBOT 판금', 박스: '준비작업·P/W·H/T·L/D·S/D 판금' };
-export const sheetGroupOf = (box) => (FIELD_BOXES.includes(box) ? '로컬' : '박스');
+export const SHEET_GROUP_HINT = { 로컬: 'LOCAL·MP 판금', 박스: '준비작업·P/W·H/T·L/D·S/D 판금' };
+// ROBOT 판금은 묶음에 넣지 않고 ROBOT 「자재 출고」 때 함께 나간다
+// (2026-11-02 대표님 「로봇 자재 출고 처리시 판금 포함」 → 「함께 나감 — 규칙도 바꿈」)
+export const SHEET_WITH_BOX = ['ROBOT'];
+/** 판금 줄의 묶음 — '로컬' | '박스', BOX 자재 출고와 함께 나가는 BOX(ROBOT)는 null */
+export const sheetGroupOf = (box) =>
+  SHEET_WITH_BOX.includes(box) ? null : FIELD_BOXES.includes(box) ? '로컬' : '박스';
 export const sheetOut = (p, g) => (p?.판금출고 || {})[g] || null;
 // 메티스 정방향 LOCAL 은 도급·사급 줄이 없어 판금뿐 — 「로컬 판금 출고」가 곧 LOCAL 자재출고다
 // (2026-11-02 대표님 「정방향 로컬은 자재 출고 버튼이 필요없는거 아닌가?」 → a안)

@@ -10,6 +10,7 @@ import {
   SHEET_GROUPS,
   SHEET_GROUP_HINT,
   sheetOut,
+  SHEET_WITH_BOX,
 } from '../../domain/production';
 
 // 생산현황 「자재」 탭 — 호기 × BOX 자재 단계 (2026-10-30 대표님 「생산현황 안에서 자재 현황 탭」).
@@ -35,6 +36,9 @@ export function MatFlow() {
     </div>
   );
 }
+
+// ROBOT 은 판금도 자재 출고 때 함께 나간다 — 머리글에 적어 둔다 (2026-11-02 대표님 「로봇 자재 출고 처리시 판금 포함 문구」)
+const sheetNote = (b) => (SHEET_WITH_BOX.includes(b) ? <span className="mx-th-note">판금 포함</span> : null);
 
 // 판금 묶음 칸 — 나갔으면 「출고」와 그날, 아니면 받은 만큼 대기·자재중·자재완료 + 모자란 줄 수
 function sheetStage(p, g, s) {
@@ -96,11 +100,13 @@ export default function MaterialStageMatrix({
             {field.map((b) => (
               <th scope="col" key={b} className="mx-stage-th mx-box-start">
                 {b}
+                {sheetNote(b)}
               </th>
             ))}
             {rest.map((b) => (
               <th scope="col" key={b} className="mx-stage-th mx-box-start">
                 자재
+                {sheetNote(b)}
               </th>
             ))}
             {SHEET_GROUPS.map((g) => (
