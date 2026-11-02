@@ -26258,8 +26258,23 @@ a.lib-row-name:hover {
   flex: 0 0 96px;
   text-align: right;
 }
+/* 구매처 — 분류 옆 (2026-11-02 대표님 「구매처도 뜨게해줘」) */
+.bom-picker-sup {
+  flex: 0 0 120px;
+  width: 120px;
+  font-size: 13px;
+  color: var(--text-secondary, #4e5968);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bom-picker-head .bom-picker-sup {
+  color: inherit;
+  font-weight: 700;
+}
 @media (max-width: 600px) {
-  .bom-picker-cat {
+  .bom-picker-cat,
+  .bom-picker-sup {
     display: none;
   }
 }

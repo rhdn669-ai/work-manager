@@ -3988,7 +3988,7 @@ export default function PurchaseDetailPage() {
               type="text"
               className="purchase-filter-search"
               style={{ width: '100%' }}
-              placeholder="코드 · 품명 · 규격 · 분류 검색"
+              placeholder="코드 · 품명 · 규격 · 분류 · 구매처 검색"
               value={itemPickerSearch}
               onChange={(e) => setItemPickerSearch(e.target.value)}
               autoFocus
@@ -3998,13 +3998,16 @@ export default function PurchaseDetailPage() {
             <PickerHead replace={itemPickerTargetIdx !== null} />
             {(() => {
               const kw = itemPickerSearch.trim().toLowerCase();
+              const supName = (m) => suppliers.find((s) => s.id === m.defaultSupplierId)?.name || '';
               // 대분류(베어 메인) id 집합: 다른 하위 품목의 groupKey가 가리키는 id
               const mainIds = new Set(itemMaster.map((m) => m.groupKey).filter(Boolean));
               const list = itemMaster
                 .filter((m) => !/^IOPN-\d+$/.test(m.code || '') && !mainIds.has(m.id)) // 대분류(베어 메인) 제외
                 .filter((m) => {
                   if (!kw) return true;
-                  return [m.code, m.name, m.spec, m.category].some((v) => (v || '').toLowerCase().includes(kw));
+                  return [m.code, m.name, m.spec, m.category, supName(m)].some((v) =>
+                    (v || '').toLowerCase().includes(kw),
+                  );
                 });
               const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
               const sorted = list.sort((a, b) => collator.compare(a.code || '', b.code || ''));
@@ -4026,6 +4029,10 @@ export default function PurchaseDetailPage() {
                     {/* 분류 — 구매 품목 관리의 「분류」 칸 그대로. 같은 품명끼리 어디 쓰는지 가른다 (2026-10-20 대표님) */}
                     <span className="bom-picker-cat" title={m.category || ''}>
                       {m.category || ''}
+                    </span>
+                    {/* 구매처 — 품목의 기본 구매처 (2026-11-02 대표님 「구매처도 뜨게해줘」) */}
+                    <span className="bom-picker-sup" title={supName(m)}>
+                      {supName(m)}
                     </span>
                     <span className="bom-picker-price">
                       {m.standardPrice > 0 ? `${Number(m.standardPrice).toLocaleString()}원` : ''}

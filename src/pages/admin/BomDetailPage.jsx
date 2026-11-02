@@ -1140,12 +1140,14 @@ export default function BomDetailPage() {
     let list = itemMaster.filter((m) => !/^IOPN-\d+$/.test(m.code || '') && !mainIds.has(m.id));
     if (kw) {
       list = list.filter((m) =>
-        [m.code, m.drawingNo, m.name, m.spec, m.category].some((v) => (v || '').toLowerCase().includes(kw)),
+        [m.code, m.drawingNo, m.name, m.spec, m.category, supplierMap[m.defaultSupplierId]].some((v) =>
+          (v || '').toLowerCase().includes(kw),
+        ),
       );
     }
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
     return list.sort((a, b) => collator.compare(a.code || '', b.code || ''));
-  }, [itemMaster, pickerSearch]);
+  }, [itemMaster, pickerSearch, supplierMap]);
 
   async function addPickedToBom() {
     if (picked.size === 0) {
@@ -2369,7 +2371,7 @@ export default function BomDetailPage() {
               type="text"
               className="purchase-filter-search"
               style={{ width: '100%' }}
-              placeholder="코드 · 도번 · 품명 · 규격 · 분류 검색"
+              placeholder="코드 · 도번 · 품명 · 규격 · 분류 · 구매처 검색"
               value={pickerSearch}
               onChange={(e) => setPickerSearch(e.target.value)}
             />
@@ -2397,6 +2399,9 @@ export default function BomDetailPage() {
                     {/* 분류 — 구매 품목 관리의 「분류」 칸 그대로. 같은 품명끼리 어디 쓰는지 가른다 (2026-10-20 대표님) */}
                     <span className="bom-picker-cat" title={m.category || ''}>
                       {m.category || ''}
+                    </span>
+                    <span className="bom-picker-sup" title={supplierMap[m.defaultSupplierId] || ''}>
+                      {supplierMap[m.defaultSupplierId] || ''}
                     </span>
                     <span className="bom-picker-price">
                       {m.standardPrice > 0 ? `${Number(m.standardPrice).toLocaleString()}원` : ''}
