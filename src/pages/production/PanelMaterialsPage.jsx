@@ -1477,7 +1477,45 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
         {/* BOX 칩 — 하나씩 떨어진 칩, 자재 출고 날짜는 이름 앞에 (2026-10-20 대표님 「전체를 한 테두리로
             두지말고 출고 일자로 앞에 표기」). 넘치면 줄을 바꾸지 않고 옆으로 민다 */}
         <div className="pmat-box-chips" role="tablist" aria-label="BOX">
-          {/* 판금 — 맨 앞. 모든 BOX 의 판금 줄을 한 표로 보고, 묶음(로컬·박스)째 출고한다
+          {[
+            ALL_BOXES,
+            ...(boxesWithRows.length ? boxesWithRows : CHECKABLE_BOXES.filter((b) => !(panel && noMatCheck(panel, b)))),
+          ]
+            // 칩 차례만 준비작업 → LOCAL (판금 칩 옆에 LOCAL) — 2026-11-02 대표님 「준비작업 로컬 위치 변경」
+            // LOCAL 을 맨 뒤로 빼서 다시 붙인다 — 다른 BOX 차례는 그대로
+            .filter((b) => b !== 'LOCAL')
+            .concat(boxesWithRows.includes('LOCAL') || !boxesWithRows.length ? ['LOCAL'] : [])
+            .map((b) => {
+              const all = b === ALL_BOXES;
+              const o = !all && panel ? matOut(panel, b) : null;
+              const n = all ? boxesWithRows.reduce((a2, x) => a2 + (shortByBox[x] || 0), 0) : shortByBox[b] || 0;
+              return (
+                <button
+                  key={b}
+                  type="button"
+                  role="tab"
+                  aria-selected={box === b && !sheetView}
+                  className={`pmat-box-chip${box === b && !sheetView ? ' on' : ''}`}
+                  // 판금 보기에서 BOX 를 누르면 그 BOX 의 도급으로 — BOX 는 도급·사급 출고 자리다
+                  onClick={() => (sheetView ? putParams({ box: b, sup: 'paid' }) : box !== b && setBox(b))}
+                >
+                  {o && (
+                    <span
+                      className={`pmat-box-out${o.short > 0 ? ' is-short' : ''}`}
+                      title={`자재 출고${o.short > 0 ? ` — ${o.short}종 모자람` : ''}`}
+                    >
+                      {fmtShort(o.at)}
+                    </span>
+                  )}
+                  {/* 「BOX」는 뺀다 — 날짜가 앞에 붙으면 10개가 한 줄에 안 들었다 (P/W · H/T 상 · L/D …) */}
+                  <span className="pmat-box-name" title={b}>
+                    {b.replace(' BOX', '')}
+                  </span>
+                  {n > 0 && <span className="pmat-box-n">{n}</span>}
+                </button>
+              );
+            })}
+          {/* 판금 — 맨 오른쪽 (2026-11-02 대표님 「여기도 맨우측으로」). 모든 BOX 의 판금 줄을 한 표로 보고, 묶음(로컬·박스)째 출고한다
               (2026-10-30 대표님 「앞에 판금 탭」 · 「판금 눌렀을때 출고 묶음」) */}
           {SHEET_GROUPS.some((g) => sheetShort[g]) && (
             <button
@@ -1506,39 +1544,6 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
               {sheetShortN > 0 && <span className="pmat-box-n">{sheetShortN}</span>}
             </button>
           )}
-          {[
-            ALL_BOXES,
-            ...(boxesWithRows.length ? boxesWithRows : CHECKABLE_BOXES.filter((b) => !(panel && noMatCheck(panel, b)))),
-          ].map((b) => {
-            const all = b === ALL_BOXES;
-            const o = !all && panel ? matOut(panel, b) : null;
-            const n = all ? boxesWithRows.reduce((a2, x) => a2 + (shortByBox[x] || 0), 0) : shortByBox[b] || 0;
-            return (
-              <button
-                key={b}
-                type="button"
-                role="tab"
-                aria-selected={box === b && !sheetView}
-                className={`pmat-box-chip${box === b && !sheetView ? ' on' : ''}`}
-                // 판금 보기에서 BOX 를 누르면 그 BOX 의 도급으로 — BOX 는 도급·사급 출고 자리다
-                onClick={() => (sheetView ? putParams({ box: b, sup: 'paid' }) : box !== b && setBox(b))}
-              >
-                {o && (
-                  <span
-                    className={`pmat-box-out${o.short > 0 ? ' is-short' : ''}`}
-                    title={`자재 출고${o.short > 0 ? ` — ${o.short}종 모자람` : ''}`}
-                  >
-                    {fmtShort(o.at)}
-                  </span>
-                )}
-                {/* 「BOX」는 뺀다 — 날짜가 앞에 붙으면 10개가 한 줄에 안 들었다 (P/W · H/T 상 · L/D …) */}
-                <span className="pmat-box-name" title={b}>
-                  {b.replace(' BOX', '')}
-                </span>
-                {n > 0 && <span className="pmat-box-n">{n}</span>}
-              </button>
-            );
-          })}
         </div>
       </div>
 
