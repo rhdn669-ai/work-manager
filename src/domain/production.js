@@ -253,8 +253,11 @@ export function shipPhotoCount(p, box) {
 }
 // 출고사진을 받는 BOX — MP 와 메티스 ROBOT 은 칸이 없다
 export const shipBoxesOf = (p) => PANEL_BOXES.filter((b) => b !== 'MP' && !isLiteBox(p?.회사, b));
+// 디에이치는 성적서를 출고 전에 올리지 않는다 — 등록 칸·출고 막기·「성적완료」 단계가 없다
+// (2026-11-02 대표님 「디에이치는 성적서 출고전 등록 과정 삭제」)
+export const needsShipCert = (company) => company !== '디에이치';
 // 성적서가 빠진 BOX — 출고완료를 막을 때 이름을 알려 준다
-export const missingShipCert = (p) => shipBoxesOf(p).filter((b) => !hasShipCert(p, b));
+export const missingShipCert = (p) => (needsShipCert(p?.회사) ? shipBoxesOf(p).filter((b) => !hasShipCert(p, b)) : []);
 
 /* ── BOX별 하위(자재입고·불량) → 상태 자동 산출 (2026-07-20) ── */
 // 박스입고: p.박스입고 = { 'P/W BOX': {판금,하네스,사급,도급 boolean}, ... }
@@ -438,7 +441,7 @@ export function boxStage(p, box, matItems = null) {
   // 검수완료는 불량 확인만으로 — 자재가 덜 찼어도 막지 않는다. 자재는 칸의 빨간 숫자(모자란 줄 수)로만 보인다
   // (2026-10-30 대표님 「불량 없는데 검수중 뜨는거 자재 건 어느 단계든 그냥 수량으로만 띄우자」 · 252호기 B안)
   if (boxDefectChecked(p?.검수, box))
-    return { key: box !== '준비작업' && hasShipCert(p, box) ? '성적완료' : '검수완료' };
+    return { key: box !== '준비작업' && needsShipCert(p?.회사) && hasShipCert(p, box) ? '성적완료' : '검수완료' };
   // 검수가 시작됐나 — 불량을 하나라도 올렸거나 「불량 없음」·검수자 기록이 있으면. 자재출고를 안 눌렀어도
   // 검수를 했으면 검수다 — 불량을 다 올리고 확인까지 했는데 「대기」로 보여 기록이 없는 줄 알았다
   // (2026-10-20 대표님 디에이치 080·081호기)
@@ -532,7 +535,7 @@ export function boxShipBlock(p, box) {
   const st = boxStage(p, box).key;
   if (st === '불량') return '안 끝난 불량이 있습니다';
   if (!['검수완료', '성적완료'].includes(st)) return '검수완료 뒤에 출고할 수 있습니다';
-  if (box !== '준비작업' && !hasShipCert(p, box)) return '성적서를 먼저 등록해 주세요';
+  if (box !== '준비작업' && needsShipCert(p?.회사) && !hasShipCert(p, box)) return '성적서를 먼저 등록해 주세요';
   return '';
 }
 

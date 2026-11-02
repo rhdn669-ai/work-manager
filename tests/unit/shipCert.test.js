@@ -33,7 +33,9 @@ describe('출고 성적서', () => {
 
   it('성적서 없는 BOX 를 출고 전에 짚는다 — MP 는 대상 아님', () => {
     expect(shipBoxesOf(p)).not.toContain('MP');
-    expect(missingShipCert(p)).toEqual(['H/T BOX 상', 'H/T BOX 하', 'L/D BOX', 'S/D BOX', 'ROBOT']);
+    // 디에이치는 성적서 등록 과정이 없다 (2026-11-02) — 메티스로 본다(ROBOT 은 대상 아님)
+    expect(missingShipCert({ ...p, 회사: '메티스' })).toEqual(['H/T BOX 상', 'H/T BOX 하', 'L/D BOX', 'S/D BOX']);
+    expect(missingShipCert(p)).toEqual([]);
   });
 
   it('메티스는 ROBOT 도 대상이 아니다', () => {

@@ -191,8 +191,9 @@ describe('P/W BOX 층별 검수 (2026-10-20)', () => {
 });
 
 describe('성적완료 — 검수완료와 출하 사이 (2026-10-29 대표님)', () => {
+  // 디에이치는 성적서 과정이 없어(2026-11-02) 메티스 홀수 호기로 본다
   const done = {
-    회사: '디에이치',
+    회사: '메티스',
     프로젝트: 'YS-TEPS1026091',
     박스입고: { 'P/W BOX': { 판금: 1, 자재_사급: 1, 자재_도급: 1 } },
     검수: { 차1: { 공정비고: { 'P/W BOX': { 항목: [], 불량없음: true } } } },
@@ -322,7 +323,7 @@ describe('LOCAL·준비작업 단계 · 전체 출고 · 단계별 일자 (2026-
 describe('BOX 출고 (2026-10-30 대표님 「판넬 출고 처리 개별로」)', () => {
   const full = { 판금: true, 자재_사급: true, 자재_도급: true };
   const sec = { 차1: { 공정비고: { 'P/W BOX': { 항목: [], 불량없음: true, 확인일자: '2026-10-30' } } } };
-  const p = { 회사: '디에이치', 박스입고: { 'P/W BOX': full }, 검수: sec };
+  const p = { 회사: '메티스', 박스입고: { 'P/W BOX': full }, 검수: sec }; // 성적서가 있는 회사
   it('성적서가 없으면 못 나가고, 있으면 나간다', () => {
     expect(boxShipBlock(p, 'P/W BOX')).toBe('성적서를 먼저 등록해 주세요');
     const c = { ...p, 출고사진: { 'P/W BOX': { 성적서: 'u' } } };
@@ -405,5 +406,17 @@ describe('검수완료 날짜 — 불량 조치로 끝난 BOX (2026-11-02)', () 
       },
     };
     expect(boxStageDates(p, 'L/D BOX').find((r) => r.key === '검수완료').date).toBe('2026-10-20');
+  });
+});
+
+// 2026-11-02 대표님 「디에이치는 성적서 출고전 등록 과정 삭제」
+describe('디에이치 성적서 없음', async () => {
+  const { missingShipCert, needsShipCert, boxShipBlock } = await import('../../src/domain/production');
+  it('디에이치는 성적서가 없어도 출고를 막지 않는다', () => {
+    expect(needsShipCert('디에이치')).toBe(false);
+    expect(needsShipCert('메티스')).toBe(true);
+    expect(missingShipCert({ 회사: '디에이치' })).toEqual([]);
+    expect(missingShipCert({ 회사: '메티스' }).length).toBeGreaterThan(0);
+    expect(boxShipBlock({ 회사: '디에이치' }, 'P/W BOX')).not.toBe('성적서를 먼저 등록해 주세요');
   });
 });

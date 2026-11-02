@@ -10,6 +10,7 @@ import {
   isLiteBox,
   shipPhotoCount,
   shipCertKeys,
+  needsShipCert,
   boxNoDefectChecked,
   boxStageDates,
   stageLabel,
@@ -176,8 +177,9 @@ export default function BoxSummaryModal({
             <h4>출고사진</h4>
             <div className="bsum-ship">
               <span>
-                {shipCertKeys(p, box).length ? `성적서 ${shipCertKeys(p, box).length}쪽` : '성적서 없음'} · 사진 {ships}
-                장
+                {needsShipCert(p.회사) &&
+                  `${shipCertKeys(p, box).length ? `성적서 ${shipCertKeys(p, box).length}쪽` : '성적서 없음'} · `}
+                사진 {ships}장
               </span>
               <button type="button" className="btn btn-sm btn-outline" onClick={onShip}>
                 <Icon name="image" className="btn-ic" />

@@ -459,7 +459,7 @@ export default function ProductionPage() {
               출고·종결 숨김
             </button>
             {/* 현장(LOCAL·MP·ROBOT)은 자재 탭으로 옮겨 현황 흐름은 한 줄 — 자재 탭은 자재 흐름 */}
-            {view === '자재' ? <MatFlow /> : <StageFlow />}
+            {view === '자재' ? <MatFlow /> : <StageFlow company={company} />}
           </div>
 
           {loading ? (

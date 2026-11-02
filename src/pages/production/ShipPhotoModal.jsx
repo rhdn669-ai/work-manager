@@ -8,6 +8,7 @@ import {
   boxShipPhotos,
   shipExtraKeys,
   shipCertKeys,
+  needsShipCert,
   isCertKey,
 } from '../../domain/production';
 import { uploadShipPhoto, attachShipPhoto } from '../../services/productionService';
@@ -37,6 +38,8 @@ export default function ShipPhotoModal({ panel, box, canEdit, checkerName, onClo
   // 성적서 — 여러 장(페이지). 없으면 빈 「성적서」 칸 하나 (2026-10-28 대표님 「성적서 여러장」)
   const certs = shipCertKeys(panel, box);
   const certSlots = certs.length ? certs : [SHIP_CERT];
+  // 디에이치는 성적서 칸이 없다 — 사진만 (2026-11-02 대표님 「디에이치는 성적서 출고전 등록 과정 삭제」)
+  const withCert = needsShipCert(panel?.회사);
   // 올리는 중인 새 칸도 자리에 보인다
   const pendingNew = Object.keys(busy).filter((k) => !certSlots.includes(k) && !extras.includes(k));
   const pendingCert = pendingNew.filter(isCertKey);
@@ -132,29 +135,39 @@ export default function ShipPhotoModal({ panel, box, canEdit, checkerName, onClo
 
   return (
     <Modal isOpen onClose={onClose} title={`출고사진 — ${box}`} size="lg">
-      <p className="field-hint" style={{ marginTop: 0 }}>
-        <strong>성적서</strong>를 등록해야 출고완료를 할 수 있습니다(여러 쪽이면 <strong>페이지 추가</strong>). 사진은
-        원하는 만큼 남깁니다 · 성적서 {certs.length}쪽 · 사진 {extras.length}장
-      </p>
-      <h4 className="ship-photo-group">성적서</h4>
-      <div className="ship-photo-grid">
-        {certSlots.map((k, i) => slot(k, certSlots.length > 1 ? `성적서 ${i + 1}쪽` : SHIP_CERT, { cert: true }))}
-        {pendingCert.map((k) => (
-          <div className="ship-photo-slot" key={k}>
-            <div className="ship-photo-head">
-              <strong>성적서</strong>
-            </div>
-            <div className="ship-photo-box is-busy">올리는 중 {busy[k]}%</div>
+      {withCert ? (
+        <p className="field-hint" style={{ marginTop: 0 }}>
+          <strong>성적서</strong>를 등록해야 출고완료를 할 수 있습니다(여러 쪽이면 <strong>페이지 추가</strong>). 사진은
+          원하는 만큼 남깁니다 · 성적서 {certs.length}쪽 · 사진 {extras.length}장
+        </p>
+      ) : (
+        <p className="field-hint" style={{ marginTop: 0 }}>
+          사진은 원하는 만큼 남깁니다 · 사진 {extras.length}장
+        </p>
+      )}
+      {withCert && (
+        <>
+          <h4 className="ship-photo-group">성적서</h4>
+          <div className="ship-photo-grid">
+            {certSlots.map((k, i) => slot(k, certSlots.length > 1 ? `성적서 ${i + 1}쪽` : SHIP_CERT, { cert: true }))}
+            {pendingCert.map((k) => (
+              <div className="ship-photo-slot" key={k}>
+                <div className="ship-photo-head">
+                  <strong>성적서</strong>
+                </div>
+                <div className="ship-photo-box is-busy">올리는 중 {busy[k]}%</div>
+              </div>
+            ))}
+            {/* 첫 장이 올라간 뒤에만 — 빈 성적서 칸이 이미 「등록」 자리다 */}
+            {canEdit && certs.length > 0 && (
+              <button type="button" className="ship-photo-add" onClick={() => pick(NEW_CERT)}>
+                <Icon name="plus" />
+                <span>페이지 추가</span>
+              </button>
+            )}
           </div>
-        ))}
-        {/* 첫 장이 올라간 뒤에만 — 빈 성적서 칸이 이미 「등록」 자리다 */}
-        {canEdit && certs.length > 0 && (
-          <button type="button" className="ship-photo-add" onClick={() => pick(NEW_CERT)}>
-            <Icon name="plus" />
-            <span>페이지 추가</span>
-          </button>
-        )}
-      </div>
+        </>
+      )}
       <h4 className="ship-photo-group">사진</h4>
       <div className="ship-photo-grid">
         {extras.map((k, i) => slot(k, labelOf(k, i)))}

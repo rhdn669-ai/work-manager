@@ -291,7 +291,7 @@ export default function DefectsPage() {
                   <span className="dreg-title-proj">
                     {picked.프로젝트} · {picked.자재 || '타입 미정'}
                   </span>
-                  <StageFlow />
+                  <StageFlow company={company} />
                 </div>
                 {/* BOX 카드 — 한 줄에 고르게 나눠 채운다. 단계 색을 카드 바탕에 옅게 깔고, 등록·확인 건수를 함께
                     (2026-10-20 대표님 「여기 스타일도 좀 구린데」) */}
