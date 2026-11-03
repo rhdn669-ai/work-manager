@@ -7,6 +7,7 @@ import {
   noMatCheck,
   subLabel,
   subNoneLabel,
+  sectionsOf,
   BUPMOK,
   boxStage,
   boxStageDates,
@@ -264,6 +265,11 @@ describe('H/T 하 칸 이름 (2026-10-30 대표님 「히터하부 전체를 불
     expect(subNoneLabel('H/T BOX 하', '전체')).toBe('불량 없음');
     expect(subNoneLabel('H/T BOX 하', 'SMPS')).toBe('SMPS 불량 없음');
     expect(subLabel('P/W BOX', '1층')).toBe('1층');
+  });
+  it('S/D BOX 도 불량 + CP 두 칸 (2026-11-03 대표님)', () => {
+    expect(sectionsOf('S/D BOX')).toEqual(['전체', 'CP']);
+    expect(subNoneLabel('S/D BOX', '전체')).toBe('불량 없음');
+    expect(subNoneLabel('S/D BOX', 'CP')).toBe('CP 불량 없음');
   });
 });
 
