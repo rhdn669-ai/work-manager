@@ -414,7 +414,7 @@ export default function MaterialsHubPage() {
           )}
           <div className="mhub-main">
             {panelId ? (
-              <PanelMaterialsPage key={panelId} embedded panelId={panelId} printSlot={printSlot} />
+              <PanelMaterialsPage embedded panelId={panelId} printSlot={printSlot} />
             ) : (
               <div className="card sht-empty">
                 <strong>호기를 고르세요</strong>

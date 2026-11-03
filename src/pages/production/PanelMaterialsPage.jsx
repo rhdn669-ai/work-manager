@@ -27,7 +27,6 @@ import {
 } from '../../services/stockService';
 import { ledgerOn, stockKindOf } from '../../domain/stockLedger';
 import {
-  subscribePanelMaterials,
   setReceived,
   getPanelMaterials,
   setSkipped,
@@ -114,16 +113,23 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   const { userProfile } = useAuth();
   const { toast, confirm } = useDialog();
 
-  const [panel, setPanel] = useState(null);
   const [loadedPanels, setLoadedPanels] = useState(false);
   // 전체 호기 — 같은 구독에서 함께 받는다 (아래 「판넬」 구독 참고)
   const [allPanels, setAllPanels] = useState([]);
+  // 이 호기 — 전체 호기에서 고른다. 호기를 넘겨도 구독을 다시 걸지 않는다
+  // (2026-11-03 대표님 「호기넘길때 움찔거리며 생기는 딜레이없애줘」 — 예전엔 key={panelId} 로 화면을 통째로
+  //  다시 만들어 모든 구독을 새로 받는 동안 「불러오는 중…」이 떴다가 표가 다시 그려졌다)
+  const panel = useMemo(() => allPanels.find((p) => p.id === panelId) || null, [allPanels, panelId]);
   const [project, setProject] = useState(null);
   const [bomRows, setBomRows] = useState([]);
   const [bomFor, setBomFor] = useState(''); // 어느 프로젝트의 BOM 을 받아 뒀는지
   const { take, has } = useArrived(); // 어느 구독이 첫 값을 줬는지
   const [master, setMaster] = useState([]);
-  const [received, setReceivedMap] = useState({}); // { [box]: { [bomItemId]: {qty,at,by} } }
+  // 전 호기 입고 기록 — 이 호기 기록(received)도 여기서 꺼낸다. 따로 구독하면 호기를 넘길 때마다
+  // 같은 표를 다시 받아야 해 그 사이 화면이 비었다 (2026-11-03)
+  const [allMaterials, setAllMaterials] = useState({});
+  useEffect(() => subscribeAllMaterials(take('allMaterials', setAllMaterials)), [take]);
+  const received = useMemo(() => allMaterials[panelId] || {}, [allMaterials, panelId]); // { [box]: { [bomItemId]: {qty,at,by} } }
   // 누르는 «즉시» 보여 줄 값 — 서버 왕복(0.3초×4)을 기다리지 않는다. 서버 일이 끝나면 지운다
   // (2026-09-18 대표님 「입고체크되는 반응이 너무 느린데」)
   const [optimistic, setOptimistic] = useState({});
@@ -161,13 +167,12 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   useEffect(() => {
     const unsub = subscribePanels(
       take('allPanels', (rows) => {
-        setPanel(rows.find((p) => p.id === panelId) || null);
         setAllPanels(rows);
         setLoadedPanels(true);
       }),
     );
     return unsub;
-  }, [panelId, take]);
+  }, [take]);
 
   const link = panel?.bomLink || null;
 
@@ -213,8 +218,6 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   // ── 갈래: 도급 · 사급 · 판금 — BOM 줄에 담긴 자리가 곧 구분이다 (2026-09-12 대표님) ──
   const inTab = useCallback((r) => inKindTab(r, supplyTab === MADE ? 'made' : supplyTab), [supplyTab]);
 
-  // ── 이 호기의 입고 기록 ──
-  useEffect(() => subscribePanelMaterials(panelId, take('received', setReceivedMap)), [panelId, take]);
   // 서버 값이 내가 보여 준 값과 같아지면 낙관적 표시를 거둔다 (BOX 이름엔 「:」가 없다)
   useEffect(() => {
     setOptimistic((o) => {
@@ -858,6 +861,17 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   // 늘릴 때 통에서 꺼내지 않지만 «통에서 온 몫»에는 올려 둔다 — 줄이면 통에서 가져온 것과 똑같이
   // 통으로 들어간다 (2026-10-15 대표님 「통에 수량 입력 없이 바로 입고 체크」 · 「빼면 재고통 가는것」)
   const [noStock, setNoStock] = useState(false);
+  // 호기가 바뀌면 이 호기에만 걸린 손대던 값을 비운다 — 화면을 다시 만들지 않으므로 직접 (2026-11-03)
+  const [seenPanel, setSeenPanel] = useState(panelId);
+  if (seenPanel !== panelId) {
+    setSeenPanel(panelId);
+    setOptimistic({});
+    setDraft({});
+    setTyping(null);
+    setLogForm(null);
+    setUndoForm(null);
+    setNoStock(false); // 「재고 없이 입고」는 호기마다 새로 켠다 — 예전처럼
+  }
   const noStockRef = useRef(false);
   noStockRef.current = noStock;
   const skipTake = (r) => noStockRef.current && stockKindOf(r) === 'free';
@@ -1082,8 +1096,6 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     if (!link?.projectId) return undefined;
     return subscribeReceivedFor({ bomProjectId: link.projectId, siteId }, take('receivedByItem', setReceivedByItem));
   }, [link?.projectId, siteId, take]);
-  const [allMaterials, setAllMaterials] = useState({});
-  useEffect(() => subscribeAllMaterials(take('allMaterials', setAllMaterials)), [take]);
 
   // ── 체크리스트 출력 ──
   // 전에는 «지금 보는 화면» 그대로 한 장만 나왔다. 호기를 여러 대 고르고 갈래(도급·사급·판금)와
@@ -1427,7 +1439,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   // 「14/14」로 튀고, 「재고 N」도 나중에 붙는다 (2026-09-14 대표님 잔상 조사)
   const ready =
     bomFor === link.projectId &&
-    has('master', 'received', 'settings', 'receivedByItem', 'allMaterials', 'allPanels') &&
+    has('master', 'settings', 'receivedByItem', 'allMaterials', 'allPanels') &&
     (!company || has('freeStock', 'paidStock'));
   if (!ready)
     return (
