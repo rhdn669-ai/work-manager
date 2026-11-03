@@ -218,7 +218,9 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   // ── 갈래: 도급 · 사급 · 판금 — BOM 줄에 담긴 자리가 곧 구분이다 (2026-09-12 대표님) ──
   const inTab = useCallback((r) => inKindTab(r, supplyTab === MADE ? 'made' : supplyTab), [supplyTab]);
 
-  // 서버 값이 내가 보여 준 값과 같아지면 낙관적 표시를 거둔다 (BOX 이름엔 「:」가 없다)
+  // 서버 값이 내가 보여 준 값과 같아지면 낙관적 표시를 거둔다 (BOX 이름엔 「:」가 없다).
+  // 열쇠는 「호기|BOX:줄」 — 호기를 안 넣었더니 옆 호기 같은 줄에 방금 체크한 값이 잔상으로 남았다
+  // (2026-11-03 대표님 「옆호기에서 체크한 잔상이 남네」)
   useEffect(() => {
     setOptimistic((o) => {
       const keys = Object.keys(o);
@@ -226,8 +228,10 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
       const next = { ...o };
       let changed = false;
       for (const k of keys) {
-        const at = k.indexOf(':');
-        const srv = receivedQty(received[k.slice(0, at)] || {}, k.slice(at + 1));
+        const bar = k.indexOf('|');
+        const at = k.indexOf(':', bar);
+        const mats = allMaterials[k.slice(0, bar)] || {};
+        const srv = receivedQty(mats[k.slice(bar + 1, at)] || {}, k.slice(at + 1));
         if (srv === o[k]) {
           delete next[k];
           changed = true;
@@ -235,7 +239,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
       }
       return changed ? next : o;
     });
-  }, [received]);
+  }, [allMaterials]);
 
   // ── BOX ──
   // 품목 정보를 붙인 BOM 줄 — 갈래(전장/가공)는 품목 코드로 가리므로 먼저 붙여야 한다
@@ -357,7 +361,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   // (2026-09-16 야간 조사 S23). rec 는 «지금 고른 BOX» 용으로 남기고, 줄마다 recOf(r) 를 쓴다.
   const rec = received[box] || {};
   const recOf = (r) => received[boxOf(r)] || rec;
-  const optKey = (r) => `${boxOf(r)}:${r.id}`;
+  const optKey = (r) => `${panelId}|${boxOf(r)}:${r.id}`;
   /** 화면에 보일 입고 수량 — 방금 누른 값이 있으면 그것, 없으면 저장된 값 */
   const shownQty = (r) => {
     const k = optKey(r);
@@ -865,7 +869,6 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   const [seenPanel, setSeenPanel] = useState(panelId);
   if (seenPanel !== panelId) {
     setSeenPanel(panelId);
-    setOptimistic({});
     setDraft({});
     setTyping(null);
     setLogForm(null);
