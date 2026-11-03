@@ -62,8 +62,12 @@ export default function BoxSummaryModal({
   // forced — 검수완료·성적서 없이 끝내는 강제종결. 출고 기록에 표시를 남긴다
   // (2026-11-03 대표님 「출고위에 강제종결버튼 생성」)
   const shipBox = async (forced = false) => {
-    if (forced && !(await confirm(`${box} 를 강제종결할까요?
-${block} — 그래도 출고로 처리합니다.`))) return;
+    if (
+      forced &&
+      !(await confirm(`${box} 를 강제종결할까요?
+${block} — 그래도 출고로 처리합니다.`))
+    )
+      return;
     const next = {
       ...(p.박스출고 || {}),
       [box]: { at: getToday(), by: checkerName, ...(forced ? { 강제종결: true } : {}) },
