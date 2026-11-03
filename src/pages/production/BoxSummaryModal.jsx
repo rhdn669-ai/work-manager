@@ -59,8 +59,15 @@ export default function BoxSummaryModal({
   const shipped = boxOut(p, box);
   const block = boxShipBlock(p, box);
   const fail = () => toast('출고 저장 중 오류가 발생했습니다', 'error', 0);
-  const shipBox = async () => {
-    const next = { ...(p.박스출고 || {}), [box]: { at: getToday(), by: checkerName } };
+  // forced — 검수완료·성적서 없이 끝내는 강제종결. 출고 기록에 표시를 남긴다
+  // (2026-11-03 대표님 「출고위에 강제종결버튼 생성」)
+  const shipBox = async (forced = false) => {
+    if (forced && !(await confirm(`${box} 를 강제종결할까요?
+${block} — 그래도 출고로 처리합니다.`))) return;
+    const next = {
+      ...(p.박스출고 || {}),
+      [box]: { at: getToday(), by: checkerName, ...(forced ? { 강제종결: true } : {}) },
+    };
     updatePanel(p.id, { 박스출고: next }).catch(fail);
     // 마지막 BOX 까지 나갔으면 호기 전체 출고를 묻는다
     if (!p.출고완료 && shipTargetsOf(p).every((b) => next[b])) {
@@ -194,7 +201,7 @@ export default function BoxSummaryModal({
             <div className="bsum-ship">
               <span className={shipped ? 'bsum-ship-on' : 'bsum-ship-off'}>
                 {shipped
-                  ? `${fmtShort(shipped.at)}${shipped.by ? ` · ${shipped.by}` : ''} 출고`
+                  ? `${fmtShort(shipped.at)}${shipped.by ? ` · ${shipped.by}` : ''} ${shipped.강제종결 ? '강제종결' : '출고'}`
                   : block || '출고할 수 있습니다'}
               </span>
             </div>
@@ -208,16 +215,24 @@ export default function BoxSummaryModal({
                 출고 취소
               </button>
             ) : (
-              <button
-                type="button"
-                className="btn btn-primary btn-full"
-                disabled={!!block}
-                onClick={shipBox}
-                title={block}
-              >
-                <Icon name="check" className="btn-ic" />
-                출고
-              </button>
+              <>
+                {/* 강제종결 — 출고가 막혔을 때만, 출고 위에 (2026-11-03 대표님) */}
+                {!!block && (
+                  <button type="button" className="btn btn-outline btn-full" onClick={() => shipBox(true)}>
+                    강제종결
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-primary btn-full"
+                  disabled={!!block}
+                  onClick={() => shipBox()}
+                  title={block}
+                >
+                  <Icon name="check" className="btn-ic" />
+                  출고
+                </button>
+              </>
             )}
           </div>
         )}
