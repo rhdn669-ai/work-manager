@@ -1926,6 +1926,18 @@ export default function PurchaseDetailPage() {
     return `${supplierKey(supplierName, contact)}::${kind}`;
   }
 
+  // 이미 보낸 업체면 «보낸 날» — 발주일자도, 첨부본을 다시 쓸지 가리는 열쇠도 그날로 둔다.
+  // 오늘 날짜만 쓰니 어제 보낸 발주서를 다시 열 때마다 첨부본을 새로 만들었다
+  // (2026-11-03 대표님 「이미 전송한것도 메일발송에서 다시 생성중으로 뜬다」)
+  function sentDateOf(supplierName, contact) {
+    const v = (purchaseRef.current || purchase)?.supplierSent?.[supplierKey(supplierName, contact ?? null)]?.sentAt;
+    if (!v) return null;
+    const d = v.toDate ? v.toDate() : new Date(v.seconds ? v.seconds * 1000 : v);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  const ymdOf = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
   function poSigOf(supplierName, contact, kind = 'mail') {
     const cur = purchaseRef.current || purchase;
     const key = supplierKey(supplierName, contact);
@@ -1944,7 +1956,7 @@ export default function PurchaseDetailPage() {
       deliveryDue: cur?.deliveryDue,
       note: formRef.current?.supplierNotes?.[key] || formRef.current?.note || '',
       // 발주일자(보내는 날)가 찍히므로 날이 바뀌면 다시 만든다 — 어제 만든 PDF 가 오늘 나가지 않게 (2026-10-14)
-      orderDay: getToday(),
+      orderDay: sentDateOf(supplierName, contact) ? ymdOf(sentDateOf(supplierName, contact)) : getToday(),
     });
   }
 
@@ -2533,7 +2545,7 @@ export default function PurchaseDetailPage() {
         itemMaster={itemMaster}
         printSupplierFilter={printSupplierFilter}
         printContactFilter={printContactFilter}
-        orderDate={printSupplierFilter ? new Date() : null}
+        orderDate={printSupplierFilter ? sentDateOf(printSupplierFilter, printContactFilter) || new Date() : null}
         printAccountMode={printAccountMode}
         printSiteNameMode={printSiteNameMode}
         printStamp={printStamp}
@@ -2555,7 +2567,7 @@ export default function PurchaseDetailPage() {
             itemMaster={itemMaster}
             printSupplierFilter={preTarget.supplierName}
             printContactFilter={preTarget.contact ?? null}
-            orderDate={new Date()}
+            orderDate={sentDateOf(preTarget.supplierName, preTarget.contact) || new Date()}
             printAccountMode={preTarget.kind === 'inner'}
             printSiteNameMode={preTarget.kind === 'inner' ? null : 'blank'}
             printStamp=""
