@@ -793,6 +793,9 @@ export default function PaymentPage() {
                             <th scope="col" style={{ width: 104 }}>
                               결제마감일
                             </th>
+                            <th scope="col" style={{ width: 104 }}>
+                              결제완료일
+                            </th>
                             <th scope="col" style={{ width: 150 }}>
                               세금계산서
                             </th>
@@ -814,18 +817,7 @@ export default function PaymentPage() {
                                     {seqTag ? `${seqTag} ` : ''}
                                     {r.paid ? '결제완료' : '결제대기'}
                                   </span>
-                                  {/* 실제 결제일 — 눌러서 고친다 (2026-11-03 대표님) */}
-                                  {r.paid && (
-                                    <button
-                                      type="button"
-                                      className="pay-date-btn"
-                                      onClick={() => editPaidAt(r)}
-                                      disabled={busy === k}
-                                      title="결제일 고치기"
-                                    >
-                                      {fmtDate(r.paidAt)}
-                                    </button>
-                                  )}
+
                                   {/* 마감 확정 전이면 금액이 아직 업체 내역과 대조되지 않았다 */}
                                   {!r.paid && !r.closingConfirmed && (
                                     <span
@@ -901,6 +893,22 @@ export default function PaymentPage() {
                                     >
                                       {fmtDate(r.dueDate)}
                                     </strong>
+                                  ) : (
+                                    <span className="text-muted">-</span>
+                                  )}
+                                </td>
+                                {/* 실제 결제일 — 결제마감일 오른쪽. 눌러서 고친다 (2026-11-03 대표님 「결제 마감일 우측에 결제 완료 일 칸」) */}
+                                <td data-label="결제완료일">
+                                  {r.paid ? (
+                                    <button
+                                      type="button"
+                                      className="pay-date-btn"
+                                      onClick={() => editPaidAt(r)}
+                                      disabled={busy === k}
+                                      title="결제일 고치기"
+                                    >
+                                      {fmtDate(r.paidAt)}
+                                    </button>
                                   ) : (
                                     <span className="text-muted">-</span>
                                   )}

@@ -22050,16 +22050,13 @@ a.lib-row-name:hover {
   color: var(--sb-warn-fg);
 }
 
-/* 실제 결제일 — 결제완료 배지 아래(상태 칸 84px). 눌러서 고친다 (2026-11-03 대표님) */
+/* 실제 결제일 — 결제마감일 오른쪽 「결제완료일」 칸. 눌러서 고친다 (2026-11-03 대표님) */
 .pay-date-btn {
-  display: block;
-  margin-top: 4px;
   padding: 2px 0;
   border: 0;
   background: none;
-  color: var(--text-muted);
+  color: inherit;
   font: inherit;
-  font-size: 13px;
   font-variant-numeric: tabular-nums;
   text-decoration: underline dotted;
   text-underline-offset: 3px;
