@@ -126,8 +126,13 @@ export async function getAllManualItems() {
 }
 
 // 직접입력 건의 결제 완료 표시 (2026-09-10 대표님 「결제 페이지에도 올라가게」)
-export async function markManualPaid(id, by = '') {
-  return updateDoc(doc(manualRef, id), { paidAt: new Date(), paidBy: by });
+// paidAt = 실제로 돈이 나간 날 — 결제 완료 창에서 고른다 (2026-11-03 대표님 「실제 결제 완료 처리 한 날짜도 입력」)
+export async function markManualPaid(id, by = '', paidAt = new Date()) {
+  return updateDoc(doc(manualRef, id), { paidAt, paidBy: by });
+}
+
+export async function setManualPaidAt(id, paidAt) {
+  return updateDoc(doc(manualRef, id), { paidAt });
 }
 
 export async function unmarkManualPaid(id) {

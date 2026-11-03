@@ -5,6 +5,7 @@ import {
   getAllManualItems,
   markManualPaid,
   unmarkManualPaid,
+  setManualPaidAt,
 } from '../../services/marginClosingService';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/useAuth';
@@ -20,6 +21,7 @@ import {
   subscribePurchaseItems,
   markSupplierPaid,
   unmarkSupplierPaid,
+  setSupplierPaidAt,
   setSupplierTaxInvoice,
   settleIfFullyPaid,
 } from '../../services/purchaseService';
@@ -462,25 +464,51 @@ export default function PaymentPage() {
     }
   }
 
-  async function pay(r) {
-    if (
-      !(await confirm({
-        title: '결제 완료',
-        message: `"${r.supplier}" · ${r.total.toLocaleString()}원(VAT 포함)\n결제 완료로 처리할까요?`,
-      }))
-    )
-      return;
+  // 결제 완료·결제일 고치기 창 — 실제로 돈이 나간 날을 고른다 (2026-11-03 대표님 「실제 결제 완료 처리 한 날짜도 입력」)
+  const [payDlg, setPayDlg] = useState(null); // { r, mode: 'pay' | 'edit', date: 'YYYY-MM-DD' }
+  const pay = (r) => setPayDlg({ r, mode: 'pay', date: todayStr });
+  const editPaidAt = (r) => setPayDlg({ r, mode: 'edit', date: fmtLong(r.paidAt, todayStr).replace(/\./g, '-') });
+  // 오늘이면 지금 시각, 지난날이면 그날 정오 — 시간대가 달라도 날짜가 하루 밀리지 않게
+  const paidAtOf = (ymd) => {
+    if (ymd === todayStr) return new Date();
+    const [y, m, d] = ymd.split('-').map(Number);
+    return new Date(y, m - 1, d, 12);
+  };
+  async function submitPayDlg() {
+    const { r, mode, date } = payDlg;
+    if (!date) return;
+    setPayDlg(null);
+    const paidAt = paidAtOf(date);
+    if (mode === 'pay') return doPay(r, paidAt);
     setBusy(`${r.manualId || r.purchaseId}-${r.supplier}-${r.seq || 1}`);
     try {
       if (r.isManual) {
-        await markManualPaid(r.manualId, userProfile?.name || '');
+        await setManualPaidAt(r.manualId, paidAt);
+        loadManual();
+      } else {
+        await setSupplierPaidAt(r.purchaseId, r.supplierKey || r.supplier, r.seq || 1, paidAt);
+        load();
+      }
+      toast(`결제일을 ${fmtDate(paidAt)}로 고쳤습니다.`, 'success', 0);
+    } catch (err) {
+      toast('처리 오류: ' + (err.message || err), 'error', 0);
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function doPay(r, paidAt) {
+    setBusy(`${r.manualId || r.purchaseId}-${r.supplier}-${r.seq || 1}`);
+    try {
+      if (r.isManual) {
+        await markManualPaid(r.manualId, userProfile?.name || '', paidAt);
         loadManual();
         toast('결제 완료 처리했습니다.');
         return;
       }
-      await markSupplierPaid(r.purchaseId, r.supplierKey || r.supplier, userProfile?.name || '', r.supply);
+      await markSupplierPaid(r.purchaseId, r.supplierKey || r.supplier, userProfile?.name || '', r.supply, paidAt);
       applyPaidLocal(r.purchaseId, r.supplierKey || r.supplier, {
-        paidAt: new Date(),
+        paidAt,
         paidBy: userProfile?.name || '',
       });
       // 마지막 업체 결제였고 입고도 다 됐으면 결제완료로 넘긴다 (2026-09-30 대표님)
@@ -786,6 +814,18 @@ export default function PaymentPage() {
                                     {seqTag ? `${seqTag} ` : ''}
                                     {r.paid ? '결제완료' : '결제대기'}
                                   </span>
+                                  {/* 실제 결제일 — 눌러서 고친다 (2026-11-03 대표님) */}
+                                  {r.paid && (
+                                    <button
+                                      type="button"
+                                      className="pay-date-btn"
+                                      onClick={() => editPaidAt(r)}
+                                      disabled={busy === k}
+                                      title="결제일 고치기"
+                                    >
+                                      {fmtDate(r.paidAt)}
+                                    </button>
+                                  )}
                                   {/* 마감 확정 전이면 금액이 아직 업체 내역과 대조되지 않았다 */}
                                   {!r.paid && !r.closingConfirmed && (
                                     <span
@@ -957,6 +997,44 @@ export default function PaymentPage() {
           </div>
         </>
       )}
+
+      <Modal
+        isOpen={!!payDlg}
+        onClose={() => setPayDlg(null)}
+        title={payDlg?.mode === 'edit' ? '결제일 고치기' : '결제 완료'}
+      >
+        {payDlg && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitPayDlg();
+            }}
+          >
+            <p style={{ margin: '0 0 12px' }}>
+              <strong>{payDlg.r.supplier}</strong> · {payDlg.r.total.toLocaleString()}원(VAT 포함)
+            </p>
+            <div className="form-group">
+              <label htmlFor="pay-date">실제 결제일</label>
+              <input
+                id="pay-date"
+                type="date"
+                value={payDlg.date}
+                max={todayStr}
+                required
+                onChange={(e) => setPayDlg((d) => ({ ...d, date: e.target.value }))}
+              />
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" onClick={() => setPayDlg(null)}>
+                취소
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={!payDlg.date}>
+                {payDlg.mode === 'edit' ? '저장' : '결제 완료'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       {/* 사업자등록증 미리보기 모달 */}
       <Modal
