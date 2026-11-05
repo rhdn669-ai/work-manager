@@ -8,9 +8,10 @@ import { useDialog } from '../../components/common/useDialog';
 import { subscribePanels } from '../../services/productionService';
 import { subscribeAllMaterials } from '../../services/panelMaterialsService';
 import { subscribeFreeStock } from '../../services/freeStockService';
-import { getBomBySite } from '../../services/bomService';
+import { getBomBySite, getBomProjectById } from '../../services/bomService';
 import { receiveProjectStock, runDistribution, undoDistribution } from '../../services/projectStockService';
-import { rowsForPanel } from '../../domain/panelBom';
+import { rowsForPanel, defaultBomProjectId } from '../../domain/panelBom';
+import { variantForType } from '../../domain/scheduleSync';
 import { projectGroupsOf } from '../../domain/projectGroup';
 import { groupItems, groupTally, groupAvail, distributePlan, distributionsOf } from '../../domain/projectStock';
 import { useArrived } from '../../utils/useArrived';
@@ -48,9 +49,27 @@ export default function ProjectStockPage({ company }) {
   const group = groups.some((g) => g.group === pick) ? pick : groups[0]?.group || '';
   const cur = groups.find((g) => g.group === group) || null;
 
+  // BOM 을 연결 안 한 호기는 회사 기본 BOM 에서 호기 「자재」 타입과 같은 타입으로 센다 — 호기 데이터는 안 바꾸고
+  // 이 화면 셈에만 (2026-11-05 대표님 「왜안뜨지」 → A안: 묶음 118대가 전부 BOM 미연결이었다)
+  const defaultPid = useMemo(() => defaultBomProjectId(companyPanels, [], company), [companyPanels, company]);
+  const [defaultProj, setDefaultProj] = useState(null);
+  useEffect(() => {
+    if (!defaultPid) return undefined;
+    let alive = true;
+    getBomProjectById(defaultPid).then((proj) => alive && setDefaultProj(proj));
+    return () => {
+      alive = false;
+    };
+  }, [defaultPid]);
+  const linkOf = (p) => {
+    if (p.bomLink?.projectId) return p.bomLink;
+    const v = defaultProj && variantForType(p.자재, defaultProj.variants || []);
+    return v ? { projectId: defaultPid, variantKey: v.key, variantLabel: v.label, auto: true } : null;
+  };
+
   // 이 묶음 호기들이 쓰는 BOM 을 읽어 둔다
   useEffect(() => {
-    const ids = [...new Set((cur?.panels || []).map((p) => p.bomLink?.projectId).filter(Boolean))].filter(
+    const ids = [...new Set((cur?.panels || []).map((p) => linkOf(p)?.projectId).filter(Boolean))].filter(
       (id) => !(id in bomRows),
     );
     if (ids.length === 0) return undefined;
@@ -61,23 +80,28 @@ export default function ProjectStockPage({ company }) {
     return () => {
       alive = false;
     };
-  }, [cur, bomRows]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cur, bomRows, defaultProj]);
 
   // 호기마다 { panel, rows(BOM 없으면 null), mats } — 차례는 JET → 순번
   const list = useMemo(
     () =>
       (cur?.panels || []).map((p) => {
-        const pid = p.bomLink?.projectId;
+        const link = linkOf(p);
+        const pid = link?.projectId;
         return {
           panel: p,
-          rows: pid && bomRows[pid] ? rowsForPanel(bomRows[pid], p) : null,
+          link,
+          rows: pid && bomRows[pid] ? rowsForPanel(bomRows[pid], { ...p, bomLink: link }) : null,
           mats: materials[p.id] || {},
         };
       }),
-    [cur, bomRows, materials],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cur, bomRows, materials, defaultProj],
   );
-  const loading = !has('materials') || !has('stock') || list.some((x) => x.panel.bomLink?.projectId && !x.rows);
-  const noBom = list.filter((x) => !x.panel.bomLink?.projectId).length;
+  const loading =
+    !has('materials') || !has('stock') || (!!defaultPid && !defaultProj) || list.some((x) => x.link && !x.rows);
+  const noBom = list.filter((x) => !x.link).length;
 
   const items = useMemo(
     () =>
@@ -196,7 +220,10 @@ export default function ProjectStockPage({ company }) {
             남음 <b>{won(sums.left)}</b>
           </span>
           {noBom > 0 && (
-            <span className="fstock-sum pstock-warn" title="BOM 이 없어 필요 수량을 모르는 호기 — 분배에서 빠집니다">
+            <span
+              className="fstock-sum pstock-warn"
+              title="BOM 연결도 없고 자재 타입도 BOM 에 없어 필요 수량을 모르는 호기 — 분배에서 빠집니다"
+            >
               BOM 미연결 <b>{noBom}대</b>
             </span>
           )}
@@ -217,8 +244,18 @@ export default function ProjectStockPage({ company }) {
 
       {groupModal}
       <p className="pstock-panels no-print">
-        {cur.panels.map((p, i) => (
-          <span key={p.id} className={p.bomLink?.projectId ? '' : 'is-nobom'}>
+        {list.map(({ panel: p, link }, i) => (
+          <span
+            key={p.id}
+            className={link ? '' : 'is-nobom'}
+            title={
+              link
+                ? link.auto
+                  ? `BOM 미연결 — 자재 타입 ${p.자재}로 「${link.variantLabel}」 기준 셈`
+                  : ''
+                : `BOM 미연결 · 자재 타입 「${p.자재 || '없음'}」이 BOM 에 없음`
+            }
+          >
             {i > 0 && ' · '}
             {p.프로젝트}
           </span>
@@ -231,8 +268,11 @@ export default function ProjectStockPage({ company }) {
         </div>
       ) : items.length === 0 ? (
         <div className="empty-state">
-          <p>이 프로젝트에 BOM 이 연결된 호기가 없습니다</p>
-          <span>호기 자재 체크에서 BOM 을 연결하면 사급 품목이 여기에 모입니다.</span>
+          <p>이 프로젝트 호기들의 필요 수량을 셀 BOM 이 없습니다</p>
+          <span>
+            자재 타입 「{[...new Set(list.map((x) => x.panel.자재 || '없음'))].join(', ')}」이 디에이치 BOM 타입에
+            없습니다 — BOM 에 그 타입을 추가하거나 호기 자재 체크에서 BOM 을 연결해 주세요.
+          </span>
         </div>
       ) : (
         <div className="table-scroll-x pmat-scroll">
