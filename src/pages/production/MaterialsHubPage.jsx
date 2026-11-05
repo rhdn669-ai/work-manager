@@ -92,13 +92,15 @@ export default function MaterialsHubPage() {
   );
   const tab = tabs.some((t) => t.value === sp.get('tab')) ? sp.get('tab') : 'check';
 
-  const patch = (next) => {
+  // push — 화면이 바뀌는 이동(탭)은 기록에 쌓아 뒤로가기가 바로 앞 화면으로 오게 한다
+  // (2026-11-05 대표님 「뒤로가기시 바로 이전화면으로」). 호기 고르기처럼 자주 바뀌는 것은 그대로 덮어쓴다
+  const patch = (next, { push = false } = {}) => {
     const q = new URLSearchParams(sp);
     for (const [k, v] of Object.entries(next)) {
       if (v) q.set(k, v);
       else q.delete(k);
     }
-    setSp(q, { replace: true });
+    setSp(q, { replace: !push });
   };
 
   // 숨긴 호기 — 출고완료라고 저절로 숨기지 않고, 맨 윗줄 「이 호기 숨김」을 누른 호기만 감춘다
@@ -235,7 +237,12 @@ export default function MaterialsHubPage() {
           {tab === 'check' && <span ref={setPrintSlot} className="mhub-print-slot" />}
           {/* 탭이 하나뿐이면(공용 아이디) 줄 자체를 안 그린다 — 누를 것 없는 단추 하나는 군더더기 */}
           {tabs.length > 1 && (
-            <ViewSwitch options={tabs} value={tab} onChange={(v) => patch({ tab: v })} ariaLabel="자재 보기" />
+            <ViewSwitch
+              options={tabs}
+              value={tab}
+              onChange={(v) => patch({ tab: v, pg: '' }, { push: true })}
+              ariaLabel="자재 보기"
+            />
           )}
         </div>
       </div>

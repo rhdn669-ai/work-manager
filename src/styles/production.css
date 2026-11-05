@@ -3687,34 +3687,60 @@ body:has(.pr-page .mx-wrap) .main-content {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-/* 프로젝트 재고 첫 화면 — 프로젝트 · 호기 줄 × BOX 미입고 (2026-11-05) */
+/* 프로젝트 재고 첫 화면 — 프로젝트 · 호기 줄 × BOX 미입고 (2026-11-05).
+   프로젝트 줄은 사급 재고의 BOX 구분줄(fstock-boxrow)과 같은 꼴 — 연한 남색 바탕 + 위 굵은 선 */
+.pstock-sheet {
+  table-layout: fixed;
+  width: auto; /* 칸 폭(colgroup) 합만큼 — 넓은 화면에서 칸이 늘어나 숫자가 흩어지지 않게 */
+}
+.pmat-table.pstock-sheet td.col-num,
+.pmat-table.pstock-sheet th.col-num {
+  text-align: right;
+}
 .pstock-sheet .col-num {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.pstock-sheet .col-center {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 .pstock-sheet tr.pstock-grow {
   cursor: pointer;
-  background: var(--grey-100, #f1f3f5);
 }
-.pstock-sheet tr.pstock-grow:hover {
-  background: var(--primary-softer, #eef3ff);
-}
-.pstock-sheet tr.pstock-grow th {
-  text-align: left;
+.pstock-sheet tr.pstock-grow td,
+.pmat-scroll .pmat-table.pstock-sheet tr.pstock-grow td {
+  /* 앞 두 칸은 가로로 밀 때 고정되는 칸이라 흰 바탕 규칙이 걸려 있다 — 프로젝트 줄은 줄 전체를 같은 색으로 */
+  background: var(--primary-soft, #e7ebf2);
+  border-top: 2px solid var(--primary, #0f285f);
   font-weight: 700;
 }
-.pstock-sheet tr.pstock-grow em {
+.pstock-sheet tr.pstock-grow:hover td,
+.pmat-scroll .pmat-table.pstock-sheet tr.pstock-grow:hover td {
+  background: #dbe2ee;
+}
+.pstock-sheet .pstock-gname {
+  color: var(--primary, #0f285f);
+  white-space: nowrap;
+}
+.pstock-sheet .pstock-gname em {
+  margin-left: 8px;
   font-style: normal;
-  font-weight: 400;
-  color: var(--text-secondary);
-  margin-left: 4px;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-light, #3f4a5a);
 }
 .pstock-sheet .pstock-pname {
-  padding-left: 24px;
+  padding-left: 22px;
+  white-space: nowrap;
 }
 .pstock-sheet .pstock-bad {
   color: var(--danger, #d92d20);
-  font-weight: 600;
+  font-weight: 700;
+}
+.pstock-sheet .pstock-zero {
+  color: var(--text-muted);
+  font-weight: 400;
 }
 .pstock-sheet tr.is-nobom td {
   color: var(--text-muted);

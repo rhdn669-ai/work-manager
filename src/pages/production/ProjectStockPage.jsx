@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
 import Modal from '../../components/common/Modal';
 import Select from '../../components/common/Select';
@@ -55,7 +56,16 @@ export default function ProjectStockPage({ company }) {
   const groupModal = showGroups && <GroupImportModal panels={companyPanels} onClose={() => setShowGroups(false)} />;
   // 첫 화면은 «전체» — 프로젝트별 호기 줄 × BOX 칸 미입고 (2026-11-05 대표님 「첫화면은 각 박스별 미입고 수량이
   // 보이고 전체 호기가 보여야함」). 프로젝트를 고르면 품목표·입고·분배
-  const [pick, setPick] = useState('');
+  // 고른 프로젝트는 주소(?pg=)에 «쌓아» 둔다 — 뒤로가기가 사이드바 탭이 아니라 바로 앞 화면(전체 표)으로
+  // 돌아오게 (2026-11-05 대표님 「개별 자재 이동 후 뒤로가기시에 … 바로 이전화면으로」)
+  const [sp, setSp] = useSearchParams();
+  const pick = sp.get('pg') || '';
+  const setPick = (v) => {
+    const q = new URLSearchParams(sp);
+    if (v) q.set('pg', v);
+    else q.delete('pg');
+    setSp(q); // replace 아님 — 기록에 쌓는다
+  };
   const overview = !groups.some((g) => g.group === pick);
   const group = overview ? '' : pick;
   const cur = groups.find((g) => g.group === group) || null;
@@ -261,10 +271,21 @@ export default function ProjectStockPage({ company }) {
         ) : (
           <div className="table-scroll-x pmat-scroll">
             <table className="table pmat-table pstock-sheet">
+              {/* 이름 · 날짜 · BOX 마다 같은 폭 · 합계 — 1340px 태블릿에서 BOX 7칸까지 한 화면 */}
+              <colgroup>
+                <col style={{ width: 200 }} />
+                <col style={{ width: 116 }} />
+                {sheet.boxes.map((b) => (
+                  <col key={b} style={{ width: 96 }} />
+                ))}
+                <col style={{ width: 80 }} />
+              </colgroup>
               <thead>
                 <tr>
                   <th scope="col">프로젝트 · 호기</th>
-                  <th scope="col">자재 입고예정</th>
+                  <th scope="col" className="col-center">
+                    자재 입고예정
+                  </th>
                   {sheet.boxes.map((b) => (
                     <th scope="col" key={b} className="col-num">
                       {b}
@@ -285,9 +306,10 @@ export default function ProjectStockPage({ company }) {
                         onClick={() => setPick(g.group)}
                         title={`${g.group} 품목·입고·분배 보기`}
                       >
-                        <th scope="row">
-                          {g.group} <em>{g.panels.length}대</em>
-                        </th>
+                        <td className="pstock-gname">
+                          {g.group}
+                          <em>{g.panels.length}대</em>
+                        </td>
                         <td />
                         {sheet.boxes.map((b) => (
                           <td key={b} className={`col-num${g.sum[b] ? ' pstock-bad' : ''}`}>
@@ -301,11 +323,11 @@ export default function ProjectStockPage({ company }) {
                         return (
                           <tr key={p.id} className={link ? '' : 'is-nobom'}>
                             <td className="pstock-pname">{p.프로젝트}</td>
-                            <td>{p.JET || ''}</td>
+                            <td className="col-center">{p.JET ? p.JET.slice(2).replace(/-/g, '.') : ''}</td>
                             {short ? (
                               sheet.boxes.map((b) => (
                                 <td key={b} className={`col-num${short[b] ? ' pstock-bad' : ''}`}>
-                                  {b in short ? won(short[b]) : ''}
+                                  {b in short ? short[b] ? won(short[b]) : <span className="pstock-zero">0</span> : ''}
                                 </td>
                               ))
                             ) : (
