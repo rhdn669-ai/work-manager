@@ -29,7 +29,11 @@ export function parseGroupText(text) {
     const seq = SEQ.test(rest[rest.length - 1]) ? Number(rest.pop()) : null;
     const jetAt = rest.findIndex((c) => normDate(c));
     const jet = jetAt >= 0 ? normDate(rest[jetAt]) : '';
-    const groupAt = rest.map((_, i) => i).filter((i) => i !== jetAt).pop() ?? -1;
+    const groupAt =
+      rest
+        .map((_, i) => i)
+        .filter((i) => i !== jetAt)
+        .pop() ?? -1;
     const group = groupAt >= 0 ? rest[groupAt] : '';
     if (!group) continue;
     // 사양 = 날짜 바로 앞 칸 (4칸 꼴이면 2번째 칸, 종이 꼴이면 사양 칸) — 그 칸이 프로젝트면 사양 없음
