@@ -16,7 +16,7 @@ const CODE = /^[A-Z]{2,}-[A-Z]*\d{6,}$/i;
 const SEQ = /^\d{1,3}$/;
 
 /**
- * 붙여넣은 글 → [{ code, group, jet, seq }]. 기본 꼴은 설비호기 · 사양 · 자재 입고예정(JET) · 프로젝트.
+ * 붙여넣은 글 → [{ code, spec, group, jet, seq }]. 기본 꼴은 설비호기 · 사양 · 자재 입고예정(JET) · 프로젝트.
  * 종이 목록(설비코드 · WBS · 모델 · 사양 · JET 일정 · 프로젝트 · 순번)을 그대로 붙여도 읽는다.
  * 설비코드 = 맨 앞, 순번 = 맨 끝 숫자, 프로젝트 = 순번 바로 앞 칸, JET = 날짜로 읽히는 칸.
  */
@@ -29,26 +29,32 @@ export function parseGroupText(text) {
     const seq = SEQ.test(rest[rest.length - 1]) ? Number(rest.pop()) : null;
     const jetAt = rest.findIndex((c) => normDate(c));
     const jet = jetAt >= 0 ? normDate(rest[jetAt]) : '';
-    const group = rest.filter((_, i) => i !== jetAt).pop() || '';
+    const groupAt = rest.map((_, i) => i).filter((i) => i !== jetAt).pop() ?? -1;
+    const group = groupAt >= 0 ? rest[groupAt] : '';
     if (!group) continue;
+    // 사양 = 날짜 바로 앞 칸 (4칸 꼴이면 2번째 칸, 종이 꼴이면 사양 칸) — 그 칸이 프로젝트면 사양 없음
+    const spec = jetAt > 0 && jetAt - 1 !== groupAt ? rest[jetAt - 1] : '';
     // 순번 칸이 없으면 붙여넣은 차례가 순번 — 같은 날 호기는 위에서 아래 차례로 나눈다 (2026-11-05 「순번 빼줘」)
-    out.push({ code: keyOfName(cells[0]), group: group.toUpperCase(), jet, seq: seq ?? out.length + 1 });
+    out.push({ code: keyOfName(cells[0]), spec, group: group.toUpperCase(), jet, seq: seq ?? out.length + 1 });
   }
   return out;
 }
 
 /**
  * 읽은 줄을 호기에 맞춘다.
- * @returns { rows: [{ panel, group, jet, seq, changed }], missing: [code] }
+ * @returns { rows: [{ panel, group, jet, seq, changed }], missing: [code],
+ *            all: [{ code, spec, group, jet, panel | null, changed }] — 붙여넣은 차례 그대로(표로 보여 줄 것) }
  */
 export function groupImportPlan(parsed, panels) {
   const byKey = new Map((panels || []).map((p) => [keyOfName(p.프로젝트), p]));
   const rows = [];
   const missing = [];
+  const all = [];
   for (const r of parsed || []) {
     const panel = byKey.get(r.code);
     if (!panel) {
       missing.push(r.code);
+      all.push({ ...r, panel: null, changed: false });
       continue;
     }
     const changed =
@@ -56,8 +62,9 @@ export function groupImportPlan(parsed, panels) {
       (panel.JET || '') !== (r.jet || '') ||
       (panel.순번 ?? null) !== (r.seq ?? null);
     rows.push({ panel, group: r.group, jet: r.jet, seq: r.seq, changed });
+    all.push({ ...r, panel, changed });
   }
-  return { rows, missing };
+  return { rows, missing, all };
 }
 
 /** 묶음 안 차례 — JET 일정이 빠른 호기 먼저, 같으면 순번, 그다음 이름 */

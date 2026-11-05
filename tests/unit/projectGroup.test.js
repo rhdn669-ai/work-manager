@@ -14,21 +14,21 @@ describe('parseGroupText', () => {
     expect(
       parseGroupText('YS-TEPS0926247\tT5391\t2026-10-28\tH1210Z_7\nYS-TEPS0926249 T5391 2026-10-28 H1210Z_7'),
     ).toEqual([
-      { code: 'YS-TEPS0926247', group: 'H1210Z_7', jet: '2026-10-28', seq: 1 },
-      { code: 'YS-TEPS0926249', group: 'H1210Z_7', jet: '2026-10-28', seq: 2 },
+      { code: 'YS-TEPS0926247', spec: 'T5391', group: 'H1210Z_7', jet: '2026-10-28', seq: 1 },
+      { code: 'YS-TEPS0926249', spec: 'T5391', group: 'H1210Z_7', jet: '2026-10-28', seq: 2 },
     ]);
   });
   it('종이 목록 그대로 붙여도 읽는다', () => {
     const t =
       'YS-TEPS0926247\tS202615000954-93\tPRIME\tT5391\t2026-10-28\tH1210Z_7\t6\nYS-TEPS1026133 S202615000812-06 SMART RND520 2026-10-19 H1213Z 1';
     expect(parseGroupText(t)).toEqual([
-      { code: 'YS-TEPS0926247', group: 'H1210Z_7', jet: '2026-10-28', seq: 6 },
-      { code: 'YS-TEPS1026133', group: 'H1213Z', jet: '2026-10-19', seq: 1 },
+      { code: 'YS-TEPS0926247', spec: 'T5391', group: 'H1210Z_7', jet: '2026-10-28', seq: 6 },
+      { code: 'YS-TEPS1026133', spec: 'RND520', group: 'H1213Z', jet: '2026-10-19', seq: 1 },
     ]);
   });
   it('네 칸만 · 머리줄은 건너뛴다', () => {
     expect(parseGroupText('설비코드 WBS 모델\nYS-TEPS0926297\tH1210Z10\t2026-11-05\t4')).toEqual([
-      { code: 'YS-TEPS0926297', group: 'H1210Z10', jet: '2026-11-05', seq: 4 },
+      { code: 'YS-TEPS0926297', spec: '', group: 'H1210Z10', jet: '2026-11-05', seq: 4 },
     ]);
   });
 });

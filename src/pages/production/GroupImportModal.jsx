@@ -61,52 +61,69 @@ export default function GroupImportModal({ panels, onClose }) {
           날 호기는 위에서 아래 차례로 나눕니다.
         </p>
       </div>
-      <textarea
-        id="group-import-text"
-        className="ss-text"
-        rows={10}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={'YS-TEPS0926247\tT5391\t2026-10-28\tH1210Z_7\n…'}
-        aria-label="프로젝트 묶음 목록"
-        spellCheck={false}
-      />
+      {/* 붙여 넣으면 글 칸 대신 엑셀처럼 칸 나뉜 표로 보여 준다 (2026-11-05 대표님 「쭉 넣은게 엑셀 표처럼 떠야지」) */}
+      {read === 0 && (
+        <textarea
+          id="group-import-text"
+          className="ss-text"
+          rows={10}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={'YS-TEPS0926247\tT5391\t2026-10-28\tH1210Z_7\n…'}
+          aria-label="프로젝트 묶음 목록"
+          spellCheck={false}
+        />
+      )}
       <div className="ss-count">
         {read > 0 ? (
           <>
             맞는 호기 <b>{plan.rows.length}</b>대 · 바뀌는 호기 <b>{changed.length}</b>대
             {plan.missing.length > 0 && <em className="ss-warn"> · 못 찾은 코드 {plan.missing.length}개</em>}
+            <button type="button" className="btn btn-sm btn-outline gimp-redo" onClick={() => setText('')}>
+              다시 붙여넣기
+            </button>
           </>
         ) : (
           '아직 읽은 호기가 없습니다'
         )}
       </div>
       {read > 0 && (
-        <>
-          {plan.missing.length > 0 && <p className="field-hint">못 찾음: {plan.missing.join(', ')}</p>}
-          <div className="table-scroll-x gimp-table">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>설비호기</th>
-                  <th>프로젝트</th>
-                  <th>자재 입고예정</th>
-                  <th>지금</th>
+        <div className="table-scroll-x gimp-sheet">
+          <table>
+            <thead>
+              <tr>
+                <th className="gimp-rn" aria-label="줄" />
+                <th>설비호기</th>
+                <th>사양</th>
+                <th>자재 입고예정</th>
+                <th>프로젝트</th>
+                <th>상태</th>
+              </tr>
+            </thead>
+            <tbody>
+              {plan.all.map((r, i) => (
+                <tr key={`${r.code}-${i}`} className={!r.panel ? 'is-miss' : r.changed ? '' : 'is-same'}>
+                  <td className="gimp-rn">{i + 1}</td>
+                  <td>{r.code}</td>
+                  <td>{r.spec}</td>
+                  <td>{r.jet}</td>
+                  <td>{r.group}</td>
+                  <td className="gimp-st">
+                    {!r.panel
+                      ? '호기 없음'
+                      : !r.changed
+                        ? '그대로'
+                        : !r.panel.프로젝트묶음
+                          ? '새로 넣음'
+                          : r.panel.프로젝트묶음 !== r.group
+                            ? `바뀜 (${r.panel.프로젝트묶음})`
+                            : '날짜·차례 고침'}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {plan.rows.map((r) => (
-                  <tr key={r.panel.id} className={r.changed ? '' : 'is-same'}>
-                    <td>{r.panel.프로젝트}</td>
-                    <td>{r.group}</td>
-                    <td>{r.jet || '—'}</td>
-                    <td>{r.changed ? r.panel.프로젝트묶음 || '없음' : '그대로'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <div className="modal-actions">
         <button type="button" className="btn btn-outline" onClick={onClose}>

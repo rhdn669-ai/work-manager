@@ -3566,13 +3566,51 @@ body:has(.pr-page .mx-wrap) .main-content {
 .gimp-example .ss-ex-row {
   grid-template-columns: 150px 84px 112px 104px; /* 설비호기 · 사양 · 자재 입고예정 · 프로젝트 — 4칸 */
 }
-.gimp-table {
-  margin-top: var(--space-2);
-  max-height: 320px;
-  overflow-y: auto;
+.gimp-redo {
+  margin-left: var(--space-2);
 }
-.gimp-table tr.is-same td {
+/* 붙여넣은 목록 — 엑셀 시트처럼: 칸마다 선, 회색 머리줄·줄 번호 (2026-11-05 대표님 「엑셀 표처럼」) */
+.gimp-sheet {
+  margin-top: var(--space-2);
+  max-height: 420px;
+  overflow-y: auto;
+  border: 1px solid #c8ccd2;
+}
+.gimp-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-sm);
+  font-variant-numeric: tabular-nums;
+}
+.gimp-sheet th,
+.gimp-sheet td {
+  border: 1px solid #d4d7dc;
+  padding: 4px 8px;
+  white-space: nowrap;
+  text-align: left;
+}
+.gimp-sheet th {
+  position: sticky;
+  top: 0;
+  background: #f1f3f5;
   color: var(--text-secondary);
+  font-weight: 600;
+}
+.gimp-sheet .gimp-rn {
+  width: 36px;
+  text-align: center;
+  background: #f1f3f5;
+  color: var(--text-muted);
+}
+.gimp-sheet tr.is-same td:not(.gimp-rn) {
+  color: var(--text-secondary);
+}
+.gimp-sheet tr.is-miss td:not(.gimp-rn) {
+  color: var(--danger, #d92d20);
+  background: #fff5f5;
+}
+.gimp-sheet .gimp-st {
+  font-weight: 600;
 }
 
 /* 프로젝트 재고 — 디에이치 (2026-11-05) */
@@ -3645,8 +3683,7 @@ body:has(.pr-page .mx-wrap) .main-content {
   font-style: normal;
   color: var(--text-secondary);
 }
-.pstock-preview td.num,
-.gimp-table td.num {
+.pstock-preview td.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
