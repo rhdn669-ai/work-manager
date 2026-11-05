@@ -3562,27 +3562,12 @@ body:has(.pr-page .mx-wrap) .main-content {
   white-space: nowrap;
 }
 
-/* 프로젝트 묶음 붙여넣기 (2026-11-05) */
-.gimp-text {
-  width: 100%;
-  font: inherit;
-  font-size: 16px;
-  font-family: ui-monospace, Consolas, monospace;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm, 8px);
-  background: var(--surface);
-  color: var(--text);
-  resize: vertical;
-}
-.gimp-sum {
-  margin: 12px 0 6px;
-  font-variant-numeric: tabular-nums;
-}
-.gimp-miss {
-  color: var(--danger, #d92d20);
+/* 프로젝트 묶음 붙여넣기 (2026-11-05) — 안내·입력칸은 「일정 가져오기」(ss-*) 그대로 */
+.gimp-example .ss-ex-row {
+  grid-template-columns: 150px 150px 64px 76px 112px 96px 52px; /* 설비호기·WBS·모델·사양·자재 입고예정·프로젝트·순번 */
 }
 .gimp-table {
+  margin-top: var(--space-2);
   max-height: 320px;
   overflow-y: auto;
 }
