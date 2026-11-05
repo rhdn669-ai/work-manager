@@ -148,3 +148,18 @@ describe('orderForTwin — 짝 줄 자리 맞추기 (2026-09-28 「랜선 길이
     expect(orderForTwin({}, { order: 3 })).toBeUndefined();
   });
 });
+
+describe('withPrev — 저장 뒤 목록으로도 고치기 전 BOX 로 짝을 찾는다 (2026-11-05)', () => {
+  it('BOX 를 바꾼 줄의 짝을 찾는다', async () => {
+    const { twinOf, withPrev } = await import('../../src/domain/bomPair');
+    const prev = { id: 'm1', itemId: 'BAR', box: '준비작업', order: 1 };
+    const saved = [{ ...prev, box: 'LOCAL' }];
+    const theirs = [{ id: 'd1', itemId: 'BAR', box: '준비작업', order: 1 }];
+    expect(twinOf(prev, [], theirs, [], saved)).toBe(null); // 고치기 전 버그
+    expect(twinOf(prev, [], theirs, [], withPrev(saved, prev))?.id).toBe('d1');
+  });
+  it('목록에 없으면 끼워 넣는다', async () => {
+    const { withPrev } = await import('../../src/domain/bomPair');
+    expect(withPrev([], { id: 'x' })).toEqual([{ id: 'x' }]);
+  });
+});

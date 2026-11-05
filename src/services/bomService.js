@@ -13,7 +13,7 @@ import {
   writeBatch,
 } from '../config/data';
 import { db } from '../config/data';
-import { PAIR_DEFAULT, orderForTwin, pairPatch, pairCopy, twinOf } from '../domain/bomPair';
+import { PAIR_DEFAULT, orderForTwin, pairPatch, pairCopy, twinOf, withPrev } from '../domain/bomPair';
 import { rowsForVariant } from '../domain/panelBom';
 
 const bomRef = collection(db, 'bom');
@@ -131,7 +131,7 @@ export async function trashBomItem(id, meta, by, { sync = true } = {}) {
   try {
     const ctx = await pairCtx(prev.siteId);
     if (!ctx) return 0;
-    const twin = twinOf(prev, ctx.myVariants, ctx.theirRows, ctx.theirVariants, ctx.myRows);
+    const twin = twinOf(prev, ctx.myVariants, ctx.theirRows, ctx.theirVariants, withPrev(ctx.myRows, prev));
     if (!twin) return 0;
     await trashGeneric('bom', twin.id, { ...(meta || {}), summary: '짝 BOM 연동 삭제' }, by);
     clearBomCache(ctx.pairId);
@@ -359,8 +359,9 @@ export async function updateBomItem(id, data, { sync = true } = {}) {
     try {
       const ctx = await pairCtx(prev.siteId);
       if (ctx) {
-        // 짝은 «고치기 전» 모습으로 찾는다 — BOX·타입이 바뀌는 고침이면 바뀐 뒤 모습으론 못 찾는다
-        const twin = twinOf(prev, ctx.myVariants, ctx.theirRows, ctx.theirVariants, ctx.myRows);
+        // 짝은 «고치기 전» 모습으로 찾는다 — BOX·타입이 바뀌는 고침이면 바뀐 뒤 모습으론 못 찾는다.
+        // 내 목록은 저장 뒤에 읽어 이 줄이 이미 새 모습이다 — 고치기 전 모습으로 바꿔 끼운다 (withPrev)
+        const twin = twinOf(prev, ctx.myVariants, ctx.theirRows, ctx.theirVariants, withPrev(ctx.myRows, prev));
         const base = pairPatch(data, ctx.sync, ctx.myVariants, ctx.theirVariants, twin);
         // 자리도 맞춘다 — 품목을 바꿔 적어 순서를 맞춰도 짝이 같은 순서를 따라가게 (orderForTwin)
         const ord = orderForTwin(prev, twin);

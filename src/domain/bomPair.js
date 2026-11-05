@@ -89,6 +89,18 @@ export function rowKeysOf(rows, variants) {
 }
 
 /**
+ * 내 줄 목록에서 이 줄을 «고치기 전» 모습으로 되돌린다 — 없으면 끼워 넣는다.
+ * 짝을 찾는 열쇠(rowKeysOf)는 목록에서 뽑는데, 목록을 저장한 «뒤»에 읽으면 BOX 를 바꾼 줄의 열쇠가
+ * 새 BOX 로 나와 상대(아직 옛 BOX)에서 짝을 못 찾았다 — 메티스에서 BOX 를 옮겨도 디에이치가 안 따라옴
+ * (2026-11-05 대표님 「메티스bom에서 box 위치 바꾼게 디에이치 bom에 적용이안됨」, 부스바 7줄).
+ */
+export function withPrev(rows, prev) {
+  if (!prev?.id) return rows || [];
+  const list = rows || [];
+  return list.some((r) => r?.id === prev.id) ? list.map((r) => (r?.id === prev.id ? prev : r)) : [...list, prev];
+}
+
+/**
  * 상대 BOM 에서 이 줄의 짝을 찾는다 — 없으면 null.
  * myRows 를 주면 «같은 열쇠가 여럿일 때 몇 번째인지»까지 맞춘다. 안 주면 첫 줄만 찾는다(옛 동작).
  */
