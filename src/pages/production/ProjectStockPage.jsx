@@ -338,7 +338,7 @@ export default function ProjectStockPage({ company }) {
         <Modal isOpen onClose={() => setPreview(null)} title={`${group} 호기 분배`} size="md">
           <p className="field-hint">JET 일정 → 순번이 빠른 호기부터 모자란 만큼 채웁니다.</p>
           <div className="table-scroll-x">
-            <table className="table">
+            <table className="table pstock-preview">
               <thead>
                 <tr>
                   <th>호기</th>

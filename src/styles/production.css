@@ -3660,3 +3660,8 @@ body:has(.pr-page .mx-wrap) .main-content {
   font-style: normal;
   color: var(--text-secondary);
 }
+.pstock-preview td.num,
+.gimp-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
