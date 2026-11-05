@@ -1,0 +1,102 @@
+// 디에이치 프로젝트 재고 — 프로젝트 꼬리표 · 분배 (2026-11-05 대표님)
+import { describe, it, expect } from 'vitest';
+import { groupTally, groupAvail, groupItems, distributePlan, distributionsOf } from '../../src/domain/projectStock';
+
+const row = (id, itemId, qty, extra = {}) => ({
+  id,
+  itemId,
+  qty,
+  box: 'P/W BOX',
+  supplyType: 'free',
+  name: itemId,
+  ...extra,
+});
+
+describe('프로젝트 꼬리표', () => {
+  const log = [
+    { kind: 'in', n: 10, group: 'H1' },
+    { kind: 'in', n: 5, group: 'H2' },
+    { kind: 'out', n: 4, group: 'H1' },
+    { kind: 'back', n: 1, group: 'H1' },
+    { kind: 'out', n: 2 }, // 호기 체크에서 꺼낸 것 — 꼬리표 없음
+  ];
+  it('들어옴·분배함', () => {
+    expect(groupTally(log, 'H1')).toEqual({ in: 10, out: 3 });
+  });
+  it('꺼내 쓸 수 있는 수 = 프로젝트 남음과 통 실물 중 작은 쪽', () => {
+    expect(groupAvail({ qty: 100, log }, 'H1')).toBe(7);
+    expect(groupAvail({ qty: 4, log }, 'H1')).toBe(4);
+  });
+});
+
+describe('분배', () => {
+  const pA = { id: 'a', 프로젝트: 'A' };
+  const pB = { id: 'b', 프로젝트: 'B' };
+  const pC = { id: 'c', 프로젝트: 'C' };
+  const list = [
+    {
+      panel: pA,
+      rows: [row('r1', 'X', 2), row('r2', 'M', 1, { supplyType: 'made' })],
+      mats: { 'P/W BOX': { r1: { qty: 1 } } },
+    },
+    { panel: pB, rows: [row('r1', 'X', 2)], mats: {} },
+    { panel: pC, rows: null, mats: {} },
+  ];
+  it('차례대로 모자란 만큼 · 판금 제외 · BOM 없는 호기 건너뜀', () => {
+    const plan = distributePlan(list, { X: 2, M: 5 });
+    expect(plan.moves).toEqual([
+      { panelId: 'a', name: 'A', box: 'P/W BOX', rowId: 'r1', itemId: 'X', before: 1, n: 1 },
+      { panelId: 'b', name: 'B', box: 'P/W BOX', rowId: 'r1', itemId: 'X', before: 0, n: 1 },
+    ]);
+    expect(plan.panels.map((p) => p.short)).toEqual([0, 1]);
+    expect(plan.noBom).toEqual(['C']);
+    expect(plan.left.X).toBe(0);
+  });
+  it('품목표 — 필요·들어감', () => {
+    expect(groupItems(list).map((r) => [r.itemId, r.need, r.got])).toEqual([['X', 4, 1]]);
+  });
+  it('분배 기록 묶기', () => {
+    const stock = {
+      X: {
+        log: [
+          {
+            kind: 'out',
+            n: 1,
+            group: 'H1',
+            dist: 'd1',
+            at: '2026-11-05T01:00:00Z',
+            panelId: 'a',
+            box: 'B',
+            rowId: 'r1',
+          },
+          {
+            kind: 'out',
+            n: 2,
+            group: 'H1',
+            dist: 'd1',
+            at: '2026-11-05T01:00:01Z',
+            panelId: 'b',
+            box: 'B',
+            rowId: 'r1',
+          },
+          { kind: 'back', n: 1, group: 'H1', dist: 'd0', at: '2026-11-04T01:00:00Z' },
+          {
+            kind: 'out',
+            n: 1,
+            group: 'H1',
+            dist: 'd0',
+            at: '2026-11-04T00:00:00Z',
+            panelId: 'a',
+            box: 'B',
+            rowId: 'r1',
+          },
+        ],
+      },
+    };
+    const ds = distributionsOf(stock, 'H1');
+    expect(ds.map((d) => [d.dist, d.n, d.undone])).toEqual([
+      ['d1', 3, false],
+      ['d0', 1, true],
+    ]);
+  });
+});

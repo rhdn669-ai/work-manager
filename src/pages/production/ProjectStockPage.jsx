@@ -1,0 +1,376 @@
+import { useEffect, useMemo, useState } from 'react';
+import Icon from '../../components/common/Icon';
+import Modal from '../../components/common/Modal';
+import Select from '../../components/common/Select';
+import { useAuth } from '../../contexts/useAuth';
+import { useDialog } from '../../components/common/useDialog';
+import { subscribePanels } from '../../services/productionService';
+import { subscribeAllMaterials } from '../../services/panelMaterialsService';
+import { subscribeFreeStock } from '../../services/freeStockService';
+import { getBomBySite } from '../../services/bomService';
+import { receiveProjectStock, runDistribution, undoDistribution } from '../../services/projectStockService';
+import { rowsForPanel } from '../../domain/panelBom';
+import { projectGroupsOf } from '../../domain/projectGroup';
+import { groupItems, groupTally, groupAvail, distributePlan, distributionsOf } from '../../domain/projectStock';
+import { useArrived } from '../../utils/useArrived';
+
+// 프로젝트 재고 — 디에이치 사급을 프로젝트(묶음) 단위로 받고, 호기 분배는 따로 누른다
+// (2026-11-05 대표님 「프로젝트단위로 입고된 수량 입력하면 분배되는 방식, 수량은 디에이치 사급재고통으로」).
+// 받은 수량은 디에이치 사급 통 하나에 들어가고, 기록에 프로젝트 꼬리표가 붙는다(domain/projectStock.js).
+const won = (n) => Number(n || 0).toLocaleString('ko-KR');
+const when = (iso) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const p = (x) => String(x).padStart(2, '0');
+  return `${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+export default function ProjectStockPage({ company }) {
+  const { userProfile } = useAuth();
+  const me = userProfile?.name || '';
+  const { toast, confirm } = useDialog();
+  const [panels, setPanels] = useState([]);
+  const [materials, setMaterials] = useState({});
+  const [stock, setStock] = useState({});
+  const [bomRows, setBomRows] = useState({}); // { projectId: rows }
+  const { take, has } = useArrived();
+  useEffect(() => subscribePanels(take('panels', setPanels)), [take]);
+  useEffect(() => subscribeAllMaterials(take('materials', setMaterials)), [take]);
+  useEffect(() => subscribeFreeStock(company, take('stock', setStock)), [company, take]);
+
+  const groups = useMemo(() => projectGroupsOf(panels.filter((p) => p.회사 === company)), [panels, company]);
+  const [pick, setPick] = useState('');
+  const group = groups.some((g) => g.group === pick) ? pick : groups[0]?.group || '';
+  const cur = groups.find((g) => g.group === group) || null;
+
+  // 이 묶음 호기들이 쓰는 BOM 을 읽어 둔다
+  useEffect(() => {
+    const ids = [...new Set((cur?.panels || []).map((p) => p.bomLink?.projectId).filter(Boolean))].filter(
+      (id) => !(id in bomRows),
+    );
+    if (ids.length === 0) return undefined;
+    let alive = true;
+    Promise.all(ids.map((id) => getBomBySite(id).then((rows) => [id, rows || []]))).then((pairs) => {
+      if (alive) setBomRows((prev) => ({ ...prev, ...Object.fromEntries(pairs) }));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [cur, bomRows]);
+
+  // 호기마다 { panel, rows(BOM 없으면 null), mats } — 차례는 JET → 순번
+  const list = useMemo(
+    () =>
+      (cur?.panels || []).map((p) => {
+        const pid = p.bomLink?.projectId;
+        return {
+          panel: p,
+          rows: pid && bomRows[pid] ? rowsForPanel(bomRows[pid], p) : null,
+          mats: materials[p.id] || {},
+        };
+      }),
+    [cur, bomRows, materials],
+  );
+  const loading = !has('materials') || !has('stock') || list.some((x) => x.panel.bomLink?.projectId && !x.rows);
+  const noBom = list.filter((x) => !x.panel.bomLink?.projectId).length;
+
+  const items = useMemo(
+    () =>
+      groupItems(list).map((it) => {
+        const t = groupTally(stock[it.itemId]?.log, group);
+        return { ...it, pin: t.in, pout: t.out, left: Math.max(0, t.in - t.out) };
+      }),
+    [list, stock, group],
+  );
+  const sums = useMemo(
+    () => ({
+      need: items.reduce((a, r) => a + r.need, 0),
+      got: items.reduce((a, r) => a + r.got, 0),
+      left: items.reduce((a, r) => a + r.left, 0),
+    }),
+    [items],
+  );
+
+  // ── 입고 — 표에서 바로 적는다 (사급 재고 화면과 같은 손) ──
+  const [draft, setDraft] = useState({});
+  const [saving, setSaving] = useState('');
+  const commit = async (r) => {
+    const n = Math.max(0, Math.floor(Number(draft[r.itemId]) || 0));
+    setDraft((d) => {
+      const nd = { ...d };
+      delete nd[r.itemId];
+      return nd;
+    });
+    if (!n) return;
+    setSaving(r.itemId);
+    try {
+      const s = stock[r.itemId] || {};
+      await receiveProjectStock(
+        company,
+        group,
+        {
+          itemId: r.itemId,
+          code: s.code || r.code,
+          name: s.name || r.name,
+          spec: s.spec || r.spec,
+          unit: s.unit || r.unit,
+          drawingNo: s.drawingNo || r.drawingNo,
+        },
+        n,
+        me,
+      );
+      toast(`${r.name} ${n}개를 ${group} 로 받았습니다`, 'success');
+    } catch {
+      toast('입고 저장에 실패했습니다', 'error', 0);
+    } finally {
+      setSaving('');
+    }
+  };
+
+  // ── 분배 — 미리보기 → 확인 ──
+  const [preview, setPreview] = useState(null);
+  const openPreview = () => {
+    const avail = {};
+    for (const it of items) avail[it.itemId] = groupAvail(stock[it.itemId], group);
+    setPreview(distributePlan(list, avail));
+  };
+  const ctx = () => ({
+    panels: Object.fromEntries(list.map((x) => [x.panel.id, x.panel])),
+    rows: Object.fromEntries(list.filter((x) => x.rows).map((x) => [x.panel.id, x.rows])),
+  });
+  const runIt = () => {
+    const moves = preview?.moves || [];
+    setPreview(null); // 창은 바로 닫고 뒤에서 — 끝나면 결과만 알린다
+    runDistribution(company, group, moves, me, ctx())
+      .then(({ total }) => toast(`${group} — 호기에 ${won(total)}개를 나눴습니다`, 'success', 0))
+      .catch(() => toast('분배 중 오류가 났습니다 — 아래 분배 기록을 확인해 주세요', 'error', 0));
+  };
+
+  const dists = useMemo(() => distributionsOf(stock, group), [stock, group]);
+  const undo = async (d) => {
+    if (!(await confirm(`${when(d.at)} 분배(${won(d.n)}개)를 되돌릴까요? 호기에서 빼고 재고로 돌려놓습니다.`))) return;
+    undoDistribution(company, group, d, me, ctx())
+      .then((n) => toast(`${won(n)}개를 재고로 되돌렸습니다`, 'success', 0))
+      .catch(() => toast('되돌리기에 실패했습니다', 'error', 0));
+  };
+
+  if (groups.length === 0)
+    return (
+      <div className="empty-state">
+        <Icon name="list" />
+        <p>프로젝트 묶음이 없습니다</p>
+        <span>생산현황 › 「프로젝트 묶음」에서 설비코드 · 프로젝트 목록을 붙여 넣으면 여기에 나옵니다.</span>
+      </div>
+    );
+
+  return (
+    <div className="pstock">
+      <div className="pstock-head no-print">
+        <Select
+          value={group}
+          onChange={setPick}
+          ariaLabel="프로젝트"
+          className="pstock-pick"
+          options={groups.map((g) => ({ value: g.group, label: `${g.group} · ${g.panels.length}대` }))}
+        />
+        <div className="fstock-sums">
+          <span className="fstock-sum">
+            품목 <b>{items.length}종</b>
+          </span>
+          <span className="fstock-sum" title="BOM 연결된 호기들의 사급 필요 합계">
+            필요 <b>{won(sums.need)}</b>
+          </span>
+          <span className="fstock-sum" title="호기에 들어간 수">
+            호기에 들어감 <b>{won(sums.got)}</b>
+          </span>
+          <span className="fstock-sum" title="이 프로젝트로 받았는데 아직 호기에 안 나눈 수">
+            남음 <b>{won(sums.left)}</b>
+          </span>
+          {noBom > 0 && (
+            <span className="fstock-sum pstock-warn" title="BOM 이 없어 필요 수량을 모르는 호기 — 분배에서 빠집니다">
+              BOM 미연결 <b>{noBom}대</b>
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm pstock-dist"
+          disabled={loading || sums.left === 0}
+          onClick={openPreview}
+          title={sums.left === 0 ? '나눌 수량이 없습니다 — 먼저 입고를 적어 주세요' : ''}
+        >
+          호기 분배
+        </button>
+      </div>
+
+      <p className="pstock-panels no-print">
+        {cur.panels.map((p, i) => (
+          <span key={p.id} className={p.bomLink?.projectId ? '' : 'is-nobom'}>
+            {i > 0 && ' · '}
+            {p.프로젝트}
+          </span>
+        ))}
+      </p>
+
+      {loading ? (
+        <div className="empty-state">
+          <p>불러오는 중…</p>
+        </div>
+      ) : items.length === 0 ? (
+        <div className="empty-state">
+          <p>이 프로젝트에 BOM 이 연결된 호기가 없습니다</p>
+          <span>호기 자재 체크에서 BOM 을 연결하면 사급 품목이 여기에 모입니다.</span>
+        </div>
+      ) : (
+        <div className="table-scroll-x pmat-scroll">
+          <table className="table pmat-table pstock-table">
+            <colgroup>
+              <col style={{ width: 48 }} />
+              <col style={{ width: 132 }} />
+              <col />
+              <col style={{ width: 180 }} />
+              <col style={{ width: 72 }} />
+              <col style={{ width: 80 }} />
+              <col style={{ width: 72 }} />
+              <col style={{ width: 72 }} />
+              <col style={{ width: 72 }} />
+              <col style={{ width: 132 }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col" className="col-no">
+                  No
+                </th>
+                <th scope="col">도번</th>
+                <th scope="col">품명</th>
+                <th scope="col">규격</th>
+                <th scope="col" className="col-num" title="BOM 연결된 호기들의 합계">
+                  필요
+                </th>
+                <th scope="col" className="col-num" title="호기 체크에 이미 들어간 수">
+                  들어감
+                </th>
+                <th scope="col" className="col-num" title="이 프로젝트로 받은 수">
+                  입고
+                </th>
+                <th scope="col" className="col-num" title="이 프로젝트 몫에서 호기로 나눈 수">
+                  분배함
+                </th>
+                <th scope="col" className="col-num" title="받았는데 아직 안 나눈 수">
+                  남음
+                </th>
+                <th
+                  scope="col"
+                  className="col-action"
+                  title="이번에 들어온 개수 — 이 프로젝트 몫으로 사급 재고에 더해집니다"
+                >
+                  이번 입고
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((r, i) => {
+                const short = Math.max(0, r.need - r.got - r.left);
+                return (
+                  <tr key={r.itemId}>
+                    <td className="col-no">{i + 1}</td>
+                    <td>{r.drawingNo || r.code}</td>
+                    <td>{r.name}</td>
+                    <td>{r.spec}</td>
+                    <td className="col-num">{won(r.need)}</td>
+                    <td className={`col-num${r.got >= r.need ? ' pstock-ok' : ''}`}>{won(r.got)}</td>
+                    <td className="col-num">{won(r.pin)}</td>
+                    <td className="col-num">{won(r.pout)}</td>
+                    <td className="col-num">
+                      <b>{won(r.left)}</b>
+                      {short > 0 && <em className="pstock-short">모자람 {won(short)}</em>}
+                    </td>
+                    <td className="col-action">
+                      <input
+                        id={`pstock-in-${r.itemId}`}
+                        className="num-input pmat-input"
+                        type="number"
+                        min="0"
+                        inputMode="numeric"
+                        placeholder="0"
+                        disabled={saving === r.itemId}
+                        value={draft[r.itemId] ?? ''}
+                        onChange={(e) => setDraft((d) => ({ ...d, [r.itemId]: e.target.value }))}
+                        onBlur={() => commit(r)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') e.currentTarget.blur();
+                        }}
+                        aria-label={`${r.name} 이번 입고 개수`}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {dists.length > 0 && (
+        <section className="pstock-log">
+          <h4>분배 기록</h4>
+          <ul>
+            {dists.map((d) => (
+              <li key={d.dist}>
+                <span>
+                  {when(d.at)} · {d.by || '—'} · <b>{won(d.n)}개</b> · 호기{' '}
+                  {new Set(d.moves.map((m) => m.panelId)).size}대
+                </span>
+                {d.undone ? (
+                  <em>되돌림</em>
+                ) : (
+                  <button type="button" className="btn btn-sm btn-outline" onClick={() => undo(d)}>
+                    되돌리기
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {preview && (
+        <Modal isOpen onClose={() => setPreview(null)} title={`${group} 호기 분배`} size="md">
+          <p className="field-hint">JET 일정 → 순번이 빠른 호기부터 모자란 만큼 채웁니다.</p>
+          <div className="table-scroll-x">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>호기</th>
+                  <th className="num">이번에 넣음</th>
+                  <th className="num">그래도 모자람</th>
+                </tr>
+              </thead>
+              <tbody>
+                {preview.panels.map((p) => (
+                  <tr key={p.panelId}>
+                    <td>{p.name}</td>
+                    <td className="num">{won(p.n)}</td>
+                    <td className={`num${p.short > 0 ? ' pstock-short-cell' : ''}`}>{won(p.short)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {preview.noBom.length > 0 && <p className="field-hint">BOM 미연결로 건너뜀: {preview.noBom.join(', ')}</p>}
+          <p className="field-hint">
+            재고에 남음: {won(Object.values(preview.left).reduce((a, n) => a + Math.max(0, n), 0))}개
+          </p>
+          <div className="modal-actions">
+            <button type="button" className="btn btn-outline" onClick={() => setPreview(null)}>
+              취소
+            </button>
+            <button type="button" className="btn btn-primary" disabled={preview.moves.length === 0} onClick={runIt}>
+              {won(preview.moves.reduce((a, m) => a + m.n, 0))}개 나누기
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}

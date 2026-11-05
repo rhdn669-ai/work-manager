@@ -1,0 +1,128 @@
+// 디에이치 프로젝트 재고 — 사급을 프로젝트(묶음) 단위로 받고, 호기 분배는 따로 누른다
+// (2026-11-05 대표님 「프로젝트단위로 입고된 수량 입력하면 분배되는 방식, 수량은 디에이치 사급재고통으로」 ·
+//  답: 통 하나 + 프로젝트 꼬리표 · 분배는 별도 · 미리보기 후 확인 · BOM 없는 호기는 건너뛰고 알림).
+//
+// 수량은 디에이치 사급 통 하나에 들어간다. 통 기록(log) 한 줄마다 group(프로젝트)을 달아
+//   프로젝트 들어옴 = group 이 붙은 in 의 합
+//   프로젝트 분배함 = group 이 붙은 out 의 합 − back 의 합
+//   프로젝트 남음   = 들어옴 − 분배함
+// 분배는 그 프로젝트 남음과 통 실물 중 작은 만큼까지만 — 다른 프로젝트 몫을 끌어 쓰지 않는다.
+import { receivedQty, isSkipped } from './panelMaterials';
+import { isMade, FREE } from './itemKind';
+
+/** 통 기록에서 그 프로젝트 몫 — { in, out } (out 은 되돌림을 뺀 값) */
+export function groupTally(log, group) {
+  let got = 0;
+  let out = 0;
+  for (const l of log || []) {
+    if (!l || l.group !== group) continue;
+    const n = Math.max(0, Number(l.n) || 0);
+    if (l.kind === 'in') got += n;
+    else if (l.kind === 'out') out += n;
+    else if (l.kind === 'back') out -= n;
+  }
+  return { in: got, out: Math.max(0, out) };
+}
+
+/** 이 프로젝트가 지금 꺼내 쓸 수 있는 수 — 프로젝트 남음과 통 실물 중 작은 쪽 */
+export function groupAvail(stockDoc, group) {
+  const t = groupTally(stockDoc?.log, group);
+  const left = Math.max(0, t.in - t.out);
+  return Math.min(left, Math.max(0, Number(stockDoc?.qty) || 0));
+}
+
+/** 분배 대상 줄 — 사급이고 품목이 연결된 줄 (판금은 지금대로) */
+export const isGroupRow = (r) => !!r?.itemId && !isMade(r) && (r.supplyType || '') === FREE;
+
+/**
+ * 프로젝트 품목표 — 품목마다 필요(BOM 있는 호기 합계) · 호기에 들어간 수.
+ * @param list [{ panel, rows(rowsForPanel 결과) | null, mats({ [box]: items }) }]
+ * @returns [{ itemId, name, spec, drawingNo, code, unit, need, got }]
+ */
+export function groupItems(list) {
+  const m = new Map();
+  for (const { rows, mats } of list || []) {
+    for (const r of rows || []) {
+      if (!isGroupRow(r)) continue;
+      const rec = mats?.[r.box] || {};
+      if (isSkipped(rec, r.id)) continue;
+      const cur = m.get(r.itemId) || {
+        itemId: r.itemId,
+        name: r.name || '',
+        spec: r.spec || '',
+        drawingNo: r.drawingNo || '',
+        code: r.code || '',
+        unit: r.unit || '',
+        need: 0,
+        got: 0,
+      };
+      cur.need += Math.max(0, Number(r.qty) || 0);
+      cur.got += Math.max(0, receivedQty(rec, r.id));
+      m.set(r.itemId, cur);
+    }
+  }
+  return [...m.values()];
+}
+
+/**
+ * 분배 미리보기 — 차례대로(호기 순서는 부르는 쪽이 정렬해 준다) 모자란 만큼 채운다.
+ * @param list   [{ panel, rows | null, mats }]  rows 가 null 이면 BOM 미연결
+ * @param avail  { [itemId]: 꺼내 쓸 수 있는 수 }
+ * @returns { moves: [{ panelId, name, box, rowId, itemId, before, n }],
+ *            panels: [{ panelId, name, n, short }], noBom: [이름], left: { [itemId]: 남는 수 } }
+ */
+export function distributePlan(list, avail) {
+  const left = { ...(avail || {}) };
+  const moves = [];
+  const panels = [];
+  const noBom = [];
+  for (const { panel, rows, mats } of list || []) {
+    const name = panel?.프로젝트 || '(이름 없음)';
+    if (!rows) {
+      noBom.push(name);
+      continue;
+    }
+    let n = 0;
+    let short = 0;
+    for (const r of rows) {
+      if (!isGroupRow(r)) continue;
+      const rec = mats?.[r.box] || {};
+      if (isSkipped(rec, r.id)) continue;
+      const before = receivedQty(rec, r.id);
+      const want = Math.max(0, (Number(r.qty) || 0) - before);
+      if (want <= 0) continue;
+      const give = Math.min(want, Math.max(0, left[r.itemId] || 0));
+      if (give > 0) {
+        moves.push({ panelId: panel.id, name, box: r.box, rowId: r.id, itemId: r.itemId, before, n: give });
+        left[r.itemId] -= give;
+        n += give;
+      }
+      short += want - give;
+    }
+    panels.push({ panelId: panel.id, name, n, short });
+  }
+  return { moves, panels, noBom, left };
+}
+
+/**
+ * 지난 분배들 — 통 기록의 out 줄 중 dist 가 붙은 것을 분배 한 번씩으로 묶는다(되돌리기 목록).
+ * 되돌린 분배(back 에 같은 dist)는 undone 으로 표시한다.
+ * @param stock { [itemId]: { log } }
+ * @returns [{ dist, at, by, n, undone, moves: [{ itemId, panelId, box, rowId, n }] }] — 최근 것 먼저
+ */
+export function distributionsOf(stock, group) {
+  const m = new Map();
+  for (const [itemId, s] of Object.entries(stock || {})) {
+    for (const l of s?.log || []) {
+      if (!l?.dist || l.group !== group) continue;
+      const d = m.get(l.dist) || { dist: l.dist, at: l.at, by: l.by || '', n: 0, undone: false, moves: [] };
+      if (l.kind === 'out') {
+        d.n += Number(l.n) || 0;
+        d.moves.push({ itemId, panelId: l.panelId, box: l.box, rowId: l.rowId, n: Number(l.n) || 0 });
+        if (String(l.at || '') < String(d.at || '')) d.at = l.at;
+      } else if (l.kind === 'back') d.undone = true;
+      m.set(l.dist, d);
+    }
+  }
+  return [...m.values()].filter((d) => d.moves.length).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+}

@@ -3589,3 +3589,74 @@ body:has(.pr-page .mx-wrap) .main-content {
 .gimp-table tr.is-same td {
   color: var(--text-secondary);
 }
+
+/* 프로젝트 재고 — 디에이치 (2026-11-05) */
+.pstock-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.pstock-pick {
+  min-width: 200px;
+}
+.pstock-dist {
+  margin-left: auto;
+}
+.pstock-warn b {
+  color: var(--warning, #b54708);
+}
+.pstock-panels {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.pstock-panels .is-nobom {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.pstock-table .col-num {
+  font-variant-numeric: tabular-nums;
+}
+.pstock-ok {
+  color: var(--success, #067647);
+}
+.pstock-short {
+  display: block;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--danger, #d92d20);
+}
+.pstock-short-cell {
+  color: var(--danger, #d92d20);
+}
+.pstock-log {
+  margin-top: 20px;
+}
+.pstock-log h4 {
+  margin: 0 0 8px;
+}
+.pstock-log ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pstock-log li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 8px);
+  font-variant-numeric: tabular-nums;
+}
+.pstock-log li em {
+  font-style: normal;
+  color: var(--text-secondary);
+}

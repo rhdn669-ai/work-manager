@@ -66,7 +66,8 @@ const itemFields = (company, item) => ({
 });
 
 /** 들어옴 — 이미 있는 품목이면 더해진다. ours 는 사급에서 «우리가 댄» 몫일 때만 */
-export async function receiveStock(kind, company, item, n, { by = '', note = '', ours = false } = {}) {
+// tag — 기록 줄에 덧붙일 꼬리표. 디에이치 프로젝트 재고가 { group, dist, panelId, box, rowId } 를 단다 (2026-11-05)
+export async function receiveStock(kind, company, item, n, { by = '', note = '', ours = false, tag = null } = {}) {
   const add = Math.max(0, Number(n) || 0);
   if (!add || !item?.itemId) return 0;
   const mine = kind === 'free' && !!ours;
@@ -78,7 +79,7 @@ export async function receiveStock(kind, company, item, n, { by = '', note = '',
       ...(mine ? { ours: increment(add) } : {}),
       updatedAt: serverTimestamp(),
       updatedBy: by,
-      log: arrayUnion({ at: new Date().toISOString(), by, kind: 'in', n: add, note, ours: mine }),
+      log: arrayUnion({ at: new Date().toISOString(), by, kind: 'in', n: add, note, ours: mine, ...(tag || {}) }),
     },
     { merge: true },
   );
@@ -90,7 +91,7 @@ export async function receiveStock(kind, company, item, n, { by = '', note = '',
  * 사급은 고객사 것부터 나간다 (대표님 「고객사거 먼저」) — 우리 몫에서 나간 만큼을 fromOurs 로.
  * @returns { take, fromOurs }
  */
-export async function takeStock(kind, company, itemId, n, { by = '', note = '', split = null } = {}) {
+export async function takeStock(kind, company, itemId, n, { by = '', note = '', split = null, tag = null } = {}) {
   const want = Math.max(0, Number(n) || 0);
   if (!want || !itemId) return { take: 0, fromOurs: 0 };
   // split — 부르는 쪽이 방금(같은 줄 차례 안에서) 읽은 통 값. 있으면 다시 읽지 않는다 — 터널 너머라
@@ -105,7 +106,7 @@ export async function takeStock(kind, company, itemId, n, { by = '', note = '', 
       ...(fromOurs > 0 ? { ours: increment(-fromOurs) } : {}),
       updatedAt: serverTimestamp(),
       updatedBy: by,
-      log: arrayUnion({ at: new Date().toISOString(), by, kind: 'out', n: take, note, fromOurs }),
+      log: arrayUnion({ at: new Date().toISOString(), by, kind: 'out', n: take, note, fromOurs, ...(tag || {}) }),
     },
     { merge: true },
   );
@@ -113,7 +114,7 @@ export async function takeStock(kind, company, itemId, n, { by = '', note = '', 
 }
 
 /** 되돌림 — 호기에서 뺀 것을 통으로. 사급은 우리 몫에서 꺼냈던 만큼(tookOurs)을 먼저 우리 몫으로 */
-export async function returnStock(kind, company, itemId, n, { by = '', note = '', tookOurs = 0 } = {}) {
+export async function returnStock(kind, company, itemId, n, { by = '', note = '', tookOurs = 0, tag = null } = {}) {
   const { back, toOurs } = returnOrder({ back: n, tookOurs: kind === 'free' ? tookOurs : 0 });
   if (!back || !itemId) return 0;
   await setDoc(
@@ -123,7 +124,7 @@ export async function returnStock(kind, company, itemId, n, { by = '', note = ''
       ...(toOurs > 0 ? { ours: increment(toOurs) } : {}),
       updatedAt: serverTimestamp(),
       updatedBy: by,
-      log: arrayUnion({ at: new Date().toISOString(), by, kind: 'back', n: back, note, toOurs }),
+      log: arrayUnion({ at: new Date().toISOString(), by, kind: 'back', n: back, note, toOurs, ...(tag || {}) }),
     },
     { merge: true },
   );

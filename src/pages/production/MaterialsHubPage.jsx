@@ -15,7 +15,8 @@ import { getBomBySite } from '../../services/bomService';
 import { rowsForPanel } from '../../domain/panelBom';
 import { panelShortageBySupply } from '../../domain/paidSets';
 import { COMPANIES } from '../../domain/production';
-import { hasPaidStock } from '../../domain/projectGroup';
+import { hasPaidStock, usesProjectGroups } from '../../domain/projectGroup';
+import ProjectStockPage from './ProjectStockPage';
 import { MADE } from '../../domain/itemKind';
 import PanelMaterialsPage from './PanelMaterialsPage';
 import ShortagePage from './ShortagePage';
@@ -41,6 +42,8 @@ const TABS = [
   { value: 'shortage', label: '부족 집계' },
   // 호기를 정하지 않고 들어온 사급을 모아 두는 곳 (2026-09-10 대표님 「사급 재고를 따로」)
   { value: 'freestock', label: '사급 재고' },
+  // 디에이치만 — 사급을 프로젝트 단위로 받고 호기 분배는 따로 (2026-11-05 대표님)
+  { value: 'projectstock', label: '프로젝트 재고' },
   // 도급도 같은 모양으로 — 들어온 것 중 아직 호기에 안 간 양 (2026-09-11 대표님)
   { value: 'paidstock', label: '도급 재고' },
   // 판금도 같은 모양으로 — BOM 판금 탭에 담은 줄만 센다 (2026-09-12 대표님 「판금 재고 탭을 따로」)
@@ -53,7 +56,15 @@ const TABS = [
 
 // 공용 아이디에게 안 보이는 탭 — 호기 체크만 남긴다
 // (2026-09-28 대표님 「사급,도급 재고 안보이게」 → 「부족집계 판금재고 자재이력 필요없음」)
-const HIDDEN_FOR_SHARED = new Set(['freestock', 'paidstock', 'shortage', 'madestock', 'matlog', 'intake']);
+const HIDDEN_FOR_SHARED = new Set([
+  'freestock',
+  'projectstock',
+  'paidstock',
+  'shortage',
+  'madestock',
+  'matlog',
+  'intake',
+]);
 
 export default function MaterialsHubPage() {
   const [sp, setSp] = useSearchParams();
@@ -76,7 +87,8 @@ export default function MaterialsHubPage() {
   const company = sp.get('company') || picked?.회사 || getProdCompany();
   // 디에이치는 도급 줄이 없어 도급 재고 탭을 뺀다 (2026-11-05 대표님 「디에이치 자재쪽 도급재고를 없애고」)
   const tabs = (isDefectOnly(userProfile) ? TABS.filter((t) => !HIDDEN_FOR_SHARED.has(t.value)) : TABS).filter(
-    (t) => t.value !== 'paidstock' || hasPaidStock(company),
+    (t) =>
+      (t.value !== 'paidstock' || hasPaidStock(company)) && (t.value !== 'projectstock' || usesProjectGroups(company)),
   );
   const tab = tabs.some((t) => t.value === sp.get('tab')) ? sp.get('tab') : 'check';
 
@@ -242,6 +254,8 @@ export default function MaterialsHubPage() {
         <ShortagePage embedded company={company} />
       ) : tab === 'freestock' ? (
         <FreeStockPage company={company} />
+      ) : tab === 'projectstock' ? (
+        <ProjectStockPage company={company} />
       ) : tab === 'paidstock' ? (
         <PaidStockPage company={company} kind="paid" />
       ) : tab === 'madestock' ? (
