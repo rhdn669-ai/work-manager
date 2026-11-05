@@ -9,10 +9,11 @@ import { parseGroupText, groupImportPlan } from '../../domain/projectGroup';
 // (2026-11-05 대표님 「엑셀 붙여넣기」). 묶음 칸만 쓰고 다른 칸은 건드리지 않는다.
 // 안내는 「일정 가져오기」와 같은 꼴 — 넣는 순서를 예시 표로 (2026-11-05 대표님 「이렇게 똑같이 예시 넣어줘」).
 // 종이의 JET 일정 = 자재 입고예정일이다
-const EX_HEAD = ['설비호기', 'WBS', '모델', '사양', '자재 입고예정', '프로젝트', '순번'];
+// WBS·모델·순번은 뺐다 (2026-11-05 대표님 「wbs 모델 순번 빼줘」). 같은 날 호기끼리는 붙여넣은 차례대로
+const EX_HEAD = ['설비호기', '사양', '자재 입고예정', '프로젝트'];
 const EXAMPLE = [
-  ['YS-TEPS0926247', 'S202615000954-93', 'PRIME', 'T5391', '2026-10-28', 'H1210Z_7', '5'],
-  ['YS-TEPS1026128', 'S202615000812-01', 'SMART', 'RND520', '2026-10-08', 'H1213Z', '6'],
+  ['YS-TEPS0926247', 'T5391', '2026-10-28', 'H1210Z_7'],
+  ['YS-TEPS1026128', 'RND520', '2026-10-08', 'H1213Z'],
 ];
 
 export default function GroupImportModal({ panels, onClose }) {
@@ -25,7 +26,7 @@ export default function GroupImportModal({ panels, onClose }) {
   const apply = () => {
     const updates = changed.map((r) => ({
       id: r.panel.id,
-      patch: { 프로젝트묶음: r.group, JET: r.jet || '', 순번: r.seq ?? null },
+      patch: { 프로젝트묶음: r.group, JET: r.jet || '', 순번: r.seq },
     }));
     onClose(); // 저장은 뒤에서 — 끝나면 결과만 알린다
     bulkWritePanels({ updates })
@@ -36,7 +37,7 @@ export default function GroupImportModal({ panels, onClose }) {
   return (
     <Modal isOpen onClose={onClose} title="프로젝트 묶음 붙여넣기" size="lg">
       <div className="ss-guide">
-        <b>이 순서로 넣어 주세요 — 설비호기 · WBS · 모델 · 사양 · 자재 입고예정 · 프로젝트 · 순번</b>
+        <b>이 순서로 넣어 주세요 — 설비호기 · 사양 · 자재 입고예정 · 프로젝트</b>
         <div className="ss-example gimp-example" role="table" aria-label="넣는 순서 예시">
           <div className="ss-ex-row is-head" role="row">
             {EX_HEAD.map((h) => (
@@ -56,8 +57,8 @@ export default function GroupImportModal({ panels, onClose }) {
           ))}
         </div>
         <p>
-          엑셀에서 그대로 긁어 붙여넣으세요 — WBS·모델·사양 칸은 없어도 됩니다. 자재 입고예정은 종이의 「JET 일정」
-          칸입니다.
+          엑셀에서 그대로 긁어 붙여넣으세요 — 사양 칸은 없어도 됩니다. 자재 입고예정은 종이의 「JET 일정」 칸이고, 같은
+          날 호기는 위에서 아래 차례로 나눕니다.
         </p>
       </div>
       <textarea
@@ -66,7 +67,7 @@ export default function GroupImportModal({ panels, onClose }) {
         rows={10}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={'YS-TEPS0926247\tS202615000954-93\tPRIME\tT5391\t2026-10-28\tH1210Z_7\t5\n…'}
+        placeholder={'YS-TEPS0926247\tT5391\t2026-10-28\tH1210Z_7\n…'}
         aria-label="프로젝트 묶음 목록"
         spellCheck={false}
       />
@@ -90,7 +91,6 @@ export default function GroupImportModal({ panels, onClose }) {
                   <th>설비호기</th>
                   <th>프로젝트</th>
                   <th>자재 입고예정</th>
-                  <th className="num">순번</th>
                   <th>지금</th>
                 </tr>
               </thead>
@@ -100,7 +100,6 @@ export default function GroupImportModal({ panels, onClose }) {
                     <td>{r.panel.프로젝트}</td>
                     <td>{r.group}</td>
                     <td>{r.jet || '—'}</td>
-                    <td className="num">{r.seq ?? '—'}</td>
                     <td>{r.changed ? r.panel.프로젝트묶음 || '없음' : '그대로'}</td>
                   </tr>
                 ))}

@@ -3564,7 +3564,7 @@ body:has(.pr-page .mx-wrap) .main-content {
 
 /* 프로젝트 묶음 붙여넣기 (2026-11-05) — 안내·입력칸은 「일정 가져오기」(ss-*) 그대로 */
 .gimp-example .ss-ex-row {
-  grid-template-columns: 150px 150px 64px 76px 112px 96px 52px; /* 설비호기·WBS·모델·사양·자재 입고예정·프로젝트·순번 */
+  grid-template-columns: 150px 84px 112px 104px; /* 설비호기 · 사양 · 자재 입고예정 · 프로젝트 — 4칸 */
 }
 .gimp-table {
   margin-top: var(--space-2);

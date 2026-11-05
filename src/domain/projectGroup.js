@@ -16,8 +16,8 @@ const CODE = /^[A-Z]{2,}-[A-Z]*\d{6,}$/i;
 const SEQ = /^\d{1,3}$/;
 
 /**
- * 붙여넣은 글 → [{ code, group, jet, seq }]. 종이 목록(설비코드 · WBS · 모델 · 사양 · JET 일정 · 프로젝트 · 순번)을
- * 그대로 붙여도, 설비코드 · 프로젝트 · JET · 순번 넷만 붙여도 읽는다.
+ * 붙여넣은 글 → [{ code, group, jet, seq }]. 기본 꼴은 설비호기 · 사양 · 자재 입고예정(JET) · 프로젝트.
+ * 종이 목록(설비코드 · WBS · 모델 · 사양 · JET 일정 · 프로젝트 · 순번)을 그대로 붙여도 읽는다.
  * 설비코드 = 맨 앞, 순번 = 맨 끝 숫자, 프로젝트 = 순번 바로 앞 칸, JET = 날짜로 읽히는 칸.
  */
 export function parseGroupText(text) {
@@ -31,7 +31,8 @@ export function parseGroupText(text) {
     const jet = jetAt >= 0 ? normDate(rest[jetAt]) : '';
     const group = rest.filter((_, i) => i !== jetAt).pop() || '';
     if (!group) continue;
-    out.push({ code: keyOfName(cells[0]), group: group.toUpperCase(), jet, seq });
+    // 순번 칸이 없으면 붙여넣은 차례가 순번 — 같은 날 호기는 위에서 아래 차례로 나눈다 (2026-11-05 「순번 빼줘」)
+    out.push({ code: keyOfName(cells[0]), group: group.toUpperCase(), jet, seq: seq ?? out.length + 1 });
   }
   return out;
 }

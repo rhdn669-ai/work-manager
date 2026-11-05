@@ -10,6 +10,14 @@ import {
 } from '../../src/domain/projectGroup';
 
 describe('parseGroupText', () => {
+  it('기본 꼴 — 설비호기 · 사양 · 자재 입고예정 · 프로젝트, 순번은 붙여넣은 차례', () => {
+    expect(
+      parseGroupText('YS-TEPS0926247\tT5391\t2026-10-28\tH1210Z_7\nYS-TEPS0926249 T5391 2026-10-28 H1210Z_7'),
+    ).toEqual([
+      { code: 'YS-TEPS0926247', group: 'H1210Z_7', jet: '2026-10-28', seq: 1 },
+      { code: 'YS-TEPS0926249', group: 'H1210Z_7', jet: '2026-10-28', seq: 2 },
+    ]);
+  });
   it('종이 목록 그대로 붙여도 읽는다', () => {
     const t =
       'YS-TEPS0926247\tS202615000954-93\tPRIME\tT5391\t2026-10-28\tH1210Z_7\t6\nYS-TEPS1026133 S202615000812-06 SMART RND520 2026-10-19 H1213Z 1';
