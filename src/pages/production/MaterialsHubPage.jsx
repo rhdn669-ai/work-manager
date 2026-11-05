@@ -15,6 +15,7 @@ import { getBomBySite } from '../../services/bomService';
 import { rowsForPanel } from '../../domain/panelBom';
 import { panelShortageBySupply } from '../../domain/paidSets';
 import { COMPANIES } from '../../domain/production';
+import { hasPaidStock } from '../../domain/projectGroup';
 import { MADE } from '../../domain/itemKind';
 import PanelMaterialsPage from './PanelMaterialsPage';
 import ShortagePage from './ShortagePage';
@@ -60,8 +61,6 @@ export default function MaterialsHubPage() {
   // 현장 공용 아이디는 사급·도급 재고를 보지 않는다 — 탭을 숨기고, 주소로 들어와도 호기 체크로
   // (2026-09-28 대표님 「공용아이디는 사급,도급 재고 안보이게해줘」)
   const { userProfile } = useAuth();
-  const tabs = isDefectOnly(userProfile) ? TABS.filter((t) => !HIDDEN_FOR_SHARED.has(t.value)) : TABS;
-  const tab = tabs.some((t) => t.value === sp.get('tab')) ? sp.get('tab') : 'check';
   const panelId = sp.get('panel') || '';
   const [panels, setPanels] = useState([]);
   const { take, has } = useArrived(); // 어느 구독이 첫 값을 줬는지
@@ -75,6 +74,11 @@ export default function MaterialsHubPage() {
   const picked = panels.find((p) => p.id === panelId) || null;
   // 생산현황·불량 메뉴와 고른 회사를 함께 쓴다 (2026-10-20 생산 메뉴 분리)
   const company = sp.get('company') || picked?.회사 || getProdCompany();
+  // 디에이치는 도급 줄이 없어 도급 재고 탭을 뺀다 (2026-11-05 대표님 「디에이치 자재쪽 도급재고를 없애고」)
+  const tabs = (isDefectOnly(userProfile) ? TABS.filter((t) => !HIDDEN_FOR_SHARED.has(t.value)) : TABS).filter(
+    (t) => t.value !== 'paidstock' || hasPaidStock(company),
+  );
+  const tab = tabs.some((t) => t.value === sp.get('tab')) ? sp.get('tab') : 'check';
 
   const patch = (next) => {
     const q = new URLSearchParams(sp);

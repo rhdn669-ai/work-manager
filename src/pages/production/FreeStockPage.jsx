@@ -35,6 +35,7 @@ import { STOCK_COLS } from '../../domain/tableWidths';
 import { subscribeFreeStock, receiveFreeStock, setFreeStockQty } from '../../services/freeStockService';
 import { useArrived } from '../../utils/useArrived';
 import { setStockMemo } from '../../services/stockService';
+import { hasOursSide } from '../../domain/projectGroup';
 
 const won = (n) => (Number(n) || 0).toLocaleString();
 const hasBomLink = (p) => !!p?.bomLink?.projectId;
@@ -84,7 +85,10 @@ export default function FreeStockPage({ company }) {
   // 둘 다 잠가 둘 이유가 없다. 잠금 뒤에 숨겨 두었더니 수정하는 길을 못 찾으셨다 (2026-09-11 대표님).
   const [fixing, setFixing] = useState(null); // { row, to }
   // 「이번 입고」가 고객사가 준 것인지 우리가 댄 것인지 — 평소엔 고객사 (2026-09-12 대표님)
-  const [inOurs, setInOurs] = useState(false);
+  const [inOursPick, setInOurs] = useState(false);
+  // 디에이치는 당사 칸이 없다 — 늘 고객사 칸 (2026-11-05 대표님 「디에이치사급재고는 당사 삭제」)
+  const oursSide = hasOursSide(company);
+  const inOurs = oursSide && inOursPick;
   const [logOf, setLogOf] = useState(null); // 기록을 펼쳐 볼 줄
   // 표에서 바로 적는 입고 수량 — 창을 띄우지 않는다 (2026-09-11 대표님)
   const [draft, setDraft] = useState({}); // { [itemId]: '3' }
@@ -355,9 +359,11 @@ export default function FreeStockPage({ company }) {
           >
             {inOurs ? '당사' : '고객사'} <b>{won(sums.main)}</b>
           </span>
-          <span className="fstock-sum fstock-sum-other" title="반대 통에 있는 양">
-            {inOurs ? '고객사' : '당사'} <b>{won(sums.other)}</b>
-          </span>
+          {oursSide && (
+            <span className="fstock-sum fstock-sum-other" title="반대 통에 있는 양">
+              {inOurs ? '고객사' : '당사'} <b>{won(sums.other)}</b>
+            </span>
+          )}
           <span className="fstock-sum" title="남은 것 × 단가">
             금액 <b>{won(sums.amount)}원</b>
           </span>
@@ -371,16 +377,18 @@ export default function FreeStockPage({ company }) {
         />
         {/* 어느 통을 보고 적는지 — 고객사 통 / 우리 통. 본 칸·금액·가능 SET·「이번 입고」·「수정」이
             모두 이 통 기준이고, 줄 아래 작은 글자가 반대 통 (2026-09-15 대표님 「셈도 아예 분리」) */}
-        <ViewSwitch
-          options={[
-            { value: 'them', label: '고객사' },
-            { value: 'ours', label: '당사' },
-          ]}
-          value={inOurs ? 'ours' : 'them'}
-          onChange={(v) => setInOurs(v === 'ours')}
-          ariaLabel="어느 통을 볼지 — 고객사 / 당사"
-          className="fstock-owner-switch"
-        />
+        {oursSide && (
+          <ViewSwitch
+            options={[
+              { value: 'them', label: '고객사' },
+              { value: 'ours', label: '당사' },
+            ]}
+            value={inOurs ? 'ours' : 'them'}
+            onChange={(v) => setInOurs(v === 'ours')}
+            ariaLabel="어느 통을 볼지 — 고객사 / 당사"
+            className="fstock-owner-switch"
+          />
+        )}
       </div>
 
       {/* BOX 탭 — 품목이 있는 BOX 만. 재고도 BOX 로 갈라 봐야 한 통씩 세기 좋다
@@ -516,9 +524,11 @@ export default function FreeStockPage({ company }) {
                                     {/* 본 칸 = 고른 통, 아래 작은 글자 = 반대 통. 셈은 통마다 따로
                                 (2026-09-15 대표님 「수량은 본 칸에 입력하고 아래글자를 반대통 수량」) */}
                                     <b>{won(r.main)}</b>
-                                    <em className="fstock-ours">
-                                      {inOurs ? '고객사' : '당사'} {won(r.other)}
-                                    </em>
+                                    {oursSide && (
+                                      <em className="fstock-ours">
+                                        {inOurs ? '고객사' : '당사'} {won(r.other)}
+                                      </em>
+                                    )}
                                     {r.amount > 0 && <em className="fstock-amt">{won(r.amount)}원</em>}
                                   </button>
                                   {/* 남음이 0 이어도 눌러진다 — 실물을 세어 맞출 때는 0 인 줄이 오히려
@@ -608,15 +618,17 @@ export default function FreeStockPage({ company }) {
             받은 것까지 떠서 읽을 수가 없었다 (2026-09-16 대표님 「사급재고 기록 고객사와당사 공유x」).
             대신 창 «안»에서 칸을 바꿀 수 있어야 한다 — 빈 칸을 보고 「기록이 사라졌다」고 놀란 적이
             있어, 반대 칸에 몇 건이 있는지도 단추에 함께 적는다 (2026-09-18 대표님 「A B 전부 ㄱㄱ」) */}
-          <ViewSwitch
-            options={[
-              { value: 'them', label: '고객사', count: logsForSide(logOf.log || [], 'theirs').length },
-              { value: 'ours', label: '당사', count: logsForSide(logOf.log || [], 'ours').length },
-            ]}
-            value={inOurs ? 'ours' : 'them'}
-            onChange={(v) => setInOurs(v === 'ours')}
-            ariaLabel="어느 칸의 기록을 볼지 — 고객사 / 당사"
-          />
+          {oursSide && (
+            <ViewSwitch
+              options={[
+                { value: 'them', label: '고객사', count: logsForSide(logOf.log || [], 'theirs').length },
+                { value: 'ours', label: '당사', count: logsForSide(logOf.log || [], 'ours').length },
+              ]}
+              value={inOurs ? 'ours' : 'them'}
+              onChange={(v) => setInOurs(v === 'ours')}
+              ariaLabel="어느 칸의 기록을 볼지 — 고객사 / 당사"
+            />
+          )}
           <p className="field-hint">
             {inOurs ? '당사' : '고객사'} 재고 <b>{won(logOf.main)}</b>
             {logOf.spec ? ` · ${logOf.spec}` : ''}
