@@ -383,15 +383,22 @@ describe('자재 탭 단계 (2026-10-30 대표님 「자재중, 자재완료, �
   });
 });
 
-describe('정방향 LOCAL — 로컬 판금 출고가 자재출고 (2026-11-02)', () => {
-  it('BOX 기록이 없으면 로컬 판금 출고로', async () => {
-    const { boxOutOf, boxMatStage } = await import('../../src/domain/production');
-    const even = { 회사: '메티스', 프로젝트: 'YS-TEPS0926252', 판금출고: { 로컬: { at: '2026-11-02', short: 0 } } };
-    const odd = { ...even, 프로젝트: 'YS-TEPS0926251' };
-    expect(boxOutOf(even, 'LOCAL').at).toBe('2026-11-02');
-    expect(boxMatStage(even, 'LOCAL').key).toBe('자재출고');
-    expect(boxOutOf(odd, 'LOCAL')).toBe(null);
-    expect(boxOutOf(even, 'MP')).toBe(null);
+describe('정방향 LOCAL — 자기 출고 단추, 대기 → 자재출고 (2026-11-05)', () => {
+  it('판금 출고와 따로 · 자재중·자재완료 없음', async () => {
+    const { boxOutOf, boxMatStage, boxStage, boxStageDates } = await import('../../src/domain/production');
+    const even = {
+      회사: '메티스',
+      프로젝트: 'YS-TEPS0926252',
+      판금출고: { 로컬: { at: '2026-11-02', short: 0 } },
+      부품상태: { LOCAL: { 판금: '완료' } },
+    };
+    expect(boxOutOf(even, 'LOCAL')).toBe(null);
+    expect(boxMatStage(even, 'LOCAL').key).toBe('대기');
+    expect(boxStage(even, 'LOCAL').key).toBe('대기');
+    expect(boxStageDates(even, 'LOCAL').map((r) => r.key)).toEqual(['자재출고']);
+    const out = { ...even, 자재출고: { LOCAL: { at: '2026-11-05', short: 0 } } };
+    expect(boxStage(out, 'LOCAL').key).toBe('자재출고');
+    expect(boxMatStage(out, 'LOCAL').date).toBe('2026-11-05');
   });
 });
 

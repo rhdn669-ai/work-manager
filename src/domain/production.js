@@ -142,11 +142,12 @@ export const SHEET_WITH_BOX = ['ROBOT'];
 export const sheetGroupOf = (box, p = null) =>
   SHEET_WITH_BOX.includes(box) && !(p && noMatOut(p, box)) ? null : FIELD_BOXES.includes(box) ? '로컬' : '박스';
 export const sheetOut = (p, g) => (p?.판금출고 || {})[g] || null;
-// 메티스 정방향 LOCAL 은 도급·사급 줄이 없어 판금뿐 — 「로컬 판금 출고」가 곧 LOCAL 자재출고다
-// (2026-11-02 대표님 「정방향 로컬은 자재 출고 버튼이 필요없는거 아닌가?」 → a안)
-const sheetOnlyLocal = (p, box) => box === 'LOCAL' && p?.회사 === '메티스' && autoDir(p?.프로젝트) === '정';
-/** BOX 자재출고 기록 — 정방향 LOCAL 은 BOX 기록이 없으면 로컬 판금 출고로 대신한다 */
-export const boxOutOf = (p, box) => matOut(p, box) || (sheetOnlyLocal(p, box) ? sheetOut(p, '로컬') : null);
+// 메티스 정방향 LOCAL 은 도급·사급 줄이 없어 판금뿐 — 판금은 판금 묶음 출고로 따로 나가니,
+// LOCAL 은 자기 「자재 출고」 단추로만 찍고 단계는 대기 → 자재출고 둘뿐이다
+// (2026-11-05 대표님 「판금이 따로있으니 정방향 로컬 출고버튼 만들고 대기 다음 바로 출고로」 — 11-02 a안 되돌림)
+export const sheetOnlyLocal = (p, box) => box === 'LOCAL' && p?.회사 === '메티스' && autoDir(p?.프로젝트) === '정';
+/** BOX 자재출고 기록 */
+export const boxOutOf = (p, box) => matOut(p, box);
 
 // 메티스는 ROBOT·MP 에 불량·상태·출고사진·MP 하위 칸을 두지 않고, 진행률·종합상태에서도 뺀다
 // (2026-10-20 대표님 「메티스 한정 불량 상태 출고사진 mp 하위항목 삭제」). 기록은 지우지 않는다.
@@ -433,7 +434,7 @@ export function boxStage(p, box, matItems = null) {
   // LOCAL · 메티스 ROBOT·MP 는 자재까지만 — 대기 → 자재중 → 자재완료 → 자재출고
   // (2026-10-30 대표님 「메티스는 3가지만 자재로 보낼거임」)
   if (box === 'LOCAL' || isLiteBox(p?.회사, box))
-    return out ? { key: '자재출고', short: out.short || 0 } : { key: matStage };
+    return out ? { key: '자재출고', short: out.short || 0 } : { key: sheetOnlyLocal(p, box) ? '대기' : matStage };
   const items = boxItems(p?.검수, box);
   const open = items.filter((it) => !it.완료).length;
   if (open > 0) return { key: '불량', n: open };
@@ -468,7 +469,7 @@ export function boxStageDates(p, box) {
   const matDone = keys.every((k) => mat[k]) ? maxOf(keys.map((k) => md[k])) : '';
   const out = boxOutOf(p, box);
   const rows = [
-    { key: '자재완료', date: matDone },
+    ...(sheetOnlyLocal(p, box) ? [] : [{ key: '자재완료', date: matDone }]),
     { key: '자재출고', date: day(out?.at) },
   ];
   if (box === 'LOCAL' || isLiteBox(p?.회사, box)) return rows;
@@ -510,6 +511,7 @@ export function stageDateOf(p, box) {
 export function boxMatStage(p, box, matItems = null) {
   const out = boxOutOf(p, box);
   if (out) return { key: '자재출고', date: out.at || '', short: out.short || 0 };
+  if (sheetOnlyLocal(p, box)) return { key: '대기', date: '' };
   const mat = boxMat(p, box);
   const md = boxMatDate(p, box);
   const keys = matKeysOf(box);
