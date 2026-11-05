@@ -271,14 +271,14 @@ export default function ProjectStockPage({ company }) {
         ) : (
           <div className="table-scroll-x pmat-scroll">
             <table className="table pmat-table pstock-sheet">
-              {/* 이름 · 날짜 · BOX 마다 같은 폭 · 합계 — 1340px 태블릿에서 BOX 7칸까지 한 화면 */}
+              {/* 이름 · 날짜만 폭을 정하고 BOX · 합계는 남은 폭을 고르게 — 화면을 꽉 채운다 */}
               <colgroup>
                 <col style={{ width: 200 }} />
                 <col style={{ width: 116 }} />
                 {sheet.boxes.map((b) => (
-                  <col key={b} style={{ width: 96 }} />
+                  <col key={b} />
                 ))}
-                <col style={{ width: 80 }} />
+                <col />
               </colgroup>
               <thead>
                 <tr>

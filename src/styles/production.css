@@ -3689,13 +3689,17 @@ body:has(.pr-page .mx-wrap) .main-content {
 }
 /* 프로젝트 재고 첫 화면 — 프로젝트 · 호기 줄 × BOX 미입고 (2026-11-05).
    프로젝트 줄은 사급 재고의 BOX 구분줄(fstock-boxrow)과 같은 꼴 — 연한 남색 바탕 + 위 굵은 선 */
+/* 화면 폭을 꽉 채운다 — 칸 합만큼만 두었더니 넓은 화면에서 표가 중간에 끊겨 «잘린» 것처럼 보였다
+   (2026-11-05 대표님 「왜 잘리냐」). 이름·날짜 칸만 폭을 정하고 BOX·합계 칸이 나머지를 고르게 나눈다.
+   칸이 넓어도 숫자가 흩어지지 않게 BOX 칸 숫자는 가운데 */
 .pstock-sheet {
   table-layout: fixed;
-  width: auto; /* 칸 폭(colgroup) 합만큼 — 넓은 화면에서 칸이 늘어나 숫자가 흩어지지 않게 */
+  width: 100%;
+  min-width: 900px;
 }
 .pmat-table.pstock-sheet td.col-num,
 .pmat-table.pstock-sheet th.col-num {
-  text-align: right;
+  text-align: center;
 }
 .pstock-sheet .col-num {
   text-align: right;
@@ -3748,4 +3752,10 @@ body:has(.pr-page .mx-wrap) .main-content {
 .pstock-sheet .pstock-nobom-cell {
   text-align: center;
   font-size: 12px;
+}
+/* 태블릿(1340px)에서 BOX 가 많으면 칸이 좁다 — 머리글은 두 줄까지 접어 글자가 잘리지 않게 */
+.pmat-table.pstock-sheet thead th {
+  white-space: normal;
+  word-break: keep-all;
+  line-height: 1.25;
 }
