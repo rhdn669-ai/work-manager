@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import Icon from '../../components/common/Icon';
 import Modal from '../../components/common/Modal';
 import Select from '../../components/common/Select';
@@ -13,7 +13,15 @@ import { receiveProjectStock, runDistribution, undoDistribution } from '../../se
 import { rowsForPanel, defaultBomProjectId } from '../../domain/panelBom';
 import { variantForType } from '../../domain/scheduleSync';
 import { projectGroupsOf } from '../../domain/projectGroup';
-import { groupItems, groupTally, groupAvail, distributePlan, distributionsOf } from '../../domain/projectStock';
+import {
+  groupItems,
+  groupTally,
+  groupAvail,
+  distributePlan,
+  distributionsOf,
+  boxShortOf,
+} from '../../domain/projectStock';
+import { MATRIX_BOXES } from '../../domain/production';
 import { useArrived } from '../../utils/useArrived';
 
 // 프로젝트 재고 — 디에이치 사급을 프로젝트(묶음) 단위로 받고, 호기 분배는 따로 누른다
@@ -45,8 +53,11 @@ export default function ProjectStockPage({ company }) {
   // 프로젝트 묶음 붙여넣기 — 이 탭 안에서 (2026-11-05 대표님 「프로젝트 묶음은 자재 프로젝트 재고 안에서 작동하는 기능」)
   const [showGroups, setShowGroups] = useState(false);
   const groupModal = showGroups && <GroupImportModal panels={companyPanels} onClose={() => setShowGroups(false)} />;
+  // 첫 화면은 «전체» — 프로젝트별 호기 줄 × BOX 칸 미입고 (2026-11-05 대표님 「첫화면은 각 박스별 미입고 수량이
+  // 보이고 전체 호기가 보여야함」). 프로젝트를 고르면 품목표·입고·분배
   const [pick, setPick] = useState('');
-  const group = groups.some((g) => g.group === pick) ? pick : groups[0]?.group || '';
+  const overview = !groups.some((g) => g.group === pick);
+  const group = overview ? '' : pick;
   const cur = groups.find((g) => g.group === group) || null;
 
   // BOM 을 연결 안 한 호기는 회사 기본 BOM 에서 호기 「자재」 타입과 같은 타입으로 센다 — 호기 데이터는 안 바꾸고
@@ -69,9 +80,8 @@ export default function ProjectStockPage({ company }) {
 
   // 이 묶음 호기들이 쓰는 BOM 을 읽어 둔다
   useEffect(() => {
-    const ids = [...new Set((cur?.panels || []).map((p) => linkOf(p)?.projectId).filter(Boolean))].filter(
-      (id) => !(id in bomRows),
-    );
+    const shown = overview ? groups.flatMap((g) => g.panels) : cur?.panels || [];
+    const ids = [...new Set(shown.map((p) => linkOf(p)?.projectId).filter(Boolean))].filter((id) => !(id in bomRows));
     if (ids.length === 0) return undefined;
     let alive = true;
     Promise.all(ids.map((id) => getBomBySite(id).then((rows) => [id, rows || []]))).then((pairs) => {
@@ -81,26 +91,50 @@ export default function ProjectStockPage({ company }) {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cur, bomRows, defaultProj]);
+  }, [cur, bomRows, defaultProj, overview, groups]);
+
+  const entryOf = (p) => {
+    const link = linkOf(p);
+    const pid = link?.projectId;
+    return {
+      panel: p,
+      link,
+      rows: pid && bomRows[pid] ? rowsForPanel(bomRows[pid], { ...p, bomLink: link }) : null,
+      mats: materials[p.id] || {},
+    };
+  };
+  // 첫 화면 — 프로젝트마다 호기 줄 · BOX 별 미입고
+  const sheet = useMemo(() => {
+    if (!overview) return null;
+    const used = new Set();
+    const projs = groups.map((g) => {
+      const panelsOf = g.panels.map((p) => {
+        const e = entryOf(p);
+        const short = boxShortOf(e.rows, e.mats);
+        Object.keys(short || {}).forEach((b) => used.add(b));
+        return { ...e, short };
+      });
+      const sum = {};
+      for (const x of panelsOf) for (const [b, n] of Object.entries(x.short || {})) sum[b] = (sum[b] || 0) + n;
+      return { group: g.group, panels: panelsOf, sum };
+    });
+    const boxes = [...MATRIX_BOXES.filter((b) => used.has(b)), ...[...used].filter((b) => !MATRIX_BOXES.includes(b))];
+    return { projs, boxes };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overview, groups, bomRows, materials, defaultProj]);
 
   // 호기마다 { panel, rows(BOM 없으면 null), mats } — 차례는 JET → 순번
   const list = useMemo(
-    () =>
-      (cur?.panels || []).map((p) => {
-        const link = linkOf(p);
-        const pid = link?.projectId;
-        return {
-          panel: p,
-          link,
-          rows: pid && bomRows[pid] ? rowsForPanel(bomRows[pid], { ...p, bomLink: link }) : null,
-          mats: materials[p.id] || {},
-        };
-      }),
+    () => (cur?.panels || []).map(entryOf),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [cur, bomRows, materials, defaultProj],
   );
   const loading =
-    !has('materials') || !has('stock') || (!!defaultPid && !defaultProj) || list.some((x) => x.link && !x.rows);
+    !has('materials') ||
+    !has('stock') ||
+    (!!defaultPid && !defaultProj) ||
+    list.some((x) => x.link && !x.rows) ||
+    (!!sheet && sheet.projs.some((g) => g.panels.some((x) => x.link && !x.rows)));
   const noBom = list.filter((x) => !x.link).length;
 
   const items = useMemo(
@@ -196,16 +230,107 @@ export default function ProjectStockPage({ company }) {
       </div>
     );
 
+  const picker = (
+    <Select
+      value={group}
+      onChange={setPick}
+      ariaLabel="프로젝트"
+      className="pstock-pick"
+      options={[
+        { value: '', label: `전체 · ${groups.reduce((a, g) => a + g.panels.length, 0)}대` },
+        ...groups.map((g) => ({ value: g.group, label: `${g.group} · ${g.panels.length}대` })),
+      ]}
+    />
+  );
+
+  if (overview)
+    return (
+      <div className="pstock">
+        <div className="pstock-head no-print">
+          {picker}
+          <span className="field-hint">BOX 별 사급 미입고 수 — 프로젝트 줄을 누르면 품목·입고·분배</span>
+          <button type="button" className="btn btn-outline btn-sm pstock-dist" onClick={() => setShowGroups(true)}>
+            프로젝트 묶음
+          </button>
+        </div>
+        {groupModal}
+        {loading ? (
+          <div className="empty-state">
+            <p>불러오는 중…</p>
+          </div>
+        ) : (
+          <div className="table-scroll-x pmat-scroll">
+            <table className="table pmat-table pstock-sheet">
+              <thead>
+                <tr>
+                  <th scope="col">프로젝트 · 호기</th>
+                  <th scope="col">자재 입고예정</th>
+                  {sheet.boxes.map((b) => (
+                    <th scope="col" key={b} className="col-num">
+                      {b}
+                    </th>
+                  ))}
+                  <th scope="col" className="col-num">
+                    합계
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {sheet.projs.map((g) => {
+                  const total = Object.values(g.sum).reduce((a, n) => a + n, 0);
+                  return (
+                    <Fragment key={g.group}>
+                      <tr
+                        className="pstock-grow"
+                        onClick={() => setPick(g.group)}
+                        title={`${g.group} 품목·입고·분배 보기`}
+                      >
+                        <th scope="row">
+                          {g.group} <em>{g.panels.length}대</em>
+                        </th>
+                        <td />
+                        {sheet.boxes.map((b) => (
+                          <td key={b} className={`col-num${g.sum[b] ? ' pstock-bad' : ''}`}>
+                            {g.sum[b] ? won(g.sum[b]) : ''}
+                          </td>
+                        ))}
+                        <td className={`col-num${total ? ' pstock-bad' : ''}`}>{total ? won(total) : ''}</td>
+                      </tr>
+                      {g.panels.map(({ panel: p, link, short }) => {
+                        const t = Object.values(short || {}).reduce((a, n) => a + n, 0);
+                        return (
+                          <tr key={p.id} className={link ? '' : 'is-nobom'}>
+                            <td className="pstock-pname">{p.프로젝트}</td>
+                            <td>{p.JET || ''}</td>
+                            {short ? (
+                              sheet.boxes.map((b) => (
+                                <td key={b} className={`col-num${short[b] ? ' pstock-bad' : ''}`}>
+                                  {b in short ? won(short[b]) : ''}
+                                </td>
+                              ))
+                            ) : (
+                              <td colSpan={sheet.boxes.length} className="pstock-nobom-cell">
+                                BOM 없음 · 자재 타입 「{p.자재 || '없음'}」
+                              </td>
+                            )}
+                            <td className={`col-num${t ? ' pstock-bad' : ''}`}>{short ? (t ? won(t) : '완료') : ''}</td>
+                          </tr>
+                        );
+                      })}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    );
+
   return (
     <div className="pstock">
       <div className="pstock-head no-print">
-        <Select
-          value={group}
-          onChange={setPick}
-          ariaLabel="프로젝트"
-          className="pstock-pick"
-          options={groups.map((g) => ({ value: g.group, label: `${g.group} · ${g.panels.length}대` }))}
-        />
+        {picker}
         <div className="fstock-sums">
           <span className="fstock-sum">
             품목 <b>{items.length}종</b>

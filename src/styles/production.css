@@ -3687,3 +3687,39 @@ body:has(.pr-page .mx-wrap) .main-content {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+/* 프로젝트 재고 첫 화면 — 프로젝트 · 호기 줄 × BOX 미입고 (2026-11-05) */
+.pstock-sheet .col-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pstock-sheet tr.pstock-grow {
+  cursor: pointer;
+  background: var(--grey-100, #f1f3f5);
+}
+.pstock-sheet tr.pstock-grow:hover {
+  background: var(--primary-softer, #eef3ff);
+}
+.pstock-sheet tr.pstock-grow th {
+  text-align: left;
+  font-weight: 700;
+}
+.pstock-sheet tr.pstock-grow em {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--text-secondary);
+  margin-left: 4px;
+}
+.pstock-sheet .pstock-pname {
+  padding-left: 24px;
+}
+.pstock-sheet .pstock-bad {
+  color: var(--danger, #d92d20);
+  font-weight: 600;
+}
+.pstock-sheet tr.is-nobom td {
+  color: var(--text-muted);
+}
+.pstock-sheet .pstock-nobom-cell {
+  text-align: center;
+  font-size: 12px;
+}

@@ -126,3 +126,20 @@ export function distributionsOf(stock, group) {
   }
   return [...m.values()].filter((d) => d.moves.length).sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
+
+/**
+ * 호기 한 대의 BOX 별 사급 미입고 수 — { [box]: 모자란 개수 } (첫 화면 표, 2026-11-05 대표님 「각 박스별 미입고 수량」)
+ * rows 가 null(BOM 을 모름)이면 null.
+ */
+export function boxShortOf(rows, mats) {
+  if (!rows) return null;
+  const out = {};
+  for (const r of rows) {
+    if (!isGroupRow(r)) continue;
+    const rec = mats?.[r.box] || {};
+    if (isSkipped(rec, r.id)) continue;
+    const short = Math.max(0, (Number(r.qty) || 0) - receivedQty(rec, r.id));
+    out[r.box] = (out[r.box] || 0) + short;
+  }
+  return out;
+}
