@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Icon from '../../components/common/Icon';
 import Modal from '../../components/common/Modal';
 import Select from '../../components/common/Select';
+import GroupImportModal from './GroupImportModal';
 import { useAuth } from '../../contexts/useAuth';
 import { useDialog } from '../../components/common/useDialog';
 import { subscribePanels } from '../../services/productionService';
@@ -38,7 +39,11 @@ export default function ProjectStockPage({ company }) {
   useEffect(() => subscribeAllMaterials(take('materials', setMaterials)), [take]);
   useEffect(() => subscribeFreeStock(company, take('stock', setStock)), [company, take]);
 
-  const groups = useMemo(() => projectGroupsOf(panels.filter((p) => p.회사 === company)), [panels, company]);
+  const companyPanels = useMemo(() => panels.filter((p) => p.회사 === company), [panels, company]);
+  const groups = useMemo(() => projectGroupsOf(companyPanels), [companyPanels]);
+  // 프로젝트 묶음 붙여넣기 — 이 탭 안에서 (2026-11-05 대표님 「프로젝트 묶음은 자재 프로젝트 재고 안에서 작동하는 기능」)
+  const [showGroups, setShowGroups] = useState(false);
+  const groupModal = showGroups && <GroupImportModal panels={companyPanels} onClose={() => setShowGroups(false)} />;
   const [pick, setPick] = useState('');
   const group = groups.some((g) => g.group === pick) ? pick : groups[0]?.group || '';
   const cur = groups.find((g) => g.group === group) || null;
@@ -159,7 +164,11 @@ export default function ProjectStockPage({ company }) {
       <div className="empty-state">
         <Icon name="list" />
         <p>프로젝트 묶음이 없습니다</p>
-        <span>생산현황 › 「프로젝트 묶음」에서 설비코드 · 프로젝트 목록을 붙여 넣으면 여기에 나옵니다.</span>
+        <span>설비호기 · 사양 · 자재 입고예정 · 프로젝트 목록을 붙여 넣으면 여기에 나옵니다.</span>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowGroups(true)}>
+          프로젝트 묶음 넣기
+        </button>
+        {groupModal}
       </div>
     );
 
@@ -192,9 +201,12 @@ export default function ProjectStockPage({ company }) {
             </span>
           )}
         </div>
+        <button type="button" className="btn btn-outline btn-sm pstock-dist" onClick={() => setShowGroups(true)}>
+          프로젝트 묶음
+        </button>
         <button
           type="button"
-          className="btn btn-primary btn-sm pstock-dist"
+          className="btn btn-primary btn-sm"
           disabled={loading || sums.left === 0}
           onClick={openPreview}
           title={sums.left === 0 ? '나눌 수량이 없습니다 — 먼저 입고를 적어 주세요' : ''}
@@ -203,6 +215,7 @@ export default function ProjectStockPage({ company }) {
         </button>
       </div>
 
+      {groupModal}
       <p className="pstock-panels no-print">
         {cur.panels.map((p, i) => (
           <span key={p.id} className={p.bomLink?.projectId ? '' : 'is-nobom'}>

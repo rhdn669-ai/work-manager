@@ -19,8 +19,6 @@ import ProductionPanelModal from './ProductionPanelModal';
 import ShipPhotoModal from './ShipPhotoModal';
 import BoxSummaryModal from './BoxSummaryModal';
 import ScheduleSyncModal from './ScheduleSyncModal';
-import GroupImportModal from './GroupImportModal';
-import { usesProjectGroups } from '../../domain/projectGroup';
 import ProductionMatrix from './ProductionMatrix';
 import {
   BUPMOK,
@@ -165,7 +163,6 @@ export default function ProductionPage() {
   const [openPart, setOpenPart] = useState(null); // defect 모드일 때 대상 BOX
   const [openSub, setOpenSub] = useState(''); // MP 하위 항목 칸에서 열었으면 그 항목(PLC…) — 새 불량의 기본값
   const [showImport, setShowImport] = useState(false);
-  const [showGroups, setShowGroups] = useState(false); // 디에이치 프로젝트 묶음 붙여넣기
   const [trashOpen, setTrashOpen] = useState(false);
 
   // 편집 권한과 불량 권한을 나눈다 —
@@ -374,14 +371,6 @@ export default function ProductionPage() {
     isAdmin && { key: 'trash', icon: 'trash', label: '휴지통', onClick: () => setTrashOpen(true) },
     // 설비호기·판넬납기·턴온 목록(붙여넣기·사진)과 비교해 새 호기·날짜·순서를 맞춘다 (2026-09-28 대표님)
     canEdit && { key: 'import', icon: 'calendar', label: '일정 가져오기', onClick: () => setShowImport(true) },
-    // 디에이치 — 자재가 프로젝트(H1210Z_1 …) 단위로 와서 호기마다 묶음을 적는다 (2026-11-05 대표님)
-    canEdit &&
-      usesProjectGroups(company) && {
-        key: 'groups',
-        icon: 'list',
-        label: '프로젝트 묶음',
-        onClick: () => setShowGroups(true),
-      },
   ].filter(Boolean);
 
   return (
@@ -667,7 +656,6 @@ export default function ProductionPage() {
           onClose={() => setShowImport(false)}
         />
       )}
-      {showGroups && <GroupImportModal panels={companyPanels} onClose={() => setShowGroups(false)} />}
       <TrashModal
         isOpen={trashOpen}
         onClose={() => setTrashOpen(false)}
