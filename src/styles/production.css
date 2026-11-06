@@ -3855,7 +3855,7 @@ body:has(.pr-page .mx-wrap) .main-content {
 }
 
 /* 프로젝트 재고 품목표 — 여러 BOX 에 쓰이는 품목의 다른 BOX, 입고 단추 칸 (2026-11-06) */
-.pstock-table {
+.pmat-table.no-fit.pstock-table {
   min-width: 860px; /* 더 좁으면 줄이 세 줄로 부푼다 — 차라리 옆으로 민다 */
 }
 .pstock-table .pstock-also {
@@ -3880,9 +3880,9 @@ body:has(.pr-page .mx-wrap) .main-content {
   gap: 8px;
   margin: 0 0 10px;
 }
-.pstock-filter .pstock-q {
-  flex: 0 1 320px;
-  min-width: 0;
+/* 찾기 칸이 남는 폭을 다 쓰고 전체·부족·완료는 오른쪽 끝 — 호기 자재 체크와 같은 줄 */
+.pstock-filter .pmat-search-wrap {
+  margin-left: 0;
 }
 .pstock-table td.pstock-empty {
   text-align: center;

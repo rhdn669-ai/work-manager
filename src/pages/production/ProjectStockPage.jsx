@@ -661,15 +661,19 @@ export default function ProjectStockPage({ company }) {
           })}
         </div>
       )}
+      {/* 찾기 · 전체/부족/완료 — 호기 자재 체크와 같은 꼴 (2026-11-06 대표님 「2번 사진이랑 비슷하게 맞출수있는건 맞춰줘」) */}
       <div className="pstock-filter no-print">
-        <input
-          className="fstock-search pstock-q"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="찾기 (도번·품명·규격)"
-          aria-label="품목 찾기"
-        />
+        <div className="pmat-search-wrap">
+          <input
+            className="fstock-search pmat-search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="찾기 (도번·품명·규격)"
+            aria-label="품목 찾기"
+          />
+        </div>
         <ViewSwitch
+          className="pmat-rowview"
           options={[
             { value: 'all', label: '전체' },
             { value: 'short', label: '부족' },
@@ -695,7 +699,7 @@ export default function ProjectStockPage({ company }) {
         </div>
       ) : (
         <div className="table-scroll-x pmat-scroll" ref={fillRef}>
-          <table className="table pmat-table pstock-table">
+          <table className="table pmat-table no-fit pstock-table">
             <colgroup>
               <col style={{ width: 48 }} />
               <col style={{ width: 132 }} />
