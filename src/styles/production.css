@@ -3909,6 +3909,11 @@ body:has(.pr-page .mx-wrap) .main-content {
   padding-block: 2px;
   font-size: 12px;
   font-weight: 600;
+  /* 생산현황 머리글 2행(단계)과 같은 연한 띠 (2026-11-06 대표님 「1번 사진처럼 자재 판금 열 띠 색상 변경」) */
+  background: var(--mx-head-2);
+  color: var(--text-light, #4e5968);
+  border-right: 1px solid #e3e7ec;
+  border-bottom: 1px solid #e8ebef;
 }
 .pstock-sheet thead tr.pstock-sub th.is-made,
 .pstock-sheet td.is-made {
