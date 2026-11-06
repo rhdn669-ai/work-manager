@@ -389,7 +389,7 @@ export default function ProjectStockPage({ company }) {
         <p>프로젝트 묶음이 없습니다</p>
         <span>설비호기 · 사양 · 자재 입고예정 · 프로젝트 목록을 붙여 넣으면 여기에 나옵니다.</span>
         <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowGroups(true)}>
-          프로젝트 묶음 넣기
+          프로젝트 입력
         </button>
         {groupModal}
       </div>
@@ -426,7 +426,7 @@ export default function ProjectStockPage({ company }) {
             </button>
           )}
           <button type="button" className="btn btn-outline btn-sm pstock-dist" onClick={() => setShowGroups(true)}>
-            프로젝트 묶음
+            프로젝트 입력
           </button>
         </div>
         {groupModal}
@@ -603,7 +603,7 @@ export default function ProjectStockPage({ company }) {
           )}
         </div>
         <button type="button" className="btn btn-outline btn-sm pstock-dist" onClick={() => setShowGroups(true)}>
-          프로젝트 묶음
+          프로젝트 입력
         </button>
         <button
           type="button"

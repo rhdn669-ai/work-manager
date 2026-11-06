@@ -35,7 +35,7 @@ export default function GroupImportModal({ panels, onClose }) {
   };
 
   return (
-    <Modal isOpen onClose={onClose} title="프로젝트 묶음 붙여넣기" size="lg">
+    <Modal isOpen onClose={onClose} title="프로젝트 입력" size="lg">
       <div className="ss-guide">
         <b>이 순서로 넣어 주세요 — 설비호기 · 사양 · 자재 입고예정 · 프로젝트</b>
         <div className="ss-example gimp-example" role="table" aria-label="넣는 순서 예시">
