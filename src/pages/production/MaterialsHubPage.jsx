@@ -121,12 +121,12 @@ export default function MaterialsHubPage() {
   // 번호를 못 읽는 호기(「(이름 없음)」)는 홀·짝 어디에도 안 넣는다.
   const parity = PARITY.includes(sp.get('par')) ? sp.get('par') : '';
 
-  // 호기 목록 — 생산현황 순서 그대로, BOM 을 연결한 호기가 먼저
+  // 호기 목록 — 생산현황 순서 그대로. BOM 연결 호기를 먼저 모으던 규칙은 뺐다 — 연결 안 된 호기가 아래로 빠지면
+  // 남은 호기가 붙어 보여 순서가 끼어든 것처럼 보였다 (2026-11-06 대표님 「자재 목록을 생산현황과 완전히 똑같이」)
   const list = useMemo(() => {
-    const mine = panels.filter(
+    const ordered = panels.filter(
       (p) => (!p.회사 || p.회사 === company) && (!hideDone || !isDone(p)) && (!parity || parityOf(p) === parity),
     );
-    const ordered = [...mine.filter((p) => p.bomLink?.projectId), ...mine.filter((p) => !p.bomLink?.projectId)];
     // 숨긴 호기를 펼쳐 볼 때는 숨긴 것끼리 맨 위에 모은다 — BOM 없는 숨긴 호기가 아래 「BOM 없음」 사이에 섞여
     // 77대 중 10대만 보이는 것 같았다 (2026-11-06 대표님 「숨긴호기77 이라고 되어있는데 눌러보면 10개만 나옴」)
     return hideDone ? ordered : [...ordered.filter(isDone), ...ordered.filter((p) => !isDone(p))];
