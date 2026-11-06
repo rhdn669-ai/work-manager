@@ -69,7 +69,6 @@ export default function GroupImportModal({ panels, onClose }) {
           rows={10}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={'YS-TEPS0926247\tT5391\t2026-10-28\tH1210Z_7\n…'}
           aria-label="프로젝트 묶음 목록"
           spellCheck={false}
         />
