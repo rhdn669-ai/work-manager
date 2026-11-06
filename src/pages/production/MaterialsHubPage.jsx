@@ -127,9 +127,9 @@ export default function MaterialsHubPage() {
     const ordered = panels.filter(
       (p) => (!p.회사 || p.회사 === company) && (!hideDone || !isDone(p)) && (!parity || parityOf(p) === parity),
     );
-    // 숨긴 호기를 펼쳐 볼 때는 숨긴 것끼리 맨 위에 모은다 — BOM 없는 숨긴 호기가 아래 「BOM 없음」 사이에 섞여
-    // 77대 중 10대만 보이는 것 같았다 (2026-11-06 대표님 「숨긴호기77 이라고 되어있는데 눌러보면 10개만 나옴」)
-    return hideDone ? ordered : [...ordered.filter(isDone), ...ordered.filter((p) => !isDone(p))];
+    // 숨긴 호기를 펼쳐도 맨 위에 모으지 않는다 — 생산현황 순서와 어긋났다 (2026-11-06 대표님 「아직 생산현황 순서랑
+    // 자재에 있는 호기 순서 안맞음」). 예전에 모은 까닭(BOM 없는 호기 사이에 섞임)은 BOM 먼저 규칙을 빼며 없어졌다
+    return ordered;
   }, [panels, company, hideDone, parity]);
   // 홀짝을 바꿨는데 보던 호기가 빠지면 새 목록의 첫 호기로 — 목록에 없는 호기를 보고 있으면 헷갈린다
   const cycleParity = () => {
