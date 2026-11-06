@@ -24,6 +24,7 @@ import {
 } from '../../domain/projectStock';
 import { MATRIX_BOXES } from '../../domain/production';
 import { useArrived } from '../../utils/useArrived';
+import { useFillHeight } from '../../utils/useFillHeight';
 
 // 프로젝트 재고 — 디에이치 사급을 프로젝트(묶음) 단위로 받고, 호기 분배는 따로 누른다
 // (2026-11-05 대표님 「프로젝트단위로 입고된 수량 입력하면 분배되는 방식, 수량은 디에이치 사급재고통으로」).
@@ -59,6 +60,9 @@ export default function ProjectStockPage({ company }) {
   // 고른 프로젝트는 주소(?pg=)에 «쌓아» 둔다 — 뒤로가기가 사이드바 탭이 아니라 바로 앞 화면(전체 표)으로
   // 돌아오게 (2026-11-05 대표님 「개별 자재 이동 후 뒤로가기시에 … 바로 이전화면으로」)
   const [sp, setSp] = useSearchParams();
+  // 표 상자를 화면 아래까지 늘려 그 안에서 스크롤 — 머리줄·앞 칸이 붙어 있게 (2026-11-06 대표님 「셀 고정 해줘야함」).
+  // 첫 화면 표와 품목 표는 한 번에 하나만 그려지므로 하나를 같이 쓴다
+  const fillRef = useFillHeight();
   const pick = sp.get('pg') || '';
   const setPick = (v) => {
     const q = new URLSearchParams(sp);
@@ -269,7 +273,7 @@ export default function ProjectStockPage({ company }) {
             <p>불러오는 중…</p>
           </div>
         ) : (
-          <div className="table-scroll-x pmat-scroll">
+          <div className="table-scroll-x pmat-scroll" ref={fillRef}>
             <table className="table pmat-table pstock-sheet">
               {/* 이름 · 날짜만 폭을 정하고 BOX · 합계는 남은 폭을 고르게 — 화면을 꽉 채운다 */}
               <colgroup>
@@ -422,7 +426,7 @@ export default function ProjectStockPage({ company }) {
           </span>
         </div>
       ) : (
-        <div className="table-scroll-x pmat-scroll">
+        <div className="table-scroll-x pmat-scroll" ref={fillRef}>
           <table className="table pmat-table pstock-table">
             <colgroup>
               <col style={{ width: 48 }} />

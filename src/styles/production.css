@@ -3759,3 +3759,9 @@ body:has(.pr-page .mx-wrap) .main-content {
   word-break: keep-all;
   line-height: 1.25;
 }
+/* 셀 고정 — 머리줄은 위, 프로젝트·호기 · 자재 입고예정 두 칸은 왼쪽에 붙는다 (2026-11-06 대표님 「셀 고정 해줘야함」).
+   공용 규칙은 둘째 칸을 44px(No 열) 뒤에 붙이는데, 이 표는 첫 칸이 200px 이라 그 뒤로 옮긴다 */
+.pmat-scroll .pmat-table.pstock-sheet th:nth-child(2),
+.pmat-scroll .pmat-table.pstock-sheet td:nth-child(2) {
+  left: 200px;
+}
