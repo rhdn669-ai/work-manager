@@ -745,7 +745,7 @@ export default function ProjectStockPage({ company }) {
                         <td>{r.drawingNo || r.code}</td>
                         <td>
                           {r.name}
-                          {r.also.length > 0 && <em className="pstock-also">다른 BOX: {r.also.join(' · ')}</em>}
+                          {r.also.length > 0 && <em className="pstock-also">공용 BOX: {r.also.join(' · ')}</em>}
                         </td>
                         <td>{r.spec}</td>
                         <td className="col-num">{won(r.need)}</td>
