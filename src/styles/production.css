@@ -3765,3 +3765,20 @@ body:has(.pr-page .mx-wrap) .main-content {
 .pmat-scroll .pmat-table.pstock-sheet td:nth-child(2) {
   left: 200px;
 }
+/* 숨김 — 프로젝트 줄 이름 칸 오른쪽 끝의 작은 단추, 숨긴 호기는 흐리게 (2026-11-06 대표님 「여기도 숨김 처리 기능 삽입」) */
+.pstock-sheet .pstock-gname-in {
+  display: flex;
+  align-items: center;
+}
+.pstock-sheet .pstock-hide {
+  margin-left: auto;
+  margin-block: -3px; /* 단추 때문에 프로젝트 줄만 높아지지 않게 */
+  height: 24px;
+  min-height: 24px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.pstock-sheet tr.is-hid td {
+  opacity: 0.5;
+}
