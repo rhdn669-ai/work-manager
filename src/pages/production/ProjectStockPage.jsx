@@ -31,6 +31,9 @@ import {
 } from '../../domain/projectStock';
 import { MATRIX_BOXES } from '../../domain/production';
 import { isMade } from '../../domain/itemKind';
+
+// 이 화면 BOX 차례 — 준비작업을 LOCAL 앞에 (2026-11-06 대표님 「준비작업 로컬 위치 변경」)
+const BOX_ORDER = ['준비작업', 'LOCAL', ...MATRIX_BOXES.filter((b) => b !== '준비작업' && b !== 'LOCAL')];
 import { useArrived } from '../../utils/useArrived';
 import { useFillHeight } from '../../utils/useFillHeight';
 
@@ -185,7 +188,7 @@ export default function ProjectStockPage({ company }) {
       }
       return { group: g.group, panels: panelsOf, sum, msum };
     });
-    const boxes = [...MATRIX_BOXES.filter((b) => used.has(b)), ...[...used].filter((b) => !MATRIX_BOXES.includes(b))];
+    const boxes = [...BOX_ORDER.filter((b) => used.has(b)), ...[...used].filter((b) => !BOX_ORDER.includes(b))];
     // BOX 마다 아래 칸 — 자재(사급) 늘, 판금은 그 BOX 에 판금 줄이 있을 때만
     const cols = boxes.flatMap((b) => [
       { box: b, kind: 'free' },
@@ -222,7 +225,7 @@ export default function ProjectStockPage({ company }) {
   // byBox — BOX 마다 그 BOX 에 쓰이는 품목 전부 (BOX 탭에서 그대로 보인다)
   const byBox = useMemo(() => {
     const byId = new Map(items.map((it) => [it.itemId, it]));
-    const at = (b) => (MATRIX_BOXES.includes(b) ? MATRIX_BOXES.indexOf(b) : 99);
+    const at = (b) => (BOX_ORDER.includes(b) ? BOX_ORDER.indexOf(b) : 99);
     const sorted = groupItemsByBox(list).sort((a, b) => at(a.box) - at(b.box));
     const boxesOf = new Map();
     for (const g of sorted) for (const r of g.rows) boxesOf.set(r.itemId, [...(boxesOf.get(r.itemId) || []), g.box]);
