@@ -160,13 +160,13 @@ export function distributionsOf(stock, group) {
 
 /**
  * 호기 한 대의 BOX 별 사급 미입고 수 — { [box]: 모자란 개수 } (첫 화면 표, 2026-11-05 대표님 「각 박스별 미입고 수량」)
- * rows 가 null(BOM 을 모름)이면 null.
+ * rows 가 null(BOM 을 모름)이면 null. pick — 셀 줄 (기본 사급, 판금은 isMade — 2026-11-06 「자재,판금을 박스별 구분」)
  */
-export function boxShortOf(rows, mats) {
+export function boxShortOf(rows, mats, pick = isGroupRow) {
   if (!rows) return null;
   const out = {};
   for (const r of rows) {
-    if (!isGroupRow(r)) continue;
+    if (!pick(r)) continue;
     const rec = mats?.[r.box] || {};
     if (isSkipped(rec, r.id)) continue;
     const short = Math.max(0, (Number(r.qty) || 0) - receivedQty(rec, r.id));

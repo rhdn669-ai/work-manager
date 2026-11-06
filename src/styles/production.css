@@ -3894,3 +3894,23 @@ body:has(.pr-page .mx-wrap) .main-content {
 .pstock-boxtabs {
   margin: 0 0 8px;
 }
+
+/* 프로젝트 재고 첫 화면 — BOX 칸 안 자재 | 판금 (2026-11-06 대표님 「자재,판금을 박스별 구분」).
+   머리 두 줄: 윗줄 높이만큼 아랫줄을 내려 붙이고, 아랫줄은 왼쪽 고정(nth-child) 규칙에서 뺀다 */
+.pmat-scroll .pmat-table.pstock-sheet thead tr:first-child th {
+  height: 40px;
+}
+.pmat-scroll .pmat-table.pstock-sheet thead tr.pstock-sub th {
+  top: 40px;
+  left: auto;
+  z-index: 3;
+  box-shadow: none;
+  height: 28px;
+  padding-block: 2px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pstock-sheet thead tr.pstock-sub th.is-made,
+.pstock-sheet td.is-made {
+  border-left: 1px dashed var(--border);
+}

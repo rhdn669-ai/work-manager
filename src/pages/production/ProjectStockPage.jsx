@@ -30,6 +30,7 @@ import {
   boxShortOf,
 } from '../../domain/projectStock';
 import { MATRIX_BOXES } from '../../domain/production';
+import { isMade } from '../../domain/itemKind';
 import { useArrived } from '../../utils/useArrived';
 import { useFillHeight } from '../../utils/useFillHeight';
 
@@ -148,6 +149,7 @@ export default function ProjectStockPage({ company }) {
   const sheet = useMemo(() => {
     if (!overview) return null;
     const used = new Set();
+    const usedMade = new Set();
     const projs = groups.map((g) => {
       const entries = g.panels.map(entryOf);
       // 프로젝트로 받아 아직 안 나눈 몫은 미입고에서 뺀다 — 분배하면 들어갈 자리(분배 미리보기와 같은 셈)에서
@@ -167,14 +169,29 @@ export default function ProjectStockPage({ company }) {
         if (short)
           for (const b of Object.keys(short)) short[b] = Math.max(0, short[b] - (given[`${e.panel.id}|${b}`] || 0));
         Object.keys(short || {}).forEach((b) => used.add(b));
-        return { ...e, short };
+        // 판금 — BOX 칸을 자재 | 판금 둘로 (2026-11-06 대표님 「자재,판금을 박스별 구분」). 판금은 분배와 무관
+        const made = boxShortOf(e.rows, e.mats, isMade);
+        for (const b of Object.keys(made || {})) {
+          used.add(b);
+          usedMade.add(b);
+        }
+        return { ...e, short, made };
       });
       const sum = {};
-      for (const x of panelsOf) for (const [b, n] of Object.entries(x.short || {})) sum[b] = (sum[b] || 0) + n;
-      return { group: g.group, panels: panelsOf, sum };
+      const msum = {};
+      for (const x of panelsOf) {
+        for (const [b, n] of Object.entries(x.short || {})) sum[b] = (sum[b] || 0) + n;
+        for (const [b, n] of Object.entries(x.made || {})) msum[b] = (msum[b] || 0) + n;
+      }
+      return { group: g.group, panels: panelsOf, sum, msum };
     });
     const boxes = [...MATRIX_BOXES.filter((b) => used.has(b)), ...[...used].filter((b) => !MATRIX_BOXES.includes(b))];
-    return { projs, boxes };
+    // BOX 마다 아래 칸 — 자재(사급) 늘, 판금은 그 BOX 에 판금 줄이 있을 때만
+    const cols = boxes.flatMap((b) => [
+      { box: b, kind: 'free' },
+      ...(usedMade.has(b) ? [{ box: b, kind: 'made' }] : []),
+    ]);
+    return { projs, boxes, cols, hasMade: usedMade.size > 0 };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [overview, groups, bomRows, materials, defaultProj, stock]);
 
@@ -421,30 +438,50 @@ export default function ProjectStockPage({ company }) {
               <colgroup>
                 <col style={{ width: 200 }} />
                 <col style={{ width: 116 }} />
-                {sheet.boxes.map((b) => (
-                  <col key={b} />
+                {sheet.cols.map((c) => (
+                  <col key={c.box + c.kind} />
                 ))}
                 <col />
+                {sheet.hasMade && <col />}
               </colgroup>
               <thead>
                 <tr>
-                  <th scope="col">프로젝트 · 호기</th>
-                  <th scope="col" className="col-center">
+                  <th scope="col" rowSpan={2}>
+                    프로젝트 · 호기
+                  </th>
+                  <th scope="col" rowSpan={2} className="col-center">
                     자재 입고예정
                   </th>
                   {sheet.boxes.map((b) => (
-                    <th scope="col" key={b} className="col-num">
+                    <th
+                      scope="colgroup"
+                      key={b}
+                      colSpan={sheet.cols.filter((c) => c.box === b).length}
+                      className="col-num"
+                    >
                       {b}
                     </th>
                   ))}
-                  <th scope="col" className="col-num">
+                  <th scope="colgroup" colSpan={sheet.hasMade ? 2 : 1} className="col-num">
                     합계
                   </th>
+                </tr>
+                <tr className="pstock-sub">
+                  {[
+                    ...sheet.cols,
+                    { box: '합계', kind: 'free' },
+                    ...(sheet.hasMade ? [{ box: '합계', kind: 'made' }] : []),
+                  ].map((c) => (
+                    <th scope="col" key={c.box + c.kind} className={`col-num${c.kind === 'made' ? ' is-made' : ''}`}>
+                      {c.kind === 'made' ? '판금' : '자재'}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {sheet.projs.map((g) => {
                   const total = Object.values(g.sum).reduce((a, n) => a + n, 0);
+                  const mtotal = Object.values(g.msum).reduce((a, n) => a + n, 0);
                   const allHidden = g.panels.every((x) => x.panel.자재숨김);
                   return (
                     <Fragment key={g.group}>
@@ -471,31 +508,53 @@ export default function ProjectStockPage({ company }) {
                           </span>
                         </td>
                         <td />
-                        {sheet.boxes.map((b) => (
-                          <td key={b} className={`col-num${g.sum[b] ? ' pstock-bad' : ''}`}>
-                            {g.sum[b] ? won(g.sum[b]) : ''}
-                          </td>
-                        ))}
+                        {sheet.cols.map(({ box: b, kind }) => {
+                          const n = (kind === 'made' ? g.msum : g.sum)[b];
+                          return (
+                            <td
+                              key={b + kind}
+                              className={`col-num${n ? ' pstock-bad' : ''}${kind === 'made' ? ' is-made' : ''}`}
+                            >
+                              {n ? won(n) : ''}
+                            </td>
+                          );
+                        })}
                         <td className={`col-num${total ? ' pstock-bad' : ''}`}>{total ? won(total) : ''}</td>
+                        {sheet.hasMade && (
+                          <td className={`col-num is-made${mtotal ? ' pstock-bad' : ''}`}>
+                            {mtotal ? won(mtotal) : ''}
+                          </td>
+                        )}
                       </tr>
-                      {g.panels.map(({ panel: p, link, short }) => {
+                      {g.panels.map(({ panel: p, link, short, made }) => {
                         const t = Object.values(short || {}).reduce((a, n) => a + n, 0);
+                        const mt = Object.values(made || {}).reduce((a, n) => a + n, 0);
                         return (
                           <tr key={p.id} className={`${link ? '' : 'is-nobom'}${p.자재숨김 ? ' is-hid' : ''}`}>
                             <td className="pstock-pname">{p.프로젝트}</td>
                             <td className="col-center">{p.JET ? p.JET.slice(2).replace(/-/g, '.') : ''}</td>
                             {short ? (
-                              sheet.boxes.map((b) => (
-                                <td key={b} className={`col-num${short[b] ? ' pstock-bad' : ''}`}>
-                                  {b in short ? short[b] ? won(short[b]) : <span className="pstock-zero">0</span> : ''}
-                                </td>
-                              ))
+                              sheet.cols.map(({ box: b, kind }) => {
+                                const m = kind === 'made' ? made || {} : short;
+                                return (
+                                  <td
+                                    key={b + kind}
+                                    className={`col-num${m[b] ? ' pstock-bad' : ''}${kind === 'made' ? ' is-made' : ''}`}
+                                  >
+                                    {b in m ? m[b] ? won(m[b]) : <span className="pstock-zero">0</span> : ''}
+                                  </td>
+                                );
+                              })
                             ) : (
-                              <td colSpan={sheet.boxes.length} className="pstock-nobom-cell">
+                              <td colSpan={sheet.cols.length + (sheet.hasMade ? 1 : 0)} className="pstock-nobom-cell">
                                 BOM 없음 · 자재 타입 「{p.자재 || '없음'}」
                               </td>
                             )}
-                            <td className={`col-num${t ? ' pstock-bad' : ''}`}>{short ? (t ? won(t) : '완료') : ''}</td>
+                            {short && <td className={`col-num${t ? ' pstock-bad' : ''}`}>{t ? won(t) : '완료'}</td>}
+                            {short && sheet.hasMade && (
+                              <td className={`col-num is-made${mt ? ' pstock-bad' : ''}`}>{mt ? won(mt) : '완료'}</td>
+                            )}
+                            {!short && <td />}
                           </tr>
                         );
                       })}
