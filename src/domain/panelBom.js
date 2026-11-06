@@ -7,6 +7,7 @@
 // 연결 화면을 열 때 갱신된다 — 연결 자체는 id 로 붙들어 이름이 바뀌어도 끊기지 않는다.
 
 import { PANEL_BOXES, EXTRA_BOXES } from './boxes';
+import { variantForType } from './scheduleSync';
 
 /**
  * 호기 자재 체크 대상 BOX — 차례는 BOM 표와 같다(domain/boxes 의 BOX_OPTIONS).
@@ -259,6 +260,27 @@ export function variantOptionsFor(panel, bomProjects, defaultProjectId) {
   return {
     project: proj,
     options: (Array.isArray(proj.variants) ? proj.variants : []).map((v) => ({ key: v.key, label: v.label })),
+  };
+}
+
+/**
+ * 자재 글자를 넣을 때 — BOM 에 같은 타입이 있으면 그 타입으로 연결까지 (생산표 「자재」 칸을 눌러 고른 것과 같은 값).
+ * 「T5391」을 붙여 넣으면 「T5391 / MT8311」로 붙는다 (2026-11-06 대표님 「자재 추가할때 정해놓은 bom 자동매칭」).
+ * 맞는 타입이 없으면 글자만.
+ */
+export function typePatchFor(panel, type, bomProjects, defaultProjectId) {
+  if (!type) return {};
+  const { project, options } = variantOptionsFor(panel || {}, bomProjects, defaultProjectId);
+  const v = variantForType(type, options);
+  if (!project || !v) return { 자재: type };
+  return {
+    자재: v.label,
+    bomLink: makeBomLink({
+      projectId: project.id,
+      projectName: project.name,
+      variantKey: v.key,
+      variantLabel: v.label,
+    }),
   };
 }
 

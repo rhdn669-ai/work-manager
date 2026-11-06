@@ -90,7 +90,12 @@ import {
 // 화면 안에 담아 두면 같이 지워진다. 그래서 화면 밖(모듈)에 둔다 (2026-09-16 대표님).
 const keepScroll = { top: 0, left: 0, win: 0 };
 
-export default function PanelMaterialsPage({ embedded = false, panelId: panelIdProp = '', printSlot = null } = {}) {
+export default function PanelMaterialsPage({
+  embedded = false,
+  panelId: panelIdProp = '',
+  printSlot = null,
+  hideBtn = null,
+} = {}) {
   const params = useParams();
   const panelId = panelIdProp || params.panelId;
   const [sp, setSp] = useSearchParams();
@@ -1645,22 +1650,6 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
             ⓘ
           </span>
         )}
-        {supplyTab === 'free' && (
-          <button
-            type="button"
-            className={`btn btn-sm ${noStock ? 'btn-primary' : 'btn-outline'}`}
-            aria-pressed={noStock}
-            onClick={() => setNoStock((v) => !v)}
-            title={
-              noStock
-                ? '켜짐 — 줄을 누르면 사급 재고를 거치지 않고 바로 입고됩니다. 다시 누르면 꺼집니다'
-                : '켜면 사급 재고(통)에 수량이 없어도 줄을 바로 입고 체크할 수 있습니다'
-            }
-          >
-            <Icon name="check" className="btn-ic" />
-            재고 없이 입고{noStock ? ' 켜짐' : ''}
-          </button>
-        )}
         <div className="pmat-search-wrap">
           <input
             className="fstock-search pmat-search"
@@ -1681,6 +1670,24 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
           onChange={setRowView}
           ariaLabel="줄 보기"
         />
+        {/* 「재고 없이 입고」·「이 호기 숨김」은 전체·부족·완료 옆으로 (2026-11-06 대표님 「이 버튼 … 위로 이동」「이것도 그 옆으로」) */}
+        {supplyTab === 'free' && (
+          <button
+            type="button"
+            className={`btn btn-sm ${noStock ? 'btn-primary' : 'btn-outline'}`}
+            aria-pressed={noStock}
+            onClick={() => setNoStock((v) => !v)}
+            title={
+              noStock
+                ? '켜짐 — 줄을 누르면 사급 재고를 거치지 않고 바로 입고됩니다. 다시 누르면 꺼집니다'
+                : '켜면 사급 재고(통)에 수량이 없어도 줄을 바로 입고 체크할 수 있습니다'
+            }
+          >
+            <Icon name="check" className="btn-ic" />
+            재고 없이 입고{noStock ? ' 켜짐' : ''}
+          </button>
+        )}
+        {hideBtn}
         {/* 「안셈」 줄 꺼내 보기 — 기본은 감춰 둔다. 몇 줄이 감춰져 있는지 함께 보여 준다
             (2026-09-22 대표님 「필터에 숨김 보기 버튼을」) */}
         {(grayCount > 0 || showGray) && (

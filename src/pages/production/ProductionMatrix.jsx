@@ -24,7 +24,13 @@ import { variantChangePlan } from '../../domain/variantShift';
 import { bulkWritePanels, updatePanel, savePanelOrder, trashPanel } from '../../services/productionService';
 import { misorderedIds } from '../../domain/panelOrder';
 import { moveMany, applyVisibleOrder } from '../../domain/moveMany';
-import { makeBomLink, defaultBomProjectId, variantOptionsFor, variantLabelOf } from '../../domain/panelBom';
+import {
+  makeBomLink,
+  defaultBomProjectId,
+  variantOptionsFor,
+  variantLabelOf,
+  typePatchFor,
+} from '../../domain/panelBom';
 import {
   fieldBoxesOf,
   matrixBoxesOf,
@@ -576,7 +582,12 @@ export default function ProductionMatrix({
     const createdIndex = new Map(); // 붙여넣기 줄 → creates 안 자리
     for (const { index, value } of values) {
       const row = panels[startRow + index];
-      const patch = toPatch ? toPatch(row || emptyPanel({ 회사: company }), value) : { [field]: value };
+      // 자재 열은 BOM 타입에 맞춰 연결까지 — 「T5391」 → 「T5391 / MT8311」 (2026-11-06 대표님 「자재 추가할때 정해놓은 bom 자동매칭」)
+      const patch = toPatch
+        ? toPatch(row || emptyPanel({ 회사: company }), value)
+        : field === '자재'
+          ? { 자재: value, ...typePatchFor(row, value, bomProjects, defaultProjectId) }
+          : { [field]: value };
       if (field === '정역' && dirLocked(row)) continue; // 번호로 정해지는 호기는 붙여넣어도 그대로
       if (row?.id) {
         updates.push({ id: row.id, patch });

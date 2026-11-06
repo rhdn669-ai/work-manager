@@ -229,11 +229,6 @@ export default function MaterialsHubPage() {
           <h2>자재</h2>
         </div>
         <div className="page-actions">
-          {tab === 'check' && cur && (
-            <button type="button" className="btn btn-sm btn-outline" onClick={toggleHide}>
-              {cur.자재숨김 ? '숨김 풀기' : '이 호기 숨김'}
-            </button>
-          )}
           {tab === 'check' && <span ref={setPrintSlot} className="mhub-print-slot" />}
           {/* 탭이 하나뿐이면(공용 아이디) 줄 자체를 안 그린다 — 누를 것 없는 단추 하나는 군더더기 */}
           {tabs.length > 1 && (
@@ -439,7 +434,19 @@ export default function MaterialsHubPage() {
           )}
           <div className="mhub-main">
             {panelId ? (
-              <PanelMaterialsPage embedded panelId={panelId} printSlot={printSlot} />
+              <PanelMaterialsPage
+                embedded
+                panelId={panelId}
+                printSlot={printSlot}
+                // 「이 호기 숨김」은 맨 윗줄에서 전체·부족·완료 옆으로 (2026-11-06 대표님)
+                hideBtn={
+                  cur && (
+                    <button type="button" className="btn btn-sm btn-outline" onClick={toggleHide}>
+                      {cur.자재숨김 ? '숨김 풀기' : '이 호기 숨김'}
+                    </button>
+                  )
+                }
+              />
             ) : (
               <div className="card sht-empty">
                 <strong>호기를 고르세요</strong>

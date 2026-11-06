@@ -127,8 +127,11 @@ const isClosed = (p) => p.overallStatus === '출고완료' || p.overallStatus ==
  * 목록(rows)과 이 회사 호기들(panels — 표 순서 그대로)을 비교한다.
  * 반환 { adds, changes, moves, missing, closed, dupes, orderIds }
  *   orderIds  적용 후 순서 — 목록 순서(있는 호기 + 새 호기 자리 표시 'new:이름') 뒤에 나머지 호기
+ * linkTo(panel, type) — BOM 에 맞는 타입 이름(없으면 '').
+ *   타입 글자는 같은데 BOM 연결이 빈 호기도 «타입 바뀜»으로 잡아 연결한다 — 「T5391」 → 「T5391 / MT8311」
+ *   (2026-11-06 대표님 「자재 추가할때 정해놓은 bom 자동매칭」)
  */
-export function diffSchedule(rows, panels) {
+export function diffSchedule(rows, panels, linkTo = null) {
   const byName = new Map();
   for (const p of panels || []) {
     const k = keyOfName(p.프로젝트);
@@ -162,6 +165,10 @@ export function diffSchedule(rows, panels) {
     // 타입 — 호기에 연결된 BOM 타입(없으면 손으로 적은 자재)과 견준다
     const curType = p.bomLink?.variantLabel || p.자재 || '';
     if (r.자재 && !sameType(r.자재, curType)) diff.자재 = { from: curType, to: r.자재 };
+    else if (r.자재 && linkTo && !p.bomLink?.variantKey) {
+      const label = linkTo(p, r.자재);
+      if (label) diff.자재 = { from: curType, to: label };
+    }
     if (r.납기 && r.납기 !== (p.납기 || '')) diff.납기 = { from: p.납기 || '', to: r.납기 };
     if (r.턴온 && r.턴온 !== (p.턴온 || '')) diff.턴온 = { from: p.턴온 || '', to: r.턴온 };
     if (Object.keys(diff).length) changes.push({ panel: p, diff });

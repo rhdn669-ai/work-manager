@@ -6,7 +6,7 @@ import { bulkWritePanels, savePanelOrder } from '../../services/productionServic
 import { emptyPanel, withAutoDir } from '../../domain/production';
 import { fileToBase64, visionOcr } from '../../domain/productionOcr';
 import { parseScheduleText, diffSchedule, keyOfName, variantForType } from '../../domain/scheduleSync';
-import { defaultBomProjectId, makeBomLink, variantOptionsFor } from '../../domain/panelBom';
+import { defaultBomProjectId, typePatchFor, variantOptionsFor } from '../../domain/panelBom';
 import { variantChangePlan } from '../../domain/variantShift';
 import { getBomBySite } from '../../services/bomService';
 import { getPanelMaterials } from '../../services/panelMaterialsService';
@@ -62,7 +62,16 @@ export default function ScheduleSyncModal({ company, panels, bomProjects = [], o
   const fileRef = useRef(null);
 
   const rows = useMemo(() => parseScheduleText(text), [text]);
-  const diff = useMemo(() => (phase === 'review' ? diffSchedule(rows, panels) : null), [phase, rows, panels]);
+  // 타입 글자만 있고 BOM 연결이 빈 호기 — 맞는 BOM 타입이 있으면 연결까지 (2026-11-06)
+  const linkTo = (p, type) => {
+    const t = typePatchFor(p, type, bomProjects, defaultProjectId);
+    return t.bomLink ? t.자재 : '';
+  };
+  const diff = useMemo(
+    () => (phase === 'review' ? diffSchedule(rows, panels, linkTo) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [phase, rows, panels, bomProjects, defaultProjectId],
+  );
   const noDate = useMemo(() => rows.filter((r) => !r.납기 || !r.턴온), [rows]);
 
   async function readPhoto(file) {
@@ -88,7 +97,7 @@ export default function ScheduleSyncModal({ company, panels, bomProjects = [], o
   }
 
   function compare() {
-    const d = diffSchedule(rows, panels);
+    const d = diffSchedule(rows, panels, linkTo);
     setPickAdd(Object.fromEntries(d.adds.map((r) => [r.프로젝트, true])));
     setPickChange(Object.fromEntries(d.changes.map((c) => [c.panel.id, true])));
     setApplyOrder(d.moves.length > 0 || d.adds.length > 0);
@@ -179,21 +188,7 @@ export default function ScheduleSyncModal({ company, panels, bomProjects = [], o
 
   // 저장은 창을 닫고 뒤에서 — 끝나면 결과만 알린다(닫기 전까지 남는 알림)
   // 타입 바꾸기 — 생산표 「자재」 칸과 같다: BOM 타입이 있으면 BOM 연결까지, 없으면 자재 글자만
-  function typePatch(panel, type) {
-    if (!type) return {};
-    const { project, options } = variantOptionsFor(panel || {}, bomProjects, defaultProjectId);
-    const v = variantForType(type, options);
-    if (!project || !v) return { 자재: type };
-    return {
-      자재: v.label,
-      bomLink: makeBomLink({
-        projectId: project.id,
-        projectName: project.name,
-        variantKey: v.key,
-        variantLabel: v.label,
-      }),
-    };
-  }
+  const typePatch = (panel, type) => typePatchFor(panel, type, bomProjects, defaultProjectId);
 
   function apply() {
     if (!diff || total === 0) return;

@@ -9,6 +9,7 @@ import {
   defaultBomProjectId,
   variantOptionsFor,
   variantLabelOf,
+  typePatchFor,
   panelUsesRow,
   panelNeedOf,
 } from '../../src/domain/panelBom';
@@ -114,6 +115,15 @@ describe('자재 칸의 타입 선택', () => {
     ]);
     expect(variantOptionsFor({}, projects, 'P').options).toHaveLength(2);
     expect(variantOptionsFor({}, projects, '').options).toEqual([]);
+  });
+  it('자재 글자를 넣으면 같은 BOM 타입에 저절로 연결 — T5391 → T5391 / MT8311', () => {
+    const p = typePatchFor({}, 'T5391', projects, 'P');
+    expect(p.자재).toBe('T5391 / MT8311');
+    expect(p.bomLink).toMatchObject({ projectId: 'P', variantKey: 'vT', variantLabel: 'T5391 / MT8311' });
+    expect(typePatchFor({}, 'M7HSV', projects, 'P').bomLink.variantKey).toBe('vM');
+    // BOM 에 없는 타입은 글자만
+    expect(typePatchFor({}, 'RND 520', projects, 'P')).toEqual({ 자재: 'RND 520' });
+    expect(typePatchFor({}, '', projects, 'P')).toEqual({});
   });
   it('칸 글자는 연결된 타입이 우선, 없으면 손으로 적은 자재', () => {
     expect(variantLabelOf({ 자재: 'T5391', bomLink: { variantLabel: 'M7H' } })).toBe('M7H');

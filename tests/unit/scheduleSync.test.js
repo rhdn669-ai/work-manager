@@ -88,4 +88,14 @@ YS-TEPS0926165\tT5391\t2026-08-11\t2026-09-08`;
     ]);
     expect(d.changes[0].diff.자재).toEqual({ from: 'MT8311', to: 'M7HSV' });
   });
+  it('타입 글자는 같은데 BOM 연결이 빈 호기 — 맞는 BOM 타입으로 연결 (T5391 → T5391 / MT8311)', () => {
+    const panels = [{ id: 'y', 프로젝트: 'YS-TEPS0926165', 자재: 'T5391', 납기: '2026-08-11', 턴온: '2026-09-08' }];
+    const linkTo = (pn, t) => (sameType(t, 'T5391 / MT8311') ? 'T5391 / MT8311' : '');
+    const d = diffSchedule(parseScheduleText(TYPED), panels, linkTo);
+    expect(d.changes[0].diff.자재).toEqual({ from: 'T5391', to: 'T5391 / MT8311' });
+    // 이미 연결된 호기, 또는 linkTo 를 안 준 비교는 그대로
+    expect(diffSchedule(parseScheduleText(TYPED), panels).changes).toHaveLength(0);
+    const linked = [{ ...panels[0], bomLink: { variantKey: 'v', variantLabel: 'T5391 / MT8311' } }];
+    expect(diffSchedule(parseScheduleText(TYPED), linked, linkTo).changes).toHaveLength(0);
+  });
 });
