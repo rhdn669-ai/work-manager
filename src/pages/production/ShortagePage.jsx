@@ -3,6 +3,7 @@ import { useFillHeight } from '../../utils/useFillHeight';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
 import ViewSwitch from '../../components/common/ViewSwitch';
+import Modal from '../../components/common/Modal';
 import IopnDocBrand from '../../components/admin/IopnDocBrand';
 import { useDialog } from '../../components/common/useDialog';
 import { subscribePanels } from '../../services/productionService';
@@ -112,17 +113,40 @@ export default function ShortagePage({ embedded = false, company: companyProp = 
   // ── 배정이 «다» 끝난 호기는 통째로 뺀다 ──
   // 사급·도급·판금 중 하나라도 남았으면 아직 만드는 중이라 모든 탭에 그대로 둔다. 셋 다
   // 채워졌을 때만 집계에서 내린다 (2026-09-14 대표님 「사도급 배정이 끝난 호기를 집계에서 제외」).
+  // 호기를 직접 고를 수 있다 — 처음은 지금 기준(체크 중이고 덜 채운 호기)이 골라져 있고 거기서 더하거나 뺀다.
+  // 고른 호기는 출고·배정 완료와 상관없이 다 센다 (2026-11-06 대표님 「부족 집계는 호기수 골라서 보는 기능을
+  // 기반으로 하자」 — 고르는 창은 체크리스트 출력 창과 같은 목록). null = 아직 손대지 않음(지금 기준)
+  const [pickIds, setPickIds] = useState(null);
+  const [picking, setPicking] = useState(false);
+  const isDoneP = (p) => {
+    const rows0 = bomByProject[p.bomLink.projectId];
+    if (!rows0) return false;
+    const s0 = panelShortageBySupply(rowsForPanel(rows0, p), materials[p.id] || {});
+    return DONE_KINDS.every((k) => s0[k].total === 0 || s0[k].short === 0);
+  };
   const doneIds = useMemo(() => {
     const out = new Set();
-    for (const p of started) {
+    for (const p of pickIds ? withBom.filter((x) => pickIds.has(x.id)) : started) {
       const rows0 = bomByProject[p.bomLink.projectId];
       if (!rows0) continue;
       const s0 = panelShortageBySupply(rowsForPanel(rows0, p), materials[p.id] || {});
       if (DONE_KINDS.every((k) => s0[k].total === 0 || s0[k].short === 0)) out.add(p.id);
     }
     return out;
-  }, [started, bomByProject, materials]);
-  const linked = useMemo(() => started.filter((p) => !doneIds.has(p.id)), [started, doneIds]);
+  }, [pickIds, withBom, started, bomByProject, materials]);
+  const linked = useMemo(
+    () => (pickIds ? withBom.filter((p) => pickIds.has(p.id)) : started.filter((p) => !doneIds.has(p.id))),
+    [pickIds, withBom, started, doneIds],
+  );
+  const autoIds = () => new Set(started.filter((p) => !isDoneP(p)).map((p) => p.id));
+  const togglePick = (id) =>
+    setPickIds((cur) => {
+      const next = new Set(cur || autoIds());
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const pickedNow = pickIds || new Set(linked.map((p) => p.id));
 
   // ── 집계 ──
   const entries = useMemo(() => {
@@ -299,7 +323,12 @@ export default function ShortagePage({ embedded = false, company: companyProp = 
       <div className="card sht-controls no-print">
         <div className="sht-range">
           <span className="sht-range-label">집계 대상</span>
-          <span className="sht-range-what">체크 중이고 아직 덜 채운 호기 {linked.length}대</span>
+          <span className="sht-range-what">
+            {pickIds ? `고른 호기 ${linked.length}대` : `체크 중이고 아직 덜 채운 호기 ${linked.length}대`}
+          </span>
+          <button type="button" className="btn btn-sm btn-outline" onClick={() => setPicking(true)}>
+            호기 고르기
+          </button>
         </div>
         <div className="sht-kinds">
           <ViewSwitch
@@ -342,7 +371,7 @@ export default function ShortagePage({ embedded = false, company: companyProp = 
             {linked.length}
             <span>개</span>
           </div>
-          <div className="admin-stat-sub">아직 채울 것이 남은 호기</div>
+          <div className="admin-stat-sub">{pickIds ? '고른 호기' : '아직 채울 것이 남은 호기'}</div>
         </div>
         <div className="admin-stat">
           <div className="admin-stat-label">배정 완료</div>
@@ -351,7 +380,11 @@ export default function ShortagePage({ embedded = false, company: companyProp = 
             <span>개</span>
           </div>
           <div className="admin-stat-sub">
-            {waiting > 0 ? `집계에서 내림 · 아직 시작 안 함 ${waiting}대` : '집계에서 내림'}
+            {pickIds
+              ? '고른 호기 가운데 — 집계에 넣음'
+              : waiting > 0
+                ? `집계에서 내림 · 아직 시작 안 함 ${waiting}대`
+                : '집계에서 내림'}
           </div>
         </div>
       </div>
@@ -513,6 +546,53 @@ export default function ShortagePage({ embedded = false, company: companyProp = 
           </div>
         </div>
       </div>
+      {/* 호기 고르기 — 체크리스트 출력 창과 같은 목록 (2026-11-06 대표님) */}
+      {picking && (
+        <Modal isOpen onClose={() => setPicking(false)} title="부족 집계 — 호기 고르기" size="lg">
+          <div className="form-group">
+            <label>호기 ({pickedNow.size}대 고름)</label>
+            <div className="pmat-print-panels">
+              {withBom.map((p) => {
+                const on = pickedNow.has(p.id);
+                const shipped = p.overallStatus === '출고완료' || p.overallStatus === '출고숨김';
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={`filter-chip${on ? ' on' : ''}`}
+                    onClick={() => togglePick(p.id)}
+                    aria-pressed={on}
+                  >
+                    {hogiOf(p) || p.id}
+                    {p.bomLink?.variantLabel ? ` · ${String(p.bomLink.variantLabel).split('/')[0].trim()}` : ''}
+                    {shipped ? ' · 출고' : ''}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="pmat-print-all">
+              <button
+                type="button"
+                className="btn btn-sm btn-outline"
+                onClick={() => setPickIds(new Set(withBom.map((p) => p.id)))}
+              >
+                전체 고르기
+              </button>
+              <button type="button" className="btn btn-sm btn-outline" onClick={() => setPickIds(null)}>
+                체크 중인 호기만
+              </button>
+              <button type="button" className="btn btn-sm btn-outline" onClick={() => setPickIds(new Set())}>
+                모두 빼기
+              </button>
+            </div>
+          </div>
+          <div className="modal-actions">
+            <button type="button" className="btn btn-primary" onClick={() => setPicking(false)}>
+              닫기
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
