@@ -12,6 +12,11 @@ import { getToday } from '../utils/dateUtils';
 export const receiveProjectStock = (company, group, item, n, by) =>
   receiveStock('free', company, item, n, { by, note: `프로젝트 ${group} 입고`, tag: { group } });
 
+/** 입고 취소 — 그 프로젝트로 받아 아직 안 나눈 몫을 통에서 뺀다. 어디로도 돌려놓지 않는다
+ *  (2026-11-06 대표님 「다시 누르면 취소 · 취소된 수량이 사급 재고로 다시 안 들어가도 됨」). dist 가 없어 분배 기록엔 안 뜬다 */
+export const cancelProjectStock = (company, group, itemId, n, by) =>
+  takeStock('free', company, itemId, n, { by, note: `프로젝트 ${group} 입고 취소`, tag: { group } });
+
 // 호기의 BOX 사급 칸 — 호기 화면을 열 때 맞추는 것과 같은 판정(④ 연동). 분배는 호기 화면을 안 거치므로 여기서 켠다
 async function syncFreeFlags(panel, rows) {
   if (!panel || !rows) return;

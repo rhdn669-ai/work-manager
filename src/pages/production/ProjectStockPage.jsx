@@ -11,7 +11,12 @@ import { subscribePanels, bulkWritePanels } from '../../services/productionServi
 import { subscribeAllMaterials } from '../../services/panelMaterialsService';
 import { subscribeFreeStock } from '../../services/freeStockService';
 import { getBomBySite, getBomProjectById } from '../../services/bomService';
-import { receiveProjectStock, runDistribution, undoDistribution } from '../../services/projectStockService';
+import {
+  receiveProjectStock,
+  cancelProjectStock,
+  runDistribution,
+  undoDistribution,
+} from '../../services/projectStockService';
 import { rowsForPanel, defaultBomProjectId } from '../../domain/panelBom';
 import { variantForType } from '../../domain/scheduleSync';
 import { projectGroupsOf } from '../../domain/projectGroup';
@@ -252,9 +257,11 @@ export default function ProjectStockPage({ company }) {
     if (pressRef.current.long) return; // 길게 눌러 숫자 칸이 열렸다
     const short = Math.max(0, r.need - coveredOf(r));
     if (short > 0) receive(r, short);
-    else toast(`${r.name} 은 필요 수량만큼 들어와 있습니다 — 더 받으려면 길게 눌러 적으세요`, 'info');
+    // 다 찬 칸을 다시 누르면 입고 취소 — 받아 놓고 아직 안 나눈 몫만 (호기에 나눈 것은 분배 기록에서 되돌린다)
+    else if (r.left > 0) cancel(r, r.left);
+    else toast(`${r.name} 은 호기에 이미 나눈 수량입니다 — 취소하려면 아래 분배 기록에서 되돌려 주세요`, 'info');
   };
-  // 적은 수 = 입고 합계. 늘어난 만큼만 받는다 — 줄이는 것은 사급 재고 화면에서
+  // 적은 수 = 입고 합계. 늘면 받고, 줄면 안 나눈 몫 안에서 취소한다
   const commit = (r) => {
     const raw = draft[r.itemId];
     setDraft((d) => {
@@ -266,7 +273,22 @@ export default function ProjectStockPage({ company }) {
     if (raw === undefined || raw === '') return;
     const diff = Math.max(0, Math.floor(Number(raw) || 0)) - coveredOf(r);
     if (diff > 0) receive(r, diff);
-    else if (diff < 0) toast('여기서는 늘리기만 됩니다 — 줄이려면 사급 재고 화면에서 고쳐 주세요', 'error', 0);
+    else if (diff < 0) {
+      const n = Math.min(-diff, r.left);
+      if (n > 0) cancel(r, n);
+      if (n < -diff) toast(`호기에 이미 나눈 ${won(-diff - n)}개는 분배 기록에서 되돌려 주세요`, 'info');
+    }
+  };
+  const cancel = async (r, n) => {
+    setSaving(r.itemId);
+    try {
+      const { take } = await cancelProjectStock(company, group, r.itemId, n, me);
+      toast(`${r.name} ${won(take)}개 입고를 취소했습니다`, 'success');
+    } catch {
+      toast('입고 취소에 실패했습니다', 'error', 0);
+    } finally {
+      setSaving('');
+    }
   };
   const receive = async (r, n) => {
     setSaving(r.itemId);
@@ -653,7 +675,9 @@ export default function ProjectStockPage({ company }) {
                               title={
                                 short > 0
                                   ? `누르면 ${won(short)}개 받아 필요 수량(${won(r.need)})까지 채웁니다 · 길게 누르면 수량을 적습니다`
-                                  : '필요 수량만큼 들어왔습니다 · 길게 누르면 수량을 적습니다'
+                                  : r.left > 0
+                                    ? `다시 누르면 아직 안 나눈 ${won(r.left)}개 입고를 취소합니다 · 길게 누르면 수량을 적습니다`
+                                    : '호기에 다 나눴습니다 · 취소는 분배 기록에서'
                               }
                               aria-label={`${r.name} 입고 ${got}`}
                             >
