@@ -3889,3 +3889,8 @@ body:has(.pr-page .mx-wrap) .main-content {
   padding: 28px 12px;
   color: var(--text-muted);
 }
+
+/* 프로젝트 재고 품목표 — 전체 · BOX 탭 (호기 자재 체크 BOX 칩과 같은 꼴, 2026-11-06) */
+.pstock-boxtabs {
+  margin: 0 0 8px;
+}

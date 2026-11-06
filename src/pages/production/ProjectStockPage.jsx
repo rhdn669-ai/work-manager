@@ -149,9 +149,23 @@ export default function ProjectStockPage({ company }) {
     if (!overview) return null;
     const used = new Set();
     const projs = groups.map((g) => {
-      const panelsOf = g.panels.map((p) => {
-        const e = entryOf(p);
+      const entries = g.panels.map(entryOf);
+      // 프로젝트로 받아 아직 안 나눈 몫은 미입고에서 뺀다 — 분배하면 들어갈 자리(분배 미리보기와 같은 셈)에서
+      // (2026-11-06 대표님 「입고되면 수량이 안 바뀜」)
+      const avail = {};
+      for (const e of entries)
+        for (const r of e.rows || [])
+          if (r.itemId && !(r.itemId in avail)) {
+            const t = groupTally(stock[r.itemId]?.log, g.group);
+            avail[r.itemId] = Math.max(0, t.in - t.out);
+          }
+      const given = {};
+      for (const m of distributePlan(entries, avail).moves)
+        given[`${m.panelId}|${m.box}`] = (given[`${m.panelId}|${m.box}`] || 0) + m.n;
+      const panelsOf = entries.map((e) => {
         const short = boxShortOf(e.rows, e.mats);
+        if (short)
+          for (const b of Object.keys(short)) short[b] = Math.max(0, short[b] - (given[`${e.panel.id}|${b}`] || 0));
         Object.keys(short || {}).forEach((b) => used.add(b));
         return { ...e, short };
       });
@@ -162,7 +176,7 @@ export default function ProjectStockPage({ company }) {
     const boxes = [...MATRIX_BOXES.filter((b) => used.has(b)), ...[...used].filter((b) => !MATRIX_BOXES.includes(b))];
     return { projs, boxes };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overview, groups, bomRows, materials, defaultProj]);
+  }, [overview, groups, bomRows, materials, defaultProj, stock]);
 
   // 호기마다 { panel, rows(BOM 없으면 null), mats } — 차례는 JET → 순번
   const list = useMemo(
@@ -188,22 +202,28 @@ export default function ProjectStockPage({ company }) {
   );
   // 화면 표는 BOX 구분줄로 나눈다 (2026-11-06 대표님 「여기도 박스별로 자재 구분선」). 입고는 품목 하나에
   // 하나라, 여러 BOX 에 쓰이는 품목은 처음 BOX(생산현황 차례) 아래 한 번만 — 숫자는 품목 전체, 다른 BOX 는 이름 옆에
-  const boxGroups = useMemo(() => {
+  // byBox — BOX 마다 그 BOX 에 쓰이는 품목 전부 (BOX 탭에서 그대로 보인다)
+  const byBox = useMemo(() => {
     const byId = new Map(items.map((it) => [it.itemId, it]));
     const at = (b) => (MATRIX_BOXES.includes(b) ? MATRIX_BOXES.indexOf(b) : 99);
     const sorted = groupItemsByBox(list).sort((a, b) => at(a.box) - at(b.box));
     const boxesOf = new Map();
     for (const g of sorted) for (const r of g.rows) boxesOf.set(r.itemId, [...(boxesOf.get(r.itemId) || []), g.box]);
-    const placed = new Set();
-    return sorted
-      .map((g) => ({
-        box: g.box,
-        rows: g.rows
-          .filter((r) => !placed.has(r.itemId) && placed.add(r.itemId))
-          .map((r) => ({ ...byId.get(r.itemId), also: boxesOf.get(r.itemId).filter((b) => b !== g.box) })),
-      }))
-      .filter((g) => g.rows.length > 0);
+    return sorted.map((g) => ({
+      box: g.box,
+      rows: g.rows.map((r) => ({ ...byId.get(r.itemId), also: boxesOf.get(r.itemId).filter((b) => b !== g.box) })),
+    }));
   }, [list, items]);
+  // 전체 탭 — 한 품목은 처음 BOX 아래 한 번만
+  const boxGroups = useMemo(() => {
+    const placed = new Set();
+    return byBox
+      .map((g) => ({ ...g, rows: g.rows.filter((r) => !placed.has(r.itemId) && placed.add(r.itemId)) }))
+      .filter((g) => g.rows.length > 0);
+  }, [byBox]);
+  // BOX 탭 — 호기 자재 체크처럼 전체 · BOX 별 (2026-11-06 대표님 「자재처럼 여기도 전체, 박스별 탭 구성」)
+  const [boxTab, setBoxTab] = useState('전체');
+  const isShort = (r) => r.need - r.got - r.left > 0;
   const sums = useMemo(
     () => ({
       need: items.reduce((a, r) => a + r.need, 0),
@@ -230,10 +250,9 @@ export default function ProjectStockPage({ company }) {
       const short = r.need - r.got - r.left > 0;
       return rowView === 'all' || (rowView === 'short' ? short : !short);
     };
-    return boxGroups
-      .map((g) => ({ ...g, rows: g.rows.filter((r) => hit(r) && pass(r)) }))
-      .filter((g) => g.rows.length > 0);
-  }, [boxGroups, q, rowView]);
+    const base = boxTab === '전체' ? boxGroups : byBox.filter((g) => g.box === boxTab);
+    return base.map((g) => ({ ...g, rows: g.rows.filter((r) => hit(r) && pass(r)) })).filter((g) => g.rows.length > 0);
+  }, [boxGroups, byBox, boxTab, q, rowView]);
 
   // ── 입고 — 호기 자재 체크와 같은 손: 누르면 필요 수량까지 채우고, 길게 누르면 수를 적는다
   // (2026-11-06 대표님 「이번입고를 입고로 변경하고 누르면 필요수량 자동 채움 꾹 누르면 수동 입력」).
@@ -554,6 +573,32 @@ export default function ProjectStockPage({ company }) {
           </span>
         ))}
       </p>
+      {byBox.length > 0 && (
+        <div className="pmat-box-chips pstock-boxtabs no-print" role="tablist" aria-label="BOX">
+          {[{ box: '전체', rows: boxGroups.flatMap((g) => g.rows) }, ...byBox].map((g) => {
+            const n = g.rows.filter(isShort).length;
+            return (
+              <button
+                key={g.box}
+                type="button"
+                role="tab"
+                aria-selected={boxTab === g.box}
+                className={`pmat-box-chip${boxTab === g.box ? ' on' : ''}`}
+                onClick={() => setBoxTab(g.box)}
+              >
+                <span className="pmat-box-name" title={g.box}>
+                  {g.box.replace(' BOX', '')}
+                </span>
+                {n > 0 && (
+                  <span className="pmat-box-n" title={`모자란 품목 ${n}종`}>
+                    {n}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="pstock-filter no-print">
         <input
           className="fstock-search pstock-q"
