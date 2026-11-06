@@ -102,7 +102,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
     for (const [k, v] of Object.entries(kv)) q.set(k, v);
     setSp(q, { replace: true });
   };
-  const supplyTab = sp.get('sup') || 'paid'; // 'paid' | 'free' | MADE
+  const supTab = sp.get('sup') || ''; // 'paid' | 'free' | MADE — 도급 줄이 없으면 아래에서 사급으로
   const setSupplyTab = (v) => putParam('sup', v);
   const rowView = sp.get('view') || 'all'; // 'all' | 'short' | 'done'
   // 「안셈」 줄은 기본으로 감춘다 — 우리가 수량을 안 세는 줄이라 체크 목록에서는 군더더기다.
@@ -177,6 +177,12 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
   }, [take]);
 
   const link = panel?.bomLink || null;
+  // 도급 줄이 하나도 없는 호기(디에이치 등)는 도급 탭을 뺀다 (2026-11-06 대표님 「디에이치는 도급이 없으니
+  // 도급 품이 없을때는 탭 삭제」). BOX 하나가 0/0 인 것은 그대로 보인다 — 호기 전체에 없을 때만.
+  // BOM 을 받기 전에는 있다고 본다(탭이 깜빡이지 않게)
+  const hasPaid =
+    bomFor !== link?.projectId || bomItemsForVariant(bomRows, link?.variantKey || '').some((r) => inKindTab(r, 'paid'));
+  const supplyTab = supTab && !(supTab === 'paid' && !hasPaid) ? supTab : hasPaid ? 'paid' : 'free';
 
   // ── BOM (연결된 프로젝트) ──
   useEffect(() => {
@@ -1593,7 +1599,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
       <div className="pmat-kinds no-print">
         <ViewSwitch
           options={[
-            {
+            hasPaid && {
               value: 'paid',
               label: '도급',
               count: (
@@ -1622,7 +1628,7 @@ export default function PanelMaterialsPage({ embedded = false, panelId: panelIdP
                 </span>
               ),
             },
-          ]}
+          ].filter(Boolean)}
           value={supplyTab}
           onChange={setSupplyTab}
           ariaLabel="도급 사급 구분"
