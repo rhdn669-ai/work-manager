@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
 import Modal from '../../components/common/Modal';
 import Select from '../../components/common/Select';
+import ViewSwitch from '../../components/common/ViewSwitch';
 import GroupImportModal from './GroupImportModal';
 import { useAuth } from '../../contexts/useAuth';
 import { useDialog } from '../../components/common/useDialog';
@@ -16,6 +17,7 @@ import { variantForType } from '../../domain/scheduleSync';
 import { projectGroupsOf } from '../../domain/projectGroup';
 import {
   groupItems,
+  groupItemsByBox,
   groupTally,
   groupAvail,
   distributePlan,
@@ -179,26 +181,94 @@ export default function ProjectStockPage({ company }) {
       }),
     [list, stock, group],
   );
+  // 화면 표는 BOX 구분줄로 나눈다 (2026-11-06 대표님 「여기도 박스별로 자재 구분선」). 입고는 품목 하나에
+  // 하나라, 여러 BOX 에 쓰이는 품목은 처음 BOX(생산현황 차례) 아래 한 번만 — 숫자는 품목 전체, 다른 BOX 는 이름 옆에
+  const boxGroups = useMemo(() => {
+    const byId = new Map(items.map((it) => [it.itemId, it]));
+    const at = (b) => (MATRIX_BOXES.includes(b) ? MATRIX_BOXES.indexOf(b) : 99);
+    const sorted = groupItemsByBox(list).sort((a, b) => at(a.box) - at(b.box));
+    const boxesOf = new Map();
+    for (const g of sorted) for (const r of g.rows) boxesOf.set(r.itemId, [...(boxesOf.get(r.itemId) || []), g.box]);
+    const placed = new Set();
+    return sorted
+      .map((g) => ({
+        box: g.box,
+        rows: g.rows
+          .filter((r) => !placed.has(r.itemId) && placed.add(r.itemId))
+          .map((r) => ({ ...byId.get(r.itemId), also: boxesOf.get(r.itemId).filter((b) => b !== g.box) })),
+      }))
+      .filter((g) => g.rows.length > 0);
+  }, [list, items]);
   const sums = useMemo(
     () => ({
       need: items.reduce((a, r) => a + r.need, 0),
       got: items.reduce((a, r) => a + r.got, 0),
       left: items.reduce((a, r) => a + r.left, 0),
+      short: items.reduce((a, r) => a + Math.max(0, r.need - r.got - r.left), 0),
+      shortKinds: items.filter((r) => r.need - r.got - r.left > 0).length,
     }),
     [items],
   );
+  // 찾기 · 전체/부족/완료 — 호기 자재 체크와 같은 손 (2026-11-06 대표님 「검색 기능도 넣고」)
+  const [q, setQ] = useState('');
+  const [rowView, setRowView] = useState('all');
+  const shownGroups = useMemo(() => {
+    const k = q.trim().toLowerCase();
+    const hit = (r) =>
+      !k ||
+      [r.drawingNo, r.code, r.name, r.spec].some((v) =>
+        String(v || '')
+          .toLowerCase()
+          .includes(k),
+      );
+    const pass = (r) => {
+      const short = r.need - r.got - r.left > 0;
+      return rowView === 'all' || (rowView === 'short' ? short : !short);
+    };
+    return boxGroups
+      .map((g) => ({ ...g, rows: g.rows.filter((r) => hit(r) && pass(r)) }))
+      .filter((g) => g.rows.length > 0);
+  }, [boxGroups, q, rowView]);
 
-  // ── 입고 — 표에서 바로 적는다 (사급 재고 화면과 같은 손) ──
+  // ── 입고 — 호기 자재 체크와 같은 손: 누르면 필요 수량까지 채우고, 길게 누르면 수를 적는다
+  // (2026-11-06 대표님 「이번입고를 입고로 변경하고 누르면 필요수량 자동 채움 꾹 누르면 수동 입력」).
+  // 입고 = 호기에 들어간 수 + 이 프로젝트 몫으로 받아 아직 안 나눈 수
   const [draft, setDraft] = useState({});
   const [saving, setSaving] = useState('');
-  const commit = async (r) => {
-    const n = Math.max(0, Math.floor(Number(draft[r.itemId]) || 0));
+  const [typing, setTyping] = useState(null);
+  const pressRef = useRef({ timer: 0, long: false });
+  const coveredOf = (r) => r.got + r.left;
+  const startPress = (r) => {
+    pressRef.current.long = false;
+    clearTimeout(pressRef.current.timer);
+    pressRef.current.timer = setTimeout(() => {
+      pressRef.current.long = true;
+      setTyping(r.itemId);
+    }, 500);
+  };
+  const cancelPress = () => clearTimeout(pressRef.current.timer);
+  const endPress = (r) => {
+    clearTimeout(pressRef.current.timer);
+    if (pressRef.current.long) return; // 길게 눌러 숫자 칸이 열렸다
+    const short = Math.max(0, r.need - coveredOf(r));
+    if (short > 0) receive(r, short);
+    else toast(`${r.name} 은 필요 수량만큼 들어와 있습니다 — 더 받으려면 길게 눌러 적으세요`, 'info');
+  };
+  // 적은 수 = 입고 합계. 늘어난 만큼만 받는다 — 줄이는 것은 사급 재고 화면에서
+  const commit = (r) => {
+    const raw = draft[r.itemId];
     setDraft((d) => {
       const nd = { ...d };
       delete nd[r.itemId];
       return nd;
     });
-    if (!n) return;
+    setTyping(null);
+    if (raw === undefined || raw === '') return;
+    const diff = Math.max(0, Math.floor(Number(raw) || 0)) - coveredOf(r);
+    if (diff > 0) receive(r, diff);
+    else if (diff < 0) toast('여기서는 늘리기만 됩니다 — 줄이려면 사급 재고 화면에서 고쳐 주세요', 'error', 0);
+  };
+  const receive = async (r, n) => {
     setSaving(r.itemId);
     try {
       const s = stock[r.itemId] || {};
@@ -406,14 +476,19 @@ export default function ProjectStockPage({ company }) {
           <span className="fstock-sum">
             품목 <b>{items.length}종</b>
           </span>
-          <span className="fstock-sum" title="BOM 연결된 호기들의 사급 필요 합계">
+          <span className="fstock-sum" title="이 프로젝트 호기들의 사급 필요 합계">
             필요 <b>{won(sums.need)}</b>
           </span>
-          <span className="fstock-sum" title="호기에 들어간 수">
-            호기에 들어감 <b>{won(sums.got)}</b>
+          <span className="fstock-sum" title="호기에 들어간 수 + 받아서 아직 안 나눈 수">
+            입고 <b>{won(sums.got + sums.left)}</b>
           </span>
-          <span className="fstock-sum" title="이 프로젝트로 받았는데 아직 호기에 안 나눈 수">
-            남음 <b>{won(sums.left)}</b>
+          <span className={`fstock-sum${sums.short ? ' pstock-warn' : ''}`} title="필요 − 입고">
+            부족 <b>{won(sums.short)}</b>
+            {sums.shortKinds > 0 && <em> · {sums.shortKinds}종</em>}
+          </span>
+          {/* 받아 놓고 아직 호기에 안 나눈 수 — 이게 있어야 「호기 분배」가 켜진다 */}
+          <span className="fstock-sum" title="이 프로젝트로 받았는데 아직 호기에 안 나눈 수 — 「호기 분배」로 나눕니다">
+            분배 대기 <b>{won(sums.left)}</b>
           </span>
           {noBom > 0 && (
             <span
@@ -457,6 +532,25 @@ export default function ProjectStockPage({ company }) {
           </span>
         ))}
       </p>
+      <div className="pstock-filter no-print">
+        <input
+          className="fstock-search pstock-q"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="찾기 (도번·품명·규격)"
+          aria-label="품목 찾기"
+        />
+        <ViewSwitch
+          options={[
+            { value: 'all', label: '전체' },
+            { value: 'short', label: '부족' },
+            { value: 'done', label: '완료' },
+          ]}
+          value={rowView}
+          onChange={setRowView}
+          ariaLabel="줄 보기"
+        />
+      </div>
 
       {loading ? (
         <div className="empty-state">
@@ -476,14 +570,12 @@ export default function ProjectStockPage({ company }) {
             <colgroup>
               <col style={{ width: 48 }} />
               <col style={{ width: 132 }} />
+              {/* 품명은 정하고 규격이 남는 폭을 — 규격이 잘려 「…」로 나왔다 (2026-11-06 대표님 「규격 칸 늘리고」) */}
+              <col style={{ width: 220 }} />
               <col />
-              <col style={{ width: 180 }} />
-              <col style={{ width: 72 }} />
               <col style={{ width: 80 }} />
-              <col style={{ width: 72 }} />
-              <col style={{ width: 72 }} />
-              <col style={{ width: 72 }} />
-              <col style={{ width: 132 }} />
+              <col style={{ width: 96 }} />
+              <col style={{ width: 80 }} />
             </colgroup>
             <thead>
               <tr>
@@ -493,68 +585,99 @@ export default function ProjectStockPage({ company }) {
                 <th scope="col">도번</th>
                 <th scope="col">품명</th>
                 <th scope="col">규격</th>
-                <th scope="col" className="col-num" title="BOM 연결된 호기들의 합계">
+                <th scope="col" className="col-num" title="이 프로젝트 호기들의 합계">
                   필요
-                </th>
-                <th scope="col" className="col-num" title="호기 체크에 이미 들어간 수">
-                  들어감
-                </th>
-                <th scope="col" className="col-num" title="이 프로젝트로 받은 수">
-                  입고
-                </th>
-                <th scope="col" className="col-num" title="이 프로젝트 몫에서 호기로 나눈 수">
-                  분배함
-                </th>
-                <th scope="col" className="col-num" title="받았는데 아직 안 나눈 수">
-                  남음
                 </th>
                 <th
                   scope="col"
-                  className="col-action"
-                  title="이번에 들어온 개수 — 이 프로젝트 몫으로 사급 재고에 더해집니다"
+                  className="col-num"
+                  title="호기에 들어간 수 + 받아서 아직 안 나눈 수 · 누르면 필요 수량까지 채움 · 길게 누르면 수를 적음"
                 >
-                  이번 입고
+                  입고
+                </th>
+                <th scope="col" className="col-num">
+                  부족
                 </th>
               </tr>
             </thead>
             <tbody>
-              {items.map((r, i) => {
-                const short = Math.max(0, r.need - r.got - r.left);
-                return (
-                  <tr key={r.itemId}>
-                    <td className="col-no">{i + 1}</td>
-                    <td>{r.drawingNo || r.code}</td>
-                    <td>{r.name}</td>
-                    <td>{r.spec}</td>
-                    <td className="col-num">{won(r.need)}</td>
-                    <td className={`col-num${r.got >= r.need ? ' pstock-ok' : ''}`}>{won(r.got)}</td>
-                    <td className="col-num">{won(r.pin)}</td>
-                    <td className="col-num">{won(r.pout)}</td>
-                    <td className="col-num">
-                      <b>{won(r.left)}</b>
-                      {short > 0 && <em className="pstock-short">모자람 {won(short)}</em>}
-                    </td>
-                    <td className="col-action">
-                      <input
-                        id={`pstock-in-${r.itemId}`}
-                        className="num-input pmat-input"
-                        type="number"
-                        min="0"
-                        inputMode="numeric"
-                        placeholder="0"
-                        disabled={saving === r.itemId}
-                        value={draft[r.itemId] ?? ''}
-                        onChange={(e) => setDraft((d) => ({ ...d, [r.itemId]: e.target.value }))}
-                        onBlur={() => commit(r)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') e.currentTarget.blur();
-                        }}
-                        aria-label={`${r.name} 이번 입고 개수`}
-                      />
-                    </td>
+              {shownGroups.map((g, gi) => (
+                <Fragment key={g.box}>
+                  <tr className="fstock-boxrow">
+                    <th scope="colgroup" colSpan={7}>
+                      {g.box}
+                      <em>{g.rows.length}품목</em>
+                    </th>
                   </tr>
-                );
-              })}
+                  {g.rows.map((r, j) => {
+                    const i = shownGroups.slice(0, gi).reduce((n, x) => n + x.rows.length, 0) + j;
+                    const got = coveredOf(r);
+                    const short = Math.max(0, r.need - got);
+                    return (
+                      <tr key={r.itemId}>
+                        <td className="col-no">{i + 1}</td>
+                        <td>{r.drawingNo || r.code}</td>
+                        <td>
+                          {r.name}
+                          {r.also.length > 0 && <em className="pstock-also">{r.also.join(' · ')} 도</em>}
+                        </td>
+                        <td>{r.spec}</td>
+                        <td className="col-num">{won(r.need)}</td>
+                        <td className="col-num pstock-recv">
+                          {typing === r.itemId ? (
+                            <input
+                              className="num-input pmat-input"
+                              type="number"
+                              min="0"
+                              inputMode="numeric"
+                              autoFocus
+                              value={draft[r.itemId] ?? got}
+                              onChange={(e) => setDraft((d) => ({ ...d, [r.itemId]: e.target.value }))}
+                              onBlur={() => commit(r)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') e.currentTarget.blur();
+                                if (e.key === 'Escape') setTyping(null);
+                              }}
+                              aria-label={`${r.name} 입고 수량`}
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              className={`pmat-qty-btn${got >= r.need && r.need > 0 ? ' is-filled' : ''}`}
+                              disabled={saving === r.itemId}
+                              onPointerDown={() => startPress(r)}
+                              onPointerUp={() => endPress(r)}
+                              onPointerLeave={cancelPress}
+                              onPointerCancel={cancelPress}
+                              onContextMenu={(e) => e.preventDefault()}
+                              title={
+                                short > 0
+                                  ? `누르면 ${won(short)}개 받아 필요 수량(${won(r.need)})까지 채웁니다 · 길게 누르면 수량을 적습니다`
+                                  : '필요 수량만큼 들어왔습니다 · 길게 누르면 수량을 적습니다'
+                              }
+                              aria-label={`${r.name} 입고 ${got}`}
+                            >
+                              {won(got)}
+                            </button>
+                          )}
+                        </td>
+                        <td className={`col-num${short > 0 ? ' pstock-bad' : ''}`}>{short ? won(short) : ''}</td>
+                      </tr>
+                    );
+                  })}
+                </Fragment>
+              ))}
+              {shownGroups.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="pstock-empty">
+                    {q.trim()
+                      ? `「${q.trim()}」에 맞는 품목이 없습니다`
+                      : rowView === 'short'
+                        ? '모자란 품목이 없습니다'
+                        : '아직 다 채운 품목이 없습니다'}
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

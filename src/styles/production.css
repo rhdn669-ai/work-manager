@@ -3853,3 +3853,39 @@ body:has(.pr-page .mx-wrap) .main-content {
   color: var(--text-muted);
   margin-bottom: 8px;
 }
+
+/* 프로젝트 재고 품목표 — 여러 BOX 에 쓰이는 품목의 다른 BOX, 입고 단추 칸 (2026-11-06) */
+.pstock-table {
+  min-width: 860px; /* 더 좁으면 줄이 세 줄로 부푼다 — 차라리 옆으로 민다 */
+}
+.pstock-table .pstock-also {
+  display: block;
+  margin-top: 2px;
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.pstock-table td.pstock-recv {
+  text-align: center;
+}
+.pstock-table .pstock-bad {
+  color: var(--danger, #d92d20);
+  font-weight: 700;
+}
+
+/* 프로젝트 재고 품목표 — 찾기 · 전체/부족/완료 줄 (2026-11-06 대표님 「검색 기능도 넣고」) */
+.pstock-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.pstock-filter .pstock-q {
+  flex: 0 1 320px;
+  min-width: 0;
+}
+.pstock-table td.pstock-empty {
+  text-align: center;
+  padding: 28px 12px;
+  color: var(--text-muted);
+}

@@ -65,6 +65,37 @@ export function groupItems(list) {
 }
 
 /**
+ * 품목표를 BOX 로 나눠 — [{ box, rows: [{ itemId, name, spec, drawingNo, code, need, got }] }] (처음 나온 차례).
+ * 한 품목이 여러 BOX 에 쓰이면 BOX 마다 한 줄 — 필요·들어감은 그 BOX 몫이다
+ * (2026-11-06 대표님 「여기도 박스별로 자재 구분선」, 사급 재고와 같은 꼴)
+ */
+export function groupItemsByBox(list) {
+  const boxes = new Map();
+  for (const { rows, mats } of list || []) {
+    for (const r of rows || []) {
+      if (!isGroupRow(r)) continue;
+      const rec = mats?.[r.box] || {};
+      if (isSkipped(rec, r.id)) continue;
+      if (!boxes.has(r.box)) boxes.set(r.box, new Map());
+      const m = boxes.get(r.box);
+      const cur = m.get(r.itemId) || {
+        itemId: r.itemId,
+        name: r.name || '',
+        spec: r.spec || '',
+        drawingNo: r.drawingNo || '',
+        code: r.code || '',
+        need: 0,
+        got: 0,
+      };
+      cur.need += Math.max(0, Number(r.qty) || 0);
+      cur.got += Math.max(0, receivedQty(rec, r.id));
+      m.set(r.itemId, cur);
+    }
+  }
+  return [...boxes.entries()].map(([box, m]) => ({ box, rows: [...m.values()] }));
+}
+
+/**
  * 분배 미리보기 — 차례대로(호기 순서는 부르는 쪽이 정렬해 준다) 모자란 만큼 채운다.
  * @param list   [{ panel, rows | null, mats }]  rows 가 null 이면 BOM 미연결
  * @param avail  { [itemId]: 꺼내 쓸 수 있는 수 }

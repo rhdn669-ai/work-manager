@@ -1,6 +1,13 @@
 // 디에이치 프로젝트 재고 — 프로젝트 꼬리표 · 분배 (2026-11-05 대표님)
 import { describe, it, expect } from 'vitest';
-import { groupTally, groupAvail, groupItems, distributePlan, distributionsOf } from '../../src/domain/projectStock';
+import {
+  groupTally,
+  groupAvail,
+  groupItems,
+  groupItemsByBox,
+  distributePlan,
+  distributionsOf,
+} from '../../src/domain/projectStock';
 
 const row = (id, itemId, qty, extra = {}) => ({
   id,
@@ -54,6 +61,13 @@ describe('분배', () => {
   });
   it('품목표 — 필요·들어감', () => {
     expect(groupItems(list).map((r) => [r.itemId, r.need, r.got])).toEqual([['X', 4, 1]]);
+  });
+  it('품목표 BOX 구분 — 같은 품목도 BOX 마다 한 줄, 그 BOX 몫만', () => {
+    const two = [{ panel: pA, rows: [row('r1', 'X', 2), { ...row('r9', 'X', 3), box: 'L/D BOX' }], mats: {} }];
+    expect(groupItemsByBox(two).map((g) => [g.box, g.rows.map((r) => [r.itemId, r.need])])).toEqual([
+      ['P/W BOX', [['X', 2]]],
+      ['L/D BOX', [['X', 3]]],
+    ]);
   });
   it('분배 기록 묶기', () => {
     const stock = {
