@@ -126,7 +126,10 @@ export default function MaterialsHubPage() {
     const mine = panels.filter(
       (p) => (!p.회사 || p.회사 === company) && (!hideDone || !isDone(p)) && (!parity || parityOf(p) === parity),
     );
-    return [...mine.filter((p) => p.bomLink?.projectId), ...mine.filter((p) => !p.bomLink?.projectId)];
+    const ordered = [...mine.filter((p) => p.bomLink?.projectId), ...mine.filter((p) => !p.bomLink?.projectId)];
+    // 숨긴 호기를 펼쳐 볼 때는 숨긴 것끼리 맨 위에 모은다 — BOM 없는 숨긴 호기가 아래 「BOM 없음」 사이에 섞여
+    // 77대 중 10대만 보이는 것 같았다 (2026-11-06 대표님 「숨긴호기77 이라고 되어있는데 눌러보면 10개만 나옴」)
+    return hideDone ? ordered : [...ordered.filter(isDone), ...ordered.filter((p) => !isDone(p))];
   }, [panels, company, hideDone, parity]);
   // 홀짝을 바꿨는데 보던 호기가 빠지면 새 목록의 첫 호기로 — 목록에 없는 호기를 보고 있으면 헷갈린다
   const cycleParity = () => {
@@ -340,10 +343,11 @@ export default function MaterialsHubPage() {
                   <button
                     type="button"
                     className={`filter-chip mhub-done-toggle${hideDone ? '' : ' on'}`}
+                    aria-pressed={!hideDone}
                     onClick={() => setHideDone((v) => !v)}
                     title={hideDone ? `숨긴 호기 ${doneCount}대를 감추는 중` : '숨긴 호기까지 보이는 중'}
                   >
-                    {hideDone ? `숨긴 ${doneCount}` : `숨긴 ${doneCount} 표시 중`}
+                    숨김 {doneCount}
                   </button>
                 )}
                 <span className="pstrip-count">
@@ -370,10 +374,13 @@ export default function MaterialsHubPage() {
                   <button
                     type="button"
                     className={`filter-chip mhub-done-toggle${hideDone ? '' : ' on'}`}
+                    aria-pressed={!hideDone}
                     onClick={() => setHideDone((v) => !v)}
                     title={hideDone ? `숨긴 호기 ${doneCount}대를 감추는 중` : '숨긴 호기까지 보이는 중'}
                   >
-                    {hideDone ? `숨긴 호기 ${doneCount}` : `숨긴 호기 ${doneCount} 표시 중`}
+                    {/* 옆 목록은 좁아 「숨긴 호기 77 표시 중」이 잘렸다 — 「숨김 77」만, 펼친 상태는 칩 색(on)으로
+                        (2026-11-06 대표님 「짤리는것도 문제」) */}
+                    숨김 {doneCount}
                   </button>
                 )}
               </div>
