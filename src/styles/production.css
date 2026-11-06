@@ -3782,3 +3782,74 @@ body:has(.pr-page .mx-wrap) .main-content {
 .pstock-sheet tr.is-hid td {
   opacity: 0.5;
 }
+/* 부족 집계 — 호기 고르기 창: 앞자리 묶음 + 번호 칩 (2026-11-06 대표님 「좀 깔끔하게」) */
+.sht-pick-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.sht-pick-q {
+  flex: 1;
+  min-width: 0;
+}
+.sht-pick-n {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary, #0f285f);
+  white-space: nowrap;
+}
+.sht-pick-body {
+  max-height: min(60dvh, 560px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sht-pick-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sht-pick-head input {
+  width: 18px;
+  height: 18px;
+}
+.sht-pick-head span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.sht-pick-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 6px;
+  padding-left: 26px;
+}
+.sht-pick-chip {
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text-light);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.sht-pick-chip.on {
+  background: var(--primary, #0f285f);
+  border-color: var(--primary, #0f285f);
+  color: #fff;
+}
+.sht-pick-shipped summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}

@@ -49,6 +49,52 @@ const hogiOf = (p) =>
     .filter(Boolean)
     .join(' · ');
 
+// 호기 이름을 앞자리 · 뒤 3자리로 — 「YS-TEPS0926221」 → YS-TEPS0926 · 221 (고르기 창 묶음)
+const splitHogi = (p) => {
+  const name = hogiOf(p) || p.id;
+  const m = name.match(/^(.*?)(\d{3})$/);
+  return m ? { prefix: m[1] || name, num: m[2] } : { prefix: name, num: name };
+};
+
+// 고르기 창의 묶음 한 줄 — 머리 체크(전부/일부/없음) + 번호 칩
+function PickGroup({ g, picked, onToggle, onAll }) {
+  const n = g.panels.filter((p) => picked.has(p.id)).length;
+  const all = n === g.panels.length;
+  return (
+    <div className="sht-pick-group">
+      <label className="sht-pick-head">
+        <input
+          type="checkbox"
+          checked={all}
+          ref={(el) => el && (el.indeterminate = n > 0 && !all)}
+          onChange={() => onAll(g.panels, !all)}
+        />
+        <b>{g.prefix}</b>
+        <span>
+          {g.panels.length}대{n ? ` 중 ${n}` : ''}
+        </span>
+      </label>
+      <div className="sht-pick-chips">
+        {g.panels.map((p) => {
+          const on = picked.has(p.id);
+          return (
+            <button
+              key={p.id}
+              type="button"
+              className={`sht-pick-chip${on ? ' on' : ''}`}
+              onClick={() => onToggle(p.id)}
+              aria-pressed={on}
+              title={hogiOf(p)}
+            >
+              {splitHogi(p).num}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // embedded: 자재 허브 탭 안 (2026-09-05 안 B 2단계)
 export default function ShortagePage({ embedded = false, company: companyProp = '' } = {}) {
   const [sp] = useSearchParams();
@@ -147,6 +193,46 @@ export default function ShortagePage({ embedded = false, company: companyProp = 
       return next;
     });
   const pickedNow = pickIds || new Set(linked.map((p) => p.id));
+  const setMany = (list, on) =>
+    setPickIds((cur) => {
+      const next = new Set(cur || autoIds());
+      for (const p of list) {
+        if (on) next.add(p.id);
+        else next.delete(p.id);
+      }
+      return next;
+    });
+  // 찾기 — 「221~272」면 뒤 번호 범위, 아니면 이름에 든 글자
+  const [pickQ, setPickQ] = useState('');
+  const pickShown = useMemo(() => {
+    const q = pickQ.trim();
+    if (!q) return withBom;
+    const m = q.match(/^(\d+)\s*[~-]\s*(\d+)$/);
+    if (m) {
+      const [lo, hi] = [Number(m[1]), Number(m[2])].sort((x, y) => x - y);
+      return withBom.filter((p) => {
+        const n = Number(splitHogi(p).num);
+        return n >= lo && n <= hi;
+      });
+    }
+    return withBom.filter((p) => (hogiOf(p) || '').toLowerCase().includes(q.toLowerCase()));
+  }, [withBom, pickQ]);
+  const pickGroups = useMemo(() => {
+    const isShipped = (p) => p.overallStatus === '출고완료' || p.overallStatus === '출고숨김';
+    const groupOf = (list) => {
+      const m = new Map();
+      for (const p of list) {
+        const { prefix } = splitHogi(p);
+        if (!m.has(prefix)) m.set(prefix, []);
+        m.get(prefix).push(p);
+      }
+      return [...m.entries()].map(([prefix, panels]) => ({ prefix, panels }));
+    };
+    return {
+      live: groupOf(pickShown.filter((p) => !isShipped(p))),
+      shipped: groupOf(pickShown.filter(isShipped)),
+    };
+  }, [pickShown]);
 
   // ── 집계 ──
   const entries = useMemo(() => {
@@ -546,47 +632,52 @@ export default function ShortagePage({ embedded = false, company: companyProp = 
           </div>
         </div>
       </div>
-      {/* 호기 고르기 — 체크리스트 출력 창과 같은 목록 (2026-11-06 대표님) */}
+      {/* 호기 고르기 — 앞자리(YS-TEPS0926 등)로 묶고 칩은 뒤 3자리만, 출고 호기는 맨 아래 접어 둔다
+          (2026-11-06 대표님 「너무 번잡스러운데 좀 깔끔하게」 → 앞자리별 묶음 + 번호만) */}
       {picking && (
         <Modal isOpen onClose={() => setPicking(false)} title="부족 집계 — 호기 고르기" size="lg">
-          <div className="form-group">
-            <label>호기 ({pickedNow.size}대 고름)</label>
-            <div className="pmat-print-panels">
-              {withBom.map((p) => {
-                const on = pickedNow.has(p.id);
-                const shipped = p.overallStatus === '출고완료' || p.overallStatus === '출고숨김';
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className={`filter-chip${on ? ' on' : ''}`}
-                    onClick={() => togglePick(p.id)}
-                    aria-pressed={on}
-                  >
-                    {hogiOf(p) || p.id}
-                    {p.bomLink?.variantLabel ? ` · ${String(p.bomLink.variantLabel).split('/')[0].trim()}` : ''}
-                    {shipped ? ' · 출고' : ''}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="pmat-print-all">
-              <button
-                type="button"
-                className="btn btn-sm btn-outline"
-                onClick={() => setPickIds(new Set(withBom.map((p) => p.id)))}
-              >
-                전체 고르기
+          <div className="sht-pick-top">
+            <input
+              className="fstock-search sht-pick-q"
+              value={pickQ}
+              onChange={(e) => setPickQ(e.target.value)}
+              placeholder="찾기 — 번호 또는 범위 221~272"
+              aria-label="호기 찾기"
+            />
+            {pickQ.trim() && (
+              <button type="button" className="btn btn-sm btn-outline" onClick={() => setMany(pickShown, true)}>
+                보이는 {pickShown.length}대 고르기
               </button>
-              <button type="button" className="btn btn-sm btn-outline" onClick={() => setPickIds(null)}>
-                체크 중인 호기만
-              </button>
-              <button type="button" className="btn btn-sm btn-outline" onClick={() => setPickIds(new Set())}>
-                모두 빼기
-              </button>
-            </div>
+            )}
+            <span className="sht-pick-n">{pickedNow.size}대 고름</span>
+          </div>
+          <div className="sht-pick-body">
+            {pickGroups.live.map((g) => (
+              <PickGroup key={g.prefix} g={g} picked={pickedNow} onToggle={togglePick} onAll={setMany} />
+            ))}
+            {pickGroups.shipped.length > 0 && (
+              <details className="sht-pick-shipped">
+                <summary>출고된 호기 {pickGroups.shipped.reduce((n, g) => n + g.panels.length, 0)}대</summary>
+                {pickGroups.shipped.map((g) => (
+                  <PickGroup key={g.prefix} g={g} picked={pickedNow} onToggle={togglePick} onAll={setMany} />
+                ))}
+              </details>
+            )}
           </div>
           <div className="modal-actions">
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => setPickIds(new Set(withBom.map((p) => p.id)))}
+            >
+              전체
+            </button>
+            <button type="button" className="btn btn-outline" onClick={() => setPickIds(null)}>
+              체크 중인 호기만
+            </button>
+            <button type="button" className="btn btn-outline" onClick={() => setPickIds(new Set())}>
+              모두 빼기
+            </button>
             <button type="button" className="btn btn-primary" onClick={() => setPicking(false)}>
               닫기
             </button>
