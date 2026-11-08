@@ -1447,11 +1447,15 @@ export default function PanelMaterialsPage({
         <p className="text-muted">
           이 호기에 연결된 BOM 이 없습니다. 생산현황 표의 「상세」에서 BOM 프로젝트와 타입을 먼저 골라 주세요.
         </p>
-        {/* (2026-09-05 뒤로가기 표준) */}
-        <button type="button" className="btn btn-sm btn-outline" onClick={back}>
-          <Icon name="chevronLeft" className="btn-ic" />
-          생산현황
-        </button>
+        {/* (2026-09-05 뒤로가기 표준) · BOM 없는 호기도 숨기고 풀 수 있게 「이 호기 숨김」 (2026-11-09 대표님 —
+            v187.8 에 단추를 윗줄로 옮기며 이 화면에서 빠졌다) */}
+        <div className="pmat-nobom-actions">
+          <button type="button" className="btn btn-sm btn-outline" onClick={back}>
+            <Icon name="chevronLeft" className="btn-ic" />
+            생산현황
+          </button>
+          {hideBtn}
+        </div>
       </div>
     );
 

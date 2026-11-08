@@ -7,7 +7,7 @@ import ViewSwitch from '../../components/common/ViewSwitch';
 import GroupImportModal from './GroupImportModal';
 import { useAuth } from '../../contexts/useAuth';
 import { useDialog } from '../../components/common/useDialog';
-import { subscribePanels, bulkWritePanels } from '../../services/productionService';
+import { subscribePanels } from '../../services/productionService';
 import { subscribeAllMaterials } from '../../services/panelMaterialsService';
 import { subscribeFreeStock } from '../../services/freeStockService';
 import { getBomBySite, getBomProjectById } from '../../services/bomService';
@@ -62,27 +62,10 @@ export default function ProjectStockPage({ company }) {
   useEffect(() => subscribeFreeStock(company, take('stock', setStock)), [company, take]);
 
   const companyPanels = useMemo(() => panels.filter((p) => p.회사 === company), [panels, company]);
-  // 숨긴 호기 — 호기 체크의 「이 호기 숨김」과 같은 값(자재숨김)을 쓴다. 프로젝트 줄의 「숨김」은 그 프로젝트
-  // 호기를 한꺼번에 숨긴다. 위 「숨긴 호기 N」을 누르면 잠깐 같이 본다 (2026-11-06 대표님 「여기도 숨김 처리 기능 삽입」)
-  const [showHidden, setShowHidden] = useState(false);
-  const hiddenCount = useMemo(() => companyPanels.filter((p) => p.자재숨김).length, [companyPanels]);
-  const anyGroup = useMemo(() => projectGroupsOf(companyPanels).length > 0, [companyPanels]);
-  const groups = useMemo(
-    () => projectGroupsOf(showHidden ? companyPanels : companyPanels.filter((p) => !p.자재숨김)),
-    [companyPanels, showHidden],
-  );
-  const toggleGroupHide = (g) => {
-    const hide = !g.panels.every((x) => x.panel.자재숨김);
-    bulkWritePanels({ updates: g.panels.map((x) => ({ id: x.panel.id, patch: { 자재숨김: hide } })) })
-      .then(() =>
-        toast(
-          hide ? `${g.group} 호기 ${g.panels.length}대를 숨겼습니다` : `${g.group} 숨김을 풀었습니다`,
-          'success',
-          0,
-        ),
-      )
-      .catch(() => toast('숨김을 저장하지 못했습니다', 'error', 0));
-  };
+  // 숨김은 이 화면과 무관 — 프로젝트 재고는 늘 전체 호기 (2026-11-09 대표님 「프로젝트 재고에서는 숨기는 버튼을
+  // 아예 없애고」). 숨김은 자재 › 호기 자재 체크의 「이 호기 숨김」만
+  const groups = useMemo(() => projectGroupsOf(companyPanels), [companyPanels]);
+  const anyGroup = groups.length > 0;
   // 프로젝트 묶음 붙여넣기 — 이 탭 안에서 (2026-11-05 대표님 「프로젝트 묶음은 자재 프로젝트 재고 안에서 작동하는 기능」)
   const [showGroups, setShowGroups] = useState(false);
   const groupModal = showGroups && <GroupImportModal panels={companyPanels} onClose={() => setShowGroups(false)} />;
@@ -414,17 +397,6 @@ export default function ProjectStockPage({ company }) {
         <div className="pstock-head no-print">
           {picker}
           <span className="field-hint">BOX 별 사급 미입고 수 — 프로젝트 줄을 누르면 품목·입고·분배</span>
-          {hiddenCount > 0 && (
-            <button
-              type="button"
-              className={`filter-chip${showHidden ? ' on' : ''}`}
-              aria-pressed={showHidden}
-              onClick={() => setShowHidden((v) => !v)}
-              title={showHidden ? '숨긴 호기까지 보이는 중' : `숨긴 호기 ${hiddenCount}대를 감추는 중`}
-            >
-              {showHidden ? `숨긴 호기 ${hiddenCount} 표시 중` : `숨긴 호기 ${hiddenCount}`}
-            </button>
-          )}
           <button type="button" className="btn btn-outline btn-sm pstock-dist" onClick={() => setShowGroups(true)}>
             프로젝트 입력
           </button>
@@ -485,7 +457,6 @@ export default function ProjectStockPage({ company }) {
                 {sheet.projs.map((g) => {
                   const total = Object.values(g.sum).reduce((a, n) => a + n, 0);
                   const mtotal = Object.values(g.msum).reduce((a, n) => a + n, 0);
-                  const allHidden = g.panels.every((x) => x.panel.자재숨김);
                   return (
                     <Fragment key={g.group}>
                       <tr
@@ -497,17 +468,6 @@ export default function ProjectStockPage({ company }) {
                           <span className="pstock-gname-in">
                             {g.group}
                             <em>{g.panels.length}대</em>
-                            <button
-                              type="button"
-                              className="btn btn-outline btn-sm pstock-hide"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleGroupHide(g);
-                              }}
-                              title={allHidden ? '이 프로젝트 호기를 다시 보이게' : '이 프로젝트 호기를 모두 숨김'}
-                            >
-                              {allHidden ? '숨김 풀기' : '숨김'}
-                            </button>
                           </span>
                         </td>
                         <td />
@@ -533,7 +493,7 @@ export default function ProjectStockPage({ company }) {
                         const t = Object.values(short || {}).reduce((a, n) => a + n, 0);
                         const mt = Object.values(made || {}).reduce((a, n) => a + n, 0);
                         return (
-                          <tr key={p.id} className={`${link ? '' : 'is-nobom'}${p.자재숨김 ? ' is-hid' : ''}`}>
+                          <tr key={p.id} className={`${link ? '' : 'is-nobom'}`}>
                             <td className="pstock-pname">{p.프로젝트}</td>
                             <td className="col-center">{p.JET ? p.JET.slice(2).replace(/-/g, '.') : ''}</td>
                             {short ? (
