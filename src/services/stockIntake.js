@@ -9,6 +9,7 @@ import { getPanelCompaniesByBom } from './productionService';
 import { getPaidSetSettings } from './paidSetService';
 import { noteOrderIntake } from './stockService';
 import { ledgerOn, stockKindOf } from '../domain/stockLedger';
+import { bomTwinId } from '../domain/itemDup';
 
 /** 발주서가 걸린 BOM 프로젝트 — 직결(bomProjectId)이 먼저, 없으면 연결 목록의 첫 것 */
 function projectIdOfPurchase(purchase) {
@@ -26,7 +27,7 @@ function projectIdOfPurchase(purchase) {
  */
 export async function resolvePurchaseTong(purchase) {
   const pid = projectIdOfPurchase(purchase);
-  if (!pid) return { company: '', kindOfItem: () => 'paid', settings: null, noProject: true };
+  if (!pid) return { company: '', kindOfItem: () => 'paid', binOf: (id) => id, settings: null, noProject: true };
   const project = await getBomProjectById(pid);
   const [rows, settings] = await Promise.all([getBomBySite(pid), getPaidSetSettings()]);
   // 회사는 세 길로 찾는다 — ① BOM 프로젝트에 적힌 회사 ② 발주서의 현장이 어느 회사 통에 묶였나(통 설정)
@@ -49,7 +50,10 @@ export async function resolvePurchaseTong(purchase) {
     if (ks.has('paid')) return 'paid';
     return ks.size === 0 ? 'paid' : null; // BOM 에 없는 품목도 우리가 산 것 — 도급 통
   };
-  return { company, kindOfItem, settings, projectName: project?.name || '', missingCompany: !company };
+  // 품목이 둘로 겹쳐 등록됐어도 BOM 쪽 통을 본다 — 발주서가 어느 쪽을 골랐든 (domain/itemDup bomTwinId)
+  const binOf = (itemId, info) => bomTwinId(rows, itemId, info);
+  const rowOf = (itemId) => rows.find((r) => r.itemId === itemId) || null;
+  return { company, kindOfItem, binOf, rowOf, settings, projectName: project?.name || '', missingCompany: !company };
 }
 
 export async function recordPurchaseIntake(purchase, prevItems, nextItems, { by = '' } = {}) {
@@ -67,9 +71,22 @@ export async function recordPurchaseIntake(purchase, prevItems, nextItems, { by 
     if (!it?.itemId) continue;
     const d = (Number(it.receivedQty) || 0) - (Number(prev[i]?.receivedQty) || 0);
     if (d === 0) continue;
-    const kind = kindOfItem(it.itemId);
+    const bid = t.binOf(it.itemId, it);
+    const kind = kindOfItem(bid);
     if (!kind) continue;
-    await noteOrderIntake(kind, company, it, d, {
+    // BOM 쪽 품목으로 옮겨 적을 때는 이름표도 BOM 쪽 것으로 — 통에 남은 코드·도번이 엇갈리지 않게
+    const row = bid !== it.itemId ? t.rowOf(bid) : null;
+    const target = row
+      ? {
+          ...it,
+          itemId: bid,
+          code: row.code || '',
+          name: row.name || it.name,
+          spec: row.spec || it.spec,
+          drawingNo: row.drawingNo || it.drawingNo,
+        }
+      : it;
+    await noteOrderIntake(kind, company, target, d, {
       by,
       note,
       apply: ledgerOn(settings, company, kind),

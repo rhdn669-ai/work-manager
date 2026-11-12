@@ -48,6 +48,44 @@ export function findDupItems(items) {
   return out.sort((a, b) => b.list.length - a.list.length || collator.compare(a.label, b.label));
 }
 
+/**
+ * 발주서 줄의 품목이 BOM 에 없고, BOM 에 «같은 물건»(품명·규격 같고 도번이 비었거나 같음)이 하나 있으면
+ * 그 BOM 품목 id 를 돌려준다 — 입고·재고 칸이 BOM 쪽 통을 보게.
+ * (2026-11-13 대표님 「이미 bom에 있는 같은 품목은 발주서에서 어떤걸 선택하든 재고통에 수량 걸리게」)
+ * 후보가 둘 이상이면 어느 쪽인지 모르니 원래 id 그대로.
+ * @param rows  BOM 줄들 { itemId, name, spec, drawingNo }
+ * @param info  그 품목의 { name, spec, drawingNo } — 줄이나 품목 마스터에서
+ */
+export function bomTwinId(rows, itemId, info) {
+  if (!itemId || !Array.isArray(rows)) return itemId;
+  if (rows.some((r) => r.itemId === itemId)) return itemId;
+  const name = norm(info?.name);
+  if (!name) return itemId;
+  const spec = norm(info?.spec);
+  const dn = String(info?.drawingNo || '').trim();
+  // ① 품명과 도번이 같으면 같은 물건 — 규격 글자는 나중에 고쳐 적혀 어긋날 수 있다
+  //    (FERRITE CORE: BOM 은 「ZCAT3035-1330」, 품목은 「ZCAT3035-1330 대」, 도번은 같음)
+  if (dn) {
+    const byDn = new Set(
+      rows
+        .filter((r) => r?.itemId && norm(r.name) === name && String(r.drawingNo || '').trim() === dn)
+        .map((r) => r.itemId),
+    );
+    if (byDn.size === 1) return [...byDn][0];
+  }
+  // ② 품명·규격이 같고 도번이 비었거나 같으면
+  const ids = new Set(
+    rows
+      .filter((r) => {
+        if (!r?.itemId || norm(r.name) !== name || norm(r.spec) !== spec) return false;
+        const rdn = String(r.drawingNo || '').trim();
+        return !dn || !rdn || rdn === dn;
+      })
+      .map((r) => r.itemId),
+  );
+  return ids.size === 1 ? [...ids][0] : itemId;
+}
+
 /** 방금 만든 품목과 겹치는 다른 품목 — 없으면 null */
 export function dupOf(items, it) {
   const hit = findDupItems(items).find((g) => g.list.some((x) => x.id === it?.id));

@@ -1,5 +1,34 @@
 import { describe, it, expect } from 'vitest';
-import { findDupItems, dupOf } from '../../src/domain/itemDup';
+import { findDupItems, dupOf, bomTwinId } from '../../src/domain/itemDup';
+
+describe('BOM 쌍둥이 품목 — 발주서가 어느 쪽을 골라도 BOM 통으로', () => {
+  const rows = [
+    { itemId: 'relay-bom', name: 'Relay', spec: 'G6B-4BND DC24V', drawingNo: '3509-001017' },
+    { itemId: 'cable-1', name: '케이블 베어', spec: 'DUCT CABLE', drawingNo: '6731-000269' },
+    { itemId: 'cable-2', name: '케이블 베어', spec: 'DUCT CABLE', drawingNo: '6731-000270' },
+  ];
+  it('BOM 에 있는 품목이면 그대로', () => {
+    expect(bomTwinId(rows, 'relay-bom', {})).toBe('relay-bom');
+  });
+  it('BOM 에 없는 겹친 품목은 BOM 쪽으로 (G6B-4BND 사고)', () => {
+    expect(bomTwinId(rows, 'relay-dup', { name: 'Relay', spec: 'G6B-4BND DC24V', drawingNo: '' })).toBe('relay-bom');
+  });
+  it('도번이 다르면 다른 물건 — 그대로', () => {
+    expect(bomTwinId(rows, 'x', { name: 'Relay', spec: 'G6B-4BND DC24V', drawingNo: '9999' })).toBe('x');
+  });
+  it('후보가 둘이면 어느 쪽인지 모르니 그대로', () => {
+    expect(bomTwinId(rows, 'x', { name: '케이블 베어', spec: 'DUCT CABLE' })).toBe('x');
+  });
+  it('품명·도번이 같으면 규격 글자가 달라도 BOM 쪽으로 (FERRITE CORE 대·소)', () => {
+    const r = [{ itemId: 'core-bom', name: 'FERRITE CORE', spec: 'ZCAT3035-1330', drawingNo: '3301-001110' }];
+    expect(bomTwinId(r, 'core-dup', { name: 'FERRITE CORE', spec: 'ZCAT3035-1330 대', drawingNo: '3301-001110' })).toBe(
+      'core-bom',
+    );
+  });
+  it('품명을 모르면 그대로', () => {
+    expect(bomTwinId(rows, 'x', null)).toBe('x');
+  });
+});
 
 describe('겹치는 품목', () => {
   it('품명·규격이 같고 한쪽 도번이 비면 잡는다 (G6B-4BND 사고)', () => {

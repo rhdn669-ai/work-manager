@@ -52,7 +52,7 @@ import { getBomProjects, getBomBySite, bomItemsForVariant } from '../../services
 import { kindOf } from '../../domain/itemKind';
 import { recordPurchaseIntake, resolvePurchaseTong } from '../../services/stockIntake';
 import { subscribeStock } from '../../services/stockService';
-import { reservedByOthers, availableStock } from '../../domain/stockReserve';
+import { reservedByOthers } from '../../domain/stockReserve';
 import { ledgerOn } from '../../domain/stockLedger';
 import {} from '../../services/productionService';
 import { useAuth } from '../../contexts/useAuth';
@@ -283,14 +283,32 @@ export default function PurchaseDetailPage() {
   // 통에 693개가 있어도 빈칸으로 나왔다 (2026-09-21 대표님 「도급 재고 수량을 못불러 오는것같은데」)
   const [tong, setTong] = useState({ company: '', kindOfItem: () => 'paid', settings: null });
   const [tongQty, setTongQty] = useState({}); // { [itemId]: { qty, ... } }
-  const tongKind = (itemId) => tong.kindOfItem(itemId) || 'paid';
+  // 품목이 둘로 겹쳐 등록됐어도 BOM 쪽 통을 본다 — 입고 기록(stockIntake)과 같은 규칙
+  // (2026-11-13 대표님 「이미 bom에 있는 같은 품목은 발주서에서 어떤걸 선택하든 재고통에 수량 걸리게」)
+  const bin = (itemId) =>
+    tong.binOf
+      ? tong.binOf(
+          itemId,
+          itemMaster.find((x) => x.id === itemId),
+        )
+      : itemId;
+  const tongKind = (itemId) => tong.kindOfItem(bin(itemId)) || 'paid';
   /** 이 품목이 통을 세는 품목인가 — 회사가 걸려 있고 그 갈래의 통이 켜져 있을 때 */
   const tongTracked = (itemId) =>
-    !!itemId && !!tong.company && !!tong.kindOfItem(itemId) && ledgerOn(tong.settings, tong.company, tongKind(itemId));
+    !!itemId &&
+    !!tong.company &&
+    !!tong.kindOfItem(bin(itemId)) &&
+    ledgerOn(tong.settings, tong.company, tongKind(itemId));
   // 다른 열린 발주서가 「재고 사용」으로 잡아 둔 양 — 통은 안 깎고 예약으로만 (2026-10-05 대표님, domain/stockReserve)
   const [reserved, setReserved] = useState({});
-  const haveOf = (itemId) => availableStock(tongQty, reserved, itemId);
-  const reservedOf = (itemId) => Number(reserved[itemId]) || 0;
+  // 예약도 통 기준으로 모은다 — 다른 발주서가 겹친 쪽 품목으로 잡아 둔 것까지
+  const reservedOfBin = (b) =>
+    Object.entries(reserved).reduce((a, [k, n]) => a + (bin(k) === b ? Number(n) || 0 : 0), 0);
+  const haveOf = (itemId) => {
+    const b = bin(itemId);
+    return Math.max(0, (Number(tongQty[b]?.qty) || 0) - reservedOfBin(b));
+  };
+  const reservedOf = (itemId) => reservedOfBin(bin(itemId));
   const [factories, setFactories] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -3087,7 +3105,7 @@ export default function PurchaseDetailPage() {
                                   className="stock-real"
                                   title="통에 실제로 있는 양 — 호기체크에서 채울 때만 줄어듭니다"
                                 >
-                                  실재고 {(Number(tongQty[ln.itemId]?.qty) || 0).toLocaleString()}
+                                  실재고 {(Number(tongQty[bin(ln.itemId)]?.qty) || 0).toLocaleString()}
                                 </small>
                               )}
                             </td>
