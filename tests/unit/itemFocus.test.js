@@ -35,26 +35,17 @@ describe('품목 표 — 커서는 제자리에 있어야 한다', () => {
 });
 
 describe('겹치는 도번 — 상단 알림', () => {
+  // 2026-11-13: 찾는 셈은 domain/itemDup 으로 옮겼다 (둘 이상만·빈 도번 제외·품명 갈래는 itemDup.test.js)
+  const block = () => src.slice(src.indexOf('const dupDrawings'), src.indexOf('[items, dupAcks],'));
+
   it('검색·필터가 아니라 «전체» 품목을 본다', () => {
     // filtered 를 보면 걸러 놓은 화면에서만 조용해진다 — 알림이 아니다
-    const block = src.slice(src.indexOf('const dupDrawings'), src.indexOf('}, [items, dupAcks]);') + 22);
-    expect(block).toContain('for (const it of items)');
-    expect(block).not.toContain('filtered');
+    expect(block()).toContain('findDupItems(items');
+    expect(block()).not.toContain('filtered');
   });
 
-  it('「확인」한 도번은 빼되, 품목이 더 겹치면 다시 띄운다 (2026-10-27)', () => {
-    const block = src.slice(src.indexOf('const dupDrawings'), src.indexOf('}, [items, dupAcks]);'));
-    expect(block).toContain('dupAcks[dupKey(dn)]?.sig !== dupSig(list)');
-  });
-
-  it('둘 이상 붙은 도번만 골라낸다', () => {
-    const block = src.slice(src.indexOf('const dupDrawings'), src.indexOf('}, [items, dupAcks]);'));
-    expect(block).toContain('list.length > 1');
-  });
-
-  it('빈 도번은 세지 않는다', () => {
-    const block = src.slice(src.indexOf('const dupDrawings'), src.indexOf('}, [items, dupAcks]);'));
-    expect(block).toMatch(/if \(!dn\) continue;/);
+  it('「확인」한 묶음은 빼되, 품목이 더 겹치면 다시 띄운다 (2026-10-27)', () => {
+    expect(block()).toContain('dupAcks[dupKey(g.key)]?.sig !== dupSig(g.list)');
   });
 
   it('겹친 것이 없으면 알림 자체를 그리지 않는다', () => {

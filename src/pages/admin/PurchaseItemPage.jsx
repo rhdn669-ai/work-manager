@@ -41,6 +41,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { subscribeDupDrawingAcks, ackDupDrawing, dupSig, dupKey } from '../../services/dupDrawingAckService';
+import { findDupItems, dupOf } from '../../domain/itemDup';
 
 // 드래그 가능한 대분류 카드 — 헤더 왼쪽 핸들을 잡아 통째로 옮긴다 (2026-09-02 대표님
 // 「대분류도 드래그 드롭으로 순서 바꿀수있게」). 카드가 곧 한 대분류다.
@@ -412,20 +413,14 @@ export default function PurchaseItemPage() {
   // 옮겨 적다 틀렸거나 같은 물건이 두 코드로 앉은 것이라, 발주서가 엉뚱한 도면을 달고 나간다.
   // 검색·필터와 무관하게 «전체»를 본다 — 걸러 놓은 화면에서만 조용해지면 알림이 아니다.
   // (2026-09-02 대표님 「품목에 겹치는 도번은 상단에 따로 표시해줘」)
-  const dupDrawings = useMemo(() => {
-    const map = new Map();
-    for (const it of items) {
-      const dn = (it.drawingNo || '').trim();
-      if (!dn) continue;
-      if (!map.has(dn)) map.set(dn, []);
-      map.get(dn).push(it);
-    }
-    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-    return [...map.entries()]
-      .filter(([, list]) => list.length > 1)
-      .filter(([dn, list]) => dupAcks[dupKey(dn)]?.sig !== dupSig(list)) // 확인한 것은 뺀다 — 품목이 더 겹치면 다시
-      .sort((a, b) => b[1].length - a[1].length || collator.compare(a[0], b[0]));
-  }, [items, dupAcks]);
+  // 2026-11-13: 도번이 비어 안 걸리던 «품명·규격 같은 품목»도 함께 본다 (domain/itemDup)
+  const dupDrawings = useMemo(
+    () =>
+      findDupItems(items.filter((it) => !String(it.id).startsWith('tmp-'))).filter(
+        (g) => dupAcks[dupKey(g.key)]?.sig !== dupSig(g.list), // 확인한 것은 뺀다 — 품목이 더 겹치면 다시
+      ),
+    [items, dupAcks],
+  );
 
   // 겹친 품목을 누르면 그 그룹을 펼치고 그리로 데려간다.
   // 강조는 「새로 추가된 행」과 같은 깜빡임을 쓴다 — 눈이 이미 아는 신호다.
@@ -566,6 +561,17 @@ export default function PurchaseItemPage() {
           }),
         );
         if (expandedId === id) setExpandedId(ref.id);
+        // 같은 물건이 이미 있으면 바로 알린다 — 둘로 갈라지면 입고가 자재에 안 잡힌다 (2026-11-13)
+        const others = dupOf(
+          items.map((x) => (x.id === id ? { ...x, id: ref.id } : x)).filter((x) => !String(x.id).startsWith('tmp-')),
+          { id: ref.id },
+        );
+        if (others)
+          toast(
+            `같은 품목이 이미 있습니다 — ${others.map((x) => x.code || x.name).join(', ')}. 새로 만든 줄을 지우고 그쪽을 쓰세요.`,
+            'error',
+            0,
+          );
         // expandedGroups가 이 tmp id를 anchor로 갖고 있었다면 새 id로 교체
         setExpandedGroups((prev) => {
           if (!prev.has(id)) return prev;
@@ -982,14 +988,19 @@ export default function PurchaseItemPage() {
               <button type="button" className="fold-head" onClick={() => setDupDnOpen((v) => !v)}>
                 <Icon name={dupDnOpen ? 'chevronDown' : 'chevronRight'} className="dup-dn-caret" />
                 <Icon name="alert" className="dup-dn-ic" />
-                <span className="dup-dn-title">겹치는 도번 {dupDrawings.length}건</span>
-                <span className="dup-dn-sub">같은 도번이 품목 여럿에 붙어 있습니다</span>
+                <span className="dup-dn-title">겹치는 품목 {dupDrawings.length}건</span>
+                <span className="dup-dn-sub">
+                  같은 도번, 또는 같은 품명·규격이 품목 여럿에 붙어 있습니다 — 발주서와 BOM이 서로 다른 쪽을 고르면
+                  입고가 자재에 안 잡힙니다
+                </span>
               </button>
               {dupDnOpen && (
                 <div className="fold-body dup-dn-body">
-                  {dupDrawings.map(([dn, list]) => (
+                  {dupDrawings.map(({ key: dn, label, kind, list }) => (
                     <div className="dup-dn-row" key={dn}>
-                      <span className="dup-dn-no">{dn}</span>
+                      <span className="dup-dn-no" title={kind === 'name' ? '품명·규격이 같음' : '도번이 같음'}>
+                        {kind === 'name' ? `품명 ${label}` : label}
+                      </span>
                       <div className="dup-dn-items">
                         {list.map((it) => (
                           <button
