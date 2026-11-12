@@ -1,0 +1,82 @@
+/* =========================================================
+   움직임 — 앱 전체 공용 (2026-11-12 대표님 「디자인, 작동방식 세련되게」)
+
+   원칙
+   - 업무 화면이라 «장식»이 아니라 «반응»만: 무엇이 열렸고 무엇이 켜졌는지 눈에 보이게.
+   - 짧게(150~220ms), 끝에서 느려지게(ease-out). 매일 수십 번 눌러도 거슬리지 않을 만큼만.
+   - 창(.modal)에는 끝난 뒤 transform 이 남지 않게 한다 — 남으면 창 안의 고정 위치 요소
+     (드롭다운 패널 등)가 창 기준으로 틀어진다. 그래서 keyframes 의 from 만 쓰고 채우기(fill)는 안 쓴다.
+   - 「움직임 줄이기」를 켠 기기에서는 전부 끈다(맨 아래).
+   기록: docs/2026-11-12-움직임-다듬기.md
+   ========================================================= */
+
+/* ── 1. 창(모달) — 배경은 서서히, 창은 살짝 떠오르며 ───────────── */
+@keyframes wm-overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wm-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+.modal-overlay {
+  animation: wm-overlay-in 160ms ease-out;
+}
+/* 폰(768px 이하)은 아래에서 올라오는 시트(slide-up)를 이미 쓴다 — 그건 그대로 둔다 */
+@media (min-width: 769px) {
+  .modal-overlay > .modal {
+    animation: wm-modal-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+/* ── 2. 켜고 끄는 것 — 탭(세그먼트)·필터 칩이 툭 바뀌지 않게 ───── */
+.view-switch-item,
+.filter-chip {
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out,
+    border-color 160ms ease-out,
+    box-shadow 160ms ease-out,
+    transform 100ms ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+.view-switch-item:active,
+.filter-chip:active {
+  transform: scale(0.97);
+}
+
+/* ── 3. 아이콘 단추 — 마우스를 올리면 아이콘이 살짝 커진다 (터치 기기는 제외) ── */
+.icon-btn svg {
+  transition: transform 160ms ease-out;
+}
+@media (hover: hover) {
+  .icon-btn:hover svg {
+    transform: scale(1.1);
+  }
+}
+
+/* ── 4. 굴러가는 숫자(CountUp) — 홈 타일. 자릿수가 바뀌어도 옆 글자가 흔들리지 않게 ── */
+.tile-value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 움직임 줄이기 ─────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay,
+  .modal-overlay > .modal {
+    animation: none;
+  }
+  .view-switch-item,
+  .filter-chip,
+  .icon-btn svg {
+    transition: none;
+  }
+  .view-switch-item:active,
+  .filter-chip:active,
+  .icon-btn:hover svg {
+    transform: none;
+  }
+}

@@ -6,6 +6,7 @@ import './styles/global.css';
 import { bootUiScale } from './utils/uiScale';
 import { installNoAutofill } from './utils/noAutofill';
 import './styles/design-system.css';
+import './styles/motion.css';
 
 // ── 옛 주소 잠금 ──────────────────────────────────────────────
 // 2026-09-08 부터 자료는 사내 서버에 있다. 그런데 설정 없이 만들어진 배포본이

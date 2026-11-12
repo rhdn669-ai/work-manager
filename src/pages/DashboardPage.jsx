@@ -10,6 +10,7 @@ import { getEvents } from '../services/eventService';
 import { formatMinutes, getMonthStart, getMonthEnd, formatDisplayDate } from '../utils/dateUtils';
 import HomeCalendar from '../components/common/HomeCalendar';
 import Skeleton from '../components/common/Skeleton';
+import CountUp from '../components/common/CountUp';
 import { isRealStaff } from '../utils/workspace';
 
 export default function DashboardPage() {
@@ -177,7 +178,7 @@ export default function DashboardPage() {
             <div className="tile-body">
               <div className="tile-title">사용자</div>
               <div className="tile-value">
-                {adminStats.users}
+                <CountUp value={adminStats.users} />
                 <span>명</span>
               </div>
               <div className="tile-sub">활성 사용자</div>
@@ -197,7 +198,7 @@ export default function DashboardPage() {
             <div className="tile-body">
               <div className="tile-title">부서</div>
               <div className="tile-value">
-                {adminStats.departments}
+                <CountUp value={adminStats.departments} />
                 <span>개</span>
               </div>
               <div className="tile-sub">조직 단위</div>
@@ -220,7 +221,7 @@ export default function DashboardPage() {
             <div className="tile-body">
               <div className="tile-title">프로젝트</div>
               <div className="tile-value">
-                {siteCount}
+                <CountUp value={siteCount} />
                 <span>개</span>
               </div>
               <div className="tile-sub">진행 중</div>
@@ -277,7 +278,7 @@ export default function DashboardPage() {
             <div className="tile-body">
               <div className="tile-title">담당 프로젝트</div>
               <div className="tile-value">
-                {siteCount}
+                <CountUp value={siteCount} />
                 <span>개</span>
               </div>
               <div className="tile-sub">진행 중</div>
