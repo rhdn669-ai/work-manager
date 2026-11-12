@@ -26362,3 +26362,35 @@ a.lib-row-name:hover {
 .price-was.is-up {
   color: var(--danger);
 }
+
+/* 단가 변경 창 — 바꾼 기록(날짜·사람 / 금액 / 사유). 사유는 길면 줄바꿈 */
+.price-log {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 var(--space-3);
+  padding: 10px 12px;
+  list-style: none;
+  font-size: var(--font-sm);
+  background: var(--grey-50, #f9fafb);
+  border-radius: 10px;
+}
+.price-log li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: baseline;
+}
+.price-log-when {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.price-log-amt {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.price-log-why {
+  flex: 1 1 100%;
+  overflow-wrap: anywhere;
+}

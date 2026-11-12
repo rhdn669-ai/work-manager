@@ -749,6 +749,7 @@ export default function PurchaseDetailPage() {
       receivedQty: Number(ln.receivedQty) || 0,
       value: String(Number(ln.unitPrice) || ''),
       reason: '',
+      log: ln.priceLog || [],
     });
   }
 
@@ -4294,6 +4295,23 @@ export default function PurchaseDetailPage() {
             <p className="field-hint">
               「<strong>{priceModal.name}</strong>」 — 이 발주서의 이 줄만 바뀝니다. 품목 기본 단가는 그대로입니다.
             </p>
+            {/* 바꾼 기록 — 사유를 적어도 볼 곳이 없었다. 태블릿은 마우스 설명(title)이 안 뜬다
+                (2026-11-12 대표님 「사유를 적어도 아무곳도 안뜨네」) */}
+            {priceModal.log.length > 0 && (
+              <ul className="price-log" aria-label="단가 변경 기록">
+                {priceModal.log.map((e, i) => (
+                  <li key={i}>
+                    <span className="price-log-when">
+                      {e.at ? `${new Date(e.at).getMonth() + 1}/${new Date(e.at).getDate()}` : ''} {e.by}
+                    </span>
+                    <span className="price-log-amt">
+                      {(Number(e.from) || 0).toLocaleString()} → {(Number(e.to) || 0).toLocaleString()}원
+                    </span>
+                    <span className="price-log-why">{e.reason || '사유 없음'}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="form-group">
               <label>새 단가 (지금 {priceModal.was.toLocaleString()}원)</label>
               <input
