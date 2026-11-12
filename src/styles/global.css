@@ -26343,3 +26343,22 @@ a.lib-row-name:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* 발주서 단가 칸 — 발주 뒤 고친 줄에 처음 단가를 작게 (2026-11-12, .stock-real 과 같은 꼴).
+   width:0 + min-width:100% — 글자 길이가 열 폭을 밀지 않게 (탭 1340px 폭 배분 유지) */
+.price-was {
+  display: block;
+  width: 0;
+  min-width: 100%;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: right;
+  color: var(--text-muted);
+}
+.price-was.is-up {
+  color: var(--danger);
+}

@@ -89,6 +89,7 @@ import {
   supplierKey,
 } from '../../domain/supplierContacts';
 import { paidList, payButtonLabel, unpaidAmount } from '../../domain/payment';
+import { priceChangePatch, priceLogText, priceShift } from '../../domain/priceChange';
 import { poFingerprint } from '../../utils/poFingerprint';
 import { mergeSetLots, setLotsLabel, totalSetCount } from '../../utils/setLots';
 import { mergeBomLinks, bomLinksLabel } from '../../domain/purchaseBom';
@@ -437,6 +438,8 @@ export default function PurchaseDetailPage() {
   const [printShowBox, setPrintShowBox] = useState(false); // 실제 출력 시 BOX 열 렌더 여부 — 전체 PDF 출력에서만 켬
   // 발주 수량 변경 모달 — { idx, name, receivedQty, value } | null (보유자재 반영 감량)
   const [qtyModal, setQtyModal] = useState(null);
+  // 단가 변경 모달 — { idx, name, was, receivedQty, value, reason } | null (발주 뒤 그 줄만 인상·인하)
+  const [priceModal, setPriceModal] = useState(null);
 
   // 답장 — 실시간으로 받는다. 화면을 열어 둔 채 기다려도 수집되는 즉시 「답장 N」이 뜬다 (2026-10-06)
   useEffect(() => subscribeRepliesByPurchase(id, setReplies), [id]);
@@ -732,6 +735,36 @@ export default function PurchaseDetailPage() {
     }
     updateLine(qtyModal.idx, { qty: n });
     setQtyModal(null);
+  }
+
+  // 단가 변경 모달 열기 — 발주 뒤 그 줄만 값이 오른 경우. 품목 기본 단가는 건드리지 않는다 (domain/priceChange)
+  function openPriceModal(idx) {
+    const ln = formRef.current.items[idx];
+    if (!ln) return;
+    const master = ln.itemId ? itemMaster.find((m) => m.id === ln.itemId) : null;
+    setPriceModal({
+      idx,
+      name: ln.itemId && master ? master.name : ln.name || '(품목 미지정)',
+      was: Number(ln.unitPrice) || 0,
+      receivedQty: Number(ln.receivedQty) || 0,
+      value: String(Number(ln.unitPrice) || ''),
+      reason: '',
+    });
+  }
+
+  function savePriceModal() {
+    if (!priceModal) return;
+    const ln = formRef.current.items[priceModal.idx];
+    const patch = priceChangePatch(ln, priceModal.value, {
+      by: userProfile?.name || '',
+      reason: priceModal.reason,
+      at: Date.now(),
+    });
+    if (patch) {
+      updateLine(priceModal.idx, patch);
+      toast(`단가를 ${priceModal.was.toLocaleString()}원 → ${patch.unitPrice.toLocaleString()}원으로 고쳤습니다`);
+    }
+    setPriceModal(null);
   }
 
   // ---- 품목 불러오기 (BOM 상세 「품목 선택」 피커와 동일: 체크박스 다중선택 + 수량) ----
@@ -3058,13 +3091,31 @@ export default function PurchaseDetailPage() {
                               )}
                             </td>
                             <td data-label="단가">
+                              {/* 수량 칸과 같은 방식 — 눌러서 창으로 고친다. 발주 뒤 그 줄만 값이 오른 경우
+                                (2026-11-12 대표님). 고친 줄은 아래에 처음 단가를 작게 남긴다 */}
                               <input
-                                className="num-input bom-readonly-input"
+                                className={`num-input bom-readonly-input${isReadOnly ? '' : ' purchase-qty-clickable'}`}
                                 type="text"
                                 value={Number(ln.unitPrice) ? Number(ln.unitPrice).toLocaleString() : ''}
                                 readOnly
                                 tabIndex={-1}
+                                onClick={cellsLocked ? undefined : () => openPriceModal(idx)}
+                                title={
+                                  cellsLocked
+                                    ? isReadOnly
+                                      ? ''
+                                      : '고칠 권한이 없습니다'
+                                    : '클릭해 이 줄의 단가 변경 (품목 기본 단가는 그대로)'
+                                }
                               />
+                              {priceShift(ln) && (
+                                <small
+                                  className={`price-was no-print ${priceShift(ln).up ? 'is-up' : 'is-down'}`}
+                                  title={priceLogText(ln)}
+                                >
+                                  {priceShift(ln).up ? '▲' : '▼'} 처음 {priceShift(ln).was.toLocaleString()}
+                                </small>
+                              )}
                             </td>
                             <td data-label="합계" title={amount ? amount.toLocaleString() : ''}>
                               <input
@@ -4230,6 +4281,52 @@ export default function PurchaseDetailPage() {
                 취소
               </button>
               <button type="button" className="btn btn-primary" onClick={saveQtyModal}>
+                저장
+              </button>
+            </div>
+          </>
+        )}
+      </Modal>
+
+      <Modal isOpen={!!priceModal} onClose={() => setPriceModal(null)} title="단가 변경">
+        {priceModal && (
+          <>
+            <p className="field-hint">
+              「<strong>{priceModal.name}</strong>」 — 이 발주서의 이 줄만 바뀝니다. 품목 기본 단가는 그대로입니다.
+            </p>
+            <div className="form-group">
+              <label>새 단가 (지금 {priceModal.was.toLocaleString()}원)</label>
+              <input
+                aria-label="새 단가"
+                type="text"
+                inputMode="numeric"
+                autoFocus
+                value={priceModal.value ? Number(priceModal.value).toLocaleString() : ''}
+                onChange={(e) => setPriceModal({ ...priceModal, value: e.target.value.replace(/[^\d]/g, '') })}
+                placeholder="0"
+              />
+            </div>
+            <div className="form-group">
+              <label>사유 (선택)</label>
+              <input
+                aria-label="사유"
+                type="text"
+                value={priceModal.reason}
+                onChange={(e) => setPriceModal({ ...priceModal, reason: e.target.value })}
+                placeholder="예: 원자재 인상"
+              />
+              {priceModal.receivedQty > 0 && (
+                <p className="field-hint">
+                  이미 입고된 <strong>{priceModal.receivedQty}개</strong>도 새 단가로 계산됩니다. 결제한 뒤라면 오른
+                  만큼이 미결제로 다시 나옵니다.
+                </p>
+              )}
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" onClick={() => setPriceModal(null)}>
+                취소
+              </button>
+              <button type="button" className="btn btn-primary" onClick={savePriceModal}>
                 저장
               </button>
             </div>
