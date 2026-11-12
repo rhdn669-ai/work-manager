@@ -161,8 +161,8 @@ export default function MailSendPage() {
       return;
     }
     const totalSize = files.reduce((s, f) => s + (f.size || 0), 0);
-    if (totalSize > 8 * 1024 * 1024) {
-      toast('첨부 용량이 너무 큽니다 (총 8MB 이하).', 'error');
+    if (totalSize > 15 * 1024 * 1024) {
+      toast('첨부 용량이 너무 큽니다 (총 15MB 이하).', 'error');
       return;
     }
     setPreviewOpen(true);
@@ -521,7 +521,7 @@ export default function MailSendPage() {
                   }}
                 >
                   <Icon name="plus" className="pdf-dropzone-icon" />
-                  <span>파일을 끌어다 놓거나 클릭해서 첨부 (총 8MB 이하)</span>
+                  <span>파일을 끌어다 놓거나 클릭해서 첨부 (총 15MB 이하)</span>
                 </div>
                 {files.length > 0 && (
                   <ul className="mail-extra-list">

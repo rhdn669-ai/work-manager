@@ -170,6 +170,13 @@ function deductStock(need, tracked) {
 // 서버 렌더(브라우저 PDF)는 보통 7~13초. 응답이 아예 없으면 진행률이 영영 멈추므로
 // 시간을 끊어 실패로 돌린다 — 사람이 다시 눌러 볼 수 있어야 한다.
 const PDF_TIMEOUT_MS = 60000;
+// 메일 첨부 한도 (2026-11-12 대표님 「첨부파일 크기제한이 너무 낮음」).
+// 예전 6MB·9MB 는 구글 함수(요청 10MB)에 맞춘 값이었다. 지금은 사내 메일 서버(본문 30MB)로 나가고,
+// 네이버 SMTP 는 한 통에 약 38MB 까지 받는다(EHLO SIZE 39845888 실측). 다만 받는 쪽 메일함이
+// 보통 20~25MB 에서 막으므로, 부풀린(base64) 기준 24MB · 추가 첨부 원본 15MB 로 잡는다.
+const MAIL_EXTRA_MAX_MB = 15;
+const MAIL_TOTAL_B64_MAX_MB = 24;
+const MAIL_SEND_TIMEOUT_MS = 95000; // 큰 첨부는 올리는 데 오래 걸린다 — 관문이 100초에 끊기 직전까지
 function withTimeout(promise, ms, what) {
   let timer;
   return Promise.race([
@@ -2199,9 +2206,12 @@ export default function PurchaseDetailPage() {
         // 사용자가 추가한 첨부파일(도면·사양서 등)을 메일에 함께 첨부
         if (extraFiles.length > 0) {
           const totalExtra = extraFiles.reduce((s, f) => s + (f.size || 0), 0);
-          // 발주서·명함이 함께 가므로 추가 첨부만으로 6MB 를 넘기면 거의 확실히 못 보낸다
-          if (totalExtra > 6 * 1024 * 1024) {
-            toast('추가 첨부 용량이 너무 큽니다(총 6MB 이하). 일부를 빼고 다시 보내세요.', 'error');
+          if (totalExtra > MAIL_EXTRA_MAX_MB * 1024 * 1024) {
+            toast(
+              `추가 첨부 용량이 너무 큽니다(총 ${MAIL_EXTRA_MAX_MB}MB 이하). 일부를 빼고 다시 보내세요.`,
+              'error',
+              0,
+            );
             clearPct();
             return;
           }
@@ -2215,9 +2225,9 @@ export default function PurchaseDetailPage() {
         // 명함은 첨부로 실어 보낸다 — 상대 경로 이미지는 받는 쪽 메일함에서 깨진다
         attachments.push(...(await cardAttachment(cardName)));
         // 보내기 직전 실제 전송 크기 확인 — base64 는 원본보다 1/3 커져서,
-        // 원본 기준으로만 재면 다 만들어 놓고 서버에서 거부당한다(한계 10MB).
+        // 원본 기준으로만 재면 다 만들어 놓고 서버에서 거부당한다.
         const totalB64 = attachments.reduce((acc, a) => acc + (a.content?.length || 0), 0);
-        if (totalB64 > 9 * 1024 * 1024) {
+        if (totalB64 > MAIL_TOTAL_B64_MAX_MB * 1024 * 1024) {
           toast(
             `첨부 용량이 커서 보낼 수 없습니다 (약 ${Math.round(totalB64 / 1024 / 1024)}MB). 추가 첨부를 줄여 다시 보내세요.`,
             'error',
@@ -2230,7 +2240,7 @@ export default function PurchaseDetailPage() {
             { to, ...(ccList.length ? { cc: ccList.join(', ') } : {}), subject, html: sendHtml, attachments },
             { kind: 'purchase-order', purchaseId: id, vendor: supplierName, by: userProfile?.name || '' },
           ),
-          PDF_TIMEOUT_MS,
+          MAIL_SEND_TIMEOUT_MS,
           '메일 발송',
         );
         setPct(100);
@@ -4379,7 +4389,7 @@ export default function PurchaseDetailPage() {
                 </ul>
               )}
               <p className="field-hint">
-                발주서 PDF 외에 도면·사양서 등을 함께 보낼 수 있습니다. (추가 첨부 합계 8MB 이하)
+                발주서 PDF 외에 도면·사양서 등을 함께 보낼 수 있습니다. (추가 첨부 합계 {MAIL_EXTRA_MAX_MB}MB 이하)
               </p>
             </div>
             <div className="form-group">
