@@ -6,7 +6,6 @@ import { getLeaveBalance, getMyLeaves, getAllLeavesByYear } from '../services/le
 import { getSitesByManager, getAllSites } from '../services/siteService';
 import { getUsers } from '../services/userService';
 import { getDepartments } from '../services/departmentService';
-import { getPurchases } from '../services/purchaseService';
 import { getEvents } from '../services/eventService';
 import { formatMinutes, getMonthStart, getMonthEnd, formatDisplayDate } from '../utils/dateUtils';
 import HomeCalendar from '../components/common/HomeCalendar';
@@ -21,7 +20,7 @@ export default function DashboardPage() {
   const [siteCount, setSiteCount] = useState(0);
   const [adminStats, setAdminStats] = useState({ users: 0, departments: 0 });
   const [pendingList, setPendingList] = useState([]); // 결재 대기 목록 (관리자)
-  const [pendingMore, setPendingMore] = useState({ pay: 0, ot: 0, leave: 0 }); // 목록에 못 담은 나머지 수
+  const [pendingMore, setPendingMore] = useState({ ot: 0, leave: 0 }); // 목록에 못 담은 나머지 수
   const [recentApprovals, setRecentApprovals] = useState([]); // 최근 결재 결과 (직원)
   const [notices, setNotices] = useState([]); // 공지사항
   const [loading, setLoading] = useState(true);
@@ -60,9 +59,8 @@ export default function DashboardPage() {
         const activeUsers = users.filter((u) => u.isActive !== false && isRealStaff(u)).length;
         setAdminStats({ users: activeUsers, departments: departments.length });
 
-        const [pendingOt, purchases, leaves] = await Promise.all([
+        const [pendingOt, leaves] = await Promise.all([
           getPendingOvertimeRecords(),
-          getPurchases(),
           getAllLeavesByYear(year).catch(() => []),
         ]);
 
@@ -93,35 +91,12 @@ export default function DashboardPage() {
             to: '/admin/leaves',
           }));
 
-        const payItems = [];
-        for (const p of purchases) {
-          const req = p.paymentRequested;
-          if (!req) continue;
-          const paid = p.supplierPaid || {};
-          const unpaid = Object.keys(req).filter((k) => !paid[k]);
-          if (unpaid.length === 0) continue;
-          payItems.push({
-            key: `pay-${p.id}`,
-            badge: '결제',
-            badgeType: 'pay',
-            title: p.title || p.projectName || '구매 건',
-            sub: `결제 대기 ${unpaid.length}건`,
-            sortKey: '9999-99-99', // 결제 대기는 최상단 고정
-            to: '/admin/payment',
-          });
-        }
-
-        // 종류마다 자리를 나눠 준다 — 결제가 많으면 잔업·연차가 목록 밖으로 밀려
-        // 관리자 첫 화면에서 아예 안 보였다 (2026-09-08 대표님 「잔업·연차 승인건 이전처럼 보이게」)
+        // 여기는 직원 결재(잔업·연차)만 — 구매 결제 대기는 싣지 않는다. 결제는 사이드바 배지·결제 화면에서 본다
+        // (2026-11-12 대표님 「여기는 직원들 결재 대기만 구매 대기는 x」)
         const newest = (arr) => [...arr].sort((x, y) => (y.sortKey || '').localeCompare(x.sortKey || ''));
-        const merged = [
-          ...newest(payItems).slice(0, 5),
-          ...newest(otItems).slice(0, 5),
-          ...newest(leaveItems).slice(0, 5),
-        ];
+        const merged = [...newest(otItems).slice(0, 5), ...newest(leaveItems).slice(0, 5)];
         setPendingList(merged);
         setPendingMore({
-          pay: Math.max(0, payItems.length - 5),
           ot: Math.max(0, otItems.length - 5),
           leave: Math.max(0, leaveItems.length - 5),
         });
@@ -340,10 +315,9 @@ export default function DashboardPage() {
                     </Link>
                   </li>
                 ))}
-                {(pendingMore.pay > 0 || pendingMore.ot > 0 || pendingMore.leave > 0) && (
+                {(pendingMore.ot > 0 || pendingMore.leave > 0) && (
                   <li className="home-list-item home-list-more">
                     {[
-                      pendingMore.pay > 0 ? `결제 ${pendingMore.pay}건` : '',
                       pendingMore.ot > 0 ? `잔업 ${pendingMore.ot}건` : '',
                       pendingMore.leave > 0 ? `연차 ${pendingMore.leave}건` : '',
                     ]

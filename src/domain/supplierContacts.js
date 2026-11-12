@@ -31,12 +31,28 @@ export function ccOf(supplier) {
     .filter((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
 }
 
-// 발주서를 보낼 주소 한 줄 — 담당자 + 참조. 같은 주소가 두 번 들어가지 않게 거른다.
-// (지금은 메일 함수가 참조 칸을 따로 받지 않아 받는 사람에 함께 넣는다 — 2026-08-21 대표님)
-export function mailToLine(primary, supplier) {
+// 발주서 메일의 「참조」 칸에 채울 한 줄 — 받는 사람과 겹치는 주소·같은 주소 두 번은 거른다.
+// (2026-11-12 대표님 「발주서 보낼때도 참조 걸수있게」 — 받는 사람에 섞어 넣던 것을 참조 칸으로 뺐다)
+export function ccLine(primary, supplier) {
+  const seen = new Set(splitAddrs(primary).map((x) => x.toLowerCase()));
+  return ccOf(supplier)
+    .filter((x) => !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()))
+    .join(', ');
+}
+
+// 쉼표·세미콜론으로 적은 주소 한 줄 → 주소 목록
+export function splitAddrs(line) {
+  return String(line ?? '')
+    .split(/[,;]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+// 받는 사람 + 참조를 한 줄로 — 발송 기록·답장 맞추기는 «이 메일을 받은 모든 주소»를 본다
+export function allRecipients(to, cc) {
   const seen = new Set();
-  return [String(primary ?? '').trim(), ...ccOf(supplier)]
-    .filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()))
+  return [...splitAddrs(to), ...splitAddrs(cc)]
+    .filter((x) => !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()))
     .join(', ');
 }
 

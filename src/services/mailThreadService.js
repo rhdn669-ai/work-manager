@@ -9,6 +9,7 @@ import { collection, doc, setDoc, getDoc, getDocs, query, where, onSnapshot } fr
 import { db } from '../config/data';
 import { callSendEmail } from '../config/data';
 import { newMessageId, threadKeyOf } from '../utils/mailTemplate';
+import { allRecipients } from '../domain/supplierContacts';
 
 const threadsRef = collection(db, 'mailThreads');
 
@@ -75,7 +76,8 @@ export async function sendTrackedMail(data, meta = {}) {
   // 기록에 실패해도 메일은 이미 나갔다. 발송을 되돌릴 수는 없으니 삼키되 남긴다.
   await recordMailThread(key, {
     ...meta,
-    to: data.to,
+    // 참조로 받은 사람이 답장해도 짝을 찾도록 «받은 모든 주소»를 남긴다
+    to: allRecipients(data.to, data.cc),
     subject: data.subject,
     messageId: actual,
   }).catch((err) => console.error('메일 스레드 기록 실패', err));

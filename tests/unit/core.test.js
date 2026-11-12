@@ -2,7 +2,7 @@
 // 대상: 발주 구매처 도출·그룹핑·발행번호 / 연차 계산 / 출력 글자축소 / 날짜 유틸
 import { describe, it, expect, afterEach } from 'vitest';
 import { poNumber, deriveSupplier, mapPrintItems, computeSupplierList } from '../../src/utils/purchaseOrder';
-import { ccOf, mailToLine } from '../../src/domain/supplierContacts';
+import { allRecipients, ccLine, ccOf } from '../../src/domain/supplierContacts';
 import { paidList, paidTotal, hasLegacyPaid, unpaidAmount, nextSeq, payButtonLabel } from '../../src/domain/payment';
 import { calculateAccruedLeave } from '../../src/utils/leaveCalculator';
 import { effLen, specFontClass } from '../../src/utils/printText';
@@ -594,16 +594,21 @@ describe('구매처 — 참조(CC)', () => {
     expect(ccOf({ ccEmails: 'a@x.com, 홍길동, 010-1234' })).toEqual(['a@x.com']);
   });
 
-  it('참조가 없으면 담당자만', () => {
-    expect(mailToLine('me@x.com', {})).toBe('me@x.com');
+  it('참조가 없으면 참조 칸은 빈다', () => {
+    expect(ccLine('me@x.com', {})).toBe('');
   });
 
-  it('담당자 뒤에 참조를 붙인다', () => {
-    expect(mailToLine('me@x.com', { ccEmails: 'cc@y.com' })).toBe('me@x.com, cc@y.com');
+  it('구매처 참조가 참조 칸으로 들어간다', () => {
+    expect(ccLine('me@x.com', { ccEmails: 'cc@y.com; dd@z.com' })).toBe('cc@y.com, dd@z.com');
   });
 
-  it('같은 주소가 두 번 들어가지 않는다 (대소문자 무시)', () => {
-    expect(mailToLine('me@x.com', { ccEmails: 'ME@X.com, cc@y.com' })).toBe('me@x.com, cc@y.com');
+  it('받는 사람과 같은 주소는 참조에서 뺀다 (대소문자 무시)', () => {
+    expect(ccLine('me@x.com', { ccEmails: 'ME@X.com, cc@y.com, CC@y.com' })).toBe('cc@y.com');
+  });
+
+  it('받은 모든 주소 — 받는 사람 뒤에 참조, 겹치면 한 번만', () => {
+    expect(allRecipients('me@x.com, b@y.com', 'B@Y.com; cc@z.com')).toBe('me@x.com, b@y.com, cc@z.com');
+    expect(allRecipients('me@x.com', '')).toBe('me@x.com');
   });
 });
 

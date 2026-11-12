@@ -79,7 +79,15 @@ import {
 import { addMailLog } from '../../services/mailService';
 import MailReplyList from '../../components/common/MailReplyList';
 import PurchaseOrderPrintForm from '../../components/admin/PurchaseOrderPrintForm';
-import { contactsOf, hasChoice, mailToLine, resolveEmail, supplierKey } from '../../domain/supplierContacts';
+import {
+  allRecipients,
+  ccLine,
+  contactsOf,
+  hasChoice,
+  resolveEmail,
+  splitAddrs,
+  supplierKey,
+} from '../../domain/supplierContacts';
 import { paidList, payButtonLabel, unpaidAmount } from '../../domain/payment';
 import { poFingerprint } from '../../utils/poFingerprint';
 import { mergeSetLots, setLotsLabel, totalSetCount } from '../../utils/setLots';
@@ -1887,6 +1895,7 @@ export default function PurchaseDetailPage() {
     contact = null,
     contactName = '',
     bodyText = '',
+    cc = '',
   ) {
     const build = (arr) =>
       `${arr
@@ -1902,6 +1911,7 @@ export default function PurchaseDetailPage() {
       contact,
       contactName,
       to: toEmail,
+      cc,
       subject,
       html: htmlBody,
       // 이 건만 고쳐 보낼 수 있게 본문 글을 따로 싣는다 — 공통 문구(form.mailBody)는 건드리지 않는다
@@ -2065,6 +2075,7 @@ export default function PurchaseDetailPage() {
     const {
       supplierName,
       to,
+      cc = '',
       subject,
       html,
       fileName,
@@ -2098,14 +2109,22 @@ export default function PurchaseDetailPage() {
       clearPct();
       return;
     }
-    // 받는 사람은 담당자 + 참조(CC)라 여럿일 수 있다 — 한 줄에 쉼표로 들어온다
-    const toList = String(to || '')
-      .split(/[,;]/)
-      .map((x) => x.trim())
-      .filter(Boolean);
-    const badTo = toList.find((x) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
-    if (toList.length === 0 || badTo) {
-      toast(badTo ? `받는 사람 주소가 올바르지 않습니다: ${badTo}` : '받는 사람 메일 주소를 입력해 주세요.', 'error');
+    // 받는 사람·참조 모두 여럿일 수 있다 — 한 줄에 쉼표로 들어온다
+    const toList = splitAddrs(to);
+    const ccList = splitAddrs(cc);
+    const isAddr = (x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x);
+    const badTo = toList.find((x) => !isAddr(x));
+    const badCc = ccList.find((x) => !isAddr(x));
+    if (toList.length === 0 || badTo || badCc) {
+      toast(
+        badTo
+          ? `받는 사람 주소가 올바르지 않습니다: ${badTo}`
+          : badCc
+            ? `참조 주소가 올바르지 않습니다: ${badCc}`
+            : '받는 사람 메일 주소를 입력해 주세요.',
+        'error',
+      );
+      clearPct();
       return;
     }
     setPct(5);
@@ -2205,7 +2224,7 @@ export default function PurchaseDetailPage() {
         }
         await withTimeout(
           sendTrackedMail(
-            { to, subject, html: sendHtml, attachments },
+            { to, ...(ccList.length ? { cc: ccList.join(', ') } : {}), subject, html: sendHtml, attachments },
             { kind: 'purchase-order', purchaseId: id, vendor: supplierName, by: userProfile?.name || '' },
           ),
           PDF_TIMEOUT_MS,
@@ -2223,7 +2242,7 @@ export default function PurchaseDetailPage() {
           total: 1,
           okCount: 1,
           failCount: 0,
-          recipients: [{ name: supplierName, email: to }],
+          recipients: [{ name: supplierName, email: allRecipients(to, cc) }],
           fileNames: attachments.map((a) => a.filename).filter((n) => n && !n.endsWith('.png')),
           kind: 'purchase-order',
           purchaseId: id,
@@ -3443,17 +3462,18 @@ export default function PurchaseDetailPage() {
                                 }
                                 openMailPreview(
                                   sup.name,
-                                  // 담당자 + 그 업체 참조(CC) — 구매처 등록의 「참조」 칸
-                                  mailToLine(
-                                    sup.email,
-                                    suppliers.find((x) => x.name === sup.name),
-                                  ),
+                                  sup.email,
                                   mailSubject,
                                   mailHtml,
                                   supPoNo,
                                   sup.contact ?? null,
                                   sup.contactName || '',
                                   bodyText, // 늘 쓰는 문구 — 모달에 채워 두고 이 건만 고쳐 보낸다
+                                  // 그 업체 참조(CC) — 구매처 등록의 「참조」 칸이 메일 창 「참조」로 들어간다
+                                  ccLine(
+                                    sup.email,
+                                    suppliers.find((x) => x.name === sup.name),
+                                  ),
                                 );
                               };
                               const rowKey = supplierKey(sup.name, sup.contact ?? null);
@@ -4222,9 +4242,18 @@ export default function PurchaseDetailPage() {
                 onChange={(e) => setMailPreview((p) => ({ ...p, to: e.target.value }))}
                 placeholder="담당자 주소 (여러 명은 쉼표로)"
               />
+            </div>
+            <div className="form-group">
+              <label>참조</label>
+              <input
+                aria-label="참조"
+                type="text"
+                value={mailPreview.cc || ''}
+                onChange={(e) => setMailPreview((p) => ({ ...p, cc: e.target.value }))}
+                placeholder="함께 받을 주소 (여러 명은 쉼표로)"
+              />
               <p className="field-hint">
-                구매처에 「참조」를 적어 두면 담당자와 함께 자동으로 들어옵니다. 이 건만 빼거나 더하려면 여기서
-                고치세요.
+                구매처에 「참조」를 적어 두면 자동으로 들어옵니다. 이 건만 빼거나 더하려면 여기서 고치세요.
               </p>
             </div>
             <div className="form-group">

@@ -6,6 +6,7 @@
 // 보내는 일은 NAS 의 «메일 살림»(supabase-mailer)이 한다. 관문(Kong)의 /mail/v1/ 로 들어간다.
 import { sb } from './serverData';
 import { callSendEmail as callGoogleMail } from './firebase';
+import { allRecipients } from '../domain/supplierContacts';
 
 const URL = import.meta.env.VITE_SB_URL || '';
 const ANON = import.meta.env.VITE_SB_ANON_KEY || '';
@@ -17,7 +18,9 @@ export async function callSendEmail(data) {
     return await sendViaServer(data);
   } catch (e) {
     console.warn('[메일] 사내 서버 발송 실패 — 구글로 보냅니다:', e?.message || e);
-    return callGoogleMail(data);
+    // 구글 함수는 참조 칸을 모른다 — 참조가 빠지지 않게 받는 사람에 합쳐 보낸다
+    const { cc, ...rest } = data;
+    return callGoogleMail(cc ? { ...rest, to: allRecipients(data.to, cc) } : data);
   }
 }
 

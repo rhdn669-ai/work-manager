@@ -90,7 +90,7 @@ const transporter = nodemailer.createTransport({
   maxConnections: 1,
 });
 
-async function sendMail({ to, subject, html, attachments, messageId, inReplyTo, references }) {
+async function sendMail({ to, cc, subject, html, attachments, messageId, inReplyTo, references }) {
   if (!to || !subject) {
     const e = new Error('수신자와 제목은 필수입니다.');
     e.status = 400;
@@ -135,9 +135,18 @@ async function sendMail({ to, subject, html, attachments, messageId, inReplyTo, 
     .slice(-20)
     .join(' ');
 
+  // 참조 — 주소 모양인 것만 싣는다 (2026-11-12 발주서 메일 「참조」 칸)
+  const safeCc = String(cc || '')
+    .split(/[,;]/)
+    .map((x) => x.trim())
+    .filter((x) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(x))
+    .slice(0, 20)
+    .join(', ');
+
   const info = await transporter.sendMail({
     from: `"(주)아이오피엔" <${FROM_ADDR}>`,
     to,
+    ...(safeCc ? { cc: safeCc } : {}),
     subject,
     html,
     attachments: safeAttachments,
@@ -569,7 +578,7 @@ const server = http.createServer(async (req, res) => {
   const url = (req.url || '').split('?')[0].replace(/\/+$/, '') || '/';
 
   try {
-    if (url === '/health') return send(200, { ok: true, user: FROM_ADDR });
+    if (url === '/health') return send(200, { ok: true, user: FROM_ADDR, cc: true });
 
     if (url === '/send' && req.method === 'POST') {
       if (!verifyToken(req.headers.authorization)) return send(401, { error: '로그인이 필요합니다.' });
