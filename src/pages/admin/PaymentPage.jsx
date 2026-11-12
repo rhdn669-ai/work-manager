@@ -467,6 +467,13 @@ export default function PaymentPage() {
   // 결제 완료·결제일 고치기 창 — 실제로 돈이 나간 날을 고른다 (2026-11-03 대표님 「실제 결제 완료 처리 한 날짜도 입력」)
   const [payDlg, setPayDlg] = useState(null); // { r, mode: 'pay' | 'edit', date: 'YYYY-MM-DD' }
   const pay = (r) => setPayDlg({ r, mode: 'pay', date: todayStr });
+  const payAllDlg = (rows) =>
+    setPayDlg({
+      rows,
+      mode: 'all',
+      date: todayStr,
+      r: { supplier: rows[0].supplier, total: rows.reduce((a, x) => a + x.total, 0) },
+    });
   const editPaidAt = (r) => setPayDlg({ r, mode: 'edit', date: fmtLong(r.paidAt, todayStr).replace(/\./g, '-') });
   // 오늘이면 지금 시각, 지난날이면 그날 정오 — 시간대가 달라도 날짜가 하루 밀리지 않게
   const paidAtOf = (ymd) => {
@@ -480,6 +487,7 @@ export default function PaymentPage() {
     setPayDlg(null);
     const paidAt = paidAtOf(date);
     if (mode === 'pay') return doPay(r, paidAt);
+    if (mode === 'all') return payAll(payDlg.rows, r.supplier, paidAt);
     setBusy(`${r.manualId || r.purchaseId}-${r.supplier}-${r.seq || 1}`);
     try {
       if (r.isManual) {
@@ -497,14 +505,30 @@ export default function PaymentPage() {
     }
   }
 
-  async function doPay(r, paidAt) {
+  // 같은 업체의 결제 대기 건을 한 번에 — 한 건씩 차례로 처리하고 결과만 한 번 알린다
+  // (2026-11-13 대표님 「같은 업체는 전체결제 완료 버튼」)
+  async function payAll(rows, supplier, paidAt) {
+    let ok = 0;
+    for (const r of rows) if (await doPay(r, paidAt, true)) ok += 1;
+    const fail = rows.length - ok;
+    toast(
+      fail
+        ? `「${supplier}」 ${rows.length}건 중 ${ok}건 결제 완료 · ${fail}건 실패 — 남은 건을 확인해 주세요.`
+        : `「${supplier}」 ${ok}건 모두 결제 완료 처리했습니다.`,
+      fail ? 'error' : 'success',
+      0,
+    );
+  }
+
+  // quiet — 묶음 처리 중에는 건별 알림을 띄우지 않는다. 성공 여부를 돌려준다.
+  async function doPay(r, paidAt, quiet = false) {
     setBusy(`${r.manualId || r.purchaseId}-${r.supplier}-${r.seq || 1}`);
     try {
       if (r.isManual) {
         await markManualPaid(r.manualId, userProfile?.name || '', paidAt);
         loadManual();
-        toast('결제 완료 처리했습니다.');
-        return;
+        if (!quiet) toast('결제 완료 처리했습니다.');
+        return true;
       }
       await markSupplierPaid(r.purchaseId, r.supplierKey || r.supplier, userProfile?.name || '', r.supply, paidAt);
       applyPaidLocal(r.purchaseId, r.supplierKey || r.supplier, {
@@ -523,9 +547,12 @@ export default function PaymentPage() {
       if (settled) {
         setPurchases((prev) => prev.map((p) => (p.id === r.purchaseId ? { ...p, status: 'settled' } : p)));
         toast(`결제 완료 — 「${r.title}」 결제·입고가 모두 끝나 결제완료로 넘겼습니다.`, 'success', 0);
-      } else toast('결제 완료 처리했습니다.');
+      } else if (!quiet) toast('결제 완료 처리했습니다.');
+      return true;
     } catch (err) {
-      toast('처리 오류: ' + (err.message || err), 'error');
+      if (!quiet) toast('처리 오류: ' + (err.message || err), 'error');
+      else console.error('결제 완료 실패', r.supplier, r.purchaseId || r.manualId, err);
+      return false;
     } finally {
       setBusy('');
     }
@@ -735,6 +762,17 @@ export default function PaymentPage() {
                         <Icon name="doc" className="btn-ic" />
                         사업자등록증
                       </button>
+                      {f.pending > 1 && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-primary"
+                          onClick={() => payAllDlg(f.rows.filter((r) => !r.paid))}
+                          disabled={!!busy}
+                          title="이 업체의 결제 대기 건을 한 번에 결제 완료 처리합니다"
+                        >
+                          전체 결제 완료 {f.pending}건
+                        </button>
+                      )}
                     </div>
                   )}
                   {open && (
@@ -1009,7 +1047,7 @@ export default function PaymentPage() {
       <Modal
         isOpen={!!payDlg}
         onClose={() => setPayDlg(null)}
-        title={payDlg?.mode === 'edit' ? '결제일 고치기' : '결제 완료'}
+        title={payDlg?.mode === 'edit' ? '결제일 고치기' : payDlg?.mode === 'all' ? '전체 결제 완료' : '결제 완료'}
       >
         {payDlg && (
           <form
@@ -1019,7 +1057,9 @@ export default function PaymentPage() {
             }}
           >
             <p style={{ margin: '0 0 12px' }}>
-              <strong>{payDlg.r.supplier}</strong> · {payDlg.r.total.toLocaleString()}원(VAT 포함)
+              <strong>{payDlg.r.supplier}</strong>
+              {payDlg.mode === 'all' ? ` · 결제 대기 ${payDlg.rows.length}건 전부` : ''} ·{' '}
+              {payDlg.r.total.toLocaleString()}원(VAT 포함)
             </p>
             <div className="form-group">
               <label htmlFor="pay-date">실제 결제일</label>
@@ -1037,7 +1077,11 @@ export default function PaymentPage() {
                 취소
               </button>
               <button type="submit" className="btn btn-primary" disabled={!payDlg.date}>
-                {payDlg.mode === 'edit' ? '저장' : '결제 완료'}
+                {payDlg.mode === 'edit'
+                  ? '저장'
+                  : payDlg.mode === 'all'
+                    ? `${payDlg.rows.length}건 결제 완료`
+                    : '결제 완료'}
               </button>
             </div>
           </form>
