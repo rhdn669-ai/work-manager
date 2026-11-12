@@ -1895,7 +1895,7 @@ export default function PurchaseDetailPage() {
     contact = null,
     contactName = '',
     bodyText = '',
-    cc = '',
+    ccOptions = [],
   ) {
     const build = (arr) =>
       `${arr
@@ -1911,7 +1911,10 @@ export default function PurchaseDetailPage() {
       contact,
       contactName,
       to: toEmail,
-      cc,
+      // 참조는 자동으로 넣지 않는다 — 구매처에 적어 둔 참조를 창에서 골라 건다
+      // (2026-11-12 대표님 「참조는 자동 아니고 구매처에 적어둔 참조를 선택하는 방식」)
+      cc: '',
+      ccOptions,
       subject,
       html: htmlBody,
       // 이 건만 고쳐 보낼 수 있게 본문 글을 따로 싣는다 — 공통 문구(form.mailBody)는 건드리지 않는다
@@ -3469,10 +3472,12 @@ export default function PurchaseDetailPage() {
                                   sup.contact ?? null,
                                   sup.contactName || '',
                                   bodyText, // 늘 쓰는 문구 — 모달에 채워 두고 이 건만 고쳐 보낸다
-                                  // 그 업체 참조(CC) — 구매처 등록의 「참조」 칸이 메일 창 「참조」로 들어간다
-                                  ccLine(
-                                    sup.email,
-                                    suppliers.find((x) => x.name === sup.name),
+                                  // 그 업체 참조(CC) — 구매처 등록의 「참조」 칸. 메일 창에서 고를 거리로만 넘긴다
+                                  splitAddrs(
+                                    ccLine(
+                                      sup.email,
+                                      suppliers.find((x) => x.name === sup.name),
+                                    ),
                                   ),
                                 );
                               };
@@ -4245,6 +4250,33 @@ export default function PurchaseDetailPage() {
             </div>
             <div className="form-group">
               <label>참조</label>
+              {mailPreview.ccOptions?.length > 0 && (
+                <div className="mail-cc-pick" role="group" aria-label="구매처에 적어 둔 참조">
+                  {mailPreview.ccOptions.map((addr) => {
+                    const on = splitAddrs(mailPreview.cc).some((x) => x.toLowerCase() === addr.toLowerCase());
+                    return (
+                      <button
+                        type="button"
+                        key={addr}
+                        className={`filter-chip${on ? ' on' : ''}`}
+                        aria-pressed={on}
+                        onClick={() =>
+                          setMailPreview((p) => ({
+                            ...p,
+                            cc: on
+                              ? splitAddrs(p.cc)
+                                  .filter((x) => x.toLowerCase() !== addr.toLowerCase())
+                                  .join(', ')
+                              : allRecipients(p.cc, addr),
+                          }))
+                        }
+                      >
+                        {addr}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <input
                 aria-label="참조"
                 type="text"
@@ -4252,9 +4284,7 @@ export default function PurchaseDetailPage() {
                 onChange={(e) => setMailPreview((p) => ({ ...p, cc: e.target.value }))}
                 placeholder="함께 받을 주소 (여러 명은 쉼표로)"
               />
-              <p className="field-hint">
-                구매처에 「참조」를 적어 두면 자동으로 들어옵니다. 이 건만 빼거나 더하려면 여기서 고치세요.
-              </p>
+              <p className="field-hint">구매처에 적어 둔 참조는 위에서 눌러 고릅니다. 다른 주소는 직접 적으세요.</p>
             </div>
             <div className="form-group">
               <label>제목</label>

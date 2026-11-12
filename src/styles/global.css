@@ -26330,3 +26330,16 @@ a.lib-row-name:hover {
 .bom-picker-head-pick {
   flex: 0 0 62px;
 }
+
+/* 발주서 메일 창 — 구매처에 적어 둔 참조를 눌러 고르는 줄 (2026-11-12) */
+.mail-cc-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.mail-cc-pick .filter-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
