@@ -45,6 +45,7 @@ import {
   MISC_VENDOR,
 } from '../../domain/marginClosing';
 import { useArrived } from '../../utils/useArrived';
+import { isSitePickableOn } from '../../utils/siteRules';
 import '../../styles/margin-closing.css';
 
 const won = (n) => (Number(n) || 0).toLocaleString();
@@ -204,14 +205,17 @@ export default function MarginClosingPage() {
     return [...names].sort((a, b) => a.localeCompare(b)).map((n) => ({ value: n, label: n }));
   }, [suppliers, expense]);
 
+  // 새 항목을 걸 수 있는 프로젝트만 — 끝난(완료·기간 밖) 프로젝트는 고르는 목록에서 뺀다 (2026-11-12 대표님).
+  // 이미 적힌 항목은 siteName 글자로 남아 있어 그대로 보인다.
   const siteOptions = useMemo(
     () =>
       sites
+        .filter((st) => isSitePickableOn(st, `${year}-${String(month).padStart(2, '0')}-01`))
         .map((st) => st.name)
         .filter(Boolean)
         .sort((a, b) => a.localeCompare(b))
         .map((n) => ({ value: n, label: n })),
-    [sites],
+    [sites, year, month],
   );
 
   const itemOptions = useMemo(
