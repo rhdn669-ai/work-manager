@@ -1321,19 +1321,24 @@
   font-size: var(--font-xs);
   font-weight: 700;
 }
+/* BOX 사이는 품목 사이 선보다 확실히 갈라 보이게 — 회색 띠로 끊고 머리줄은 남색 바탕 (2026-11-13 대표님 「박스별 구분선이 명확히 안 보임」) */
 .os-box {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-strong);
+}
+.os-box + .os-box {
+  border-top: 8px solid var(--bg);
 }
 .os-box-head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--grey-50);
-  font-size: var(--font-sm);
+  padding: var(--space-3) var(--space-4);
+  background: var(--primary-soft);
+  border-bottom: 1px solid var(--border-strong);
+  font-size: var(--font-md);
 }
 .os-box-name {
-  font-weight: 700;
+  font-weight: 800;
   color: var(--text);
 }
 .os-box-out {
