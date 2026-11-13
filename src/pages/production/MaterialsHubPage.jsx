@@ -27,6 +27,8 @@ import IntakeLogPage from './IntakeLogPage';
 import { PARITY, PARITY_LABEL, parityOf } from '../../domain/panelParity';
 import { useAuth } from '../../contexts/useAuth';
 import { isDefectOnly } from '../../utils/workspace';
+import { useOutShort } from '../../utils/useOutShort';
+import FieldMissing from '../../components/production/FieldMissing';
 
 // 자재 허브 — 호기 자재 체크와 갈래별 재고를 한 화면의 탭으로
 // (2026-09-05 대표님 안 B 2단계 「자재 화면 3 → 1」). 옛 주소(/production/:id/materials,
@@ -91,6 +93,14 @@ export default function MaterialsHubPage() {
       (t.value !== 'paidstock' || hasPaidStock(company)) && (t.value !== 'projectstock' || usesProjectGroups(company)),
   );
   const tab = tabs.some((t) => t.value === sp.get('tab')) ? sp.get('tab') : 'check';
+  // 현장 미입고 — 공용 아이디가 「미입고」로 표시한 품목을 맨 위에 모아 보인다 (2026-11-13 대표님).
+  // 공용 아이디 자신에겐 안 띄운다(자기 화면에서 이미 본다)
+  const shared = isDefectOnly(userProfile);
+  const fieldPanels = useMemo(
+    () => (shared ? [] : panels.filter((p) => !p.회사 || p.회사 === company)),
+    [shared, panels, company],
+  );
+  const field = useOutShort(fieldPanels, has('materials') ? materials : null);
 
   // push — 화면이 바뀌는 이동(탭)은 기록에 쌓아 뒤로가기가 바로 앞 화면으로 오게 한다
   // (2026-11-05 대표님 「뒤로가기시 바로 이전화면으로」). 호기 고르기처럼 자주 바뀌는 것은 그대로 덮어쓴다
@@ -252,6 +262,10 @@ export default function MaterialsHubPage() {
             setProdCompany(c);
             patch({ company: c, panel: '' });
           }}
+        />
+        <FieldMissing
+          list={field.list}
+          onOpen={(p, box) => patch({ tab: 'check', panel: p.id, box, sup: '', pg: '' }, { push: true })}
         />
       </div>
 

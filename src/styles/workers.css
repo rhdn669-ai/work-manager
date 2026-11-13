@@ -1502,19 +1502,18 @@
   font-size: var(--font-md);
   font-weight: 700;
 }
-.os-sent {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 48px;
+/* 종결할 수 없을 때 — 단추 대신 까닭 한 줄 */
+.os-wait {
+  margin: 0;
+  padding: var(--space-3);
   border-radius: var(--radius-sm);
-  background: var(--danger-tint);
-  color: var(--danger);
+  background: var(--grey-50);
+  color: var(--text-secondary);
   font-size: var(--font-sm);
-  font-weight: 700;
+  text-align: center;
 }
-.os-sent svg {
-  width: 16px;
-  height: 16px;
+/* 다 받은 품목 — 초록 「입고완료」 */
+.os-qty.is-done .os-qty-cap {
+  color: var(--success);
+  font-weight: 700;
 }

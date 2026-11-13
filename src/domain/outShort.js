@@ -73,11 +73,12 @@ export function outBoxState(variantRows, received, panel, box) {
     });
   const shortN = rows.filter((x) => x.short > 0).length;
   const diffN = rows.filter((x) => x.diff).length;
-  const open = shortN > 0 || diffN > 0;
-  return { rows, shortN, diffN, closed: !!out.종결 && !open, requested: !!out.요청 && open };
+  return { rows, shortN, diffN, closed: !!out.종결 && shortN === 0 && diffN === 0 };
 }
 
-/** 생산현황 자재 칸 표시 — { [box]: 'closed' | 'request' } (출고 안 한 BOX 는 빠진다) */
+/** 생산현황 자재 칸 표시 — { [box]: 'closed' | 'request' } (출고 안 한 BOX 는 빠진다)
+ *  「현장 요청」은 작업자가 「미입고」를 누른 줄이 있을 때만 — 부족은 사무실이 이미 아는 숫자라 따로 알리지 않는다
+ *  (2026-11-13 대표님 「부족 알림 단어로 체크하는게 이상한데」 → 알림 단추 없애고 미입고로) */
 export function outFlags(variantRows, received, panel) {
   const res = {};
   for (const b of CHECKABLE_BOXES) {
@@ -85,9 +86,25 @@ export function outFlags(variantRows, received, panel) {
     const s = outBoxState(variantRows, received, panel, b);
     if (!s) continue;
     if (s.closed) res[b] = 'closed';
-    else if (s.requested || s.diffN > 0) res[b] = 'request';
+    else if (s.diffN > 0) res[b] = 'request';
   }
   return res;
+}
+
+/** 사무실 자재 화면 맨 위 「현장 미입고」 목록 — 줄 하나씩 펼친다
+ *  list = outShortList 결과 → [{ panel, box, row, got, need, by, at }] */
+export function fieldMissing(list) {
+  const out = [];
+  for (const { panel, boxes } of list || []) {
+    for (const b of boxes) {
+      for (const x of b.rows) {
+        if (!x.diff) continue;
+        const d = b.out?.다름?.[x.row.id] || {};
+        out.push({ panel, box: b.box, row: x.row, got: x.got, need: x.need, by: d.by || '', at: d.at || '' });
+      }
+    }
+  }
+  return out;
 }
 
 /** 공용 아이디 「출고 부족 자재」 목록 — 출고 전 호기에서 자재 출고를 찍고 아직 종결 안 한 BOX.

@@ -1896,7 +1896,7 @@ export default function PanelMaterialsPage({
                           const d = o?.다름?.[r.id];
                           return d && isDiff(o, r.id, receivedQty(recOf(r), r.id)) ? (
                             <span className="pmat-field-diff">
-                              현장: 실물 다름 · {d.by} {fmtShort(d.at)}
+                              현장 미입고 · {d.by} {fmtShort(d.at)}
                             </span>
                           ) : null;
                         })()}

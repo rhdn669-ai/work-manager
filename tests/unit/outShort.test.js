@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  fieldMissing,
   outFlags,
   outShortByBox,
   outShortFor,
@@ -93,10 +94,11 @@ describe('outShortList', () => {
     const fixed = { p1: { 'P/W BOX': { a: { qty: 3 }, b: { qty: 2 } } } };
     expect(outShortList([p], fixed, byProject)[0].boxes[0].diffN).toBe(0);
   });
-  it('부족 알림은 모자란 동안만 켜져 있다', () => {
-    const p = withOut({ 요청: { at: '2026-11-13', by: '김' } });
-    expect(outShortList([p], { p1: {} }, byProject)[0].boxes[0].requested).toBe(true);
-    expect(outShortList([p], full, byProject)[0].boxes[0].requested).toBe(false);
+  it('현장 미입고 목록 — 미입고로 표시한 줄만, 누가·언제와 함께', () => {
+    const p = withOut({ 다름: { a: { at: '2026-11-13', by: '김철수', qty: 4 } } });
+    const items = fieldMissing(outShortList([p], full, byProject));
+    expect(items.map((x) => [x.box, x.row.id, x.got, x.need, x.by])).toEqual([['P/W BOX', 'a', 4, 4, '김철수']]);
+    expect(fieldMissing(outShortList([withOut({})], full, byProject))).toEqual([]);
   });
   it('toggleDiff 는 켜고 끈다', () => {
     const on = toggleDiff({ at: 'x' }, 'a', 4, '김', '2026-11-13');
@@ -106,7 +108,9 @@ describe('outShortList', () => {
   it('자재 칸 표시 — 종결·현장 요청', () => {
     const flags = (p, m) => outFlags(bom, m, p);
     expect(flags(withOut({ 종결: { at: 'd' } }), full['p1'])).toEqual({ 'P/W BOX': 'closed' });
-    expect(flags(withOut({ 요청: { at: 'd' } }), {})).toEqual({ 'P/W BOX': 'request' });
+    // 「현장 요청」은 미입고 표시가 있을 때만 — 그냥 모자란 것은 사무실이 이미 아는 숫자다
+    expect(flags(withOut({}), {})).toEqual({});
+    expect(flags(withOut({ 다름: { a: { qty: 4 } } }), full['p1'])).toEqual({ 'P/W BOX': 'request' });
     expect(flags(withOut({}), full['p1'])).toEqual({});
   });
   it('출고된 호기는 뺀다', () => {
