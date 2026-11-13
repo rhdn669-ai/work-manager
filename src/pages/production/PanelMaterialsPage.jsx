@@ -1833,7 +1833,10 @@ export default function PanelMaterialsPage({
                 const outScope = !inScope(r); // 이 호기 방향이 아님 — 회색, 셈 없음
                 const skipped = isSkipped(recOf(r), r.id);
                 const short = skipped || outScope ? 0 : shortageOf(r.qty, got);
-                const done = outScope || rowDone(r, recOf(r));
+                // 다 찼나 — 저장값이 아니라 «화면에 보이는 수(got)»로. 숫자는 누르는 즉시 바뀌는데 초록은
+                // 서버 저장이 끝나야 칠해져 한 박자 늦었다 (2026-11-14 대표님 「초록색 처리가 늦음」)
+                const need = Number(r.qty) || 0;
+                const done = outScope || need <= 0 || skipped || got >= need;
                 const meta = recOf(r)[r.id];
                 // 「전체」— BOX 가 바뀌는 자리에 구분줄 (재고 표와 같은 모양). 검색도 이제 고른 BOX 안에서만
                 // 찾으므로 한 BOX 탭에서는 구분줄이 필요 없다 (2026-09-28)
