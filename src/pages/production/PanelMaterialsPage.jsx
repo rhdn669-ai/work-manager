@@ -61,6 +61,7 @@ import {
 } from '../../domain/matLog';
 import { writeMatLog, resetMatRow } from '../../services/matLogService';
 import { undoPlan } from '../../domain/matUndo';
+import { outShortByBox as outShortByBoxOf } from '../../domain/outShort';
 import { receivedQty, shortageOf, rowDone, boxKindComplete, boxSummary, isSkipped } from '../../domain/panelMaterials';
 import { shortageSummary, unitShort } from '../../domain/shortagePrint';
 import { stockMoves } from '../../domain/stockSync';
@@ -69,7 +70,6 @@ import { localStamp } from '../../utils/printText';
 import { getToday, fmtShort } from '../../utils/dateUtils';
 import {
   matOut,
-  sheetOnlyLocal,
   noMatOut,
   noMatCheck,
   sheetOut,
@@ -427,24 +427,11 @@ export default function PanelMaterialsPage({
 
   // 자재 출고 때 모자란 종류 수 — 도급·사급만 센다(탭과 무관). 판금은 묶음째 따로 나간다(sheetShort).
   // 줄이 없는 BOX 는 세지 않는다 (2026-10-30 대표님 「박스눌렀을때 출고랑 판금 눌렀을때 출고 묶음」)
-  const outShortByBox = useMemo(() => {
-    const forVariant = bomItemsForVariant(bomRowsFull, link?.variantKey || '');
-    const out = {};
-    for (const b of CHECKABLE_BOXES) {
-      // 셀 도급·사급 줄이 없는 BOX 는 자재 출고가 없다 — 판금 묶음 출고로 나간다.
-      // 메티스 정방향 LOCAL 만은 판금뿐이어도 자기 출고 단추를 둔다 — 모자란 수는 0
-      // (2026-11-05 대표님 「판금이 따로있으니 정방향 로컬 출고버튼 만들고」)
-      // ROBOT 은 판금도 자재 출고에 넣는다 (2026-11-02 대표님 「로봇 자재 출고 처리시 판금 포함」)
-      const list = bomRowsForBox(forVariant, b).filter((r) => (!isMade(r) || SHEET_WITH_BOX.includes(b)) && inScope(r));
-      if (list.length === 0) {
-        if (panel && sheetOnlyLocal(panel, b) && bomRowsForBox(forVariant, b).length) out[b] = 0;
-        continue;
-      }
-      const got = received[b] || {};
-      out[b] = list.filter((r) => !isSkipped(got, r.id) && shortageOf(r.qty, receivedQty(got, r.id)) > 0).length;
-    }
-    return out;
-  }, [bomRowsFull, link?.variantKey, received, inScope, panel]);
+  // 셈은 domain/outShort 한 곳에 — 공용 아이디 「출고 부족 자재」 화면과 같은 숫자가 나온다 (2026-11-13)
+  const outShortByBox = useMemo(
+    () => outShortByBoxOf(bomItemsForVariant(bomRowsFull, link?.variantKey || ''), received, panel),
+    [bomRowsFull, link?.variantKey, received, panel],
+  );
   // 판금 묶음(로컬·박스)마다 판금 줄 수·모자란 줄 수 — 체크 안 하는 BOX(메티스 정방향 ROBOT·MP)의 판금도 센다
   const sheetShort = useMemo(() => {
     const forVariant = bomItemsForVariant(bomRowsFull, link?.variantKey || '');

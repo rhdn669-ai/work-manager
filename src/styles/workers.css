@@ -1240,3 +1240,165 @@
   font-size: var(--font-sm);
   font-weight: 600;
 }
+
+/* ── 공용 아이디 「출고 부족 자재」 — 휴대폰 한 손 폭 (2026-11-13 대표님) ── */
+.wt-head-actions .wt-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--danger);
+  color: #fff;
+  font-size: var(--font-xs);
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.os-page {
+  max-width: 640px;
+  margin: 0 auto;
+}
+.os-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.os-title {
+  min-width: 0;
+}
+.os-title h2 {
+  margin: 0;
+  font-size: var(--font-xl);
+  font-weight: 700;
+}
+.os-title p {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--font-md);
+}
+.os-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.os-unit {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.os-unit-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: var(--space-3) var(--space-4);
+}
+.os-unit-head > b {
+  font-size: var(--font-2xl);
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.os-unit-word {
+  font-size: var(--font-md);
+  font-weight: 600;
+}
+.os-unit-proj {
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+  overflow-wrap: anywhere;
+}
+.os-unit-co {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: var(--font-xs);
+  font-weight: 700;
+}
+.os-box {
+  border-top: 1px solid var(--border);
+}
+.os-box-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--grey-50);
+  font-size: var(--font-sm);
+}
+.os-box-name {
+  font-weight: 700;
+  color: var(--text);
+}
+.os-box-out {
+  color: var(--text-muted);
+}
+.os-box-n {
+  margin-left: auto;
+  color: var(--danger);
+  font-weight: 700;
+}
+.os-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.os-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+.os-row + .os-row {
+  border-top: 1px solid var(--border);
+}
+.os-row-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.os-row-name b {
+  font-size: var(--font-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.os-row-name span {
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  overflow-wrap: anywhere;
+}
+.os-row-qty {
+  flex: none;
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+}
+.os-row-qty > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 32px;
+}
+.os-row-qty dt {
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+}
+.os-row-qty dd {
+  margin: 0;
+  font-size: var(--font-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.os-row-qty .is-short dt,
+.os-row-qty .is-short dd {
+  color: var(--danger);
+  font-weight: 700;
+}

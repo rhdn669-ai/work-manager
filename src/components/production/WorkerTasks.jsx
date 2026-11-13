@@ -29,7 +29,7 @@ const unitNo = (p) => {
 // 번호가 있으면 번호로 — 앞 불량이 지워져도 진행률이 다른 카드로 옮겨 가지 않는다 (D2)
 const keyOf = (d) => `${d.panel.id}|${d.item.id || `${d.round}|${d.box}|${d.index}`}`;
 
-export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
+export default function WorkerTasks({ panels, worker, onSwitch, onShort, shortCount = 0 }) {
   const { toast } = useDialog();
   const { runUpload } = useUploads();
   const { todo, wait, done } = useMemo(() => tasksFor(panels, worker), [panels, worker]);
@@ -234,10 +234,12 @@ export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
           </div>
         </div>
         <div className="wt-head-actions">
-          {onMaterials && (
-            <button type="button" className="btn btn-sm btn-outline" onClick={onMaterials}>
+          {/* 「호기 자재 체크」 자리 — 출고했는데 모자란 자재만 본다 (2026-11-13 대표님) */}
+          {onShort && (
+            <button type="button" className="btn btn-sm btn-outline" onClick={onShort}>
               <Icon name="archive" className="btn-ic" />
-              호기 자재 체크
+              출고 부족 자재
+              {shortCount > 0 && <span className="wt-badge">{shortCount}</span>}
             </button>
           )}
           <button type="button" className="btn btn-sm btn-outline" onClick={onSwitch}>

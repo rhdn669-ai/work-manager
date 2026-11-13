@@ -40,6 +40,8 @@ import { subscribeWorkers } from '../../services/workerService';
 import { activeWorkers } from '../../domain/workers';
 import WorkerPicker from '../../components/production/WorkerPicker';
 import WorkerTasks from '../../components/production/WorkerTasks';
+import OutShortList from '../../components/production/OutShortList';
+import { useOutShort } from '../../utils/useOutShort';
 import StageFlow from '../../components/production/StageFlow';
 import MaterialStageMatrix, { MatFlow } from './MaterialStageMatrix';
 import CompanyTabs from '../../components/production/CompanyTabs';
@@ -126,7 +128,17 @@ export default function ProductionPage() {
     const id = idle(() => setMatReady(true), { timeout: 1500 });
     return () => (window.cancelIdleCallback || clearTimeout)(id);
   }, []);
-  useEffect(() => (matReady ? subscribeAllMaterials(setMaterials) : undefined), [matReady]);
+  const [matLoaded, setMatLoaded] = useState(false);
+  useEffect(
+    () =>
+      matReady
+        ? subscribeAllMaterials((m) => {
+            setMaterials(m);
+            setMatLoaded(true);
+          })
+        : undefined,
+    [matReady],
+  );
   useEffect(() => {
     getBomProjects()
       .then((list) => setBomProjects(list || []))
@@ -321,6 +333,10 @@ export default function ProductionPage() {
     return { shortByPanel, shortBox, sheet, paid, free, short: paid + free, unassigned };
   }, [companyPanels, bomRowsByProject, materials]);
 
+  // 공용 아이디만 센다 — 다른 사람은 BOM 을 더 읽지 않는다. 기록이 오기 전엔 null(부족 0 으로 안 보이게)
+  const noPanels = useMemo(() => [], []);
+  const outShort = useOutShort(defectOnly ? panels : noPanels, matLoaded ? materials : null);
+
   if (userProfile && !allowed) return <Navigate to="/dashboard" replace />;
 
   // 공용 아이디 — 먼저 «누구인지» 명단에서 고른다. 이름 없이 조치하면 기록에 「공용아이디」만 남아
@@ -352,15 +368,21 @@ export default function ProductionPage() {
   }
 
   // 작업자 화면 — 내 불량만, 할 일 카드 (2026-09-28 대표님 「해당 하는 불량만 볼수있게」)
+  // 「출고 부족 자재」 화면은 주소(?screen=short)에 싣는다 — 뒤로가기가 홈으로 온다
   if (defectOnly) {
     return (
       <div className="pr-page">
-        <WorkerTasks
-          panels={panels}
-          worker={sharedWorker}
-          onSwitch={switchWorker}
-          onMaterials={() => navigate(`/production/materials?company=${encodeURIComponent(company)}&tab=check`)}
-        />
+        {viewSp.get('screen') === 'short' ? (
+          <OutShortList list={outShort.list} ready={outShort.ready} onHome={() => navigate('/production')} />
+        ) : (
+          <WorkerTasks
+            panels={panels}
+            worker={sharedWorker}
+            onSwitch={switchWorker}
+            onShort={() => navigate('/production?screen=short')}
+            shortCount={outShort.list.length}
+          />
+        )}
       </div>
     );
   }

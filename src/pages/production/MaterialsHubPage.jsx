@@ -226,7 +226,7 @@ export default function MaterialsHubPage() {
         <div className="mhub-head-left">
           {isDefectOnly(userProfile) && (
             <button type="button" className="btn btn-sm btn-outline" onClick={() => navigate('/production')}>
-              <Icon name="chevronLeft" className="btn-ic" />내 할 일
+              <Icon name="chevronLeft" className="btn-ic" />홈
             </button>
           )}
           <h2>자재</h2>
