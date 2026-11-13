@@ -20,3 +20,17 @@ export function subscribeWorkers(cb) {
 export async function saveWorkers(list) {
   await setDoc(ref, { list, updatedAt: new Date() }, { merge: true });
 }
+
+// BOX 담당 고정 — 회사마다 「판넬 BOX = 홍길동」을 한 번 정해 두면 새 호기에서도 그 사람이 BOX 작업자로 들어간다
+// (2026-11-13 대표님 「박스당 작업자 고정할수있게」 · 회사별 · 이미 만든 호기는 빈 칸만).
+//   settings/workers.boxOwners = { 메티스: { 'P/W BOX': '홍길동', … } } — '' 는 고정 없음
+export function subscribeBoxOwners(cb) {
+  return onSnapshot(ref, (snap) => {
+    const m = snap.exists() ? snap.data()?.boxOwners : null;
+    cb(m && typeof m === 'object' ? m : {});
+  });
+}
+
+export async function saveBoxOwner(company, box, name) {
+  await setDoc(ref, { boxOwners: { [company]: { [box]: name || '' } }, updatedAt: new Date() }, { merge: true });
+}

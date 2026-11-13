@@ -457,7 +457,14 @@ export default function DefectsPage() {
       ) : tab === 'types' ? (
         <DefectTypesTab panels={panels} canEdit={canEdit} checkerName={checker} />
       ) : canEdit ? (
-        <WorkerRosterModal inline roster={roster || []} panels={panels} onClose={() => {}} />
+        <WorkerRosterModal
+          inline
+          roster={roster || []}
+          panels={panels}
+          company={company}
+          boxes={companyBoxes}
+          onClose={() => {}}
+        />
       ) : (
         <div className="empty">작업자 명단은 생산·품질 권한자만 고칠 수 있습니다</div>
       )}

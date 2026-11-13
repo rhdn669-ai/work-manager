@@ -29,6 +29,7 @@ import {
 import { groupOfType, typeKeyOf } from '../../domain/defectTypes';
 import { useDefectTaxonomy } from '../../hooks/useDefectTypes';
 import WorkerPicker from '../../components/production/WorkerPicker';
+import { subscribeBoxOwners } from '../../services/workerService';
 import PhotoMarker from '../../components/production/PhotoMarker';
 import { fixStage, newDefectId, defectIndex, stampNow, shortStamp } from '../../domain/workers';
 import { isDefect } from '../../domain/defectRule';
@@ -92,6 +93,12 @@ export default function ProductionPanelModal({
   // 작업자 고르기 — 무엇을 위해 여는지: 새 불량(사진/사진 없이) · 이미 있는 불량의 작업자 바꾸기 · BOX 작업자
   // (2026-09-28 대표님 「검수자가 작업자 등록할때 모달로 선택」 · 「불량마다 직접 고름」)
   const [pickFor, setPickFor] = useState(null);
+  // BOX 담당 고정(회사별) — 이 호기 BOX 작업자 칸이 비어 있으면 고정 담당자가 대신 선다.
+  // 그 BOX 에 불량·「불량 없음」을 처음 적을 때 칸에도 채워 넣는다 (2026-11-13 대표님 「박스당 작업자 고정」)
+  const [boxOwners, setBoxOwners] = useState({});
+  useEffect(() => subscribeBoxOwners(setBoxOwners), []);
+  const fixedOf = (part) => boxOwners?.[p.회사]?.[part] || '';
+  const boxWorkerOf = (part) => insp.공정작업자?.[part] || fixedOf(part);
   // MP 불량은 어느 항목(MAIN·PLC·I/O…)의 것인지 함께 적는다 — 대장·집계에 「MP · PLC」로 남는다
   // P/W BOX 는 층(1층·2층·3층)을 같은 자리에 적는다 (2026-10-20 대표님)
   const subOf = (part) => (subsOf(part) ? { 하위: sub || '' } : {});
@@ -363,11 +370,17 @@ export default function ProductionPanelModal({
     const items = sec.항목 || [];
     // 불량마다 작업자를 고르므로 등록은 늘 열려 있다 — 고른 사람이 BOX 작업자 칸이 비어 있으면 거기도 채운다.
     // 「불량 없음」만은 예전처럼 BOX 작업자가 있어야 체크된다 (대표님 지시 — 누가 만든 BOX 인지 남긴다)
-    const workerName = insp.공정작업자?.[part] || '';
+    const workerName = boxWorkerOf(part);
     const canAdd = canDefect;
     const canNone = canDefect && !!workerName;
+    // 고정 담당자로 서 있던 칸이면, 이 BOX 에 처음 손댈 때 이 호기 칸에 이름을 박아 둔다 — 통계(맡은 BOX 수)가 이 칸을 본다
+    const pinBox = (n) => {
+      if (!workerName || n.공정작업자?.[part]) return;
+      n.공정작업자 = { ...(n.공정작업자 || {}), [part]: workerName };
+    };
     const mutSec = (mut) =>
       saveInspDerive(part, (n) => {
+        pinBox(n);
         if (!n[`차${round}`]) n[`차${round}`] = { 공정비고: {} };
         if (!n[`차${round}`].공정비고) n[`차${round}`].공정비고 = {};
         if (!n[`차${round}`].공정비고[part]) n[`차${round}`].공정비고[part] = { 항목: [] };
@@ -733,11 +746,12 @@ export default function ProductionPanelModal({
                 disabled={!canAdd}
                 // BOX 작업자가 있으면 그 사람으로 바로 — 다른 사람이면 카드의 작업자 칩으로 바꾼다
                 // (2026-09-28 대표님 「작업자를 선택 했는데 불량사진 등록할때 또 작업자를 선택해?」)
-                onClick={() =>
-                  workerName
-                    ? openCamera(part, round, null, '사진', workerName)
-                    : setPickFor({ type: 'add-photo', part, round })
-                }
+                onClick={() => {
+                  if (!workerName) return setPickFor({ type: 'add-photo', part, round });
+                  // 이 클릭 안에서 바로 카메라를 연다 — 칸 채우기는 뒤에서
+                  openCamera(part, round, null, '사진', workerName);
+                  if (!insp.공정작업자?.[part]) saveInsp(pinBox);
+                }}
               >
                 <Icon name="image" className="btn-ic" /> {`${round}차 불량 추가 (사진 촬영)`}
               </button>
@@ -899,12 +913,14 @@ export default function ProductionPanelModal({
               {/* 손으로 적던 칸을 명단에서 고르게 — 오타로 같은 사람이 둘로 갈리던 통계가 한 사람으로 모인다 */}
               <button
                 type="button"
-                className={`worker-pick-btn${insp.공정작업자?.[part] ? '' : ' is-empty'}`}
+                className={`worker-pick-btn${boxWorkerOf(part) ? '' : ' is-empty'}`}
                 disabled={!canEdit}
                 onClick={() => setPickFor({ type: 'box', part })}
+                title={!insp.공정작업자?.[part] && fixedOf(part) ? '작업자 명단 탭에서 정한 BOX 고정 담당' : undefined}
               >
-                {insp.공정작업자?.[part] || '작업자 고르기'}
+                {boxWorkerOf(part) || '작업자 고르기'}
               </button>
+              {!insp.공정작업자?.[part] && fixedOf(part) && <span className="worker-fixed-tag">고정</span>}
               {(p.부품검수자 || {})[part] ? (
                 <span className="part-checker">검수 {(p.부품검수자 || {})[part]}</span>
               ) : null}
@@ -1120,7 +1136,7 @@ export default function ProductionPanelModal({
                   const list = insp[`차${pickFor.round}`]?.공정비고?.[pickFor.part]?.항목 || [];
                   return list[defectIndex(list, { id: pickFor.id, index: pickFor.index })]?.작업자 || '';
                 })()
-              : insp.공정작업자?.[pickFor?.part] || ''
+              : (pickFor?.part && boxWorkerOf(pickFor.part)) || ''
           }
           onPick={onPickWorker}
         />

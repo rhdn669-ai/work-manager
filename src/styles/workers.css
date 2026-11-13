@@ -909,6 +909,30 @@
   font-weight: 600;
   cursor: pointer;
 }
+/* BOX 고정 담당이 대신 서 있는 칸 — 이 호기에서 아직 아무도 안 고름 */
+.worker-fixed-tag {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: var(--font-xs);
+  font-weight: 600;
+}
+/* 작업자 명단 탭 — BOX 고정 담당 */
+.wk-owner-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--space-6);
+}
+.wk-owner-note {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.wk-owner-select {
+  width: 200px;
+  flex: none;
+}
 .worker-pick-btn.is-empty {
   border-style: dashed;
   color: var(--text-muted);

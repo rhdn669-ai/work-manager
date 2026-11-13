@@ -1,7 +1,7 @@
 {
   "name": "work-manager",
   "private": true,
-  "version": "190.9",
+  "version": "191.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

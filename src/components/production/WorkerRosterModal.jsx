@@ -1,16 +1,39 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Modal from '../common/Modal';
 import Icon from '../common/Icon';
+import Select from '../common/Select';
 import { useDialog } from '../common/useDialog';
-import { saveWorkers } from '../../services/workerService';
+import { saveBoxOwner, saveWorkers, subscribeBoxOwners } from '../../services/workerService';
 import { addWorker, cleanRoster, removeWorker, tasksFor } from '../../domain/workers';
 
 // 작업자 명단 — 생산 권한자가 이름만 넣고 뺀다 (2026-09-28 대표님 「관리자 화면에서 이름만」
 // → 「생산 권한준 사람들 작업자 추가 가능하게」 → 「퇴사처리말고 삭제」).
 // 빼도 지난 불량에 남은 이름은 그대로다(기록은 이름 글자로 남는다). 잘못 뺐으면 같은 이름을 다시 넣는다.
 // inline: 창 대신 페이지 안에 — 불량 메뉴 「작업자 명단」 탭 (2026-10-20 생산 메뉴 분리)
-export default function WorkerRosterModal({ isOpen, onClose, roster = [], panels = [], inline = false }) {
+// company · boxes 를 주면 「BOX 고정 담당」 칸이 함께 나온다 — 회사마다 BOX 를 맡은 사람을 정해 두면
+// 새 호기에서도 그 사람이 BOX 작업자로 들어간다 (2026-11-13 대표님 「박스당 작업자 고정할수있게」)
+export default function WorkerRosterModal({
+  isOpen,
+  onClose,
+  roster = [],
+  panels = [],
+  inline = false,
+  company = '',
+  boxes = [],
+}) {
   const { toast, confirm } = useDialog();
+  const [owners, setOwners] = useState({});
+  useEffect(() => (company ? subscribeBoxOwners(setOwners) : undefined), [company]);
+  const mine = owners?.[company] || {};
+  async function setOwner(box, name) {
+    try {
+      await saveBoxOwner(company, box, name);
+      toast(name ? `${company} ${box} 고정 담당: ${name}` : `${company} ${box} 고정 담당을 비웠습니다`, 'success', 0);
+    } catch (err) {
+      console.error(err);
+      toast('고정 담당을 저장하지 못했습니다', 'error', 0);
+    }
+  }
   // 사람마다 아직 안 끝난 불량 — 빼면 작업자 화면에서 볼 사람이 없어진다 (2026-09-28 잔상 검토 D7)
   const openOf = (name) => {
     const t = tasksFor(panels, name);
@@ -99,6 +122,35 @@ export default function WorkerRosterModal({ isOpen, onClose, roster = [], panels
         <ul className="wk-rows">{list.map(row)}</ul>
       ) : (
         <p className="wk-roster-empty">아직 아무도 없습니다. 위 칸에 이름을 넣어 주세요.</p>
+      )}
+      {company && boxes.length > 0 && (
+        <>
+          <div className="wk-roster-head wk-owner-head">
+            {company} BOX 고정 담당
+            <span className="wk-owner-note">
+              정해 두면 호기마다 고르지 않아도 그 BOX 작업자로 들어갑니다. 호기에서 바꾸면 그 호기만 바뀝니다.
+            </span>
+          </div>
+          <ul className="wk-rows wk-owner-rows">
+            {boxes.map((b) => {
+              const cur = mine[b] || '';
+              // 명단에서 빠진 사람이 고정돼 있으면 그 이름도 보여 준다 — 보이지 않는 채로 계속 들어가지 않게
+              const names = [...list.map((w) => w.name), ...(cur && !list.some((w) => w.name === cur) ? [cur] : [])];
+              return (
+                <li key={b} className="wk-row wk-owner-row">
+                  <span className="wk-row-name">{b}</span>
+                  <Select
+                    className="wk-owner-select"
+                    value={cur}
+                    onChange={(v) => v !== cur && setOwner(b, v)}
+                    options={[{ value: '', label: '고정 없음' }, ...names.map((n) => ({ value: n, label: n }))]}
+                    ariaLabel={`${b} 고정 담당`}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
       {!inline && (
         <div className="modal-actions">
