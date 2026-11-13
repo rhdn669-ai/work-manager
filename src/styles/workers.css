@@ -1278,84 +1278,133 @@
   color: var(--text-secondary);
   font-size: var(--font-md);
 }
+/* 출고 부족 자재 — 호기 › BOX › 품목 세 단이 한눈에 갈리게 (2026-11-13 대표님 「너무 투박한 디자인」 · 「호기, 박스 등 구분이 한눈에 안 됨」)
+   호기 = 남색 머리 띠 · BOX = 회색 바탕 위 하얀 카드(왼쪽 상태색) · 품목 = 카드 안 줄 */
 .os-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 .os-unit {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+  background: var(--grey-100);
   overflow: hidden;
+  box-shadow: var(--shadow-sm);
 }
 .os-unit-head {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
+  background: var(--primary);
+  color: #fff;
 }
 .os-unit-head > b {
-  font-size: var(--font-2xl);
+  font-size: var(--font-xl);
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.2;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-.os-unit-word {
-  font-size: var(--font-md);
-  font-weight: 600;
 }
 .os-unit-proj {
   min-width: 0;
-  color: var(--text-muted);
+  color: rgba(255, 255, 255, 0.7);
   font-size: var(--font-sm);
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .os-unit-co {
   margin-left: auto;
-  padding: 2px 8px;
+  flex: none;
+  padding: 3px 10px;
   border-radius: var(--radius-sm);
-  background: var(--primary-soft);
-  color: var(--primary);
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
   font-size: var(--font-xs);
   font-weight: 700;
 }
-/* BOX 사이는 품목 사이 선보다 확실히 갈라 보이게 — 회색 띠로 끊고 머리줄은 남색 바탕 (2026-11-13 대표님 「박스별 구분선이 명확히 안 보임」) */
-.os-box {
-  border-top: 1px solid var(--border-strong);
+.os-unit-head + .os-box {
+  margin-top: var(--space-3);
 }
-.os-box + .os-box {
-  border-top: 8px solid var(--bg);
+.os-box {
+  margin: 0 var(--space-3) var(--space-3);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--success);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+.os-box.is-need {
+  border-left-color: var(--danger);
 }
 .os-box-head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  background: var(--primary-soft);
-  border-bottom: 1px solid var(--border-strong);
-  font-size: var(--font-md);
 }
-.os-box-name {
+.os-box-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  min-width: 0;
+}
+.os-box-title b {
+  font-size: var(--font-lg);
   font-weight: 800;
   color: var(--text);
 }
-.os-box-out {
+.os-box-title span {
   color: var(--text-muted);
+  font-size: var(--font-sm);
 }
-.os-box-n {
+/* 상태 알약 — 초록 입고완료 / 빨강 부족·미입고 */
+.os-pill {
   margin-left: auto;
-  color: var(--danger);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-sm);
   font-weight: 700;
+  white-space: nowrap;
+}
+.os-pill svg {
+  width: 14px;
+  height: 14px;
+}
+.os-pill.is-ok {
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  color: var(--success);
+}
+.os-pill.is-bad {
+  background: var(--danger-tint);
+  color: var(--danger);
 }
 .os-rows {
   margin: 0;
   padding: 0;
   list-style: none;
+  border-top: 1px solid var(--border);
+}
+.os-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding: 10px var(--space-4);
+}
+.os-row + .os-row {
+  border-top: 1px solid var(--border);
+}
+.os-row.is-diff {
+  background: var(--danger-tint);
 }
 .os-row-name {
-  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1371,54 +1420,33 @@
   font-size: var(--font-xs);
   overflow-wrap: anywhere;
 }
-
-/* 현장 실물 확인 — 접기·펼치기 · 다름 · 부족 알림 · 종결 (2026-11-13 대표님) */
-.os-box-n.is-ok {
-  color: var(--success);
-}
-.os-row.is-diff {
-  background: var(--danger-tint);
-}
 .os-row-name em {
   color: var(--danger);
   font-size: var(--font-xs);
   font-style: normal;
   font-weight: 700;
 }
-
-/* 출고 부족 자재 — 품목 줄·접기·실행 단추 (2026-11-13 대표님 「좀더 디자인 깔끔하고 보기좋게」)
-   한 줄 = [이름·규격 | 받음/필요 | 다름]. 폰 폭에서도 꺾이지 않게 수량을 한 덩어리로 줄였다 */
-.os-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  column-gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-}
-.os-row + .os-row {
-  border-top: 1px solid var(--border);
-}
 .os-qty {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  min-width: 64px;
+  min-width: 56px;
   font-variant-numeric: tabular-nums;
 }
 .os-qty-num {
   display: inline-flex;
   align-items: baseline;
-  gap: 3px;
+  gap: 2px;
   white-space: nowrap;
 }
 .os-qty-num b {
-  font-size: var(--font-xl);
+  font-size: var(--font-lg);
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.2;
 }
 .os-qty-num span {
   color: var(--text-muted);
-  font-size: var(--font-md);
+  font-size: var(--font-sm);
 }
 .os-qty-cap {
   color: var(--text-muted);
@@ -1430,90 +1458,79 @@
   color: var(--danger);
   font-weight: 700;
 }
+.os-qty.is-done .os-qty-cap {
+  color: var(--success);
+  font-weight: 600;
+}
 .os-hint {
   margin: 0;
   padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--border);
+  border-top: 1px solid var(--border);
+  background: var(--primary-softer);
   color: var(--text-secondary);
-  font-size: var(--font-sm);
+  font-size: var(--font-xs);
 }
-/* 다름 — 켜고 끄는 작은 칩. 누르는 자리는 44px 를 지킨다 */
+/* 미입고 — 조용한 회색 칩, 켜면 빨강. 누르는 자리 40px */
 .os-diff {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-width: 64px;
-  min-height: 44px;
+  min-width: 60px;
+  min-height: 40px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--border-strong);
+  border: 0;
   border-radius: var(--radius-sm);
-  background: var(--bg-card);
+  background: var(--grey-100);
   color: var(--text-secondary);
   font: inherit;
   font-size: var(--font-sm);
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
-}
-.os-diff svg {
-  width: 14px;
-  height: 14px;
 }
 .os-diff.is-on {
   background: var(--danger);
-  border-color: var(--danger);
   color: #fff;
 }
 .os-diff:disabled {
   opacity: 0.5;
 }
 .os-diff-gap {
-  min-width: 64px;
+  min-width: 60px;
 }
-/* 접기·펼치기 — 단추가 아니라 목록 끝의 조용한 줄 */
-.os-fold {
+/* 끝줄 — 왼쪽 접기·펼치기, 오른쪽 종결 */
+.os-box-foot {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 var(--space-4);
-  border: 0;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
   border-top: 1px solid var(--border);
+}
+.os-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
   background: none;
-  color: var(--primary);
+  color: var(--text-secondary);
   font: inherit;
   font-size: var(--font-sm);
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 .os-fold svg {
   width: 16px;
   height: 16px;
 }
-/* 실행 — BOX 마다 하나, 폭 가득 */
-.os-box-foot {
-  padding: var(--space-3) var(--space-4) var(--space-4);
-}
 .os-act {
-  width: 100%;
-  min-height: 48px;
-  font-size: var(--font-md);
-  font-weight: 700;
+  margin-left: auto;
+  white-space: nowrap;
 }
-/* 종결할 수 없을 때 — 단추 대신 까닭 한 줄 */
 .os-wait {
-  margin: 0;
-  padding: var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--grey-50);
-  color: var(--text-secondary);
+  margin-left: auto;
+  color: var(--text-muted);
   font-size: var(--font-sm);
-  text-align: center;
-}
-/* 다 받은 품목 — 초록 「입고완료」 */
-.os-qty.is-done .os-qty-cap {
-  color: var(--success);
-  font-weight: 700;
 }

@@ -112,8 +112,7 @@ export default function OutShortList({ list, ready, worker, onHome }) {
         {list.map(({ panel, boxes }) => (
           <section key={panel.id} className="os-unit">
             <div className="os-unit-head">
-              <b>{unitNo(panel)}</b>
-              <span className="os-unit-word">호기</span>
+              <b>{unitNo(panel)}호기</b>
               <span className="os-unit-proj">{panel.프로젝트}</span>
               {panel.회사 && <span className="os-unit-co">{panel.회사}</span>}
             </div>
@@ -124,16 +123,21 @@ export default function OutShortList({ list, ready, worker, onHome }) {
               const shown = isOpen ? rows : rows.filter((x) => x.short > 0 || x.diff);
               const needs = shortN > 0 || diffN > 0;
               return (
-                <div key={box} className="os-box">
+                <div key={box} className={`os-box${needs ? ' is-need' : ''}`}>
                   <div className="os-box-head">
-                    <span className="os-box-name">{box}</span>
-                    <span className="os-box-out">{mmdd(out.at)} 출고</span>
+                    <div className="os-box-title">
+                      <b>{box}</b>
+                      <span>{mmdd(out.at)} 출고</span>
+                    </div>
                     {needs ? (
-                      <span className="os-box-n">
+                      <span className="os-pill is-bad">
                         {[shortN > 0 && `부족 ${shortN}종`, diffN > 0 && `미입고 ${diffN}`].filter(Boolean).join(' · ')}
                       </span>
                     ) : (
-                      <span className="os-box-n is-ok">입고완료</span>
+                      <span className="os-pill is-ok">
+                        <Icon name="check" />
+                        입고완료
+                      </span>
                     )}
                   </div>
                   {isOpen && (
@@ -175,25 +179,21 @@ export default function OutShortList({ list, ready, worker, onHome }) {
                       })}
                     </ul>
                   )}
-                  {rows.length > 0 && (
-                    <button
-                      type="button"
-                      className="os-fold"
-                      aria-expanded={isOpen}
-                      onClick={() => setOpen((o) => ({ ...o, [k]: !o[k] }))}
-                    >
-                      {isOpen ? '품목 접기' : `전체 품목 ${rows.length}종 보기`}
-                      <Icon name={isOpen ? 'chevronUp' : 'chevronDown'} />
-                    </button>
-                  )}
+                  {/* 끝줄 하나 — 왼쪽 접기·펼치기, 오른쪽 종결(또는 못 하는 까닭) */}
                   <div className="os-box-foot">
+                    {rows.length > 0 && (
+                      <button
+                        type="button"
+                        className="os-fold"
+                        aria-expanded={isOpen}
+                        onClick={() => setOpen((o) => ({ ...o, [k]: !o[k] }))}
+                      >
+                        {isOpen ? '품목 접기' : `전체 품목 ${rows.length}종`}
+                        <Icon name={isOpen ? 'chevronUp' : 'chevronDown'} />
+                      </button>
+                    )}
                     {needs ? (
-                      <p className="os-wait">
-                        {[shortN > 0 && `부족 ${shortN}종`, diffN > 0 && `미입고 ${diffN}건`]
-                          .filter(Boolean)
-                          .join(' · ')}
-                        이 채워지면 종결할 수 있습니다
-                      </p>
+                      <span className="os-wait">채워지면 종결할 수 있습니다</span>
                     ) : (
                       <button
                         type="button"
@@ -202,7 +202,7 @@ export default function OutShortList({ list, ready, worker, onHome }) {
                         onClick={() => close(panel, box)}
                       >
                         <Icon name="check" className="btn-ic" />
-                        실물 확인 완료 · 종결
+                        실물 확인 · 종결
                       </button>
                     )}
                   </div>
