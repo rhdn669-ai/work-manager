@@ -416,7 +416,7 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
     const rows = Object.values(manual).filter((v) => v?.itemId);
     if (
       !(await confirm(
-        `${company} 도급·판금 통 ${rows.length}줄을 모두 0 으로 비우고, 이제부터 통에 적힌 값을 그대로 남음으로 씁니다.
+        `${company} 도급·판금 통 ${rows.length}줄을 모두 0 으로 비우고, 이제부터 통에 적힌 값을 그대로 보유수량으로 씁니다.
 실수량은 「이번 입고」 칸에 다시 적으시면 됩니다. 계속할까요?`,
       ))
     )
@@ -479,7 +479,7 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
             품목 <b>{sums.kinds}종</b>
           </span>
           <span className="fstock-sum">
-            남음 <b>{won(sums.left)}</b>
+            보유수량 <b>{won(sums.left)}</b>
           </span>
           <span className="fstock-sum" title="남은 것 × 단가">
             금액 <b>{won(sums.amount)}원</b>
@@ -500,7 +500,7 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
             disabled={restarting || !editMode}
             title={
               editMode
-                ? '통을 전부 0 으로 비우고, 이제부터 통에 적힌 값을 그대로 남음으로 씁니다'
+                ? '통을 전부 0 으로 비우고, 이제부터 통에 적힌 값을 그대로 보유수량으로 씁니다'
                 : '고칠 권한이 없습니다'
             }
           >
@@ -557,15 +557,15 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
                   나감
                 </th>
                 <th scope="col" className="col-num" title="들어온 양 − 나간 양 (손으로 적어 넣은 몫 포함)">
-                  남음
+                  보유수량
                 </th>
-                <th scope="col" className="col-num" title="지금 남은 것으로 몇 대분이 되나">
+                <th scope="col" className="col-num" title="지금 보유수량으로 몇 대분이 되나">
                   가능 SET
                 </th>
                 <th scope="col" title="품목마다 한 줄 메모 — 적고 칸을 나가면 저장">
                   비고
                 </th>
-                <th scope="col" className="col-action" title="이번에 들어온 개수 — 지금 남음에 더해집니다">
+                <th scope="col" className="col-action" title="이번에 들어온 개수 — 지금 보유수량에 더해집니다">
                   이번 입고
                 </th>
               </tr>
@@ -735,7 +735,7 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
       {logOf && (
         <Modal isOpen onClose={() => setLogOf(null)} title={`${logOf.name || logOf.code} 기록`} size="lg">
           <p className="field-hint">
-            지금 남음 <b>{won(logOf.left)}</b>
+            지금 보유수량 <b>{won(logOf.left)}</b>
             {ledgerOn(settings, company, kind)
               ? ' · 통에 적힌 실제 값 — 발주 입고는 +, 호기로 나감은 −'
               : ` · 발주서 입고 ${won(logOf.gotIn)} − 호기로 나감 ${won(logOf.out)}${logOf.adjust ? ` · 손으로 적은 몫 ${won(logOf.adjust)}` : ''}`}

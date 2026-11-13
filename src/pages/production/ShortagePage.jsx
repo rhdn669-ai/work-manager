@@ -504,7 +504,7 @@ export default function ShortagePage({ embedded = false, company: companyProp = 
                 <th
                   scope="col"
                   className="pmat-num"
-                  title="재고 화면의 「남음」과 같은 숫자 — 여기서 꺼내 쓸 수 있습니다"
+                  title="재고 화면의 「보유수량」과 같은 숫자 — 여기서 꺼내 쓸 수 있습니다"
                 >
                   재고
                 </th>

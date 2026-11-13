@@ -920,7 +920,7 @@ export default function ProjectStockPage({ company }) {
           </div>
           {preview.noBom.length > 0 && <p className="field-hint">BOM 미연결로 건너뜀: {preview.noBom.join(', ')}</p>}
           <p className="field-hint">
-            재고에 남음: {won(Object.values(preview.left).reduce((a, n) => a + Math.max(0, n), 0))}개
+            분배 뒤 보유수량: {won(Object.values(preview.left).reduce((a, n) => a + Math.max(0, n), 0))}개
           </p>
           <div className="modal-actions">
             <button type="button" className="btn btn-outline" onClick={() => setPreview(null)}>

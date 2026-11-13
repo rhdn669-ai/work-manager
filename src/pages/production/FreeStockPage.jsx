@@ -337,40 +337,23 @@ export default function FreeStockPage({ company }) {
     }
   }
 
-  // 엑셀 — 화면 표와 같은 칸·같은 차례(BOX 구분줄 포함). 남음은 고른 통, 옆 칸은 반대 통
+  // 엑셀 — 화면 표와 같은 차례(BOX 구분줄 포함). 칸은 No·도번·품명·규격·1대당·보유수량(고른 통)만
+  // (2026-11-13 대표님 「엑셀에 보유수량 제외하고 나감·당사·금액·가능 SET·비고 x」)
   async function downloadXlsx() {
     const side = inOurs ? '당사' : '고객사';
-    const other = inOurs ? '고객사' : '당사';
     const columns = [
       { header: 'No', width: 6, num: true },
       { header: '도번', width: 18 },
-      { header: '품명', width: 22, wrap: true },
-      { header: '규격', width: 30, wrap: true },
+      { header: '품명', width: 24, wrap: true },
+      { header: '규격', width: 36, wrap: true },
       { header: '1대당', num: true },
-      { header: '나감' },
-      { header: `남음(${side})`, width: 12, num: true },
-      { header: other, num: true },
-      { header: '금액(원)', width: 14, num: true },
-      { header: '가능 SET', num: true },
-      { header: '비고', width: 30, wrap: true },
+      { header: `보유수량(${side})`, width: 16, num: true },
     ];
     const rows = [];
     for (const g of shownGroups) {
       rows.push({ group: `${g.box} · ${g.rows.length}품목` });
       orderRows(g.rows, order[g.box]).forEach((r, i) =>
-        rows.push([
-          i + 1,
-          r.drawingNo,
-          r.name,
-          r.spec,
-          r.perOne,
-          outSetsLabel(r.outSets),
-          r.main,
-          r.other,
-          r.amount,
-          r.perOne > 0 ? r.sets : '',
-          r.memo,
-        ]),
+        rows.push([i + 1, r.drawingNo, r.name, r.spec, r.perOne, r.main]),
       );
     }
     const box = boxTab === ALL_BOX ? '' : ` ${boxTab}`;
@@ -491,16 +474,16 @@ export default function FreeStockPage({ company }) {
                 <th scope="col" className="col-num" title="호기들에 이미 들어간 양">
                   나감
                 </th>
-                <th scope="col" className="col-num" title="재고에 남아 있는 양">
-                  남음
+                <th scope="col" className="col-num" title="재고에 있는 양">
+                  보유수량
                 </th>
-                <th scope="col" className="col-num" title="지금 남은 것으로 몇 대분이 되나">
+                <th scope="col" className="col-num" title="지금 보유수량으로 몇 대분이 되나">
                   가능 SET
                 </th>
                 <th scope="col" title="품목마다 한 줄 메모 — 적고 칸을 나가면 저장">
                   비고
                 </th>
-                <th scope="col" className="col-action" title="이번에 들어온 개수 — 지금 남음에 더해집니다">
+                <th scope="col" className="col-action" title="이번에 들어온 개수 — 지금 보유수량에 더해집니다">
                   이번 입고
                 </th>
               </tr>
