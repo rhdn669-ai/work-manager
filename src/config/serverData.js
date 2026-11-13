@@ -415,6 +415,18 @@ function stableText(v) {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${stableText(v[k])}`).join(',')}}`;
 }
 
+// 바뀐 줄만 받으면 안 바뀐 줄은 «같은 물건»으로 이어진다 — 글자본도 물건마다 한 번만 뜬다
+const textMemo = new WeakMap();
+function textOf(data) {
+  if (!data || typeof data !== 'object') return stableText(data || {});
+  let t = textMemo.get(data);
+  if (t === undefined) {
+    t = stableText(data);
+    textMemo.set(data, t);
+  }
+  return t;
+}
+
 function snapshotOf(docs, rows, prev) {
   return diffOf({ docs, now: new Map(rows.map((r) => [r.id, stableText(r.data || {})])) }, prev);
 }
@@ -447,18 +459,63 @@ function sharedFetch(key, run) {
 // 다듬고 두 번씩 글자본을 떠서(JSON.stringify) 화면이 무거워진다 — 자재 허브는 껍데기와 그
 // 안의 탭이 같은 표를 함께 보므로 늘 겹친다 (2026-09-16 대표님 「어플이 갑자기 느려짐」).
 const shaping = new Map();
+
+// ── 바뀐 줄만 받기 ──
+// 구독이 다시 읽을 때마다 표를 통째로 받으면, 자재 기록(787KB)처럼 큰 표는 체크 한 번에 네댓 번씩
+// 터널을 건너와 태블릿이 굳었다 (2026-11-14 대표님 「어플 전체적으로 느린 반응, 로딩」).
+// 서버 표마다 고칠 때 시각(updated_at)이 자동으로 찍히므로, 두 번째부터는
+//   ① 그 조건에 맞는 줄 번호 목록(가볍다) — 지워진 줄을 알아챈다
+//   ② 마지막으로 본 시각 1분 전부터 고친 줄 — 시각은 «저장을 시작한 때»라 늦게 끝난 저장을 놓치지 않게 겹쳐 받는다
+// 만 받아 지난번 것에 합친다. 처음·5분마다·줄 수 제한(limit)이 걸린 조회는 예전처럼 통째로 받는다.
+const deltaCache = new Map(); // 조회 열쇠 → { rows: Map(id → {id,data,updated_at}), order: [id], since, fullAt }
+const FULL_EVERY_MS = 5 * 60 * 1000;
+const OVERLAP_MS = 60 * 1000;
+const maxStamp = (rows) => rows.reduce((m, r) => (r.updated_at && r.updated_at > m ? r.updated_at : m), '');
+
+async function fetchRows(name, cs, key) {
+  const old = deltaCache.get(key);
+  const canDelta = old && old.since && Date.now() - old.fullAt < FULL_EVERY_MS && !cs.some((c) => c.__kind === 'limit');
+  const sinceMs = canDelta ? new Date(old.since).getTime() : NaN;
+  if (canDelta && Number.isFinite(sinceMs)) {
+    const from = new Date(sinceMs - OVERLAP_MS).toISOString();
+    const [ids, chg] = await Promise.all([
+      sharedFetch(`ids|${key}`, () => build(name, cs, 'id').limit(10000)),
+      sharedFetch(`chg|${key}|${from}`, () =>
+        build(name, cs, 'id,data,updated_at').gt('updated_at', from).limit(10000),
+      ),
+    ]);
+    if (!ids.error && !chg.error) {
+      const rows = new Map(old.rows);
+      for (const r of chg.data || []) rows.set(r.id, r);
+      const order = (ids.data || []).map((r) => r.id);
+      // 번호 목록엔 있는데 가진 적 없는 줄 — 받은 «뒤»에 생겼거나 조건에 새로 들어온 줄. 통째로 다시 받는다
+      if (order.every((id) => rows.has(id))) {
+        const keep = new Set(order);
+        for (const id of rows.keys()) if (!keep.has(id)) rows.delete(id);
+        const list = order.map((id) => rows.get(id));
+        deltaCache.set(key, { rows, since: maxStamp(list) || old.since, fullAt: old.fullAt });
+        return list;
+      }
+    }
+  }
+  const { data, error } = await sharedFetch(`full|${key}`, () => build(name, cs, 'id,data,updated_at').limit(10000));
+  if (error) throw new Error(`${name} 조회 실패: ${error.message}`);
+  const list = data || [];
+  deltaCache.set(key, { rows: new Map(list.map((r) => [r.id, r])), since: maxStamp(list), fullAt: Date.now() });
+  return list;
+}
+
 function sharedShape(name, cs) {
   const key = queryKey(name, cs);
   const hit = shaping.get(key);
   if (hit) return hit;
   const pr = (async () => {
-    const { data, error } = await sharedFetch(key, () => build(name, cs).limit(10000));
-    if (error) throw new Error(`${name} 조회 실패: ${error.message}`);
-    const rows = finish(name, cs, applyFresh(name, data || [], cs));
+    const data = await fetchRows(name, cs, key);
+    const rows = finish(name, cs, applyFresh(name, data, cs));
     noteRows(name, rows);
     return {
       docs: rows.map((r) => wrap(r, name)),
-      now: new Map(rows.map((r) => [r.id, stableText(r.data || {})])),
+      now: new Map(rows.map((r) => [r.id, textOf(r.data)])),
     };
   })().finally(() => setTimeout(() => shaping.delete(key), 60));
   shaping.set(key, pr);

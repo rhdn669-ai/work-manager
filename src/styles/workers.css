@@ -1255,8 +1255,9 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+/* 폭은 홈과 같게 — 넓은 화면에선 호기 카드를 두 줄로 놓아 한 줄이 너무 벌어지지 않게 (2026-11-14 대표님 「궂이 가로 크기를 작게 할필요가」) */
 .os-page {
-  max-width: 640px;
+  max-width: 1120px;
   margin: 0 auto;
 }
 .os-head {
@@ -1281,8 +1282,9 @@
 /* 출고 부족 자재 — 호기 › BOX › 품목 세 단이 한눈에 갈리게 (2026-11-13 대표님 「너무 투박한 디자인」 · 「호기, 박스 등 구분이 한눈에 안 됨」)
    호기 = 남색 머리 띠 · BOX = 회색 바탕 위 하얀 카드(왼쪽 상태색) · 품목 = 카드 안 줄 */
 .os-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr));
+  align-items: start;
   gap: var(--space-5);
 }
 .os-unit {
