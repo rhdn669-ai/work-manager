@@ -73,7 +73,14 @@ export function outBoxState(variantRows, received, panel, box) {
     });
   const shortN = rows.filter((x) => x.short > 0).length;
   const diffN = rows.filter((x) => x.diff).length;
-  return { rows, shortN, diffN, closed: !!out.종결 && shortN === 0 && diffN === 0 };
+  // 마지막 출고일 — 「출고」를 누른 날과, 그 뒤 모자란 줄을 채워 보낸 날 중 가장 늦은 날
+  // (2026-11-14 대표님 「마지막 출고일 찍어주기」)
+  const day = (v) => String(v || '').slice(0, 10);
+  const lastAt = rows.reduce((m, x) => {
+    const d = x.got > 0 ? day(got[x.row.id]?.at) : '';
+    return d > m ? d : m;
+  }, day(out.at));
+  return { rows, shortN, diffN, lastAt, closed: !!out.종결 && shortN === 0 && diffN === 0 };
 }
 
 /** 생산현황 자재 칸 표시 — { [box]: 'closed' | 'request' } (출고 안 한 BOX 는 빠진다)

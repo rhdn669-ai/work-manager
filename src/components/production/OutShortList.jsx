@@ -110,7 +110,7 @@ export default function OutShortList({ list, ready, worker, onHome }) {
               <span className="os-unit-proj">{panel.프로젝트}</span>
               {panel.회사 && <span className="os-unit-co">{panel.회사}</span>}
             </div>
-            {boxes.map(({ box, out, rows, shortN, diffN }) => {
+            {boxes.map(({ box, out, rows, shortN, diffN, lastAt }) => {
               const k = `${panel.id}|${box}`;
               const isOpen = !!open[k];
               // 접어 두면 손볼 줄(부족·미입고)만, 펼치면 전부
@@ -121,7 +121,10 @@ export default function OutShortList({ list, ready, worker, onHome }) {
                   <div className="os-box-head">
                     <div className="os-box-title">
                       <b>{box}</b>
-                      <span>{mmdd(out.at)} 출고</span>
+                      <span>
+                        {mmdd(out.at)} 출고
+                        {lastAt && lastAt > String(out.at || '').slice(0, 10) && ` · 마지막 ${mmdd(lastAt)}`}
+                      </span>
                     </div>
                     {needs ? (
                       <span className="os-pill is-bad">

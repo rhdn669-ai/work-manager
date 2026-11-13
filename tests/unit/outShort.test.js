@@ -121,3 +121,14 @@ describe('outShortList', () => {
     expect(outShortList([panel()], { p1: {} }, {})).toEqual([]);
   });
 });
+
+// 마지막 출고일 — 출고 누른 날과 그 뒤 채워 보낸 날 중 가장 늦은 날 (2026-11-14 대표님)
+describe('outShortList — 마지막 출고일(lastAt)', () => {
+  const byProject = { bom1: bom };
+  it('뒤에 채운 줄이 있으면 그 날, 없으면 출고일', () => {
+    const later = { p1: { 'P/W BOX': { a: { qty: 4, at: '2026-11-14' }, b: { qty: 1, at: '2026-11-10' } } } };
+    expect(outShortList([panel()], later, byProject)[0].boxes[0].lastAt).toBe('2026-11-14');
+    const none = { p1: { 'P/W BOX': { a: { qty: 0, at: '2026-11-15' } } } }; // 0 개인 줄은 안 셈
+    expect(outShortList([panel()], none, byProject)[0].boxes[0].lastAt).toBe('2026-11-12');
+  });
+});

@@ -1330,15 +1330,24 @@
   font-size: var(--font-xs);
   font-weight: 700;
 }
-/* BOX = 카드 안 한 단. BOX 사이는 회색 띠로 끊는다 */
+/* BOX = 카드 안 한 단. BOX 사이는 바탕색 띠(12px) + 경계선, 머리줄은 옅은 회색 바탕으로 품목 줄과 가른다
+   (2026-11-14 대표님 「박스간에 구분이 한눈에 안들어옴」) */
 .os-box + .os-box {
-  border-top: 8px solid var(--grey-100);
+  border-top: 12px solid var(--bg);
 }
 .os-box-head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4) var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--primary-softer); /* 호기 머리줄(primary-soft)보다 한 단 옅게 */
+  border-bottom: 1px solid var(--border);
+}
+.os-box + .os-box .os-box-head {
+  border-top: 1px solid var(--border-strong);
+}
+.os-box-head + .os-rows {
+  border-top: 0;
 }
 .os-box-title {
   display: flex;
@@ -1457,8 +1466,6 @@
 .os-hint {
   margin: 0;
   padding: var(--space-2) var(--space-4);
-  border-top: 1px solid var(--border);
-  background: var(--primary-softer);
   color: var(--text-secondary);
   font-size: var(--font-xs);
 }
