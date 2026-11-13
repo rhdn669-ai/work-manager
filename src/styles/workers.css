@@ -1286,18 +1286,20 @@
   gap: var(--space-5);
 }
 .os-unit {
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--grey-100);
+  background: var(--bg-card);
   overflow: hidden;
   box-shadow: var(--shadow-sm);
 }
+/* 호기 = 카드 한 장. 머리줄은 앱 공통 연남색 바탕 + 남색 글씨 */
 .os-unit-head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  background: var(--primary);
-  color: #fff;
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 .os-unit-head > b {
   font-size: var(--font-xl);
@@ -1308,7 +1310,7 @@
 }
 .os-unit-proj {
   min-width: 0;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--text-secondary);
   font-size: var(--font-sm);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1317,32 +1319,22 @@
 .os-unit-co {
   margin-left: auto;
   flex: none;
-  padding: 3px 10px;
+  padding: 2px 10px;
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff;
+  background: var(--bg-card);
+  color: var(--primary);
   font-size: var(--font-xs);
   font-weight: 700;
 }
-.os-unit-head + .os-box {
-  margin-top: var(--space-3);
-}
-.os-box {
-  margin: 0 var(--space-3) var(--space-3);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--success);
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  overflow: hidden;
-}
-.os-box.is-need {
-  border-left-color: var(--danger);
+/* BOX = 카드 안 한 단. BOX 사이는 회색 띠로 끊는다 */
+.os-box + .os-box {
+  border-top: 8px solid var(--grey-100);
 }
 .os-box-head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4) var(--space-2);
 }
 .os-box-title {
   display: flex;
@@ -1360,29 +1352,25 @@
   color: var(--text-muted);
   font-size: var(--font-sm);
 }
-/* 상태 알약 — 초록 입고완료 / 빨강 부족·미입고 */
+/* 상태 — 바탕 없이 색 글자만 */
 .os-pill {
   margin-left: auto;
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
   font-size: var(--font-sm);
   font-weight: 700;
   white-space: nowrap;
 }
 .os-pill svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 .os-pill.is-ok {
-  background: color-mix(in srgb, var(--success) 12%, transparent);
   color: var(--success);
 }
 .os-pill.is-bad {
-  background: var(--danger-tint);
   color: var(--danger);
 }
 .os-rows {
@@ -1503,8 +1491,11 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-2) var(--space-2);
+}
+.os-rows + .os-box-foot {
   border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
 }
 .os-fold {
   display: inline-flex;
@@ -1527,6 +1518,9 @@
 }
 .os-act {
   margin-left: auto;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  font-size: var(--font-sm);
   white-space: nowrap;
 }
 .os-wait {
