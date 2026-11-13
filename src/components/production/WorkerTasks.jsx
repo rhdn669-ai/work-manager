@@ -242,7 +242,7 @@ export default function WorkerTasks({ panels, worker, onSwitch, onMaterials }) {
           )}
           <button type="button" className="btn btn-sm btn-outline" onClick={onSwitch}>
             <Icon name="user" className="btn-ic" />
-            사람 바꾸기
+            작업자 변경
           </button>
         </div>
       </header>
