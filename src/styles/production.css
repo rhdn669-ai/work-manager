@@ -3540,6 +3540,11 @@ body:has(.pr-page .mx-wrap) .main-content {
   white-space: nowrap;
   height: 53px;
 }
+/* 현장에서 부족 알림·실물 다름을 보낸 BOX (2026-11-13 대표님) */
+.mx-stage-date.mx-field-req {
+  color: var(--danger);
+  font-weight: 800;
+}
 .mx-stage-date {
   /* 옆에 두면 BOX 칸이 90px 로 벌어져 탭 A9+(1340px)에서 표가 127px 넘쳤다 — 태그 바로 아래 한 줄로.
      행 높이(53px) 안에 들어간다 */
@@ -3916,3 +3921,4 @@ body:has(.pr-page .mx-wrap) .main-content {
 .pstock-sheet td.is-made {
   border-left: 1px dashed var(--border);
 }
+

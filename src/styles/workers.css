@@ -1407,3 +1407,67 @@
   color: var(--danger);
   font-weight: 700;
 }
+
+/* 현장 실물 확인 — 접기·펼치기 · 다름 · 부족 알림 · 종결 (2026-11-13 대표님) */
+.os-box-n.is-ok {
+  color: var(--success);
+}
+.os-row.is-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+}
+.os-row.is-diff {
+  background: var(--danger-tint);
+}
+.os-row-name em {
+  color: var(--danger);
+  font-size: var(--font-xs);
+  font-style: normal;
+  font-weight: 700;
+}
+.os-diff-btn {
+  min-width: 64px;
+}
+.os-diff-btn.is-on {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+.os-box-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.os-fold {
+  margin-right: auto;
+}
+.os-act {
+  margin-left: auto;
+  min-width: 112px;
+}
+.os-sent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--danger);
+  font-size: var(--font-sm);
+  font-weight: 700;
+}
+.os-sent svg {
+  width: 16px;
+  height: 16px;
+}
+/* 폰 폭에서 펼친 줄 — 이름을 윗줄 통째로, 수량·다름 단추는 아랫줄 */
+@media (max-width: 480px) {
+  .os-row.is-check {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .os-row.is-check .os-row-name {
+    grid-column: 1 / -1;
+  }
+}

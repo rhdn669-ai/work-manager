@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { outShortByBox, outShortFor, outShortList, outShortRows } from '../../src/domain/outShort';
+import {
+  outFlags,
+  outShortByBox,
+  outShortFor,
+  outShortList,
+  outShortRows,
+  toggleDiff,
+} from '../../src/domain/outShort';
 
 describe('outShortFor — 내가 맡은 BOX 만', () => {
   const box = (b) => ({ box: b, out: {}, rows: [{}] });
@@ -68,9 +75,39 @@ describe('outShortList', () => {
     expect(list).toHaveLength(1);
     expect(list[0].boxes.map((b) => b.box)).toEqual(['P/W BOX']); // ROBOT 은 출고 안 찍음
   });
-  it('다 들어왔으면 안 나온다', () => {
-    const got = { p1: { 'P/W BOX': { a: { qty: 4 }, b: { qty: 2 } } } };
-    expect(outShortList([panel()], got, byProject)).toEqual([]);
+  const full = { p1: { 'P/W BOX': { a: { qty: 4 }, b: { qty: 2 } } } };
+  const withOut = (o) => panel({ 자재출고: { 'P/W BOX': { at: '2026-11-12', ...o } } });
+  it('다 들어와도 종결 전엔 남는다 — 작업자가 실물을 보고 종결해야 빠진다', () => {
+    const list = outShortList([panel()], full, byProject);
+    expect(list[0].boxes[0]).toMatchObject({ box: 'P/W BOX', shortN: 0, diffN: 0, closed: false });
+  });
+  it('종결하면 빠진다 · 다시 모자라지면 종결이 풀린다', () => {
+    const closed = withOut({ 종결: { at: '2026-11-13', by: '김' } });
+    expect(outShortList([closed], full, byProject)).toEqual([]);
+    expect(outShortList([closed], { p1: {} }, byProject)[0].boxes[0].shortN).toBe(2);
+  });
+  it('다름은 그때 받음 수와 같을 때만 — 사무실이 수량을 고치면 풀린다', () => {
+    const p = withOut({ 다름: { a: { at: '2026-11-13', by: '김', qty: 4 } }, 종결: { at: '2026-11-13' } });
+    const s = outShortList([p], full, byProject)[0].boxes[0];
+    expect([s.diffN, s.closed, s.rows.find((x) => x.row.id === 'a').diff]).toEqual([1, false, true]);
+    const fixed = { p1: { 'P/W BOX': { a: { qty: 3 }, b: { qty: 2 } } } };
+    expect(outShortList([p], fixed, byProject)[0].boxes[0].diffN).toBe(0);
+  });
+  it('부족 알림은 모자란 동안만 켜져 있다', () => {
+    const p = withOut({ 요청: { at: '2026-11-13', by: '김' } });
+    expect(outShortList([p], { p1: {} }, byProject)[0].boxes[0].requested).toBe(true);
+    expect(outShortList([p], full, byProject)[0].boxes[0].requested).toBe(false);
+  });
+  it('toggleDiff 는 켜고 끈다', () => {
+    const on = toggleDiff({ at: 'x' }, 'a', 4, '김', '2026-11-13');
+    expect(on.다름.a).toEqual({ at: '2026-11-13', by: '김', qty: 4 });
+    expect(toggleDiff(on, 'a', 4, '김', '2026-11-13').다름).toEqual({});
+  });
+  it('자재 칸 표시 — 종결·현장 요청', () => {
+    const flags = (p, m) => outFlags(bom, m, p);
+    expect(flags(withOut({ 종결: { at: 'd' } }), full['p1'])).toEqual({ 'P/W BOX': 'closed' });
+    expect(flags(withOut({ 요청: { at: 'd' } }), {})).toEqual({ 'P/W BOX': 'request' });
+    expect(flags(withOut({}), full['p1'])).toEqual({});
   });
   it('출고된 호기는 뺀다', () => {
     expect(outShortList([panel({ overallStatus: '출고완료' })], { p1: {} }, byProject)).toEqual([]);

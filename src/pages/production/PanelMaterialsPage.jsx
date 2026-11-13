@@ -61,7 +61,7 @@ import {
 } from '../../domain/matLog';
 import { writeMatLog, resetMatRow } from '../../services/matLogService';
 import { undoPlan } from '../../domain/matUndo';
-import { outShortByBox as outShortByBoxOf } from '../../domain/outShort';
+import { isDiff, outShortByBox as outShortByBoxOf } from '../../domain/outShort';
 import { receivedQty, shortageOf, rowDone, boxKindComplete, boxSummary, isSkipped } from '../../domain/panelMaterials';
 import { shortageSummary, unitShort } from '../../domain/shortagePrint';
 import { stockMoves } from '../../domain/stockSync';
@@ -1887,7 +1887,20 @@ export default function PanelMaterialsPage({
                       <td className="col-no">{i + 1}</td>
                       <td className="pmat-drawing">{r.drawingNo}</td>
                       {/* 긴 이름만 줄바꿈 — 코드·도번·기록은 한 줄로 (2026-09-05 대표님) */}
-                      <td className="u-wrap">{r.name}</td>
+                      <td className="u-wrap">
+                        {r.name}
+                        {/* 현장 작업자가 «기록은 받았는데 실물이 없다»고 표시한 줄 — 이 줄 수량을 고치면 저절로 풀린다
+                            (2026-11-13 대표님 「내가 체크해서 보낸게 실물은 없는 문제」) */}
+                        {(() => {
+                          const o = matOut(panel, boxOf(r));
+                          const d = o?.다름?.[r.id];
+                          return d && isDiff(o, r.id, receivedQty(recOf(r), r.id)) ? (
+                            <span className="pmat-field-diff">
+                              현장: 실물 다름 · {d.by} {fmtShort(d.at)}
+                            </span>
+                          ) : null;
+                        })()}
+                      </td>
                       <td className="pmat-spec u-wrap" title={r.spec}>
                         {r.spec}
                       </td>

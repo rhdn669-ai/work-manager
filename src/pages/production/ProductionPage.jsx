@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { fmtShort } from '../../utils/dateUtils';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { getBomProjects, getBomBySite } from '../../services/bomService';
-import { rowsForPanel } from '../../domain/panelBom';
+import { rowsForPanel, rowsForVariant } from '../../domain/panelBom';
 import { subscribeAllMaterials } from '../../services/panelMaterialsService';
 import { panelShortageBySupply, shortByBox, sheetShortByGroup } from '../../domain/paidSets';
 import Icon from '../../components/common/Icon';
@@ -42,7 +42,7 @@ import WorkerPicker from '../../components/production/WorkerPicker';
 import WorkerTasks from '../../components/production/WorkerTasks';
 import OutShortList from '../../components/production/OutShortList';
 import { useOutShort } from '../../utils/useOutShort';
-import { outShortFor } from '../../domain/outShort';
+import { outFlags, outShortFor } from '../../domain/outShort';
 import StageFlow from '../../components/production/StageFlow';
 import MaterialStageMatrix, { MatFlow } from './MaterialStageMatrix';
 import CompanyTabs from '../../components/production/CompanyTabs';
@@ -313,6 +313,7 @@ export default function ProductionPage() {
   const matStatus = useMemo(() => {
     const shortByPanel = {};
     const shortBox = {};
+    const outFlag = {}; // 자재 칸 「종결」·「현장 요청」 (2026-11-13)
     const sheet = {};
     let paid = 0;
     let free = 0;
@@ -328,10 +329,15 @@ export default function ProductionPage() {
       paid += paidShort;
       free += s.free.short;
       if (paidShort > 0 || s.free.short > 0) shortByPanel[p.id] = { paid: paidShort, free: s.free.short };
+      outFlag[p.id] = outFlags(
+        rowsForVariant(bomRowsByProject[pid] || [], p.bomLink?.variantKey || ''),
+        materials[p.id] || {},
+        p,
+      );
       shortBox[p.id] = shortByBox(rows, materials[p.id] || {}, !!p.paidSet); // 자재 탭 BOX 칸 빨간 숫자
       sheet[p.id] = sheetShortByGroup(rows, materials[p.id] || {}, p); // 자재 탭 판금 두 칸
     }
-    return { shortByPanel, shortBox, sheet, paid, free, short: paid + free, unassigned };
+    return { shortByPanel, shortBox, outFlag, sheet, paid, free, short: paid + free, unassigned };
   }, [companyPanels, bomRowsByProject, materials]);
 
   // 공용 아이디만 센다 — 다른 사람은 BOM 을 더 읽지 않는다. 기록이 오기 전엔 null(부족 0 으로 안 보이게)
@@ -381,7 +387,12 @@ export default function ProductionPage() {
     return (
       <div className="pr-page">
         {viewSp.get('screen') === 'short' ? (
-          <OutShortList list={myShort} ready={outShort.ready} onHome={() => navigate('/production')} />
+          <OutShortList
+            list={myShort}
+            ready={outShort.ready}
+            worker={sharedWorker}
+            onHome={() => navigate('/production')}
+          />
         ) : (
           <WorkerTasks
             panels={panels}
@@ -505,6 +516,7 @@ export default function ProductionPage() {
               company={company}
               materials={materials}
               shortBox={matStatus.shortBox}
+              outFlag={matStatus.outFlag}
               sheet={matStatus.sheet}
               onMaterials={(id, box) =>
                 navigate(

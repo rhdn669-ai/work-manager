@@ -45,9 +45,55 @@ export function outShortByBox(variantRows, received, panel) {
   return out;
 }
 
-/** 공용 아이디 「출고 부족 자재」 목록 — 출고 전 호기 중 자재 출고를 찍었는데 아직 모자란 BOX 만.
+/* ── 현장 확인 — 사무실 체크(기록)와 현장 실물을 따로 남긴다 (2026-11-13 대표님
+ *  「내가 체크해서 보낸게 실물은 없는 문제」 → 품목별 「다름」 · 부족 알림 · BOX 종결).
+ *  p.자재출고[box] 에 덧붙인다: 요청 {at,by} · 종결 {at,by} · 다름 { [줄id]: {at,by,qty} }
+ *  다름은 «그때 받음 수»(qty)를 함께 적는다 — 사무실이 그 줄 수량을 고치면 다름이 저절로 풀린다.
+ *  종결·요청도 저장값을 지우지 않고 지금 상태로 판정한다 — 다시 모자라지면 종결이 풀리고, 다 차면 요청이 꺼진다. */
+
+/** 그 줄이 지금도 「다름」인가 */
+export const isDiff = (out, rowId, got) => {
+  const d = out?.다름?.[rowId];
+  return !!d && Number(d.qty) === Number(got);
+};
+
+/** 출고한 BOX 의 지금 상태 — 셀 줄이 없으면 null
+ *  → { rows: [{ row, need, got, short, diff }], shortN, diffN, closed, requested } */
+export function outBoxState(variantRows, received, panel, box) {
+  const out = matOut(panel, box);
+  const list = outRowsOf(variantRows, panel, box);
+  if (!out || !list) return null;
+  const got = received?.[box] || {};
+  const rows = list
+    .filter((r) => !isSkipped(got, r.id))
+    .map((r) => {
+      const need = Number(r.qty) || 0;
+      const have = receivedQty(got, r.id);
+      return { row: r, need, got: have, short: shortageOf(need, have), diff: isDiff(out, r.id, have) };
+    });
+  const shortN = rows.filter((x) => x.short > 0).length;
+  const diffN = rows.filter((x) => x.diff).length;
+  const open = shortN > 0 || diffN > 0;
+  return { rows, shortN, diffN, closed: !!out.종결 && !open, requested: !!out.요청 && open };
+}
+
+/** 생산현황 자재 칸 표시 — { [box]: 'closed' | 'request' } (출고 안 한 BOX 는 빠진다) */
+export function outFlags(variantRows, received, panel) {
+  const res = {};
+  for (const b of CHECKABLE_BOXES) {
+    if (noMatOut(panel, b)) continue;
+    const s = outBoxState(variantRows, received, panel, b);
+    if (!s) continue;
+    if (s.closed) res[b] = 'closed';
+    else if (s.requested || s.diffN > 0) res[b] = 'request';
+  }
+  return res;
+}
+
+/** 공용 아이디 「출고 부족 자재」 목록 — 출고 전 호기에서 자재 출고를 찍고 아직 종결 안 한 BOX.
+ *  다 들어온 BOX 도 남는다(작업자가 실물을 보고 종결해야 빠진다).
  *  bomByProject: { [projectId]: BOM 줄 } · materials: { [panelId]: { [box]: 기록 } }
- *  → [{ panel, boxes: [{ box, out, rows }] }] (호기 순서는 들어온 그대로) */
+ *  → [{ panel, boxes: [{ box, out, ...outBoxState }] }] (호기 순서는 들어온 그대로) */
 export function outShortList(panels, materials, bomByProject) {
   const res = [];
   for (const p of panels || []) {
@@ -58,15 +104,29 @@ export function outShortList(panels, materials, bomByProject) {
     const received = materials?.[p.id] || {};
     const boxes = [];
     for (const b of CHECKABLE_BOXES) {
-      const out = matOut(p, b);
-      if (!out || noMatOut(p, b)) continue;
-      const rows = outShortRows(variantRows, received, p, b);
-      if (rows && rows.length) boxes.push({ box: b, out, rows });
+      if (noMatOut(p, b)) continue;
+      const s = outBoxState(variantRows, received, p, b);
+      if (s && !s.closed) boxes.push({ box: b, out: matOut(p, b), ...s });
     }
     if (boxes.length) res.push({ panel: p, boxes });
   }
   return res;
 }
+
+/** 자재출고[box] 를 고친 새 지도 — 다른 BOX 기록은 그대로 둔다 */
+export function patchOut(panel, box, fn) {
+  const cur = matOut(panel, box);
+  if (!cur) return null;
+  return { ...(panel.자재출고 || {}), [box]: fn(cur) };
+}
+
+/** 줄 하나 「다름」 켜고 끄기 */
+export const toggleDiff = (cur, rowId, got, by, at) => {
+  const 다름 = { ...(cur.다름 || {}) };
+  if (isDiff(cur, rowId, got)) delete 다름[rowId];
+  else 다름[rowId] = { at, by, qty: got };
+  return { ...cur, 다름 };
+};
 
 /** 그 BOX 를 맡은 사람 — 호기 BOX 작업자가 먼저, 비어 있으면 회사별 BOX 고정 담당 */
 export const boxOwnerOf = (p, box, owners) => p?.검수?.공정작업자?.[box] || owners?.[p?.회사]?.[box] || '';

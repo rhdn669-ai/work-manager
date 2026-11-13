@@ -17,7 +17,7 @@ import {
 // 생산현황 표와 같은 꼴로, 칸에는 단계 하나 — 자재중이면 모자란 줄 수(빨간 숫자), 자재완료·자재출고는 그날.
 // 메티스 현장(LOCAL·MP·ROBOT)은 생산현황 표에서 빼고 여기서만 본다. 칸을 누르면 그 호기·BOX 자재 체크로.
 const MAT_FLOW = ['대기', '자재중', '자재완료', '자재출고']; // 「출하」는 뺐다 (2026-10-30 대표님 「출하 삭제」)
-const TONE = { 대기: 'wait', 자재중: 'mat', 자재완료: 'mat', 자재출고: 'done' };
+const TONE = { 대기: 'wait', 자재중: 'mat', 자재완료: 'mat', 자재출고: 'done', 종결: 'done' };
 
 const yymmdd = (d) => {
   const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -54,6 +54,7 @@ export default function MaterialStageMatrix({
   company,
   materials = {},
   shortBox = {},
+  outFlag = {},
   sheet = {},
   onMaterials,
   onSheet,
@@ -162,20 +163,29 @@ export default function MaterialStageMatrix({
                 if (st.key === '자재중' && shortBox[p.id] && !shortBox[p.id][b]) st = { key: '자재완료', date: '' };
                 // 어느 단계든 모자란 줄 수 — 출고한 BOX 도 (2026-10-30 대표님 「여기도 출고된것 부족 수량 빨간동그라미」)
                 const n = shortBox[p.id]?.[b] || 0;
+                // 현장 확인 — 작업자가 실물을 보고 종결했으면 「종결」, 부족 알림·실물 다름이 있으면 「현장 요청」
+                // (2026-11-13 대표님 「종결 된 호기는 부족자재에 안뜨게」 · 「실물은 없는 문제」)
+                const flag = outFlag[p.id]?.[b];
+                if (flag === 'closed') st = { ...st, key: '종결' };
                 const date = yymmdd(st.date);
                 return (
                   <td
                     key={b}
                     className="mx-cell mx-stage mx-box-start"
                     onClick={() => onMaterials(p.id, b)}
-                    title={`${b} — ${st.key}${n ? ` · ${n}줄 모자람` : ''}${date ? ` · ${date}` : ''} (눌러서 자재 체크)`}
+                    title={`${b} — ${st.key}${n ? ` · ${n}줄 모자람` : ''}${flag === 'request' ? ' · 현장 요청' : ''}${date ? ` · ${date}` : ''} (눌러서 자재 체크)`}
                   >
                     {/* 현황 탭과 같은 꼴 — 태그는 단계, 그 아래 그날 (2026-10-30 대표님 「생산현황처럼 현 상태 아래 일자」) */}
                     <span className={`mx-tag mx-stage-tag is-${TONE[st.key]}`}>
                       {st.key}
                       {n > 0 && <b className="mx-short-n">{n}</b>}
                     </span>
-                    {st.date && <span className="mx-stage-date">{String(st.date).slice(5, 10).replace('-', '.')}</span>}
+                    {/* 행 높이(53px)를 지키려고 요청이 있으면 날짜 줄 자리에 적는다 — 날짜는 말풍선(title)에 남는다 */}
+                    {flag === 'request' ? (
+                      <span className="mx-stage-date mx-field-req">현장 요청</span>
+                    ) : (
+                      st.date && <span className="mx-stage-date">{String(st.date).slice(5, 10).replace('-', '.')}</span>
+                    )}
                   </td>
                 );
               })}

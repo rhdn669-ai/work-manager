@@ -26394,3 +26394,12 @@ a.lib-row-name:hover {
   flex: 1 1 100%;
   overflow-wrap: anywhere;
 }
+
+/* 호기 자재 체크 — 현장이 「실물 다름」으로 표시한 줄 (2026-11-13 대표님) */
+.pmat-field-diff {
+  display: block;
+  margin-top: 2px;
+  color: var(--danger);
+  font-size: var(--font-xs);
+  font-weight: 700;
+}
