@@ -47,8 +47,8 @@ export default function OutShortList({ list, ready, onHome }) {
       {ready && list.length === 0 && (
         <div className="wt-clear">
           <Icon name="check" />
-          <b>출고한 자재가 모두 들어와 있습니다</b>
-          <span>출고했는데 모자란 품목이 생기면 여기에 나타납니다.</span>
+          <b>맡은 BOX의 출고 자재가 모두 들어와 있습니다</b>
+          <span>내가 맡은 BOX에 출고했는데 모자란 품목이 생기면 여기에 나타납니다.</span>
         </div>
       )}
 

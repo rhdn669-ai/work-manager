@@ -68,6 +68,19 @@ export function outShortList(panels, materials, bomByProject) {
   return res;
 }
 
+/** 그 BOX 를 맡은 사람 — 호기 BOX 작업자가 먼저, 비어 있으면 회사별 BOX 고정 담당 */
+export const boxOwnerOf = (p, box, owners) => p?.검수?.공정작업자?.[box] || owners?.[p?.회사]?.[box] || '';
+
+/** 이 작업자가 맡은 BOX 만 남긴다 — 담당이 없는 BOX 는 아무에게도 안 보인다
+ *  (2026-11-13 대표님 「출고부족 자재는 각 담당자 판넬만」 → 「내가 맡은 BOX만」·「담당 없음은 안 보이기」) */
+export function outShortFor(list, worker, owners) {
+  const me = String(worker || '').trim();
+  if (!me) return [];
+  return (list || [])
+    .map((u) => ({ ...u, boxes: u.boxes.filter((b) => boxOwnerOf(u.panel, b.box, owners) === me) }))
+    .filter((u) => u.boxes.length > 0);
+}
+
 /** 출고 부족을 따질 호기 — BOM 을 읽어 와야 할 호기만 추린다 */
 export const outShortTargets = (panels) =>
   (panels || []).filter((p) => !isPanelDone(p) && hasBomLink(p) && Object.keys(p.자재출고 || {}).length > 0);

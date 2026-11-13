@@ -36,12 +36,13 @@ import {
 } from '../../domain/production';
 import '../../styles/production.css';
 import '../../styles/workers.css';
-import { subscribeWorkers } from '../../services/workerService';
+import { subscribeBoxOwners, subscribeWorkers } from '../../services/workerService';
 import { activeWorkers } from '../../domain/workers';
 import WorkerPicker from '../../components/production/WorkerPicker';
 import WorkerTasks from '../../components/production/WorkerTasks';
 import OutShortList from '../../components/production/OutShortList';
 import { useOutShort } from '../../utils/useOutShort';
+import { outShortFor } from '../../domain/outShort';
 import StageFlow from '../../components/production/StageFlow';
 import MaterialStageMatrix, { MatFlow } from './MaterialStageMatrix';
 import CompanyTabs from '../../components/production/CompanyTabs';
@@ -336,6 +337,13 @@ export default function ProductionPage() {
   // 공용 아이디만 센다 — 다른 사람은 BOM 을 더 읽지 않는다. 기록이 오기 전엔 null(부족 0 으로 안 보이게)
   const noPanels = useMemo(() => [], []);
   const outShort = useOutShort(defectOnly ? panels : noPanels, matLoaded ? materials : null);
+  // 내가 맡은 BOX 만 — 호기 BOX 작업자, 비어 있으면 BOX 고정 담당. 담당 없는 BOX 는 안 보인다 (2026-11-13 대표님)
+  const [boxOwners, setBoxOwners] = useState({});
+  useEffect(() => (defectOnly ? subscribeBoxOwners(setBoxOwners) : undefined), [defectOnly]);
+  const myShort = useMemo(
+    () => outShortFor(outShort.list, sharedWorker, boxOwners),
+    [outShort.list, sharedWorker, boxOwners],
+  );
 
   if (userProfile && !allowed) return <Navigate to="/dashboard" replace />;
 
@@ -373,14 +381,14 @@ export default function ProductionPage() {
     return (
       <div className="pr-page">
         {viewSp.get('screen') === 'short' ? (
-          <OutShortList list={outShort.list} ready={outShort.ready} onHome={() => navigate('/production')} />
+          <OutShortList list={myShort} ready={outShort.ready} onHome={() => navigate('/production')} />
         ) : (
           <WorkerTasks
             panels={panels}
             worker={sharedWorker}
             onSwitch={switchWorker}
             onShort={() => navigate('/production?screen=short')}
-            shortCount={outShort.list.length}
+            shortCount={myShort.length}
           />
         )}
       </div>

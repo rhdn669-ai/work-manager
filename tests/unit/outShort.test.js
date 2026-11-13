@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { outShortByBox, outShortList, outShortRows } from '../../src/domain/outShort';
+import { outShortByBox, outShortFor, outShortList, outShortRows } from '../../src/domain/outShort';
+
+describe('outShortFor — 내가 맡은 BOX 만', () => {
+  const box = (b) => ({ box: b, out: {}, rows: [{}] });
+  const list = [
+    {
+      panel: { id: 'p1', 회사: '디에이치', 검수: { 공정작업자: { 'P/W BOX': '김철수' } } },
+      boxes: [box('P/W BOX'), box('L/D BOX'), box('S/D BOX')],
+    },
+  ];
+  const owners = { 디에이치: { 'L/D BOX': '김철수', 'P/W BOX': '이영희' } };
+  it('호기 BOX 작업자가 먼저, 비면 고정 담당 · 담당 없는 BOX 는 빠진다', () => {
+    expect(outShortFor(list, '김철수', owners)[0].boxes.map((b) => b.box)).toEqual(['P/W BOX', 'L/D BOX']);
+    expect(outShortFor(list, '이영희', owners)).toEqual([]); // P/W 는 호기에서 김철수로 바뀜
+  });
+  it('이름이 없으면 아무것도 안 보인다', () => {
+    expect(outShortFor(list, '', owners)).toEqual([]);
+  });
+});
 
 // 출고 부족 자재 — 호기 자재 체크의 출고 숫자와 공용 아이디 화면이 같은 셈을 쓴다 (2026-11-13)
 const bom = [
