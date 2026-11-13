@@ -221,15 +221,36 @@ export async function splitMaterialsRow(fromRowId, fromBox, toRowId, toBox, keep
   return moved;
 }
 
+// 바뀐 문서의 호기만 새로 만들고 나머지 호기는 지난번 것을 그대로 넘긴다 — 344개 문서를 매번 통째로
+// 다시 펴면 체크 한 번에 화면이 여러 번 무거워졌다. 안 바뀐 호기는 같은 물건이라 화면도 그 호기를
+// 다시 셈하지 않는다 (2026-11-14 대표님 「입고처리 반응이 느림」)
 export function subscribeAllMaterials(cb) {
+  let out = {};
+  const where = new Map(); // 문서 id → { panelId, box } (지워진 문서는 내용이 없어 여기서 찾는다)
   return onSnapshot(ref, (snap) => {
-    const out = {};
-    snap.docs.forEach((d) => {
-      const v = d.data();
-      if (!v.panelId) return;
-      if (!out[v.panelId]) out[v.panelId] = {};
-      out[v.panelId][v.box] = v.items || {};
-    });
+    const next = { ...out };
+    const touched = new Set();
+    const own = (pid) => {
+      if (!touched.has(pid)) {
+        next[pid] = { ...(next[pid] || {}) };
+        touched.add(pid);
+      }
+      return next[pid];
+    };
+    for (const ch of snap.docChanges()) {
+      const old = where.get(ch.doc.id);
+      if (old) {
+        delete own(old.panelId)[old.box];
+        where.delete(ch.doc.id);
+      }
+      if (ch.type === 'removed') continue;
+      const v = ch.doc.data();
+      if (!v.panelId) continue;
+      own(v.panelId)[v.box] = v.items || {};
+      where.set(ch.doc.id, { panelId: v.panelId, box: v.box });
+    }
+    for (const pid of touched) if (Object.keys(next[pid]).length === 0) delete next[pid];
+    out = next;
     cb(out);
   });
 }

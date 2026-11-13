@@ -403,8 +403,20 @@ function diffOf({ docs, now }, prev) {
   };
 }
 
+// 「바뀌었나」 비교용 글자본 — 칸 순서를 가나다로 맞춘다. 서버(jsonb)는 칸 순서를 제 마음대로 바꾸고,
+// 방금 저장해 기억해 둔 값은 적은 순서 그대로라, 내용이 같아도 «바뀜»으로 보여 화면을 헛되이 다시
+// 그렸다 (2026-11-14 대표님 「입고처리 반응이 느림」)
+function stableText(v) {
+  if (v === null || typeof v !== 'object' || v instanceof Date) return JSON.stringify(v) ?? 'null';
+  if (Array.isArray(v)) return `[${v.map(stableText).join(',')}]`;
+  const keys = Object.keys(v)
+    .filter((k) => v[k] !== undefined)
+    .sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableText(v[k])}`).join(',')}}`;
+}
+
 function snapshotOf(docs, rows, prev) {
-  return diffOf({ docs, now: new Map(rows.map((r) => [r.id, JSON.stringify(r.data || {})])) }, prev);
+  return diffOf({ docs, now: new Map(rows.map((r) => [r.id, stableText(r.data || {})])) }, prev);
 }
 
 const wrap = (row, name) => ({
@@ -446,7 +458,7 @@ function sharedShape(name, cs) {
     noteRows(name, rows);
     return {
       docs: rows.map((r) => wrap(r, name)),
-      now: new Map(rows.map((r) => [r.id, JSON.stringify(r.data || {})])),
+      now: new Map(rows.map((r) => [r.id, stableText(r.data || {})])),
     };
   })().finally(() => setTimeout(() => shaping.delete(key), 60));
   shaping.set(key, pr);
@@ -876,10 +888,14 @@ export function onSnapshot(refOrQuery, onNext, onError) {
         v = await getDoc(refOrQuery);
       } else {
         const { name, cs } = refOrQuery.__kind === 'query' ? refOrQuery : { name: refOrQuery.name, cs: [] };
+        const first = prev === null;
         v = diffOf(await sharedShape(name, cs), prev);
         prev = v.__state;
+        // 바뀐 줄이 없으면 알리지 않는다 — 구글도 그랬다. 저장 한 번에 다시 읽기가 네댓 번 도는데
+        // 그때마다 화면 전체를 다시 그려 태블릿이 1~2초씩 굳었다 (2026-11-14 대표님 「입고처리 반응이 느림」)
+        if (!first && v.docChanges().length === 0) v = null;
       }
-      if (!stopped) onNext(v);
+      if (!stopped && v) onNext(v);
     } catch (e) {
       if (stopped) return;
       if (onError) onError(e);
