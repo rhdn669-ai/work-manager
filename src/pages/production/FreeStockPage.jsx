@@ -347,7 +347,8 @@ export default function FreeStockPage({ company }) {
       { header: '품명', width: 24, wrap: true },
       { header: '규격', width: 36, wrap: true },
       { header: '1대당', num: true },
-      { header: `보유수량(${side})`, width: 16, num: true },
+      // 머리글은 「보유수량」만 — 어느 통인지는 파일 이름에 있다 (2026-11-13 대표님 「괄호 고객사도 엑셀에 x」)
+      { header: '보유수량', width: 12, num: true },
     ];
     const rows = [];
     for (const g of shownGroups) {
