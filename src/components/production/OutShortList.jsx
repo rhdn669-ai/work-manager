@@ -63,21 +63,15 @@ export default function OutShortList({ list, ready, worker, onHome }) {
     if (ok) save(p, box, (cur) => ({ ...cur, 종결: stamp() }), `${where(p, box)} 자재를 종결했습니다`);
   }
 
+  // 수량은 「받음 / 필요」 한 덩어리로 — 세 칸으로 벌려 두면 펼친 줄이 두 줄로 꺾였다 (2026-11-13 대표님 「깔끔하게」)
   const qty = (need, got, short) => (
-    <dl className="os-row-qty">
-      <div>
-        <dt>필요</dt>
-        <dd>{need}</dd>
-      </div>
-      <div>
-        <dt>받음</dt>
-        <dd>{got}</dd>
-      </div>
-      <div className={short > 0 ? 'is-short' : ''}>
-        <dt>부족</dt>
-        <dd>{short}</dd>
-      </div>
-    </dl>
+    <div className={`os-qty${short > 0 ? ' is-short' : ''}`}>
+      <span className="os-qty-num">
+        <b>{got}</b>
+        <span>/ {need}</span>
+      </span>
+      <span className="os-qty-cap">{short > 0 ? `${short}개 부족` : '받음 / 필요'}</span>
+    </div>
   );
 
   return (
@@ -133,12 +127,14 @@ export default function OutShortList({ list, ready, worker, onHome }) {
                       <span className="os-box-n is-ok">모두 받음</span>
                     )}
                   </div>
+                  {/* 펼쳤을 때만 — 실물이 없는 줄에 「다름」. 접어 두면 모자란 줄·다름 줄만 보인다 */}
+                  {isOpen && <p className="os-hint">받음으로 적혔는데 실물이 없는 품목만 「다름」을 눌러 주세요.</p>}
                   {shown.length > 0 && (
                     <ul className="os-rows">
                       {shown.map(({ row, need, got, short, diff }) => {
                         const n = nameOf(row);
                         return (
-                          <li key={row.id} className={`os-row${isOpen ? ' is-check' : ''}${diff ? ' is-diff' : ''}`}>
+                          <li key={row.id} className={`os-row${diff ? ' is-diff' : ''}`}>
                             <div className="os-row-name">
                               <b>{n.name}</b>
                               {n.sub && <span>{n.sub}</span>}
@@ -146,45 +142,49 @@ export default function OutShortList({ list, ready, worker, onHome }) {
                             </div>
                             {qty(need, got, short)}
                             {/* 받은 것으로 적힌 줄만 「다름」을 줄 수 있다 — 0 인 줄은 이미 부족으로 잡힌다 */}
-                            {isOpen && got > 0 && (
-                              <button
-                                type="button"
-                                className={`btn btn-sm os-diff-btn${diff ? ' is-on' : ' btn-outline'}`}
-                                aria-pressed={diff}
-                                disabled={busy === k}
-                                onClick={() =>
-                                  save(panel, box, (cur) => toggleDiff(cur, row.id, got, worker || '', getToday()))
-                                }
-                              >
-                                {diff ? '다름 ✓' : '다름'}
-                              </button>
-                            )}
+                            {isOpen &&
+                              (got > 0 ? (
+                                <button
+                                  type="button"
+                                  className={`os-diff${diff ? ' is-on' : ''}`}
+                                  aria-pressed={diff}
+                                  disabled={busy === k}
+                                  onClick={() =>
+                                    save(panel, box, (cur) => toggleDiff(cur, row.id, got, worker || '', getToday()))
+                                  }
+                                >
+                                  {diff && <Icon name="check" />}
+                                  다름
+                                </button>
+                              ) : (
+                                <span className="os-diff-gap" aria-hidden="true" />
+                              ))}
                           </li>
                         );
                       })}
                     </ul>
                   )}
+                  {rows.length > 0 && (
+                    <button
+                      type="button"
+                      className="os-fold"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpen((o) => ({ ...o, [k]: !o[k] }))}
+                    >
+                      {isOpen ? '품목 접기' : `전체 품목 ${rows.length}종 보기`}
+                      <Icon name={isOpen ? 'chevronUp' : 'chevronDown'} />
+                    </button>
+                  )}
                   <div className="os-box-foot">
-                    {rows.length > 0 && (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline os-fold"
-                        aria-expanded={isOpen}
-                        onClick={() => setOpen((o) => ({ ...o, [k]: !o[k] }))}
-                      >
-                        <Icon name={isOpen ? 'chevronUp' : 'chevronDown'} className="btn-ic" />
-                        {isOpen ? '접기 (전부 맞음)' : `품목 ${rows.length}종 펼쳐 실물 확인`}
-                      </button>
-                    )}
                     {needs ? (
                       requested ? (
                         <span className="os-sent">
-                          <Icon name="check" /> 알림 보냄 · {mmdd(out.요청?.at)}
+                          <Icon name="check" /> 사무실에 부족 알림 보냄 · {mmdd(out.요청?.at)}
                         </span>
                       ) : (
                         <button
                           type="button"
-                          className="btn btn-sm btn-danger os-act"
+                          className="btn btn-danger os-act"
                           disabled={busy === k}
                           onClick={() =>
                             save(
@@ -201,11 +201,12 @@ export default function OutShortList({ list, ready, worker, onHome }) {
                     ) : (
                       <button
                         type="button"
-                        className="btn btn-sm btn-primary os-act"
+                        className="btn btn-primary os-act"
                         disabled={busy === k}
                         onClick={() => close(panel, box)}
                       >
-                        종결
+                        <Icon name="check" className="btn-ic" />
+                        실물 확인 완료 · 종결
                       </button>
                     )}
                   </div>

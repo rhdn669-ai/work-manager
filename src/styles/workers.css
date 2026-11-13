@@ -1354,15 +1354,6 @@
   padding: 0;
   list-style: none;
 }
-.os-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-}
-.os-row + .os-row {
-  border-top: 1px solid var(--border);
-}
 .os-row-name {
   flex: 1;
   min-width: 0;
@@ -1380,42 +1371,10 @@
   font-size: var(--font-xs);
   overflow-wrap: anywhere;
 }
-.os-row-qty {
-  flex: none;
-  display: flex;
-  gap: var(--space-3);
-  margin: 0;
-}
-.os-row-qty > div {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 32px;
-}
-.os-row-qty dt {
-  color: var(--text-muted);
-  font-size: var(--font-xs);
-}
-.os-row-qty dd {
-  margin: 0;
-  font-size: var(--font-lg);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.os-row-qty .is-short dt,
-.os-row-qty .is-short dd {
-  color: var(--danger);
-  font-weight: 700;
-}
 
 /* 현장 실물 확인 — 접기·펼치기 · 다름 · 부족 알림 · 종결 (2026-11-13 대표님) */
 .os-box-n.is-ok {
   color: var(--success);
-}
-.os-row.is-check {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
 }
 .os-row.is-diff {
   background: var(--danger-tint);
@@ -1426,34 +1385,131 @@
   font-style: normal;
   font-weight: 700;
 }
-.os-diff-btn {
-  min-width: 64px;
+
+/* 출고 부족 자재 — 품목 줄·접기·실행 단추 (2026-11-13 대표님 「좀더 디자인 깔끔하고 보기좋게」)
+   한 줄 = [이름·규격 | 받음/필요 | 다름]. 폰 폭에서도 꺾이지 않게 수량을 한 덩어리로 줄였다 */
+.os-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
 }
-.os-diff-btn.is-on {
+.os-row + .os-row {
+  border-top: 1px solid var(--border);
+}
+.os-qty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 64px;
+  font-variant-numeric: tabular-nums;
+}
+.os-qty-num {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  white-space: nowrap;
+}
+.os-qty-num b {
+  font-size: var(--font-xl);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.os-qty-num span {
+  color: var(--text-muted);
+  font-size: var(--font-md);
+}
+.os-qty-cap {
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  white-space: nowrap;
+}
+.os-qty.is-short .os-qty-num b,
+.os-qty.is-short .os-qty-cap {
+  color: var(--danger);
+  font-weight: 700;
+}
+.os-hint {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+}
+/* 다름 — 켜고 끄는 작은 칩. 누르는 자리는 44px 를 지킨다 */
+.os-diff {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--font-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+.os-diff svg {
+  width: 14px;
+  height: 14px;
+}
+.os-diff.is-on {
   background: var(--danger);
   border-color: var(--danger);
   color: #fff;
 }
-.os-box-foot {
+.os-diff:disabled {
+  opacity: 0.5;
+}
+.os-diff-gap {
+  min-width: 64px;
+}
+/* 접기·펼치기 — 단추가 아니라 목록 끝의 조용한 줄 */
+.os-fold {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 0;
   border-top: 1px solid var(--border);
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--font-sm);
+  font-weight: 700;
+  cursor: pointer;
 }
-.os-fold {
-  margin-right: auto;
+.os-fold svg {
+  width: 16px;
+  height: 16px;
+}
+/* 실행 — BOX 마다 하나, 폭 가득 */
+.os-box-foot {
+  padding: var(--space-3) var(--space-4) var(--space-4);
 }
 .os-act {
-  margin-left: auto;
-  min-width: 112px;
+  width: 100%;
+  min-height: 48px;
+  font-size: var(--font-md);
+  font-weight: 700;
 }
 .os-sent {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  margin-left: auto;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-tint);
   color: var(--danger);
   font-size: var(--font-sm);
   font-weight: 700;
@@ -1461,13 +1517,4 @@
 .os-sent svg {
   width: 16px;
   height: 16px;
-}
-/* 폰 폭에서 펼친 줄 — 이름을 윗줄 통째로, 수량·다름 단추는 아랫줄 */
-@media (max-width: 480px) {
-  .os-row.is-check {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .os-row.is-check .os-row-name {
-    grid-column: 1 / -1;
-  }
 }
