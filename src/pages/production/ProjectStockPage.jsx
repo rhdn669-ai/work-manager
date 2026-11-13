@@ -36,6 +36,8 @@ import { isMade } from '../../domain/itemKind';
 const BOX_ORDER = ['준비작업', 'LOCAL', ...MATRIX_BOXES.filter((b) => b !== '준비작업' && b !== 'LOCAL')];
 import { useArrived } from '../../utils/useArrived';
 import { useFillHeight } from '../../utils/useFillHeight';
+import { exportXlsx } from '../../utils/exportXlsx';
+import { getToday } from '../../utils/dateUtils';
 
 // 프로젝트 재고 — 디에이치 사급을 프로젝트(묶음) 단위로 받고, 호기 분배는 따로 누른다
 // (2026-11-05 대표님 「프로젝트단위로 입고된 수량 입력하면 분배되는 방식, 수량은 디에이치 사급재고통으로」).
@@ -365,6 +367,96 @@ export default function ProjectStockPage({ company }) {
       .catch(() => toast('되돌리기에 실패했습니다', 'error', 0));
   };
 
+  // 엑셀 — 지금 보이는 표 그대로 (2026-11-13 대표님 「사급재고 프로젝트재고 엑셀로 내보내기」)
+  const xlsx = (name, columns, rows) =>
+    exportXlsx(`${company} 프로젝트재고 ${name} ${getToday()}`, columns, rows, { sheet: name }).catch((err) => {
+      console.error(err);
+      toast('엑셀 파일을 만들지 못했습니다', 'error', 0);
+    });
+  // 첫 화면 — 프로젝트 줄 + 호기 줄 × BOX 미입고
+  const downloadOverview = () => {
+    const cols = [
+      ...sheet.cols,
+      { box: '합계', kind: 'free' },
+      ...(sheet.hasMade ? [{ box: '합계', kind: 'made' }] : []),
+    ];
+    const columns = [
+      { header: '프로젝트 · 호기', width: 26 },
+      { header: '자재 입고예정', width: 12 },
+      ...cols.map((c) => ({ header: `${c.box} ${c.kind === 'made' ? '판금' : '자재'}`, width: 12, num: true })),
+    ];
+    const sumOf = (m) => Object.values(m || {}).reduce((a, n) => a + n, 0);
+    const rows = [];
+    for (const g of sheet.projs) {
+      rows.push([
+        `${g.group} (${g.panels.length}대)`,
+        '',
+        ...sheet.cols.map((c) => (c.kind === 'made' ? g.msum : g.sum)[c.box] || ''),
+        sumOf(g.sum) || '',
+        ...(sheet.hasMade ? [sumOf(g.msum) || ''] : []),
+      ]);
+      for (const { panel: p, short, made } of g.panels)
+        rows.push([
+          `  ${p.프로젝트}`,
+          p.JET ? p.JET.slice(2).replace(/-/g, '.') : '',
+          ...(short
+            ? [
+                ...sheet.cols.map((c) => {
+                  const m = c.kind === 'made' ? made || {} : short;
+                  return c.box in m ? m[c.box] : '';
+                }),
+                sumOf(short) || '완료',
+                ...(sheet.hasMade ? [sumOf(made) || '완료'] : []),
+              ]
+            : [`BOM 없음 · 자재 타입 「${p.자재 || '없음'}」`]),
+        ]);
+    }
+    xlsx('전체', columns, rows);
+  };
+  // 프로젝트를 고른 화면 — 품목 표 (BOX 탭·찾기·전체/부족/완료가 걸린 그대로)
+  const downloadItems = () => {
+    const columns = [
+      { header: 'No', width: 6, num: true },
+      { header: '도번', width: 18 },
+      { header: '품명', width: 24, wrap: true },
+      { header: '규격', width: 34, wrap: true },
+      { header: '필요', num: true },
+      { header: '입고', num: true },
+      { header: '부족', num: true },
+    ];
+    const rows = [];
+    let i = 0;
+    for (const g of shownGroups) {
+      rows.push({ group: `${g.box} · ${g.rows.length}품목` });
+      for (const r of g.rows) {
+        const got = coveredOf(r);
+        i += 1;
+        rows.push([
+          i,
+          r.drawingNo || r.code,
+          r.also.length ? `${r.name} (공용 BOX: ${r.also.join(' · ')})` : r.name,
+          r.spec,
+          r.need,
+          got,
+          Math.max(0, r.need - got) || '',
+        ]);
+      }
+    }
+    xlsx(boxTab === '전체' ? group : `${group} ${boxTab}`, columns, rows);
+  };
+  const xlsxBtn = (onClick, disabled) => (
+    <button
+      type="button"
+      className="btn btn-outline btn-sm"
+      onClick={onClick}
+      disabled={disabled}
+      title="지금 보이는 표를 엑셀 파일로 내려받습니다"
+    >
+      <Icon name="download" className="btn-ic" />
+      엑셀
+    </button>
+  );
+
   if (!anyGroup)
     return (
       <div className="empty-state">
@@ -400,6 +492,7 @@ export default function ProjectStockPage({ company }) {
           <button type="button" className="btn btn-outline btn-sm pstock-dist" onClick={() => setShowGroups(true)}>
             프로젝트 입력
           </button>
+          {xlsxBtn(downloadOverview, loading)}
         </div>
         {groupModal}
         {loading ? (
@@ -565,6 +658,7 @@ export default function ProjectStockPage({ company }) {
         <button type="button" className="btn btn-outline btn-sm pstock-dist" onClick={() => setShowGroups(true)}>
           프로젝트 입력
         </button>
+        {xlsxBtn(downloadItems, loading || shownGroups.length === 0)}
         <button
           type="button"
           className="btn btn-primary btn-sm"

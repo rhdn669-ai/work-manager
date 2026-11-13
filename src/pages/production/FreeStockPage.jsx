@@ -35,7 +35,8 @@ import { STOCK_COLS } from '../../domain/tableWidths';
 import { subscribeFreeStock, receiveFreeStock, setFreeStockQty } from '../../services/freeStockService';
 import { useArrived } from '../../utils/useArrived';
 import { setStockMemo } from '../../services/stockService';
-import { hasOursSide } from '../../domain/projectGroup';
+import { exportXlsx } from '../../utils/exportXlsx';
+import { getToday } from '../../utils/dateUtils';
 
 const won = (n) => (Number(n) || 0).toLocaleString();
 const hasBomLink = (p) => !!p?.bomLink?.projectId;
@@ -86,9 +87,9 @@ export default function FreeStockPage({ company }) {
   const [fixing, setFixing] = useState(null); // { row, to }
   // 「이번 입고」가 고객사가 준 것인지 우리가 댄 것인지 — 평소엔 고객사 (2026-09-12 대표님)
   const [inOursPick, setInOurs] = useState(false);
-  // 디에이치는 당사 칸이 없다 — 늘 고객사 칸 (2026-11-05 대표님 「디에이치사급재고는 당사 삭제」)
-  const oursSide = hasOursSide(company);
-  const inOurs = oursSide && inOursPick;
+  // 모든 회사에 고객사·당사 두 칸 — 디에이치도 다시 당사 칸을 둔다
+  // (2026-11-05 「디에이치사급재고는 당사 삭제」 → 2026-11-13 대표님 「디에이치도 당사 재고 칸 만들어줘」)
+  const inOurs = inOursPick;
   const [logOf, setLogOf] = useState(null); // 기록을 펼쳐 볼 줄
   // 표에서 바로 적는 입고 수량 — 창을 띄우지 않는다 (2026-09-11 대표님)
   const [draft, setDraft] = useState({}); // { [itemId]: '3' }
@@ -336,6 +337,51 @@ export default function FreeStockPage({ company }) {
     }
   }
 
+  // 엑셀 — 화면 표와 같은 칸·같은 차례(BOX 구분줄 포함). 남음은 고른 통, 옆 칸은 반대 통
+  async function downloadXlsx() {
+    const side = inOurs ? '당사' : '고객사';
+    const other = inOurs ? '고객사' : '당사';
+    const columns = [
+      { header: 'No', width: 6, num: true },
+      { header: '도번', width: 18 },
+      { header: '품명', width: 22, wrap: true },
+      { header: '규격', width: 30, wrap: true },
+      { header: '1대당', num: true },
+      { header: '나감' },
+      { header: `남음(${side})`, width: 12, num: true },
+      { header: other, num: true },
+      { header: '금액(원)', width: 14, num: true },
+      { header: '가능 SET', num: true },
+      { header: '비고', width: 30, wrap: true },
+    ];
+    const rows = [];
+    for (const g of shownGroups) {
+      rows.push({ group: `${g.box} · ${g.rows.length}품목` });
+      orderRows(g.rows, order[g.box]).forEach((r, i) =>
+        rows.push([
+          i + 1,
+          r.drawingNo,
+          r.name,
+          r.spec,
+          r.perOne,
+          outSetsLabel(r.outSets),
+          r.main,
+          r.other,
+          r.amount,
+          r.perOne > 0 ? r.sets : '',
+          r.memo,
+        ]),
+      );
+    }
+    const box = boxTab === ALL_BOX ? '' : ` ${boxTab}`;
+    try {
+      await exportXlsx(`${company} 사급재고 ${side}${box} ${getToday()}`, columns, rows, { sheet: `${company} 사급` });
+    } catch (err) {
+      console.error(err);
+      toast('엑셀 파일을 만들지 못했습니다', 'error', 0);
+    }
+  }
+
   const ready = has('master', 'panels', 'materials', 'stock') && mine.every((p) => p.bomLink.projectId in bomByProject);
   // 다 받기 전엔 그리지 않는다 — 첫 자료만 보고 그리면 「0 − 나감」 같은 중간값이 잠깐 보이고,
   // 표 상자도 위쪽 요약이 덜 그려진 채 높이를 재서 작았다 커진다 (2026-09-14 대표님 잔상 조사)
@@ -359,11 +405,9 @@ export default function FreeStockPage({ company }) {
           >
             {inOurs ? '당사' : '고객사'} <b>{won(sums.main)}</b>
           </span>
-          {oursSide && (
-            <span className="fstock-sum fstock-sum-other" title="반대 통에 있는 양">
-              {inOurs ? '고객사' : '당사'} <b>{won(sums.other)}</b>
-            </span>
-          )}
+          <span className="fstock-sum fstock-sum-other" title="반대 통에 있는 양">
+            {inOurs ? '고객사' : '당사'} <b>{won(sums.other)}</b>
+          </span>
           <span className="fstock-sum" title="남은 것 × 단가">
             금액 <b>{won(sums.amount)}원</b>
           </span>
@@ -377,18 +421,27 @@ export default function FreeStockPage({ company }) {
         />
         {/* 어느 통을 보고 적는지 — 고객사 통 / 우리 통. 본 칸·금액·가능 SET·「이번 입고」·「수정」이
             모두 이 통 기준이고, 줄 아래 작은 글자가 반대 통 (2026-09-15 대표님 「셈도 아예 분리」) */}
-        {oursSide && (
-          <ViewSwitch
-            options={[
-              { value: 'them', label: '고객사' },
-              { value: 'ours', label: '당사' },
-            ]}
-            value={inOurs ? 'ours' : 'them'}
-            onChange={(v) => setInOurs(v === 'ours')}
-            ariaLabel="어느 통을 볼지 — 고객사 / 당사"
-            className="fstock-owner-switch"
-          />
-        )}
+        <ViewSwitch
+          options={[
+            { value: 'them', label: '고객사' },
+            { value: 'ours', label: '당사' },
+          ]}
+          value={inOurs ? 'ours' : 'them'}
+          onChange={(v) => setInOurs(v === 'ours')}
+          ariaLabel="어느 통을 볼지 — 고객사 / 당사"
+          className="fstock-owner-switch"
+        />
+        {/* 지금 보이는 표 그대로 — 고른 통·BOX 탭·찾기가 걸린 상태 (2026-11-13 대표님) */}
+        <button
+          type="button"
+          className="btn btn-sm btn-outline"
+          onClick={downloadXlsx}
+          disabled={shownGroups.length === 0}
+          title="지금 보이는 표를 엑셀 파일로 내려받습니다"
+        >
+          <Icon name="download" className="btn-ic" />
+          엑셀
+        </button>
       </div>
 
       {/* BOX 탭 — 품목이 있는 BOX 만. 재고도 BOX 로 갈라 봐야 한 통씩 세기 좋다
@@ -524,11 +577,9 @@ export default function FreeStockPage({ company }) {
                                     {/* 본 칸 = 고른 통, 아래 작은 글자 = 반대 통. 셈은 통마다 따로
                                 (2026-09-15 대표님 「수량은 본 칸에 입력하고 아래글자를 반대통 수량」) */}
                                     <b>{won(r.main)}</b>
-                                    {oursSide && (
-                                      <em className="fstock-ours">
-                                        {inOurs ? '고객사' : '당사'} {won(r.other)}
-                                      </em>
-                                    )}
+                                    <em className="fstock-ours">
+                                      {inOurs ? '고객사' : '당사'} {won(r.other)}
+                                    </em>
                                     {r.amount > 0 && <em className="fstock-amt">{won(r.amount)}원</em>}
                                   </button>
                                   {/* 남음이 0 이어도 눌러진다 — 실물을 세어 맞출 때는 0 인 줄이 오히려
@@ -618,17 +669,15 @@ export default function FreeStockPage({ company }) {
             받은 것까지 떠서 읽을 수가 없었다 (2026-09-16 대표님 「사급재고 기록 고객사와당사 공유x」).
             대신 창 «안»에서 칸을 바꿀 수 있어야 한다 — 빈 칸을 보고 「기록이 사라졌다」고 놀란 적이
             있어, 반대 칸에 몇 건이 있는지도 단추에 함께 적는다 (2026-09-18 대표님 「A B 전부 ㄱㄱ」) */}
-          {oursSide && (
-            <ViewSwitch
-              options={[
-                { value: 'them', label: '고객사', count: logsForSide(logOf.log || [], 'theirs').length },
-                { value: 'ours', label: '당사', count: logsForSide(logOf.log || [], 'ours').length },
-              ]}
-              value={inOurs ? 'ours' : 'them'}
-              onChange={(v) => setInOurs(v === 'ours')}
-              ariaLabel="어느 칸의 기록을 볼지 — 고객사 / 당사"
-            />
-          )}
+          <ViewSwitch
+            options={[
+              { value: 'them', label: '고객사', count: logsForSide(logOf.log || [], 'theirs').length },
+              { value: 'ours', label: '당사', count: logsForSide(logOf.log || [], 'ours').length },
+            ]}
+            value={inOurs ? 'ours' : 'them'}
+            onChange={(v) => setInOurs(v === 'ours')}
+            ariaLabel="어느 칸의 기록을 볼지 — 고객사 / 당사"
+          />
           <p className="field-hint">
             {inOurs ? '당사' : '고객사'} 재고 <b>{won(logOf.main)}</b>
             {logOf.spec ? ` · ${logOf.spec}` : ''}

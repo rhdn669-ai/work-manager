@@ -5,7 +5,6 @@ import {
   groupImportPlan,
   projectGroupsOf,
   sortInGroup,
-  hasOursSide,
   hasPaidStock,
 } from '../../src/domain/projectGroup';
 
@@ -59,9 +58,8 @@ describe('groupImportPlan · 차례', () => {
     expect(sortInGroup(list).map((p) => p.프로젝트)).toEqual(['a', 'b', 'c']);
     expect(projectGroupsOf([{ ...list[0], 프로젝트묶음: 'H1' }, { 프로젝트: 'x' }])).toHaveLength(1);
   });
-  it('디에이치만 당사 칸·도급 재고 없음', () => {
-    expect(hasOursSide('디에이치')).toBe(false);
+  it('디에이치만 도급 재고 없음 (당사 칸은 2026-11-13 부터 모든 회사에)', () => {
     expect(hasPaidStock('디에이치')).toBe(false);
-    expect(hasOursSide('메티스')).toBe(true);
+    expect(hasPaidStock('메티스')).toBe(true);
   });
 });

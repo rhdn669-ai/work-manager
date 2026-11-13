@@ -7,8 +7,8 @@ import { keyOfName, normDate } from './scheduleSync';
 
 export const GROUP_COMPANY = '디에이치';
 export const usesProjectGroups = (company) => company === GROUP_COMPANY;
-// 디에이치는 사급 재고에 «당사» 칸이 없다 — 전부 고객사 것 (2026-11-05 대표님 「디에이치사급재고는 당사 삭제」)
-export const hasOursSide = (company) => company !== GROUP_COMPANY;
+// 사급 재고 «당사» 칸은 디에이치도 둔다 — 11/5 에 뺐다가 11/13 대표님 「디에이치도 당사 재고 칸 만들어줘」로 되살림.
+// 그래서 회사별로 가르던 hasOursSide 는 없앴다.
 // 디에이치는 도급 줄이 없어 도급 재고 탭을 두지 않는다 (2026-11-05 대표님 「도급재고를 없애고」)
 export const hasPaidStock = (company) => company !== GROUP_COMPANY;
 

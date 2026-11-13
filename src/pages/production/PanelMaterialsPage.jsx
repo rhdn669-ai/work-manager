@@ -66,7 +66,6 @@ import { shortageSummary, unitShort } from '../../domain/shortagePrint';
 import { stockMoves } from '../../domain/stockSync';
 import { MADE, MADE_TYPE, isMade, inKindTab } from '../../domain/itemKind';
 import { localStamp } from '../../utils/printText';
-import { hasOursSide } from '../../domain/projectGroup';
 import { getToday, fmtShort } from '../../utils/dateUtils';
 import {
   matOut,
@@ -2007,8 +2006,8 @@ export default function PanelMaterialsPage({
                               const ours = Math.min(Math.max(0, Number(freeStock[r.itemId]?.ours) || 0), all);
                               return (
                                 <span className={`pmat-instock${all <= 0 ? ' is-empty' : ''}`}>
-                                  {/* 디에이치는 당사 칸이 없다 (2026-11-05 대표님) */}
-                                  {hasOursSide(panel?.회사) ? `고객사 ${all - ours} · 당사 ${ours}` : `재고 ${all}`}
+                                  {/* 디에이치도 당사 칸을 다시 둔다 (2026-11-13 대표님) */}
+                                  {`고객사 ${all - ours} · 당사 ${ours}`}
                                 </span>
                               );
                             })()
