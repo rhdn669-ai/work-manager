@@ -30,14 +30,14 @@ export default function GroupImportModal({ panels, onClose }) {
     }));
     onClose(); // 저장은 뒤에서 — 끝나면 결과만 알린다
     bulkWritePanels({ updates })
-      .then(() => toast(`호기 ${updates.length}대에 프로젝트 묶음을 넣었습니다`, 'success', 0))
-      .catch(() => toast('프로젝트 묶음 저장에 실패했습니다', 'error', 0));
+      .then(() => toast(`호기 ${updates.length}대 프로젝트 묶음 입력 완료`, 'success', 0))
+      .catch(() => toast('프로젝트 묶음 저장 실패', 'error', 0));
   };
 
   return (
     <Modal isOpen onClose={onClose} title="프로젝트 입력" size="lg">
       <div className="ss-guide">
-        <b>이 순서로 넣어 주세요 — 설비호기 · 사양 · 자재 입고예정 · 프로젝트</b>
+        <b>입력 순서: 설비호기 · 사양 · 자재 입고예정 · 프로젝트</b>
         <div className="ss-example gimp-example" role="table" aria-label="넣는 순서 예시">
           <div className="ss-ex-row is-head" role="row">
             {EX_HEAD.map((h) => (
@@ -57,8 +57,8 @@ export default function GroupImportModal({ panels, onClose }) {
           ))}
         </div>
         <p>
-          엑셀에서 그대로 긁어 붙여넣으세요 — 사양 칸은 없어도 됩니다. 자재 입고예정은 종이의 「JET 일정」 칸이고, 같은
-          날 호기는 위에서 아래 차례로 나눕니다.
+          엑셀에서 그대로 붙여넣으세요. 사양 칸은 비워도 됩니다. 자재 입고예정은 종이의 「JET 일정」 칸이고, 같은 날
+          호기는 위에서 아래 순서로 나눕니다.
         </p>
       </div>
       {/* 붙여 넣으면 글 칸 대신 엑셀처럼 칸 나뉜 표로 보여 준다 (2026-11-05 대표님 「쭉 넣은게 엑셀 표처럼 떠야지」) */}
@@ -83,7 +83,7 @@ export default function GroupImportModal({ panels, onClose }) {
             </button>
           </>
         ) : (
-          '아직 읽은 호기가 없습니다'
+          '읽은 호기 없음'
         )}
       </div>
       {read > 0 && (

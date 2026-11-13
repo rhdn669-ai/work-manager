@@ -114,7 +114,7 @@ export default function RegenOrderPdfModal({ isOpen, onClose, onStart, busy = fa
         jobs.push({ file, purchase, supplierName: null, kind: '전체' });
         continue;
       }
-      unresolved.push({ name, reason: '발행번호 없음 — 식별 불가' });
+      unresolved.push({ name, reason: '발행번호 없음' });
     }
     return { jobs, unresolved };
   }, [files, orderFolderIds, purchases, suppliers, itemMaster, loading]);
@@ -135,12 +135,12 @@ export default function RegenOrderPdfModal({ isOpen, onClose, onStart, busy = fa
     <Modal isOpen={isOpen} onClose={onClose} title="발주서 저장본 일괄 재생성" size="lg">
       <div className="regen-po">
         <p className="regen-po__desc">
-          자료실 <strong>발주이력</strong>에 저장된 발주서 PDF를 현재 <strong>내부용 양식</strong>(구매처 계좌 + 실제
-          현장명 포함)으로 다시 만들어 같은 파일을 갱신합니다. 메일 첨부본(외부용)은 영향이 없습니다.
+          자료실 <strong>발주이력</strong>의 발주서 PDF를 <strong>내부용 양식</strong>(구매처 계좌 + 실제 현장명)으로
+          다시 만들어 갱신합니다. 메일 첨부본(외부용)은 그대로입니다.
         </p>
         <p className="regen-po__warn">
-          ※ 원본 발주 데이터로 재렌더링하므로, 저장 이후 발주 내용이 변경된 건은 그 변경도 함께 반영됩니다. 작업은
-          백그라운드로 진행되어 도중에 다른 작업을 하셔도 됩니다. (배포 환경에서만 동작)
+          ※ 원본 발주 데이터로 다시 만들므로 저장 이후 바뀐 발주 내용도 반영됩니다. 백그라운드로 진행됩니다. (배포
+          환경에서만 동작)
         </p>
 
         {loading ? (

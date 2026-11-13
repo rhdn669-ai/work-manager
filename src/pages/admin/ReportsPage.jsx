@@ -29,7 +29,7 @@ export default function ReportsPage() {
   async function recomputeOvertime() {
     if (
       !(await confirm(
-        '승인된 잔업 전체의 프로젝트 지출 금액을 직원의 지금 시급으로 다시 계산합니다.\n시급을 바꾼 뒤에 누르세요. 계속할까요?',
+        '승인된 잔업 전체의 프로젝트 지출 금액을 현재 시급으로 다시 계산합니다.\n시급을 바꾼 뒤에 누르세요. 계속할까요?',
       ))
     )
       return;
@@ -38,13 +38,13 @@ export default function ReportsPage() {
       const r = await recomputeAllOvertimeExpenses();
       const skipped = r?.skipped?.length || 0;
       toast(
-        `잔업 ${r?.total || 0}건 중 ${r?.updated || 0}건 금액을 맞췄습니다${skipped ? ` · 건너뜀 ${skipped}건` : ''}`,
+        `잔업 ${r?.total || 0}건 중 ${r?.updated || 0}건 금액 수정${skipped ? ` · 건너뜀 ${skipped}건` : ''}`,
         'success',
         0,
       );
     } catch (err) {
       console.error(err);
-      toast('잔업 금액을 다시 계산하지 못했습니다', 'error', 0);
+      toast('잔업 금액 재계산 실패', 'error', 0);
     } finally {
       setRecomputing(false);
     }
@@ -103,7 +103,7 @@ export default function ReportsPage() {
       await approveOvertimeRecord(id);
       await Promise.all([loadPending(), generateReport()]);
     } catch {
-      toast('승인 중 오류가 발생했습니다', 'error');
+      toast('승인 실패. 다시 시도해 주세요', 'error');
     } finally {
       pendingBusyRef.current.delete(id);
       setPendingBusy(null);
@@ -119,7 +119,7 @@ export default function ReportsPage() {
       await rejectOvertimeRecord(id);
       await loadPending();
     } catch {
-      toast('반려 중 오류가 발생했습니다', 'error');
+      toast('반려 실패. 다시 시도해 주세요', 'error');
     } finally {
       pendingBusyRef.current.delete(id);
       setPendingBusy(null);
@@ -374,7 +374,7 @@ export default function ReportsPage() {
           {loading ? (
             <Skeleton.Rows count={6} />
           ) : rows.length === 0 ? (
-            <p className="text-muted">직원 정보가 없습니다.</p>
+            <p className="text-muted">직원 정보 없음</p>
           ) : (
             <table className="table team-stats-table cards-sm">
               <thead>
@@ -525,7 +525,7 @@ export function EmployeeDetailModal({
       if (tab === 'overtime') {
         const minutes = Number(editForm.minutes);
         if (!Number.isFinite(minutes) || minutes < 0) {
-          alert('유효한 분(minutes)을 입력하세요.');
+          alert('분 단위로 입력해 주세요.');
           setBusy(false);
           return;
         }
@@ -547,7 +547,7 @@ export function EmployeeDetailModal({
       setEditingId(null);
       await onChanged();
     } catch {
-      toast('수정 중 오류가 발생했습니다', 'error');
+      toast('수정 실패. 다시 시도해 주세요', 'error');
     } finally {
       setBusy(false);
     }
@@ -570,7 +570,7 @@ export function EmployeeDetailModal({
     const list = tab === 'overtime' ? overtimesSorted : leavesSorted;
     const targets = list.filter((r) => pick.has(r.id));
     if (targets.length === 0) return;
-    if (!(await confirm(`고른 ${targets.length}건을 휴지통으로 보내시겠습니까?`))) return;
+    if (!(await confirm(`고른 ${targets.length}건을 휴지통으로 보낼까요?`))) return;
     setBusy(true);
     try {
       for (const row of targets) {
@@ -583,7 +583,7 @@ export function EmployeeDetailModal({
       setPick(new Set());
       await onChanged();
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     } finally {
       setBusy(false);
     }
@@ -607,7 +607,7 @@ export function EmployeeDetailModal({
           {editMode && pick.size > 0 && (
             <div className="sel-bar">
               <span className="sel-count">
-                <strong>{pick.size}</strong>건 골랐습니다
+                <strong>{pick.size}</strong>건 선택
               </span>
               <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={deletePicked}>
                 <Icon name="trash" className="btn-ic" />
@@ -620,7 +620,7 @@ export function EmployeeDetailModal({
           )}
           {tab === 'overtime' ? (
             overtimesSorted.length === 0 ? (
-              <p className="text-muted text-center">등록된 잔업이 없습니다.</p>
+              <p className="text-muted text-center">잔업 없음</p>
             ) : (
               overtimesSorted.map((r) => {
                 const isEditing = editingId === r.id;
@@ -743,7 +743,7 @@ export function EmployeeDetailModal({
               })
             )
           ) : leavesSorted.length === 0 ? (
-            <p className="text-muted text-center">등록된 연차가 없습니다.</p>
+            <p className="text-muted text-center">연차 없음</p>
           ) : (
             leavesSorted.map((l) => {
               const isEditing = editingId === l.id;

@@ -182,9 +182,7 @@ export default function MyProjectsPage() {
 
       {!busy && rows.length === 0 && (
         <div className="card">
-          <div className="card-body empty-state">
-            {isAdmin ? '진행 중인 프로젝트가 없습니다.' : '담당하는 활성 프로젝트가 없습니다.'}
-          </div>
+          <div className="card-body empty-state">{isAdmin ? '진행 중인 프로젝트 없음' : '담당 프로젝트 없음'}</div>
         </div>
       )}
 

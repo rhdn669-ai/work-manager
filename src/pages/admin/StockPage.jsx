@@ -101,7 +101,7 @@ export default function StockPage() {
     try {
       await setItemStock(it.id, { from, to, byName: userProfile?.name || '' });
     } catch {
-      toast('재고 저장 중 오류가 발생했습니다', 'error', 0);
+      toast('재고 저장 실패', 'error', 0);
     } finally {
       setSaving('');
     }
@@ -161,12 +161,12 @@ export default function StockPage() {
           byName: userProfile?.name || '',
         });
         setAddOpen(false);
-        toast(`"${name}"을(를) 재고 목록에 올렸습니다`, 'success');
+        toast(`"${name}"을(를) 재고 목록에 추가`, 'success');
         return;
       }
       const dup = items.find((it) => (it.name || '').trim() === name && (it.spec || '').trim() === addForm.spec.trim());
       if (dup) {
-        toast('같은 품명·규격의 품목이 이미 있습니다 — 아래 목록에서 고르세요', 'error');
+        toast('같은 품명·규격의 품목이 이미 있습니다. 아래 목록에서 골라 주세요', 'error');
         return;
       }
       await addPurchaseItem({
@@ -177,9 +177,9 @@ export default function StockPage() {
         stockQty: Number(addForm.stockQty) || 0,
       });
       setAddOpen(false);
-      toast(`"${name}"을(를) 품목과 재고 목록에 추가했습니다`, 'success');
+      toast(`"${name}"을(를) 품목과 재고 목록에 추가`, 'success');
     } catch {
-      toast('항목 추가 중 오류가 발생했습니다', 'error');
+      toast('항목 추가 실패', 'error');
     } finally {
       setAdding(false);
     }
@@ -213,7 +213,7 @@ export default function StockPage() {
       }
       setPick(new Set());
     } catch {
-      toast('목록에서 빼는 중 오류가 발생했습니다', 'error');
+      toast('목록에서 빼기 실패', 'error');
     }
   }
 
@@ -234,7 +234,7 @@ export default function StockPage() {
       {editMode && pick.size > 0 && (
         <div className="sel-bar">
           <span className="sel-count">
-            <strong>{pick.size}</strong>건 골랐습니다
+            <strong>{pick.size}</strong>건 선택
           </span>
           <button type="button" className="btn btn-sm btn-danger" onClick={deletePicked}>
             <Icon name="trash" className="btn-ic" />
@@ -273,7 +273,7 @@ export default function StockPage() {
 
       {shown.length === 0 ? (
         <EmptyState
-          title={tracked.length === 0 ? '재고를 챙길 자재가 아직 없습니다' : '해당 조건의 항목이 없습니다'}
+          title={tracked.length === 0 ? '재고 관리 자재 없음' : '조건에 맞는 항목 없음'}
           desc={
             tracked.length === 0
               ? '우측 상단 「항목 추가」로 창고에 두고 쓰는 자재를 올리세요. 여기 올린 것만 발주할 때 수량에서 빠집니다.'
@@ -370,7 +370,7 @@ export default function StockPage() {
                         value={value}
                         /* 잠금 상태에서는 수량도 못 고친다 — 다른 화면과 같은 규칙 (2026-09-05 대표님) */
                         readOnly={!editMode}
-                        title={editMode ? '' : '고칠 권한이 없습니다'}
+                        title={editMode ? '' : '수정 권한 없음'}
                         disabled={saving === it.id}
                         onChange={(e) => setEdit((p) => ({ ...p, [it.id]: e.target.value }))}
                         onBlur={() => commit(it)}
@@ -419,9 +419,9 @@ export default function StockPage() {
             />
             <div className="stock-pick-list" style={{ marginTop: 10 }}>
               {addSearch.trim() === '' ? (
-                <p className="field-hint">찾을 말을 입력하세요.</p>
+                <p className="field-hint">검색어를 입력해 주세요.</p>
               ) : addCandidates.length === 0 ? (
-                <p className="field-hint">일치하는 품목이 없습니다. 아래에서 새로 만들 수 있습니다.</p>
+                <p className="field-hint">일치하는 품목 없음. 아래에서 새로 만드세요.</p>
               ) : (
                 addCandidates.map((it) => (
                   <button key={it.id} type="button" className="stock-pick" onClick={() => pickExisting(it)}>

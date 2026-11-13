@@ -219,7 +219,7 @@ export default function ManageTeamPage() {
   async function handleSubmit(e) {
     e.preventDefault();
     if (form.subManagerId && form.subManagerId === form.managerId) {
-      alert('팀장과 부팀장은 같은 사람이 될 수 없습니다.');
+      alert('팀장과 부팀장은 다른 사람이어야 합니다.');
       return;
     }
     try {
@@ -279,7 +279,7 @@ export default function ManageTeamPage() {
       setShowModal(false);
       await loadData();
     } catch {
-      toast('저장 중 오류가 발생했습니다', 'error');
+      toast('저장 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -307,7 +307,7 @@ export default function ManageTeamPage() {
     if (targets.length === 0) return;
     if (
       !(await confirm(
-        `고른 팀 ${targets.length}건을 삭제하시겠습니까?\n소속 팀원의 부서가 초기화됩니다.\n(휴지통에서 복원할 수 있습니다)`,
+        `고른 팀 ${targets.length}건을 삭제할까요?\n소속 팀원의 부서가 초기화됩니다.\n휴지통에서 복원 가능`,
       ))
     )
       return;
@@ -315,9 +315,9 @@ export default function ManageTeamPage() {
       for (const t of targets) await trashTeam(t);
       setPick(new Set());
       await loadData();
-      toast(`${targets.length}건을 휴지통으로 옮겼습니다.`);
+      toast(`${targets.length}건 휴지통으로 이동`);
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -343,12 +343,12 @@ export default function ManageTeamPage() {
       <div className="manage-team-page">
         {/* (2026-09-05 대표님 UI 기준안) page-actions 보강 */}
         <div className="page-header">
-          <h2>우리 팀{myTeam && ` — ${myTeam.name}`}</h2>
+          <h2>우리 팀{myTeam && ` · ${myTeam.name}`}</h2>
           <div className="page-actions"></div>
         </div>
         {!myTeam ? (
           <div className="card">
-            <div className="card-body empty-state">소속된 팀이 없습니다. 관리자에게 문의해주세요.</div>
+            <div className="card-body empty-state">소속 팀 없음. 관리자에게 문의해 주세요.</div>
           </div>
         ) : (
           <>
@@ -643,7 +643,7 @@ export default function ManageTeamPage() {
       <div className="manage-team-page">
         {/* (2026-09-05 대표님 UI 기준안) page-actions 보강 */}
         <div className="page-header">
-          <h2>팀 구성 현황{myTeam && ` — ${myTeam.name}`}</h2>
+          <h2>팀 구성 현황{myTeam && ` · ${myTeam.name}`}</h2>
           <div className="page-actions"></div>
         </div>
         <p className="field-hint">
@@ -651,7 +651,7 @@ export default function ManageTeamPage() {
         </p>
         {members.length === 0 ? (
           <div className="card">
-            <div className="card-body empty-state">소속 팀원이 없습니다.</div>
+            <div className="card-body empty-state">소속 팀원 없음</div>
           </div>
         ) : (
           <table className="table cards-sm">
@@ -709,14 +709,12 @@ export default function ManageTeamPage() {
           </button>
         </div>
       </div>
-      <p className="field-hint">
-        팀을 구성하고 팀장을 지정하면, 팀원이 연차 신청 시 해당 팀장에게 승인 대기가 표시됩니다.
-      </p>
+      <p className="field-hint">팀장을 지정하면 팀원의 연차 신청이 해당 팀장에게 승인 대기로 표시됩니다.</p>
 
       {editMode && pick.size > 0 && (
         <div className="sel-bar">
           <span className="sel-count">
-            <strong>{pick.size}</strong>건 골랐습니다
+            <strong>{pick.size}</strong>건 선택
           </span>
           <button type="button" className="btn btn-sm btn-danger" onClick={deletePicked}>
             <Icon name="trash" className="btn-ic" />
@@ -730,7 +728,7 @@ export default function ManageTeamPage() {
 
       {teams.length === 0 ? (
         <div className="card">
-          <div className="card-body empty-state">등록된 팀이 없습니다.</div>
+          <div className="card-body empty-state">팀 없음</div>
         </div>
       ) : (
         <table className="table cards-sm">
@@ -784,7 +782,7 @@ export default function ManageTeamPage() {
                       <button
                         type="button"
                         className="btn btn-sm btn-outline"
-                        title={editMode ? '팀 정보 수정' : '고칠 권한이 없습니다'}
+                        title={editMode ? '팀 정보 수정' : '수정 권한 없음'}
                         disabled={!editMode}
                         onClick={() => openEdit(t)}
                       >
@@ -862,7 +860,7 @@ export default function ManageTeamPage() {
                   안 빼면 「2명 선택됨」인데 체크는 1명만 보였다 (2026-10-15 대표님 팀 수정 화면) */}
               {(() => {
                 const n = form.memberIds.filter((id) => id !== form.managerId && id !== form.subManagerId).length;
-                return <span>{n > 0 ? `${n}명 선택됨` : '팀원을 선택하세요'}</span>;
+                return <span>{n > 0 ? `${n}명 선택됨` : '팀원 선택'}</span>;
               })()}
               <Icon
                 name="chevronDown"

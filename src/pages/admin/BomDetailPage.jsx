@@ -328,7 +328,7 @@ export default function BomDetailPage() {
       setCmpRows(rowsB || []);
       setCmpProject(proj || null);
     } catch {
-      toast('맞댈 BOM 을 불러오지 못했습니다', 'error', 0);
+      toast('맞댈 BOM 불러오기 실패', 'error', 0);
       setCmpRows([]);
     } finally {
       setCmpBusy('');
@@ -392,7 +392,7 @@ export default function BomDetailPage() {
       toast('맞췄습니다', 'success');
     } catch (err) {
       console.error(err);
-      toast(err?.message || '적용하지 못했습니다', 'error', 0);
+      toast(err?.message || '적용 실패', 'error', 0);
     } finally {
       setCmpBusy('');
     }
@@ -403,7 +403,7 @@ export default function BomDetailPage() {
     try {
       setHistory(await listBomHistory(projectId));
     } catch {
-      toast('이력을 불러오지 못했습니다', 'error');
+      toast('이력 불러오기 실패', 'error');
       setHistory([]);
     }
   }
@@ -428,7 +428,7 @@ export default function BomDetailPage() {
     if (!guard()) return;
     if (
       !(await confirm(`${entry.atLocal} (${entry.label}) 직전 상태로 BOM 을 되돌리시겠습니까?
-지금 상태는 이력에 남아 다시 되돌릴 수 있습니다.`))
+지금 상태도 이력에 남습니다.`))
     )
       return;
     setHistoryBusy(entry.id);
@@ -440,11 +440,11 @@ export default function BomDetailPage() {
         snapshot: snapshotBomRows(bomItemsRef.current),
       });
       await applySnapshot(entry.snapshot || []);
-      toast(`${entry.atLocal} 시점으로 되돌렸습니다`, 'success');
+      toast(`${entry.atLocal} 시점으로 되돌림`, 'success');
       setHistory(await listBomHistory(projectId));
     } catch (e) {
       console.error(e);
-      toast('되돌리기에 실패했습니다', 'error', 0);
+      toast('되돌리기 실패', 'error', 0);
     } finally {
       setHistoryBusy('');
     }
@@ -490,7 +490,7 @@ export default function BomDetailPage() {
       ]);
       setBomItems(prev);
     } catch {
-      toast('실행 취소 중 오류가 발생했습니다', 'error');
+      toast('실행 취소 실패', 'error');
     }
   }
   handleBomUndoRef.current = handleBomUndo;
@@ -503,7 +503,7 @@ export default function BomDetailPage() {
         setLoading(true);
         const [p, sp] = await Promise.all([getBomProjectById(projectId), getSuppliers()]);
         if (!p) {
-          alert('해당 프로젝트를 찾을 수 없습니다.');
+          alert('프로젝트 없음');
           navigate('/admin/purchase/bom');
           return;
         }
@@ -513,7 +513,7 @@ export default function BomDetailPage() {
         setBomItems(items);
       } catch (err) {
         console.error(err);
-        toast('불러오기 중 오류가 발생했습니다', 'error');
+        toast('불러오기 실패', 'error');
       } finally {
         setLoading(false);
       }
@@ -666,7 +666,7 @@ export default function BomDetailPage() {
     // 표가 BOX 순으로 모이므로 다른 BOX 로 끌어도 제자리로 돌아온다 — 미리 막고 알린다
     const boxOf = (id) => (rows.find((r) => r.id === id)?.box || '').trim();
     if (boxOf(active.id) !== boxOf(over.id)) {
-      toast('같은 BOX 안에서만 옮길 수 있습니다 — BOX 를 바꾸려면 그 줄의 BOX 칸을 고치세요', 'error');
+      toast('같은 BOX 안에서만 옮길 수 있습니다. BOX 를 바꾸려면 그 줄의 BOX 칸을 고치세요', 'error');
       return;
     }
     if (!guard()) return;
@@ -683,7 +683,7 @@ export default function BomDetailPage() {
     try {
       await saveBomItemsOrder(newIds);
     } catch {
-      toast('순서 저장 중 오류가 발생했습니다', 'error');
+      toast('순서 저장 실패', 'error');
     }
   }
 
@@ -819,14 +819,14 @@ export default function BomDetailPage() {
         // 호기에 체크해 둔 수량도 함께 옮긴다 — 안 옮기면 옮긴 쪽이 「미입고」, 남은 쪽이 「초과」가 된다
         if (toId) {
           const movedPanels = await splitMaterialsRow(row.id, String(row.box || '').trim(), toId, to, rest, n);
-          if (movedPanels > 0) toast(`${movedPanels}개 호기의 체크도 함께 옮겼습니다`, 'success');
+          if (movedPanels > 0) toast(`${movedPanels}개 호기 체크도 옮김`, 'success');
         }
       }
       setSplitOf(null);
-      toast(`${n}개를 「${to}」 로 옮겼습니다`, 'success');
+      toast(`${n}개 → 「${to}」 이동`, 'success');
     } catch (err) {
       console.error(err);
-      toast('나누는 중 오류가 발생했습니다 — 화면을 새로 불러와 확인해 주세요', 'error', 0);
+      toast('나누기 실패. 화면을 새로 불러와 확인해 주세요', 'error', 0);
     } finally {
       setSplitBusy(false);
     }
@@ -865,10 +865,10 @@ export default function BomDetailPage() {
     if (ok) {
       try {
         await moveFreeToPaid(bomCompany, [it], { by: userProfile?.name || '', gone });
-        toast(`${it.name || it.code} ${move}개를 도급 재고로 옮겼습니다`, 'success', 0);
+        toast(`${it.name || it.code} ${move}개 도급 재고로 이동`, 'success', 0);
       } catch (err) {
         console.error(err);
-        toast('재고를 옮기지 못했습니다 — 재고 화면에서 확인해 주세요', 'error', 0);
+        toast('재고 이동 실패. 재고 화면에서 확인해 주세요', 'error', 0);
       }
     }
     apply();
@@ -899,12 +899,11 @@ export default function BomDetailPage() {
     try {
       const { id: _, createdAt: __, updatedAt: ___, ...data } = item;
       const res = await updateBomItem(id, data);
-      if (res.moved > 0) toast(`${res.moved}개 호기의 체크 기록을 「${data.box}」 로 옮겼습니다`, 'success');
-      if (res.pair === 'missing')
-        toast('짝 BOM 에 같은 줄이 없어 거기엔 적용하지 못했습니다 — 「다름 찾기」로 맞춰 주세요', 'error');
-      if (res.pair === 'error') toast('짝 BOM 에 적용하지 못했습니다 — 「다름 찾기」로 확인해 주세요', 'error', 0);
+      if (res.moved > 0) toast(`${res.moved}개 호기 체크 기록 → 「${data.box}」 이동`, 'success');
+      if (res.pair === 'missing') toast('짝 BOM 에 같은 줄이 없어 적용 못 함. 「다름 찾기」로 맞춰 주세요', 'error');
+      if (res.pair === 'error') toast('짝 BOM 적용 실패. 「다름 찾기」로 확인해 주세요', 'error', 0);
     } catch {
-      toast('저장 중 오류가 발생했습니다', 'error', 0);
+      toast('저장 실패', 'error', 0);
     }
   }
 
@@ -930,7 +929,7 @@ export default function BomDetailPage() {
         await flushItem(row.id, { drawingNo: next });
       }
     } catch {
-      toast('도번 저장 중 오류가 발생했습니다', 'error');
+      toast('도번 저장 실패', 'error');
     }
   }
 
@@ -975,22 +974,22 @@ export default function BomDetailPage() {
           .slice(0, 5)
           .map((h) => {
             const d = displayItems.find((x) => x.id === h.id);
-            return `· ${[d?.name, d?.spec].filter(Boolean).join(' ') || '(이름 없음)'} — ${h.panels}개 호기에 ${h.qty}개`;
+            return `· ${[d?.name, d?.spec].filter(Boolean).join(' ') || '(이름 없음)'}: ${h.panels}개 호기에 ${h.qty}개`;
           })
           .join('\n');
         const more = hits.length > 5 ? `\n… 그 밖 ${hits.length - 5}줄` : '';
         warn =
           `\n\n⚠ 이 중 ${hits.length}줄은 이미 호기에 체크돼 있습니다 (합 ${total}개):\n${list}${more}\n` +
-          `지우면 그 체크와, 그 줄로 재고 통에서 빼 간 자재가 주인을 잃습니다 — 통으로 돌아가지 않습니다.\n` +
-          `먼저 자재 체크 화면에서 「빼기 → 수량 줄어듦」으로 통에 돌려주는 편이 안전합니다.`;
+          `지우면 그 체크와, 그 줄로 재고에서 뺀 자재는 재고로 돌아가지 않습니다.\n` +
+          `먼저 자재 체크 화면에서 「빼기」로 재고에 돌려주세요.`;
       }
     } catch (err) {
       console.error('[BOM 삭제] 호기 체크 확인 실패', err);
-      warn = '\n\n⚠ 호기에 체크된 몫을 확인하지 못했습니다 — 자재 체크 화면을 먼저 살펴 주세요.';
+      warn = '\n\n⚠ 호기 체크 수량을 확인하지 못했습니다. 자재 체크 화면을 먼저 확인해 주세요.';
     }
     if (
-      !(await confirm(`고른 ${ids.length}건을 BOM 에서 삭제하시겠습니까?
-(휴지통에서 되살릴 수 있습니다)${warn}`))
+      !(await confirm(`고른 ${ids.length}건을 BOM 에서 삭제할까요?
+휴지통에서 복원 가능${warn}`))
     )
       return;
     pushBomUndo('선택 삭제');
@@ -1003,9 +1002,9 @@ export default function BomDetailPage() {
         const title = [d?.name, d?.spec].filter(Boolean).join(' ') || '(이름 없음)';
         await trashBomItem(b.id, { title }, userProfile?.name || '');
       }
-      toast(`${targets.length}건을 삭제했습니다`, 'success');
+      toast(`${targets.length}건 휴지통으로 이동`, 'success');
     } catch {
-      toast('삭제 중 오류가 발생했습니다 — 화면을 새로 불러옵니다', 'error', 0);
+      toast('삭제 실패. 화면을 새로 불러옵니다', 'error', 0);
       setBomItems(bomItems);
     }
   }
@@ -1050,7 +1049,7 @@ export default function BomDetailPage() {
     try {
       await updateBomItem(targetId, patch);
     } catch {
-      toast('변경 저장 중 오류가 발생했습니다', 'error');
+      toast('변경 저장 실패', 'error');
     }
   }
   function closePicker() {
@@ -1205,7 +1204,7 @@ export default function BomDetailPage() {
       setProject((p) => ({ ...p, name: n, 회사: companyInput }));
       setNameModalOpen(false);
     } catch {
-      toast('프로젝트명 수정 중 오류가 발생했습니다', 'error');
+      toast('프로젝트명 수정 실패', 'error');
     }
   }
 
@@ -1228,7 +1227,7 @@ export default function BomDetailPage() {
       setProject((p) => ({ ...p, variants: next }));
       setNewVariant('');
     } catch {
-      toast('타입 추가 중 오류가 발생했습니다', 'error');
+      toast('타입 추가 실패', 'error');
     }
   }
 
@@ -1239,7 +1238,7 @@ export default function BomDetailPage() {
     try {
       await setBomVariants(projectId, next);
     } catch {
-      toast('타입 이름 저장 중 오류가 발생했습니다', 'error');
+      toast('타입 이름 저장 실패', 'error');
     }
   }
 
@@ -1253,7 +1252,7 @@ export default function BomDetailPage() {
       title: '타입 삭제',
       message:
         only.length > 0
-          ? `"${v.label}" 타입을 지웁니다.\n\n이 타입에만 들어있던 품목 ${only.length}개는 공통으로 바뀝니다(사라지지 않습니다).`
+          ? `"${v.label}" 타입을 지웁니다.\n\n이 타입에만 들어있던 품목 ${only.length}개는 공통으로 바뀝니다. 품목은 지워지지 않습니다.`
           : `"${v.label}" 타입을 지웁니다.`,
     });
     if (!ok) return;
@@ -1267,7 +1266,7 @@ export default function BomDetailPage() {
         }),
       );
     } catch {
-      toast('타입 삭제 중 오류가 발생했습니다', 'error');
+      toast('타입 삭제 실패', 'error');
     }
   }
 
@@ -1281,7 +1280,7 @@ export default function BomDetailPage() {
       await updateBomItem(itemId, { variantKeys: next });
       recordHistory('칸 수정');
     } catch {
-      toast('타입 저장 중 오류가 발생했습니다', 'error');
+      toast('타입 저장 실패', 'error');
     }
   }
 
@@ -1297,7 +1296,7 @@ export default function BomDetailPage() {
     try {
       await updateBomItem(itemId, { variantKeys: next });
     } catch {
-      toast('타입 저장 중 오류가 발생했습니다', 'error');
+      toast('타입 저장 실패', 'error');
     }
   }
 
@@ -1390,7 +1389,7 @@ export default function BomDetailPage() {
               });
               setPairOpen(true);
             }}
-            title="같은 판넬의 다른 고객사 BOM 과 묶어, 한쪽을 고치면 다른 쪽도 같이 바뀌게 합니다"
+            title="같은 판넬의 다른 고객사 BOM 과 묶기"
           >
             {project?.pair?.projectId
               ? `짝 · ${projects.find((p) => p.id === project.pair.projectId)?.name || 'BOM'}`
@@ -1410,7 +1409,7 @@ export default function BomDetailPage() {
                 <div className="toggle-row" style={{ marginBottom: 10 }}>
                   <div className="toggle-row-text">
                     <span className="toggle-row-title">금액 표기</span>
-                    <small className="text-muted">단가·금액·합계를 함께 출력합니다. 끄면 수량·품목만 나갑니다</small>
+                    <small className="text-muted">단가·금액·합계 출력. 끄면 수량·품목만 출력</small>
                   </div>
                   <label className="toggle-switch">
                     <input
@@ -1424,7 +1423,7 @@ export default function BomDetailPage() {
                 <div className="toggle-row" style={{ marginBottom: 10 }}>
                   <div className="toggle-row-text">
                     <span className="toggle-row-title">도번 표시</span>
-                    <small className="text-muted">도면 번호 열을 추가합니다</small>
+                    <small className="text-muted">도면 번호 열 표시</small>
                   </div>
                   <label className="toggle-switch">
                     <input
@@ -1439,7 +1438,7 @@ export default function BomDetailPage() {
                   <div className="toggle-row-text">
                     <span className="toggle-row-title">구매처 표시</span>
                     <small className="text-muted">
-                      구매처 열을 추가합니다. 「구매처별」로 묶어 출력하면 위에 띠로 나오므로 꺼 두는 편이 낫습니다
+                      구매처 열 표시. 「구매처별」 출력은 위에 띠가 나오므로 꺼 두는 편이 낫습니다
                     </small>
                   </div>
                   <label className="toggle-switch">
@@ -1455,7 +1454,7 @@ export default function BomDetailPage() {
                   <div className="toggle-row-text">
                     <span className="toggle-row-title">BOX 표시</span>
                     <small className="text-muted">
-                      품목표에 BOX 열을 추가합니다
+                      품목표에 BOX 열 표시
                       {hasBox ? '' : ' (이 BOM 에는 BOX 가 적힌 품목이 없습니다)'}
                     </small>
                   </div>
@@ -1471,17 +1470,12 @@ export default function BomDetailPage() {
             type="button"
             className="btn btn-sm btn-outline"
             onClick={openCompare}
-            title="같아야 하는 다른 BOM 과 맞대어 빠진 줄·수량 차이를 찾습니다"
+            title="같아야 하는 다른 BOM 과 비교해 빠진 줄·수량 차이 찾기"
           >
             <Icon name="doc" className="btn-ic" />
             다름 찾기
           </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-outline"
-            onClick={openHistory}
-            title="누가 언제 무엇을 고쳤는지 · 그 시점으로 되돌리기"
-          >
+          <button type="button" className="btn btn-sm btn-outline" onClick={openHistory} title="수정 이력 · 되돌리기">
             <Icon name="clock" className="btn-ic" />
             수정 이력
           </button>
@@ -1741,7 +1735,7 @@ export default function BomDetailPage() {
         <span className="bom-supply-tabs-hint">
           {/* 탭 이름이 이미 말해 준다. 사급만은 「왜 금액이 안 잡히지」에서 멈추지
               않게 한 줄 남긴다 (2026-09-03 대표님 「제거」) */}
-          {supplyTab === 'free' ? '고객사 제공 자재 — 금액 합계와 발주서에서 빠집니다' : ''}
+          {supplyTab === 'free' ? '고객사 제공 자재. 금액 합계·발주서에서 제외' : ''}
         </span>
       </div>
 
@@ -1810,7 +1804,7 @@ export default function BomDetailPage() {
             예상 합계 <strong>{total.toLocaleString()}원</strong>
           </span>
           {freeCount > 0 && (
-            <span className="bom-free-note" title="사급은 고객사 제공 자재라 금액에 안 들어갑니다">
+            <span className="bom-free-note" title="사급은 금액에서 제외">
               사급 <strong>{freeCount}</strong>건 제외
             </span>
           )}
@@ -1819,9 +1813,7 @@ export default function BomDetailPage() {
 
       {rows.length === 0 ? (
         <p className="purchase-empty screen-only">
-          {bomItems.length === 0
-            ? '품목이 없습니다 — 우측 상단 "품목 불러오기"로 추가하세요.'
-            : '검색 조건에 맞는 품목이 없습니다.'}
+          {bomItems.length === 0 ? '품목 없음. 우측 상단 "품목 불러오기"로 추가하세요.' : '검색 결과 없음'}
         </p>
       ) : (
         <div className="item-group is-expanded bom-flat-group screen-only">
@@ -1978,8 +1970,8 @@ export default function BomDetailPage() {
                                   value={editingDrawing?.id === it.id ? editingDrawing.value : it.drawingNo || ''}
                                   title={
                                     it.itemId
-                                      ? `${it.drawingNo || '도번 없음'} — 여기서 고치면 품목에도 함께 반영됩니다`
-                                      : `${it.drawingNo || '도번 없음'} — 품목에 없는 줄이라 이 BOM 에만 남습니다`
+                                      ? `${it.drawingNo || '도번 없음'}: 고치면 품목에도 반영`
+                                      : `${it.drawingNo || '도번 없음'}: 품목에 없는 줄이라 이 BOM 에만 남음`
                                   }
                                   placeholder="-"
                                   aria-label="도번"
@@ -2087,10 +2079,10 @@ export default function BomDetailPage() {
                                   onClick={() => toggleSupply(it)}
                                   title={
                                     isMade(it)
-                                      ? '판금 — 도면대로 만들어 넣는 것. 눌러서 도급으로'
+                                      ? '판금: 도면대로 만들어 넣는 것. 눌러서 도급으로'
                                       : isFreeIssue(it)
-                                        ? '사급 — 고객사 제공 자재. 금액 합계에서 빠집니다. 눌러서 판금으로'
-                                        : '도급 — 우리가 사서 넣는 자재. 눌러서 사급으로'
+                                        ? '사급: 고객사 제공 자재, 금액 합계 제외. 눌러서 판금으로'
+                                        : '도급: 우리가 사서 넣는 자재. 눌러서 사급으로'
                                   }
                                 >
                                   {kindLabel(it)}
@@ -2106,7 +2098,7 @@ export default function BomDetailPage() {
                                       <span
                                         key={d}
                                         className={`bom-dir-one is-${v}`}
-                                        title={`${d}방향 호기 — ${dirStateHint(v)}`}
+                                        title={`${d}방향 호기: ${dirStateHint(v)}`}
                                       >
                                         <b className="bom-dir-tag">{d}</b>
                                         <Select
@@ -2152,7 +2144,7 @@ export default function BomDetailPage() {
                                           onChange={(e) => setVQty(it, v.key, e.target.value)}
                                           onBlur={() => flushItem(it.id)}
                                           aria-label={`${v.label} 수량`}
-                                          title={`${v.label} — 비우면 공통 수량을 씁니다`}
+                                          title={`${v.label}: 비우면 공통 수량`}
                                         />
                                       </div>
                                     ))}
@@ -2226,7 +2218,7 @@ export default function BomDetailPage() {
                                     className="btn btn-sm btn-outline"
                                     onClick={() => setSplitOf({ row: it, n: 1, box: '' })}
                                     aria-label="줄 나누기"
-                                    title="이 줄의 수량 일부를 다른 BOX 로 옮깁니다"
+                                    title="수량 일부를 다른 BOX 로 이동"
                                   >
                                     나누기
                                   </button>
@@ -2286,8 +2278,8 @@ export default function BomDetailPage() {
         <form onSubmit={handlePickerSubmit}>
           <p className="field-hint">
             {pickerTargetId
-              ? '교체할 품목을 클릭하면 해당 행이 그 품목으로 바뀝니다. (수량·비고 유지, 단가는 표준단가 적용)'
-              : '구매 품목 관리에 등록된 품목 중에서 선택해 BOM에 추가합니다. 이미 담긴 품목도 다시 담을 수 있습니다(BOX가 다르면 따로 관리).'}
+              ? '교체할 품목을 고르세요. 수량·비고는 유지, 단가는 표준단가 적용'
+              : 'BOM 에 추가할 품목을 고르세요. 이미 담긴 품목도 다시 담을 수 있고, BOX 가 다르면 따로 관리됩니다.'}
           </p>
           {/* 어디에 담는지 — 아래 목록에서 고른 것도, 코드로 붙여넣은 것도 모두 여기로 들어간다.
             전에는 이 칸이 없어 전부 「BOX 미지정」으로 들어갔고, BOX 를 골라 둔 화면에서는
@@ -2320,7 +2312,7 @@ export default function BomDetailPage() {
                   className="bom-paste-textarea"
                   rows={5}
                   placeholder={
-                    '코드를 한 줄에 하나씩. 코드 뒤에 수량을 적으면 함께 인식됩니다.\n(엑셀에서 모델명·수량 2개 열을 그대로 복사해 붙여넣어도 됩니다)\n예)\nNV50-SVFU-2P 2\nSCK12-2R 4\nDE-15F (2열,땜) 1'
+                    '코드를 한 줄에 하나씩, 뒤에 수량. 엑셀의 모델명·수량 2개 열을 붙여넣어도 됩니다.\n예)\nNV50-SVFU-2P 2\nSCK12-2R 4\nDE-15F (2열,땜) 1'
                   }
                   value={pasteText}
                   onChange={(e) => setPasteText(e.target.value)}
@@ -2381,10 +2373,10 @@ export default function BomDetailPage() {
             {filteredMaster.length === 0 ? (
               <p className="purchase-empty">
                 {itemMaster.length === 0
-                  ? '등록된 품목이 없습니다. "구매 품목 관리"에서 먼저 품목을 등록하세요.'
+                  ? '품목 없음. "구매 품목 관리"에서 먼저 등록하세요.'
                   : pickerSearch
-                    ? '검색 결과가 없습니다.'
-                    : '추가 가능한 품목이 없습니다 (모두 BOM에 포함됨).'}
+                    ? '검색 결과 없음'
+                    : '추가할 품목 없음. 모두 BOM 에 포함됨'}
               </p>
             ) : (
               filteredMaster.map((m) => {
@@ -2487,7 +2479,7 @@ export default function BomDetailPage() {
             placeholder="회사 선택"
             ariaLabel="회사"
           />
-          <p className="field-hint">이 BOM 에 걸린 발주서의 입고가 어느 회사 도급·판금 재고로 들어갈지 정합니다.</p>
+          <p className="field-hint">이 BOM 발주서의 입고가 들어갈 회사(도급·판금 재고).</p>
         </div>
         <div className="modal-actions">
           <button type="button" className="btn btn-outline" onClick={() => setNameModalOpen(false)}>
@@ -2502,13 +2494,13 @@ export default function BomDetailPage() {
       {/* 타입 관리 — 형번마다 자재가 조금씩 다를 때 BOM을 한 벌로 유지한다 */}
       <Modal isOpen={historyOpen} onClose={() => setHistoryOpen(false)} title="수정 이력" size="lg">
         <p className="field-hint" style={{ marginTop: 0 }}>
-          수정 «직전»의 BOM 전체가 시점마다 남습니다. 「되돌리기」를 누르면 그 시점의 목록으로 돌아가고, 지금 상태도
-          이력에 남아 다시 되돌릴 수 있습니다. 몇 분 안에 이어진 같은 종류의 수정은 한 건으로 묶입니다. 최근 30건 보관.
+          수정 직전의 BOM 전체를 시점마다 보관합니다. 되돌려도 지금 상태는 이력에 남습니다. 몇 분 안의 같은 수정은 한
+          건으로 묶고, 최근 30건 보관.
         </p>
         {history === null ? (
           <p className="text-muted">불러오는 중…</p>
         ) : history.length === 0 ? (
-          <p className="text-muted">아직 남은 이력이 없습니다 — 이제부터 고치는 내용이 여기 쌓입니다.</p>
+          <p className="text-muted">이력 없음</p>
         ) : (
           <div className="table-scroll-x">
             <table className="table bom-hist-table">
@@ -2545,7 +2537,7 @@ export default function BomDetailPage() {
                         다시 쪼개지고 호기 체크 기록이 주인을 잃는다 (2026-09-21 이전) */}
                       {beforeMigration(h) ? (
                         <span className="text-muted" style={{ fontSize: 12 }}>
-                          타입별 수량 이전 전 — 되돌릴 수 없음
+                          타입별 수량 이전 전. 되돌릴 수 없음
                         </span>
                       ) : (
                         <button
@@ -2582,7 +2574,7 @@ export default function BomDetailPage() {
               loadCompare(e.target.value);
             }}
           >
-            <option value="">— 고르세요 —</option>
+            <option value="">고르세요</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -2590,8 +2582,8 @@ export default function BomDetailPage() {
             ))}
           </select>
           <p className="field-hint">
-            짝은 «품목 + BOX» 로 맞춥니다. 도급·사급 구분은 회사마다 다른 것이 정상이라 차이로 보지 않습니다. 가져온
-            줄의 구분은 이 BOM 에 같은 품목이 있으면 그 구분을, 없으면 도급으로 들어갑니다.
+            «품목 + BOX» 기준으로 비교합니다. 도급·사급 구분은 회사마다 달라 차이로 보지 않습니다. 가져온 줄의 구분은 이
+            BOM 의 같은 품목을 따르고, 없으면 도급입니다.
           </p>
         </div>
         {cmpBusy === 'load' ? (
@@ -2607,7 +2599,7 @@ export default function BomDetailPage() {
             if (list.length === 0)
               return (
                 <div className="empty-state">
-                  <p>다른 곳이 없습니다 — 두 BOM 의 줄과 수량이 같습니다.</p>
+                  <p>다른 곳 없음</p>
                 </div>
               );
             return (
@@ -2752,8 +2744,8 @@ export default function BomDetailPage() {
             </div>
           </div>
           <p className="field-hint">
-            그 BOX 에 같은 품목·타입·방향 줄이 있으면 새로 만들지 않고 수량만 더합니다. 호기에 이미 체크해 둔 수량은
-            지금 줄에 그대로 남아, 나눈 뒤 초과·부족으로 보일 수 있습니다.
+            그 BOX 에 같은 품목·타입·방향 줄이 있으면 새로 만들지 않고 수량만 더합니다. 호기에 체크한 수량은 지금 줄에
+            남아 초과·부족으로 보일 수 있습니다.
           </p>
           <div className="modal-actions">
             <button type="button" className="btn btn-outline" onClick={() => setSplitOf(null)} disabled={splitBusy}>
@@ -2767,8 +2759,8 @@ export default function BomDetailPage() {
       )}
       <Modal isOpen={pairOpen} onClose={() => setPairOpen(false)} title="짝 BOM">
         <p className="field-hint">
-          같은 판넬인데 고객사만 다른 BOM 과 묶습니다. 한쪽에서 줄을 넣고 빼고 고치면 다른 쪽도 같이 바뀝니다.
-          품목·도번·비고·단가·줄 순서·줄 추가/삭제는 늘 같이 갑니다.
+          같은 판넬, 다른 고객사 BOM 과 묶습니다. 한쪽을 고치면 다른 쪽도 같이 바뀝니다 (품목·도번·비고·단가·줄 순서·줄
+          추가/삭제).
         </p>
         <div className="form-group">
           <label>짝이 될 BOM</label>
@@ -2786,7 +2778,7 @@ export default function BomDetailPage() {
               <span className="toggle-row-title">{o.label}</span>
               {o.key === 'supplyType' && <small className="text-muted">고객사마다 달라서 보통은 끕니다</small>}
               {o.key === 'variant' && (
-                <small className="text-muted">타입은 이름으로 짝짓습니다 — 상대에 없는 타입은 건너뜁니다</small>
+                <small className="text-muted">타입은 이름으로 짝짓고, 상대에 없는 타입은 건너뜁니다</small>
               )}
             </div>
             <label className="toggle-switch">
@@ -2812,9 +2804,9 @@ export default function BomDetailPage() {
                   await clearBomPair(projectId);
                   setProject((p) => ({ ...p, pair: null }));
                   setPairOpen(false);
-                  toast('짝을 풀었습니다', 'success');
+                  toast('짝 해제', 'success');
                 } catch {
-                  toast('짝을 풀지 못했습니다', 'error', 0);
+                  toast('짝 해제 실패', 'error', 0);
                 } finally {
                   setPairBusy(false);
                 }
@@ -2835,9 +2827,9 @@ export default function BomDetailPage() {
                 setProject((p) => ({ ...p, pair: { projectId: pairDraft.projectId, sync: pairDraft.sync } }));
                 setCmpId(pairDraft.projectId);
                 setPairOpen(false);
-                toast('짝을 맺었습니다 — 지금 다른 곳은 「다름 찾기」로 한 번 맞춰 주세요', 'success', 0);
+                toast('짝 연결됨. 다른 곳은 「다름 찾기」로 맞춰 주세요', 'success', 0);
               } catch (err) {
-                toast(err?.message || '짝을 맺지 못했습니다', 'error', 0);
+                toast(err?.message || '짝 연결 실패', 'error', 0);
               } finally {
                 setPairBusy(false);
               }
@@ -2849,19 +2841,14 @@ export default function BomDetailPage() {
       </Modal>
       <Modal isOpen={variantModalOpen} onClose={() => setVariantModalOpen(false)} title="타입 관리">
         <p className="field-hint" style={{ marginTop: 0 }}>
-          같은 제품인데 형번마다 자재가 다를 때 씁니다. 타입을 만들어 두면 발주서로 가져올 때 하나만 고르면 됩니다.
+          형번마다 자재가 다를 때 씁니다. 발주서로 가져올 때 타입만 고르면 됩니다.
         </p>
 
         {variants.length === 0 ? (
           /* 처음 쓰는 사람에게만 자세히 — 이미 만들어 둔 사람에게는 자리만 차지한다 */
           <div className="variant-empty">
             <Icon name="folder" className="variant-empty-ic" />
-            <p>
-              아직 타입이 없습니다.
-              <br />
-              BOM 을 여러 벌로 나눠 두면 자재가 바뀔 때마다 양쪽을 다 고쳐야 해서 한쪽을 빠뜨리기 쉽습니다. 한 벌로 두고
-              타입만 갈라 두세요.
-            </p>
+            <p>타입 없음</p>
           </div>
         ) : (
           <div className="variant-list">
@@ -2919,7 +2906,7 @@ export default function BomDetailPage() {
           {variantPick?.spec ? ` · ${variantPick.spec}` : ''}
         </p>
         <p className="field-hint" style={{ marginBottom: 12 }}>
-          아무것도 고르지 않으면 <strong>공통</strong>입니다 — 어느 타입으로 발주해도 함께 들어갑니다.
+          고르지 않으면 <strong>공통</strong>입니다. 어느 타입으로 발주해도 들어갑니다.
         </p>
         <div className="bom-variant-picks">
           {variants.map((v) => {

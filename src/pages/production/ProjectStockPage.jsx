@@ -283,7 +283,7 @@ export default function ProjectStockPage({ company }) {
     if (short > 0) receive(r, short);
     // 다 찬 칸을 다시 누르면 입고 취소 — 받아 놓고 아직 안 나눈 몫만 (호기에 나눈 것은 분배 기록에서 되돌린다)
     else if (r.left > 0) cancel(r, r.left);
-    else toast(`${r.name} 은 호기에 이미 나눈 수량입니다 — 취소하려면 아래 분배 기록에서 되돌려 주세요`, 'info');
+    else toast(`${r.name} 은 호기에 이미 나눈 수량. 취소는 아래 분배 기록에서`, 'info');
   };
   // 적은 수 = 입고 합계. 늘면 받고, 줄면 안 나눈 몫 안에서 취소한다
   const commit = (r) => {
@@ -300,16 +300,16 @@ export default function ProjectStockPage({ company }) {
     else if (diff < 0) {
       const n = Math.min(-diff, r.left);
       if (n > 0) cancel(r, n);
-      if (n < -diff) toast(`호기에 이미 나눈 ${won(-diff - n)}개는 분배 기록에서 되돌려 주세요`, 'info');
+      if (n < -diff) toast(`호기에 이미 나눈 ${won(-diff - n)}개는 분배 기록에서 취소해 주세요`, 'info');
     }
   };
   const cancel = async (r, n) => {
     setSaving(r.itemId);
     try {
       const { take } = await cancelProjectStock(company, group, r.itemId, n, me);
-      toast(`${r.name} ${won(take)}개 입고를 취소했습니다`, 'success');
+      toast(`${r.name} ${won(take)}개 입고 취소`, 'success');
     } catch {
-      toast('입고 취소에 실패했습니다', 'error', 0);
+      toast('입고 취소 실패', 'error', 0);
     } finally {
       setSaving('');
     }
@@ -332,9 +332,9 @@ export default function ProjectStockPage({ company }) {
         n,
         me,
       );
-      toast(`${r.name} ${n}개를 ${group} 로 받았습니다`, 'success');
+      toast(`${r.name} ${n}개 ${group} 입고`, 'success');
     } catch {
-      toast('입고 저장에 실패했습니다', 'error', 0);
+      toast('입고 저장 실패', 'error', 0);
     } finally {
       setSaving('');
     }
@@ -355,23 +355,23 @@ export default function ProjectStockPage({ company }) {
     const moves = preview?.moves || [];
     setPreview(null); // 창은 바로 닫고 뒤에서 — 끝나면 결과만 알린다
     runDistribution(company, group, moves, me, ctx())
-      .then(({ total }) => toast(`${group} — 호기에 ${won(total)}개를 나눴습니다`, 'success', 0))
-      .catch(() => toast('분배 중 오류가 났습니다 — 아래 분배 기록을 확인해 주세요', 'error', 0));
+      .then(({ total }) => toast(`${group} 호기에 ${won(total)}개 분배`, 'success', 0))
+      .catch(() => toast('분배 실패. 아래 분배 기록을 확인해 주세요', 'error', 0));
   };
 
   const dists = useMemo(() => distributionsOf(stock, group), [stock, group]);
   const undo = async (d) => {
-    if (!(await confirm(`${when(d.at)} 분배(${won(d.n)}개)를 되돌릴까요? 호기에서 빼고 재고로 돌려놓습니다.`))) return;
+    if (!(await confirm(`${when(d.at)} 분배(${won(d.n)}개)를 취소할까요? 호기에서 빼서 재고로 돌립니다.`))) return;
     undoDistribution(company, group, d, me, ctx())
-      .then((n) => toast(`${won(n)}개를 재고로 되돌렸습니다`, 'success', 0))
-      .catch(() => toast('되돌리기에 실패했습니다', 'error', 0));
+      .then((n) => toast(`${won(n)}개 재고로 복원`, 'success', 0))
+      .catch(() => toast('복원 실패', 'error', 0));
   };
 
   // 엑셀 — 지금 보이는 표 그대로 (2026-11-13 대표님 「사급재고 프로젝트재고 엑셀로 내보내기」)
   const xlsx = (name, columns, rows) =>
     exportXlsx(`${company} 프로젝트재고 ${name} ${getToday()}`, columns, rows, { sheet: name }).catch((err) => {
       console.error(err);
-      toast('엑셀 파일을 만들지 못했습니다', 'error', 0);
+      toast('엑셀 파일 생성 실패', 'error', 0);
     });
   // 첫 화면 — 프로젝트 줄 + 호기 줄 × BOX 미입고
   const downloadOverview = () => {
@@ -450,7 +450,7 @@ export default function ProjectStockPage({ company }) {
       className="btn btn-outline btn-sm"
       onClick={onClick}
       disabled={disabled}
-      title="지금 보이는 표를 엑셀 파일로 내려받습니다"
+      title="현재 표를 엑셀로 내려받기"
     >
       <Icon name="download" className="btn-ic" />
       엑셀
@@ -461,8 +461,7 @@ export default function ProjectStockPage({ company }) {
     return (
       <div className="empty-state">
         <Icon name="list" />
-        <p>프로젝트 묶음이 없습니다</p>
-        <span>설비호기 · 사양 · 자재 입고예정 · 프로젝트 목록을 붙여 넣으면 여기에 나옵니다.</span>
+        <p>프로젝트 묶음 없음</p>
         <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowGroups(true)}>
           프로젝트 입력
         </button>
@@ -643,14 +642,11 @@ export default function ProjectStockPage({ company }) {
             {sums.shortKinds > 0 && <em> · {sums.shortKinds}종</em>}
           </span>
           {/* 받아 놓고 아직 호기에 안 나눈 수 — 이게 있어야 「호기 분배」가 켜진다 */}
-          <span className="fstock-sum" title="이 프로젝트로 받았는데 아직 호기에 안 나눈 수 — 「호기 분배」로 나눕니다">
+          <span className="fstock-sum" title="이 프로젝트로 받고 아직 호기에 안 나눈 수">
             분배 대기 <b>{won(sums.left)}</b>
           </span>
           {noBom > 0 && (
-            <span
-              className="fstock-sum pstock-warn"
-              title="BOM 연결도 없고 자재 타입도 BOM 에 없어 필요 수량을 모르는 호기 — 분배에서 빠집니다"
-            >
+            <span className="fstock-sum pstock-warn" title="BOM 연결·자재 타입이 없어 필요 수량 불명. 분배에서 제외">
               BOM 미연결 <b>{noBom}대</b>
             </span>
           )}
@@ -664,7 +660,7 @@ export default function ProjectStockPage({ company }) {
           className="btn btn-primary btn-sm"
           disabled={loading || sums.left === 0}
           onClick={openPreview}
-          title={sums.left === 0 ? '나눌 수량이 없습니다 — 먼저 입고를 적어 주세요' : ''}
+          title={sums.left === 0 ? '나눌 수량 없음. 먼저 입고를 적어 주세요' : ''}
         >
           호기 분배
         </button>
@@ -745,10 +741,10 @@ export default function ProjectStockPage({ company }) {
         </div>
       ) : items.length === 0 ? (
         <div className="empty-state">
-          <p>이 프로젝트 호기들의 필요 수량을 셀 BOM 이 없습니다</p>
+          <p>필요 수량을 셀 BOM 없음</p>
           <span>
-            자재 타입 「{[...new Set(list.map((x) => x.panel.자재 || '없음'))].join(', ')}」이 디에이치 BOM 타입에
-            없습니다 — BOM 에 그 타입을 추가하거나 호기 자재 체크에서 BOM 을 연결해 주세요.
+            자재 타입 「{[...new Set(list.map((x) => x.panel.자재 || '없음'))].join(', ')}」이 디에이치 BOM 타입에 없음.
+            BOM 에 타입을 추가하거나 호기 자재 체크에서 BOM 을 연결해 주세요.
           </span>
         </div>
       ) : (
@@ -778,7 +774,7 @@ export default function ProjectStockPage({ company }) {
                 <th
                   scope="col"
                   className="col-num"
-                  title="호기에 들어간 수 + 받아서 아직 안 나눈 수 · 누르면 필요 수량까지 채움 · 길게 누르면 수를 적음"
+                  title="호기 투입 수 + 미분배 수 · 누르면 필요 수량까지 채움 · 길게 누르면 수량 입력"
                 >
                   입고
                 </th>
@@ -839,10 +835,10 @@ export default function ProjectStockPage({ company }) {
                               onContextMenu={(e) => e.preventDefault()}
                               title={
                                 short > 0
-                                  ? `누르면 ${won(short)}개 받아 필요 수량(${won(r.need)})까지 채웁니다 · 길게 누르면 수량을 적습니다`
+                                  ? `누르면 ${won(short)}개 입고해 필요 수량(${won(r.need)})까지 채움 · 길게 누르면 수량 입력`
                                   : r.left > 0
-                                    ? `다시 누르면 아직 안 나눈 ${won(r.left)}개 입고를 취소합니다 · 길게 누르면 수량을 적습니다`
-                                    : '호기에 다 나눴습니다 · 취소는 분배 기록에서'
+                                    ? `다시 누르면 아직 안 나눈 ${won(r.left)}개 입고 취소 · 길게 누르면 수량 입력`
+                                    : '호기에 모두 분배됨 · 취소는 분배 기록에서'
                               }
                               aria-label={`${r.name} 입고 ${got}`}
                             >
@@ -860,10 +856,10 @@ export default function ProjectStockPage({ company }) {
                 <tr>
                   <td colSpan={7} className="pstock-empty">
                     {q.trim()
-                      ? `「${q.trim()}」에 맞는 품목이 없습니다`
+                      ? `「${q.trim()}」에 맞는 품목 없음`
                       : rowView === 'short'
-                        ? '모자란 품목이 없습니다'
-                        : '아직 다 채운 품목이 없습니다'}
+                        ? '모자란 품목 없음'
+                        : '완료된 품목 없음'}
                   </td>
                 </tr>
               )}

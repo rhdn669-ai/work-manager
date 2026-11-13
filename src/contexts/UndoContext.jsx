@@ -15,7 +15,7 @@ export function UndoProvider({ children }) {
   const undoLast = useCallback(async () => {
     const item = stackRef.current.pop();
     if (!item) {
-      toast('되돌릴 작업이 없습니다.', 'info');
+      toast('되돌릴 작업 없음', 'info');
       return;
     }
     try {

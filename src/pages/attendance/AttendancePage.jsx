@@ -63,7 +63,7 @@ export default function AttendancePage() {
     }
     const todayStr = getToday();
     if (date > todayStr) {
-      setMessage('미래 날짜의 잔업은 등록할 수 없습니다.');
+      setMessage('미래 날짜 잔업은 등록할 수 없습니다');
       return;
     }
 
@@ -85,7 +85,7 @@ export default function AttendancePage() {
       setReason('');
       setSiteId('');
       setDate(getToday());
-      setMessage(isPast ? '지난 날짜 잔업이 등록되었습니다. 관리자 승인 후 확정됩니다.' : '잔업이 등록되었습니다!');
+      setMessage(isPast ? '지난 날짜 잔업 등록됨. 관리자 승인 후 확정' : '잔업 등록됨');
     } catch (err) {
       setMessage('등록 실패: ' + err.message);
     } finally {

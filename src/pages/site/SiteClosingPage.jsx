@@ -341,7 +341,7 @@ export default function SiteClosingPage() {
   // 없는 0대 줄로 남았다 (2026-10-15 점검). 「공수표 초기화」와 같은 규칙
   const needUnlock = () => {
     if (editMode) return false;
-    toast('고칠 권한이 없습니다', 'error');
+    toast('수정 권한 없음', 'error');
     return true;
   };
 
@@ -679,26 +679,26 @@ export default function SiteClosingPage() {
     try {
       const prev = await getClosingItems(siteId, py, pm);
       if (prev.length === 0) {
-        toast(`${pm}월 공수표가 비어 있어 복사할 명단이 없습니다`, 'error');
+        toast(`${pm}월 공수표 비어 있음. 복사할 명단 없음`, 'error');
         return;
       }
       plan = planRosterCopy(prev, items);
     } catch {
-      toast('전월 명단을 읽지 못했습니다', 'error');
+      toast('전월 명단 불러오기 실패', 'error');
       return;
     }
     if (plan.add.length === 0) {
-      toast(`${pm}월 명단이 이번 달에 이미 모두 있습니다`, 'success');
+      toast(`${pm}월 명단 모두 등록됨`, 'success');
       return;
     }
     const msg =
       items.length > 0
         ? `${pm}월 명단 중 이번 달에 없는 ${plan.add.length}명을 복사합니다.
-(이미 있는 ${plan.skip}명은 건너뜁니다 · 수량·금액은 0, 매출/지출은 복사하지 않습니다)
+(이미 있는 ${plan.skip}명 제외 · 수량·금액 0 · 매출/지출 복사 안 함)
 
 계속하시겠습니까?`
         : `${pm}월 직원/프리랜서 명단 ${plan.add.length}명을 복사합니다.
-(수량·금액은 0으로 초기화, 매출/지출은 복사되지 않습니다)
+(수량·금액 0 · 매출/지출 복사 안 함)
 
 계속하시겠습니까?`;
     if (!(await confirm(msg))) return;
@@ -720,7 +720,7 @@ export default function SiteClosingPage() {
       toast(`복사 완료: 명단 ${count}건`);
       await loadAll({ silent: true });
     } catch {
-      toast('명단 복사 중 오류가 발생했습니다', 'error');
+      toast('명단 복사 실패. 다시 시도해 주세요', 'error');
     } finally {
       setCopying(false);
     }
@@ -728,12 +728,7 @@ export default function SiteClosingPage() {
 
   async function handleClearItems() {
     if (!editMode) return;
-    if (
-      !(await confirm(
-        `공수표 항목 ${items.length}건을 모두 휴지통으로 보냅니다.\n휴지통에서 복원할 수 있습니다.\n\n계속하시겠습니까?`,
-      ))
-    )
-      return;
+    if (!(await confirm(`공수표 항목 ${items.length}건을 모두 삭제할까요?\n휴지통에서 복원 가능`))) return;
     setClearing(true);
     try {
       for (const item of items) {
@@ -745,7 +740,7 @@ export default function SiteClosingPage() {
       }
       await loadAll({ silent: true });
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     } finally {
       setClearing(false);
     }
@@ -754,7 +749,7 @@ export default function SiteClosingPage() {
   async function handleCloseProject() {
     if (
       !(await confirm(
-        `"${site.name}" 프로젝트를 마감 처리하시겠습니까?\n\n마감 후 수정이 불가하며, 프로젝트 목록에서 재활성할 수 있습니다.`,
+        `"${site.name}" 프로젝트를 마감 처리하시겠습니까?\n\n마감 후 수정 불가. 프로젝트 목록에서 재활성할 수 있습니다.`,
       ))
     )
       return;
@@ -762,7 +757,7 @@ export default function SiteClosingPage() {
       await updateSite(siteId, { status: 'completed' });
       await loadAll({ silent: true });
     } catch {
-      toast('마감 처리 중 오류가 발생했습니다', 'error');
+      toast('마감 처리 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -913,7 +908,7 @@ export default function SiteClosingPage() {
       setDirectInputModal(null);
       await loadAll({ silent: true });
     } catch {
-      toast('추가 중 오류가 발생했습니다', 'error');
+      toast('추가 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -1135,7 +1130,7 @@ export default function SiteClosingPage() {
       }
       await handleAddEmployee(user);
     } catch {
-      toast('직원 추가 중 오류가 발생했습니다', 'error');
+      toast('직원 추가 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -1149,7 +1144,7 @@ export default function SiteClosingPage() {
     try {
       await updateClosingItem(itemId, { autofillDisabled: next });
     } catch {
-      toast('자동 채움 설정 변경 중 오류가 발생했습니다', 'error');
+      toast('자동 채움 설정 변경 실패', 'error');
     }
   }
 
@@ -1174,12 +1169,12 @@ export default function SiteClosingPage() {
   async function deletePickedClosing() {
     const ids = [...pickClosing];
     if (ids.length === 0) return;
-    if (!(await confirm(`고른 항목 ${ids.length}건을 휴지통으로 보낼까요? (휴지통에서 복원할 수 있습니다)`))) return;
+    if (!(await confirm(`고른 항목 ${ids.length}건을 휴지통으로 보낼까요?`))) return;
     try {
       for (const id of ids) await trashRow(id);
       setPickClosing(new Set());
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -1535,7 +1530,7 @@ export default function SiteClosingPage() {
     e.preventDefault();
     const name = revNewName.trim();
     if (!name) return toast('항목 이름을 적어 주세요', 'error');
-    if (revenueCatalog.some((c) => c.name === name)) return toast(`「${name}」은(는) 이미 목록에 있습니다`, 'error');
+    if (revenueCatalog.some((c) => c.name === name)) return toast(`「${name}」은(는) 이미 목록에 있음`, 'error');
     const unitPrice = canViewSalary ? Number(String(revNewPrice).replace(/[,\s]/g, '')) || 0 : 0;
     try {
       await saveRevenueCatalog([...revenueCatalog, { id: `rc${Date.now().toString(36)}`, name, unitPrice }]);
@@ -1543,16 +1538,16 @@ export default function SiteClosingPage() {
       setRevNewPrice('');
     } catch (err) {
       console.error(err);
-      toast('목록에 넣지 못했습니다', 'error', 0);
+      toast('목록 추가 실패', 'error', 0);
     }
   }
   async function removeRevenueCatalog(c) {
-    if (!(await confirm(`매출 목록에서 「${c.name}」을(를) 뺄까요?\n이미 넣은 매출 항목은 그대로 남습니다.`))) return;
+    if (!(await confirm(`매출 목록에서 「${c.name}」을(를) 뺄까요?\n이미 넣은 매출 항목은 그대로 둡니다.`))) return;
     try {
       await saveRevenueCatalog(revenueCatalog.filter((x) => x.id !== c.id));
     } catch (err) {
       console.error(err);
-      toast('목록에서 빼지 못했습니다', 'error', 0);
+      toast('목록 제외 실패', 'error', 0);
     }
   }
   // 목록에서 골라 이 달 매출에 넣는다 — 이름·단가가 채워진 채로 생긴다
@@ -1716,13 +1711,13 @@ export default function SiteClosingPage() {
   async function deletePickedExpense() {
     const ids = [...pickExpense];
     if (ids.length === 0) return;
-    if (!(await confirm(`고른 지출 항목 ${ids.length}건을 삭제하시겠습니까?`))) return;
+    if (!(await confirm(`고른 지출 항목 ${ids.length}건을 삭제할까요?`))) return;
     try {
       for (const id of ids) await trashFinance(id);
       setPickExpense(new Set());
       await loadAll({ silent: true });
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -1730,23 +1725,23 @@ export default function SiteClosingPage() {
   async function deletePickedRevenue() {
     const ids = [...pickRevenue];
     if (ids.length === 0) return;
-    if (!(await confirm(`고른 매출 항목 ${ids.length}건을 삭제하시겠습니까?`))) return;
+    if (!(await confirm(`고른 매출 항목 ${ids.length}건을 삭제할까요?`))) return;
     try {
       for (const id of ids) await trashFinance(id);
       setPickRevenue(new Set());
       await loadAll({ silent: true });
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     }
   }
 
   if (loading) return <Skeleton.Rows count={6} />;
-  if (!site) return <div>프로젝트을 찾을 수 없습니다.</div>;
+  if (!site) return <div>프로젝트 없음</div>;
   if (!isAdmin && !(site.managerIds || []).includes(userProfile?.uid)) {
     return (
       <div className="card">
         <div className="card-body">
-          <p>이 프로젝트에 접근 권한이 없습니다.</p>
+          <p>접근 권한 없음</p>
           {/* (2026-09-05 뒤로가기 표준) */}
           <button type="button" className="btn btn-sm btn-outline" onClick={back}>
             <Icon name="chevronLeft" className="btn-ic" />
@@ -2035,7 +2030,7 @@ export default function SiteClosingPage() {
           {editMode && pickRevenue.size > 0 && (
             <div className="sel-bar">
               <span className="sel-count">
-                <strong>{pickRevenue.size}</strong>건 골랐습니다
+                <strong>{pickRevenue.size}</strong>건 선택
               </span>
               <button type="button" className="btn btn-sm btn-danger" onClick={deletePickedRevenue}>
                 <Icon name="trash" className="btn-ic" />
@@ -2048,7 +2043,7 @@ export default function SiteClosingPage() {
           )}
           {revenueItems.length === 0 ? (
             <p className="text-muted text-sm" style={{ padding: '8px 0' }}>
-              등록된 매출 항목이 없습니다.
+              매출 항목 없음
             </p>
           ) : (
             <div className="revenue-list">
@@ -2220,7 +2215,7 @@ export default function SiteClosingPage() {
         {editMode && pickExpense.size > 0 && (
           <div className="sel-bar">
             <span className="sel-count">
-              <strong>{pickExpense.size}</strong>건 골랐습니다
+              <strong>{pickExpense.size}</strong>건 선택
             </span>
             <button type="button" className="btn btn-sm btn-danger" onClick={deletePickedExpense}>
               <Icon name="trash" className="btn-ic" />
@@ -2236,7 +2231,7 @@ export default function SiteClosingPage() {
         mirroredLaborSum === 0 &&
         purchaseCost.total === 0 ? (
           <p className="text-muted text-sm" style={{ padding: '8px 0' }}>
-            등록된 지출 항목이 없습니다.
+            지출 항목 없음
           </p>
         ) : (
           <div className="finance-list">
@@ -2357,7 +2352,7 @@ export default function SiteClosingPage() {
               <div className="expense-card expense-card-readonly" key="purchase-cost">
                 <span className="expense-tag expense-chip-material">자재비</span>
                 <span className="expense-input-desc expense-readonly-text">
-                  발주 입고 ({purchaseCost.count}건) — {purchaseCost.rows.map((r) => r.title).join(', ')}
+                  발주 입고 {purchaseCost.count}건 · {purchaseCost.rows.map((r) => r.title).join(', ')}
                 </span>
                 <MoneyInput className="expense-input-amount" value={purchaseCost.total} onChange={() => {}} disabled />
                 <span className="expense-won">원</span>
@@ -2544,15 +2539,13 @@ export default function SiteClosingPage() {
         if (items.length === 0)
           return (
             <div className="card">
-              <div className="card-body empty-state">
-                항목이 없습니다.{canEdit && ' 우측 상단 "항목 추가" 버튼으로 시작하세요.'}
-              </div>
+              <div className="card-body empty-state">항목 없음{canEdit && '. 우측 상단 "항목 추가"로 등록'}</div>
             </div>
           );
         if (filtered.length === 0)
           return (
             <div className="card">
-              <div className="card-body empty-state">이 유형의 항목이 없습니다.</div>
+              <div className="card-body empty-state">이 유형 항목 없음</div>
             </div>
           );
 
@@ -2690,8 +2683,8 @@ export default function SiteClosingPage() {
                         !editMode
                           ? '고칠 권한이 없습니다'
                           : buf.autofillDisabled
-                            ? '자동채움 꺼짐 — 켜기'
-                            : '자동채움 켜짐 — 끄기'
+                            ? '자동채움 꺼짐. 켜기'
+                            : '자동채움 켜짐. 끄기'
                       }
                     >
                       {buf.autofillDisabled ? 'OFF' : 'ON'}
@@ -2721,7 +2714,7 @@ export default function SiteClosingPage() {
             {editMode && pickClosing.size > 0 && (
               <div className="sel-bar">
                 <span className="sel-count">
-                  <strong>{pickClosing.size}</strong>건 골랐습니다
+                  <strong>{pickClosing.size}</strong>건 선택
                 </span>
                 <button type="button" className="btn btn-sm btn-danger" onClick={deletePickedClosing}>
                   <Icon name="trash" className="btn-ic" />
@@ -2969,8 +2962,8 @@ export default function SiteClosingPage() {
                             !editMode
                               ? '고칠 권한이 없습니다'
                               : buf.autofillDisabled
-                                ? '자동 채움 꺼짐 — 클릭해서 켜기'
-                                : '자동 채움 켜짐 — 클릭해서 끄기'
+                                ? '자동 채움 꺼짐. 클릭해서 켜기'
+                                : '자동 채움 켜짐. 클릭해서 끄기'
                           }
                         >
                           {buf.autofillDisabled ? '자동 OFF' : '자동 ON'}
@@ -3155,7 +3148,7 @@ export default function SiteClosingPage() {
                                             ) : (
                                               <div
                                                 className="emp-rest-blocked"
-                                                title="휴무일은 잔업 신청 시 자동 출근 표시됩니다"
+                                                title="휴무일은 잔업 신청 시 자동 출근 표시"
                                               />
                                             )
                                           ) : isFullLeave ? (
@@ -3309,7 +3302,7 @@ export default function SiteClosingPage() {
                     ))}
                   </datalist>
                   <p className="field-hint" style={{ marginTop: 4 }}>
-                    이번 달 방문 이력이 있는 현장명은 자동으로 추천됩니다.
+                    이번 달 방문한 현장명을 추천합니다.
                   </p>
                 </div>
                 <div className="form-group">
@@ -3374,11 +3367,7 @@ export default function SiteClosingPage() {
         (() => {
           const ratio = Math.min(100, Math.round(overflowAlert.otherTotal * 100));
           return (
-            <Modal
-              isOpen={!!overflowAlert}
-              onClose={() => setOverflowAlert(null)}
-              title="1일 공수가 한도(1)를 넘습니다"
-            >
+            <Modal isOpen={!!overflowAlert} onClose={() => setOverflowAlert(null)} title="1일 공수 한도(1) 초과">
               <div className="overflow-alert-body">
                 <div className="overflow-alert-headline">
                   <span className="overflow-alert-who">{overflowAlert.name}</span>
@@ -3409,7 +3398,7 @@ export default function SiteClosingPage() {
                 )}
 
                 <div className="overflow-alert-note">
-                  잔업은 신청한 프로젝트에 자동으로 집계되니, 1일 공수는 다른 프로젝트와 나눠서 입력하면 됩니다.
+                  잔업은 신청한 프로젝트에 집계됩니다. 1일 공수는 다른 프로젝트와 나눠 입력하세요.
                 </div>
 
                 <div className="modal-actions">
@@ -3436,7 +3425,7 @@ export default function SiteClosingPage() {
               title={`잔업 내역 (${ownOvertimeItems.length}건 · ${sum.toLocaleString()}원)`}
             >
               {ownOvertimeItems.length === 0 ? (
-                <p className="empty-state">등록된 잔업이 없습니다.</p>
+                <p className="empty-state">잔업 없음</p>
               ) : (
                 <div className="overtime-detail-list">
                   {ownOvertimeItems.map((f) => {
@@ -3465,9 +3454,7 @@ export default function SiteClosingPage() {
             {revenueCatalog.length > 0 && <em>{revenueCatalog.length}개</em>}
           </div>
           {revenueCatalog.length === 0 ? (
-            <p className="rev-cat-empty">
-              아직 저장된 항목이 없습니다. 자주 쓰는 매출 항목을 아래에서 저장해 두면 다음부터 골라 넣을 수 있습니다.
-            </p>
+            <p className="rev-cat-empty">저장된 항목 없음. 자주 쓰는 매출 항목을 아래에서 저장해 두세요.</p>
           ) : (
             <ul className="vendor-picker-list">
               {revenueCatalog.map((c) => {
@@ -3575,7 +3562,7 @@ export default function SiteClosingPage() {
             <Modal isOpen={!!vendorPickerMode} onClose={resetVendorPicker} title={modalTitle}>
               {vendorPickerStep === 'vendor' &&
                 (vendors.length === 0 ? (
-                  <p className="empty-state">등록된 업체가 없습니다. 먼저 외주관리에 업체를 등록해주세요.</p>
+                  <p className="empty-state">업체 없음. 외주관리에서 먼저 등록하세요.</p>
                 ) : (
                   <ul className="vendor-picker-list">
                     {vendors.map((v) => (
@@ -3603,7 +3590,7 @@ export default function SiteClosingPage() {
               {vendorPickerStep === 'member' &&
                 (vendorMembers.length === 0 ? (
                   <>
-                    <p className="empty-state">이 업체에 등록된 소속 직원이 없습니다.</p>
+                    <p className="empty-state">소속 직원 없음</p>
                     <div className="modal-actions">
                       <button type="button" className="btn btn-outline" onClick={() => setVendorPickerStep('vendor')}>
                         이전
@@ -3661,7 +3648,7 @@ export default function SiteClosingPage() {
               {vendorPickerStep === 'project' &&
                 ((pickedVendor?.projects || []).length === 0 ? (
                   <>
-                    <p className="empty-state">이 업체에 등록된 프로젝트가 없습니다.</p>
+                    <p className="empty-state">등록된 프로젝트 없음</p>
                     <div className="modal-actions">
                       <button type="button" className="btn btn-outline" onClick={() => setVendorPickerStep('vendor')}>
                         이전
@@ -3739,7 +3726,7 @@ export default function SiteClosingPage() {
             <Modal isOpen={!!freelancerPickerMode} onClose={() => setFreelancerPickerMode(null)} title={title}>
               {pool.length === 0 ? (
                 <>
-                  <p className="empty-state">외주관리에 등록된 {isDaily ? '일용직' : '프리랜서'}이 없습니다.</p>
+                  <p className="empty-state">{isDaily ? '일용직' : '프리랜서'} 없음</p>
                   <div className="modal-actions">
                     <button
                       type="button"
@@ -3780,7 +3767,7 @@ export default function SiteClosingPage() {
                           textAlign: 'center',
                         }}
                       >
-                        모든 {isDaily ? '일용직' : '프리랜서'}이 이미 등록되었습니다.
+                        {isDaily ? '일용직' : '프리랜서'} 모두 등록됨
                       </li>
                     )}
                     {already.map((f) => (
@@ -3850,7 +3837,7 @@ export default function SiteClosingPage() {
                     />
                   </label>
                 )}
-                <p className="direct-input-hint">외주관리에 미등록된 이름이면 자동 등록됩니다.</p>
+                <p className="direct-input-hint">외주관리에 없는 이름은 자동 등록</p>
               </div>
               <div className="modal-actions">
                 <button type="button" className="btn btn-outline" onClick={() => setDirectInputModal(null)}>
@@ -3895,7 +3882,7 @@ export default function SiteClosingPage() {
           return (
             <Modal isOpen={showEmployeeSelect} onClose={() => setShowEmployeeSelect(false)} title="직원 선택">
               {allWithCost.length === 0 ? (
-                <p className="empty-state">고정비용이 등록된 직원이 없습니다. 직원 관리에서 설정하세요.</p>
+                <p className="empty-state">고정비용 등록 직원 없음. 직원 관리에서 설정하세요.</p>
               ) : (
                 <div className="employee-picker">
                   {unassigned.length > 0 && (
@@ -3976,7 +3963,7 @@ export default function SiteClosingPage() {
                     </>
                   )}
                   {unassigned.length === 0 && assignedElsewhere.length === 0 && alreadyHere.length > 0 && (
-                    <p className="empty-state">모든 직원이 이미 등록되었습니다.</p>
+                    <p className="empty-state">직원 모두 등록됨</p>
                   )}
                 </div>
               )}
@@ -3989,7 +3976,7 @@ export default function SiteClosingPage() {
         <Modal isOpen={!!dupAddModal} onClose={() => setDupAddModal(null)} title="이미 배정된 직원">
           <div className="dup-add-modal">
             <p>
-              <strong>{dupAddModal.user.name}</strong> 직원은 이번 달 이미 다른 프로젝트에 배정되어 있습니다.
+              <strong>{dupAddModal.user.name}</strong> 직원은 이번 달 다른 프로젝트에 배정돼 있습니다.
             </p>
             <ul className="dup-add-list">
               {dupAddModal.others.map((o) => (
@@ -4000,12 +3987,12 @@ export default function SiteClosingPage() {
               ))}
             </ul>
             <p className="dup-add-note">
-              직원의 하루 공수 합은 최대 <strong>1</strong>로 제한됩니다. 같은 날 중복 입력 시 먼저 입력된 현장이
-              우선되고, 이 현장은 남는 만큼만 수동 입력해야 합니다.
+              직원의 하루 공수 합은 최대 <strong>1</strong>. 같은 날 중복되면 먼저 입력된 현장이 우선이고, 이 현장은
+              남는 만큼만 입력합니다.
             </p>
             <p className="dup-add-note">
-              "기존 자동채움 끄고 추가"를 선택하면 위 프로젝트의{' '}
-              <strong>자동채움만 끄고 기존 입력값은 그대로 유지</strong>합니다(앞으로 자동으로 다시 채우지 않음).
+              "기존 자동채움 끄고 추가"를 선택하면 위 프로젝트의 <strong>자동채움만 끄고 기존 입력값은 유지</strong>
+              합니다.
             </p>
             {/* 취소 → 확인 순서 (2026-09-05 대표님 UI 기준안) */}
             <div className="modal-actions">

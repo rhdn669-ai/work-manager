@@ -28,10 +28,10 @@ export default function WorkerRosterModal({
   async function setOwner(box, name) {
     try {
       await saveBoxOwner(company, box, name);
-      toast(name ? `${company} ${box} 고정 담당: ${name}` : `${company} ${box} 고정 담당을 비웠습니다`, 'success', 0);
+      toast(name ? `${company} ${box} 고정 담당: ${name}` : `${company} ${box} 고정 담당 해제`, 'success', 0);
     } catch (err) {
       console.error(err);
-      toast('고정 담당을 저장하지 못했습니다', 'error', 0);
+      toast('고정 담당 저장 실패', 'error', 0);
     }
   }
   // 사람마다 아직 안 끝난 불량 — 빼면 작업자 화면에서 볼 사람이 없어진다 (2026-09-28 잔상 검토 D7)
@@ -44,13 +44,13 @@ export default function WorkerRosterModal({
     const msg =
       n > 0
         ? `${w.name} 님에게 맡겨진 미조치 불량이 ${n}건 있습니다.
-명단에서 빼면 작업자 화면에서 이 불량을 볼 사람이 없습니다 — 판넬 불량 창에서 작업자를 다른 사람으로 바꿔 주세요.
+명단에서 빼면 이 불량을 볼 사람이 없습니다. 판넬 불량 창에서 작업자를 바꿔 주세요.
 
 그래도 삭제할까요?`
         : `${w.name} 님을 작업자 명단에서 삭제할까요?
-지난 불량 기록에 남은 이름은 그대로 남습니다.`;
+지난 불량 기록의 이름은 그대로 유지됩니다.`;
     if (!(await confirm(msg))) return;
-    commit(removeWorker(roster, w.id), () => toast(`${w.name} 님을 명단에서 뺐습니다`, 'success'));
+    commit(removeWorker(roster, w.id), () => toast(`${w.name} 님 명단에서 삭제`, 'success'));
   }
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,7 +63,7 @@ export default function WorkerRosterModal({
       done?.();
     } catch (err) {
       console.error(err);
-      toast('명단을 저장하지 못했습니다', 'error', 0);
+      toast('명단 저장 실패', 'error', 0);
     } finally {
       setBusy(false);
     }
@@ -74,12 +74,12 @@ export default function WorkerRosterModal({
     const n = name.trim();
     if (!n) return;
     if (list.some((w) => w.name === n && w.active)) {
-      toast(`${n} 님은 이미 명단에 있습니다`, 'error');
+      toast(`${n} 님은 이미 명단에 있음`, 'error');
       return;
     }
     commit(addWorker(roster, n), () => {
       setName('');
-      toast(`${n} 님을 넣었습니다`, 'success');
+      toast(`${n} 님 명단에 추가`, 'success');
     });
   }
 
@@ -121,7 +121,7 @@ export default function WorkerRosterModal({
       {list.length > 0 ? (
         <ul className="wk-rows">{list.map(row)}</ul>
       ) : (
-        <p className="wk-roster-empty">아직 아무도 없습니다. 위 칸에 이름을 넣어 주세요.</p>
+        <p className="wk-roster-empty">명단 없음. 위 칸에 이름을 입력해 주세요.</p>
       )}
       {company && boxes.length > 0 && (
         <>

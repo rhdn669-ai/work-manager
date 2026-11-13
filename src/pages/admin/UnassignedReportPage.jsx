@@ -397,12 +397,12 @@ export default function UnassignedReportPage() {
         <Skeleton.Rows count={6} />
       ) : rows.length === 0 ? (
         <div className="card">
-          <div className="card-body empty-state">표시할 직원이 없습니다.</div>
+          <div className="card-body empty-state">표시할 직원 없음</div>
         </div>
       ) : isMobile ? (
         <div className="unassigned-mobile-cards">
           <p className="text-muted text-sm" style={{ marginBottom: 8 }}>
-            {year}년 {month}월 — 미배정 직원 {rows.filter((r) => r.unassignedCount > 0).length}명
+            {year}년 {month}월 · 미배정 직원 {rows.filter((r) => r.unassignedCount > 0).length}명
           </p>
           {rows
             .filter((r) => r.unassignedCount > 0 || r.overlapCount > 0)
@@ -452,7 +452,7 @@ export default function UnassignedReportPage() {
             </p>
           )}
           <p className="text-muted text-sm" style={{ marginTop: 8 }}>
-            전체 그리드는 태블릿/PC(768px 이상)에서 확인하세요.
+            전체 그리드는 태블릿/PC에서 확인하세요.
           </p>
         </div>
       ) : (
@@ -663,7 +663,7 @@ export default function UnassignedReportPage() {
                       {c.otSiteNames.length > 0 && ` · ${c.otSiteNames.join(', ')}`}
                     </p>
                     <p className="text-muted text-sm" style={{ marginTop: 2 }}>
-                      잔업은 공수표 배정과 무관하게 별도로 집계됩니다.
+                      잔업은 공수표 배정과 별도 집계.
                     </p>
                   </div>
                 )}
@@ -671,8 +671,8 @@ export default function UnassignedReportPage() {
                 {c.type === 'unassigned' && (
                   <div className="placement-detail-section">
                     <p className="text-muted text-sm">
-                      공수표에 배정된 프로젝트가 없는 날입니다.
-                      {c.overtimeMin > 0 && ' (잔업 기록은 위에 별도 표시됨)'}
+                      공수표에 배정된 프로젝트 없음
+                      {c.overtimeMin > 0 && ' (잔업 기록은 위에 표시)'}
                     </p>
                   </div>
                 )}

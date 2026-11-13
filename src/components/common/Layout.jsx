@@ -246,7 +246,7 @@ export default function Layout() {
       {/* 데이터가 영영 안 올 때 — 로컬 캐시 초기화 안내 (2026-09-05 대표님) */}
       {dataStuck && (
         <div className="update-toast is-stuck" role="alert">
-          <span className="update-toast-text">데이터를 못 받아 오고 있습니다 — 저장된 캐시가 꼬였을 수 있습니다</span>
+          <span className="update-toast-text">데이터를 못 받고 있습니다. 저장된 캐시 문제일 수 있습니다</span>
           <button type="button" className="btn btn-sm btn-primary" onClick={resetLocalCacheAndReload}>
             초기화 후 다시 열기
           </button>

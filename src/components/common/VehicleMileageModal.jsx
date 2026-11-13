@@ -96,11 +96,7 @@ export default function VehicleMileageModal({ isOpen, onClose, onSaved }) {
       <div className="vehicle-mileage-modal">
         <div className="vehicle-mileage-greet">
           <strong>{userProfile?.name}</strong>님,
-          {existing ? (
-            <> 이번달 누적 키로수가 등록되어 있습니다. 필요 시 수정할 수 있어요.</>
-          ) : (
-            <> 이번달 누적 키로수를 입력해 주세요.</>
-          )}
+          {existing ? <> 이번달 누적 키로수가 등록돼 있습니다.</> : <> 이번달 누적 키로수를 입력해 주세요.</>}
         </div>
 
         <div className="vehicle-mileage-info">
@@ -144,7 +140,7 @@ export default function VehicleMileageModal({ isOpen, onClose, onSaved }) {
               <div className={`vmm-driven ${isInvalid ? 'is-invalid' : ''}`}>
                 {isInvalid ? (
                   <>
-                    <Icon name="alert" /> 이전월보다 작습니다 — 다시 확인해 주세요
+                    <Icon name="alert" /> 이전월보다 작음. 다시 확인
                   </>
                 ) : (
                   <>

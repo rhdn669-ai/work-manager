@@ -41,7 +41,7 @@ function PermCard({ title, hint, tone, viewers, missing, open, onToggle, onPick,
       key={u.uid}
       className={`perm-badge${muted ? ' is-missing' : ''}${reason === '권한 부여' ? ' is-granted' : ''}`}
       onClick={() => onPick(u)}
-      title={`${u.name}${reason ? ` (${reason})` : ' — 권한 없음'}`}
+      title={`${u.name}${reason ? ` (${reason})` : ' · 권한 없음'}`}
     >
       {u.name}
       {reason && <span className="perm-badge-sub">({reason})</span>}
@@ -69,7 +69,7 @@ function PermCard({ title, hint, tone, viewers, missing, open, onToggle, onPick,
             <div className="perm-group-title">권한자</div>
             <div className="perm-badges">
               {viewers.length === 0 ? (
-                <span className="text-muted text-sm">권한자가 없습니다.</span>
+                <span className="text-muted text-sm">권한자 없음</span>
               ) : (
                 viewers.map(({ user, reason }) => badge(user, reason, false))
               )}
@@ -79,7 +79,7 @@ function PermCard({ title, hint, tone, viewers, missing, open, onToggle, onPick,
             <div className="perm-group-title">권한 없음 (재직자)</div>
             <div className="perm-badges">
               {missing.length === 0 ? (
-                <span className="text-muted text-sm">없음 — 재직자 전원이 권한이 있습니다.</span>
+                <span className="text-muted text-sm">없음. 재직자 전원이 권한이 있습니다.</span>
               ) : (
                 missing.map((u) => badge(u, '', true))
               )}
@@ -300,7 +300,7 @@ export default function UserManagementPage() {
       setShowModal(false);
       await loadData();
     } catch {
-      toast('처리 중 오류가 발생했습니다', 'error');
+      toast('처리 실패', 'error');
     }
   }
 
@@ -317,11 +317,11 @@ export default function UserManagementPage() {
     if (!ok) return;
     try {
       await setUserResigned(user.uid, true, userProfile?.name || '');
-      toast(`${user.name} 퇴사 처리했습니다`, 'success');
+      toast(`${user.name} 퇴사 처리`, 'success');
       setShowModal(false);
       await loadData();
     } catch {
-      toast('퇴사 처리 중 오류가 발생했습니다', 'error');
+      toast('퇴사 처리 실패', 'error');
     }
   }
 
@@ -330,18 +330,18 @@ export default function UserManagementPage() {
     if (!ok) return;
     try {
       await setUserResigned(user.uid, false);
-      toast(`${user.name} 복직 처리했습니다`, 'success');
+      toast(`${user.name} 복직 처리`, 'success');
       setShowModal(false);
       await loadData();
     } catch {
-      toast('복직 처리 중 오류가 발생했습니다', 'error');
+      toast('복직 처리 실패', 'error');
     }
   }
 
   async function handleDelete(user) {
     if (
       !(await confirm(
-        `"${user.name}" 직원을 삭제하시겠습니까?\n퇴사한 직원이라면 삭제 대신 「퇴사 처리」를 쓰세요 — 기록이 그대로 남습니다.`,
+        `"${user.name}" 직원을 삭제할까요?\n퇴사한 직원은 삭제 대신 「퇴사 처리」를 쓰세요. 기록이 남습니다.`,
       ))
     )
       return;
@@ -355,11 +355,11 @@ export default function UserManagementPage() {
         },
         userProfile?.name || '',
       );
-      toast('휴지통으로 이동했습니다.');
+      toast('휴지통으로 이동했습니다');
       setShowModal(false);
       await loadData();
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패', 'error');
     }
   }
 
@@ -380,19 +380,19 @@ export default function UserManagementPage() {
       await loadData();
       toast(
         isServer
-          ? `${editUser.name} 비밀번호를 초기화했습니다. 24시간 안에 로그인 화면에서 코드만 넣고 들어와 새 비밀번호를 정하면 됩니다.`
-          : `${editUser.name} 비밀번호 초기화 완료. 다음 로그인 시 비밀번호 설정 화면으로 이동합니다.`,
+          ? `${editUser.name} 비밀번호 초기화. 24시간 안에 로그인 화면에서 코드만 넣고 들어와 새 비밀번호를 정하세요.`
+          : `${editUser.name} 비밀번호 초기화. 다음 로그인 때 새 비밀번호를 설정합니다.`,
         'success',
         0,
       );
     } catch (err) {
-      toast(`초기화하지 못했습니다 — ${err?.message || '다시 해 주세요'}`, 'error', 0);
+      toast(`초기화 실패. ${err?.message || '다시 시도해 주세요'}`, 'error', 0);
     }
   }
 
   async function handleImpersonate(u) {
     if (u.uid === userProfile?.uid) {
-      alert('이미 본인 계정으로 로그인 중입니다.');
+      alert('이미 본인 계정입니다');
       return;
     }
     if (
@@ -405,7 +405,7 @@ export default function UserManagementPage() {
       await impersonate(u);
       navigate('/');
     } catch {
-      toast('전환 중 오류가 발생했습니다', 'error');
+      toast('전환 실패', 'error');
     }
   }
 
@@ -473,7 +473,7 @@ export default function UserManagementPage() {
         onChange={loadData}
       />
       <p className="text-muted text-sm" style={{ marginBottom: 12 }}>
-        ※ 누적 연차는 입사일 기준 자동 계산됩니다. "연차 수정"은 현재 잔여만 입력하면 이후 발생분은 자동 반영됩니다.
+        ※ 누적 연차는 입사일 기준으로 계산됩니다. "연차 수정"에는 현재 잔여만 입력하세요.
       </p>
 
       {/* 권한 카드 3종 — 기본은 접힘, 펼치면 권한자와 «권한 없는 재직자»가 함께 보인다
@@ -676,8 +676,7 @@ export default function UserManagementPage() {
               <div className="toggle-row-text">
                 <span className="toggle-row-title">불량 조치 전용 (현장 공용)</span>
                 <small className="text-muted">
-                  여러 사람이 함께 쓰는 현장 아이디입니다. 로그인하면 생산현황으로 바로 들어가 불량 확인·조치만 합니다.
-                  인사 정보는 받지 않습니다.
+                  여러 사람이 함께 쓰는 현장 아이디. 로그인하면 생산현황에서 불량 확인·조치만 합니다. 인사 정보 없음.
                 </small>
               </div>
               <label className="toggle-switch">
@@ -743,7 +742,7 @@ export default function UserManagementPage() {
                   gap: 4,
                 }}
               >
-                <Icon name="check" size={13} /> 초기화됨 — 다음 로그인 시 본인이 비밀번호 설정
+                <Icon name="check" size={13} /> 초기화됨. 다음 로그인 때 본인이 비밀번호 설정
               </div>
             )}
             <input
@@ -852,9 +851,7 @@ export default function UserManagementPage() {
                       <div className="toggle-row-text">
                         <span className="toggle-row-title">프로젝트 추가 권한</span>
                         <small className="text-muted">
-                          {autoGranted
-                            ? '관리자는 자동으로 부여됩니다.'
-                            : '프로젝트 목록에서 신규 프로젝트를 등록할 수 있습니다.'}
+                          {autoGranted ? '관리자는 자동으로 부여됩니다.' : '프로젝트 목록에서 신규 프로젝트 등록'}
                         </small>
                       </div>
                       <label className={`toggle-switch${autoGranted ? ' is-locked' : ''}`}>
@@ -881,7 +878,7 @@ export default function UserManagementPage() {
                         <small className="text-muted">
                           {autoGranted
                             ? '관리자·대표/부사장은 자동으로 부여됩니다.'
-                            : '일반 직원은 기본 미공개입니다. 켜면 자료실 메뉴가 보입니다.'}
+                            : '일반 직원은 기본 미공개. 켜면 자료실 메뉴가 보입니다.'}
                         </small>
                       </div>
                       <label className={`toggle-switch${autoGranted ? ' is-locked' : ''}`}>
@@ -908,7 +905,7 @@ export default function UserManagementPage() {
                         <small className="text-muted">
                           {autoGranted
                             ? '관리자는 자동으로 부여됩니다. 지우고 되살리는 것은 관리자만 할 수 있습니다.'
-                            : '켜면 생산현황 검수·판넬 등록과 품질 대장 작성까지 할 수 있습니다. 삭제·휴지통은 관리자만.'}
+                            : '켜면 생산현황 검수·판넬 등록·품질 대장 작성. 삭제·휴지통은 관리자만.'}
                         </small>
                       </div>
                       <label className={`toggle-switch${autoGranted ? ' is-locked' : ''}`}>
@@ -925,7 +922,7 @@ export default function UserManagementPage() {
                     {on && (
                       <div className="toggle-sub">
                         <span className="form-label">
-                          생산 팀 <small className="text-muted">— 들어오면 먼저 열 화면</small>
+                          생산 팀 <small className="text-muted">들어오면 먼저 열 화면</small>
                         </span>
                         <Select
                           value={form.productionTeam || ''}
@@ -954,7 +951,7 @@ export default function UserManagementPage() {
                         <small className="text-muted">
                           {autoGranted
                             ? '관리자는 자동으로 부여됩니다.'
-                            : '켜면 구매 탭(발주·BOM·품목·재고·구매처·견적)을 쓸 수 있습니다. 결제와 메일 발송은 관리자만.'}
+                            : '켜면 구매 탭(발주·BOM·품목·재고·구매처·견적) 사용. 결제와 메일 발송은 관리자만.'}
                         </small>
                       </div>
                       <label className={`toggle-switch${autoGranted ? ' is-locked' : ''}`}>
@@ -975,7 +972,7 @@ export default function UserManagementPage() {
                   <div className="toggle-row-text">
                     <span className="toggle-row-title">차량 운행자 지정</span>
                     <small className="text-muted">
-                      지정 시 매월 누적 키로수를 입력하지 않으면 로그인할 때마다 안내 모달이 표시됩니다.
+                      지정하면 매월 누적 키로수를 입력할 때까지 로그인마다 안내창이 뜹니다.
                     </small>
                   </div>
                   <label className="toggle-switch">
@@ -1017,9 +1014,7 @@ export default function UserManagementPage() {
                       onChange={(e) => setForm({ ...form, vehicleMonthlyCost: e.target.value })}
                       placeholder="예: 500,000"
                     />
-                    <small className="text-muted">
-                      리스료·보조금 등 매월 동일하게 들어가는 금액. 운행일지에 함께 표시됩니다.
-                    </small>
+                    <small className="text-muted">리스료·보조금 등 매월 같은 금액. 운행일지에 표시.</small>
                   </div>
                 </>
               )}
@@ -1038,9 +1033,7 @@ export default function UserManagementPage() {
                     onChange={(e) => setForm({ ...form, leaveRemaining: e.target.value })}
                     placeholder="현재 잔여 일수 (음수 입력 가능)"
                   />
-                  <small className="text-muted">
-                    현재 잔여 일수를 입력하면 반영됩니다. 초과 사용 시 음수(-) 입력 가능. 이후 발생분은 자동 계산됩니다.
-                  </small>
+                  <small className="text-muted">초과 사용 시 음수(-) 입력 가능. 이후 발생분은 자동 계산.</small>
                 </div>
               )}
             </>

@@ -122,8 +122,7 @@ export default function IntakeLogPage({ company = '' }) {
       {list.length === 0 ? (
         <div className="empty-state">
           <Icon name="box" />
-          <p>{company} 입고 이력이 없습니다</p>
-          <span>발주서 입고나 재고 화면에서 넣은 수량이 여기에 남습니다.</span>
+          <p>{company} 입고 이력 없음</p>
         </div>
       ) : (
         <div className="table-scroll-x pmat-scroll no-print" ref={scrollRef}>

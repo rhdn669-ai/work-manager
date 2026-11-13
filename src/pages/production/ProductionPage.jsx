@@ -259,7 +259,7 @@ export default function ProductionPage() {
     if (
       !(await confirm({
         title: '호기 삭제',
-        message: `"${name}"을(를) 삭제할까요?\n삭제해도 휴지통에서 복원할 수 있습니다.`,
+        message: `"${name}"을(를) 삭제할까요?\n휴지통에서 복원 가능`,
       }))
     )
       return;
@@ -283,7 +283,7 @@ export default function ProductionPage() {
     if (
       !(await confirm({
         title: '호기 삭제',
-        message: `고른 호기 ${targets.length}대를 삭제할까요?\n삭제해도 휴지통에서 복원할 수 있습니다.`,
+        message: `고른 호기 ${targets.length}대를 삭제할까요?\n휴지통에서 복원 가능`,
       }))
     )
       return;
@@ -365,7 +365,7 @@ export default function ProductionPage() {
               <Icon name="users" />
             </span>
             <h2>작업자 선택</h2>
-            <p>본인 이름을 선택하면 담당 불량을 확인할 수 있습니다.</p>
+            <p>본인 이름을 선택해 주세요</p>
           </div>
           {roster === null ? (
             <p className="wk-loading">명단을 불러오는 중…</p>
@@ -373,7 +373,7 @@ export default function ProductionPage() {
             <WorkerPicker
               workers={workers}
               onPick={saveWorker}
-              emptyHint="작업자 명단이 비어 있습니다. 관리자에게 이름을 넣어 달라고 해 주세요."
+              emptyHint="작업자 명단 없음. 관리자에게 이름 등록을 요청해 주세요."
             />
           )}
         </div>
@@ -508,7 +508,7 @@ export default function ProductionPage() {
           ) : filtered.length === 0 ? (
             <div className="empty">
               <Icon name="list" className="empty-ic" />
-              <div>표시할 호기가 없습니다</div>
+              <div>호기 없음</div>
             </div>
           ) : view === '자재' ? (
             <MaterialStageMatrix
@@ -556,7 +556,7 @@ export default function ProductionPage() {
               {isAdmin && editMode && pick.size > 0 && (
                 <div className="sel-bar">
                   <span className="sel-count">
-                    <strong>{pick.size}</strong>대 골랐습니다
+                    <strong>{pick.size}</strong>대 선택
                   </span>
                   <button type="button" className="btn btn-sm btn-danger" onClick={deletePickedMobile}>
                     <Icon name="trash" className="btn-ic" />

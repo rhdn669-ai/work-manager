@@ -58,14 +58,15 @@ export default function BoxSummaryModal({
   const canShip = shipTargetsOf(p).includes(box);
   const shipped = boxOut(p, box);
   const block = boxShipBlock(p, box);
-  const fail = () => toast('출고 저장 중 오류가 발생했습니다', 'error', 0);
+  const fail = () => toast('출고 저장 실패. 다시 시도해 주세요', 'error', 0);
   // forced — 검수완료·성적서 없이 끝내는 강제종결. 출고 기록에 표시를 남긴다
   // (2026-11-03 대표님 「출고위에 강제종결버튼 생성」)
   const shipBox = async (forced = false) => {
     if (
       forced &&
       !(await confirm(`${box} 를 강제종결할까요?
-${block} — 그래도 출고로 처리합니다.`))
+${block}
+그래도 출고로 처리합니다.`))
     )
       return;
     const next = {
@@ -75,13 +76,15 @@ ${block} — 그래도 출고로 처리합니다.`))
     updatePanel(p.id, { 박스출고: next }).catch(fail);
     // 마지막 BOX 까지 나갔으면 호기 전체 출고를 묻는다
     if (!p.출고완료 && shipTargetsOf(p).every((b) => next[b])) {
-      const ok = await confirm(`${p.프로젝트 || '이 호기'} 의 BOX 가 모두 출고됐습니다. 호기를 출고완료로 처리할까요?`);
+      const ok = await confirm(
+        `${p.프로젝트 || '이 호기'} 의 BOX 가 모두 출고되었습니다. 호기를 출고완료로 처리할까요?`,
+      );
       if (ok) updatePanel(p.id, { 출고완료: true, 출고완료일: getToday(), 출고완료자: checkerName }).catch(fail);
     }
   };
   const unshipBox = async () => {
     const msg = p.출고완료
-      ? `${box} 출고를 취소하면 호기 출고완료도 함께 풀립니다. 취소할까요?`
+      ? `${box} 출고를 취소하면 호기 출고완료도 풀립니다. 취소할까요?`
       : `${box} 출고를 취소할까요?`;
     if (!(await confirm(msg))) return;
     const next = { ...(p.박스출고 || {}) };
@@ -206,7 +209,7 @@ ${block} — 그래도 출고로 처리합니다.`))
               <span className={shipped ? 'bsum-ship-on' : 'bsum-ship-off'}>
                 {shipped
                   ? `${fmtShort(shipped.at)}${shipped.by ? ` · ${shipped.by}` : ''} ${shipped.강제종결 ? '강제종결' : '출고'}`
-                  : block || '출고할 수 있습니다'}
+                  : block || '출고 가능'}
               </span>
             </div>
           </section>

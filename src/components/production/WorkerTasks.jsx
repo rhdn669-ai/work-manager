@@ -79,17 +79,13 @@ export default function WorkerTasks({ panels, worker, onSwitch, onShort, shortCo
       )
       .then((ok) =>
         ok
-          ? toast(`${unitNo(d.panel)}호기 ${d.box} 조치 완료 — 검수자 확인을 기다립니다`, 'success')
-          : toast(
-              `${unitNo(d.panel)}호기 ${d.box} — 그사이 담당이 바뀌었거나 검수자가 이미 끝낸 불량이라 사진을 붙이지 않았습니다`,
-              'error',
-              0,
-            ),
+          ? toast(`${unitNo(d.panel)}호기 ${d.box} 조치 완료. 검수자 확인 대기`, 'success')
+          : toast(`${unitNo(d.panel)}호기 ${d.box} 사진 미등록. 담당이 바뀌었거나 검수자가 이미 끝낸 불량`, 'error', 0),
       )
       .catch((err) =>
         err?.ncrSync
-          ? toast('저장했습니다. 품질보증 연동만 늦어졌습니다 — 품질보증 화면을 열면 다시 맞춥니다.', 'success', 0)
-          : toast('사진을 올리지 못했습니다. 다시 찍어 주세요.', 'error', 0),
+          ? toast('저장됨. 품질보증 연동 지연. 품질보증 화면을 열면 다시 맞춥니다', 'success', 0)
+          : toast('사진 업로드 실패. 다시 찍어 주세요', 'error', 0),
       )
       .finally(() =>
         setUploading((m) => {
@@ -117,7 +113,7 @@ export default function WorkerTasks({ panels, worker, onSwitch, onShort, shortCo
             <Icon name="alert" />
             <span>
               <b>다시 조치해 주세요</b>
-              {it.다시?.사유 ? ` — ${it.다시.사유}` : ''}
+              {it.다시?.사유 ? ` · ${it.다시.사유}` : ''}
             </span>
             <em>
               {it.다시?.확인자 || ''} · {mmdd(it.다시?.일자)}
@@ -163,7 +159,7 @@ export default function WorkerTasks({ panels, worker, onSwitch, onShort, shortCo
                 <div className="wt-bar">
                   <div style={{ width: `${pct || 0}%` }} />
                 </div>
-                <span>조치 사진 올리는 중 {pct || 0}% — 다 올라가면 자동으로 조치 완료</span>
+                <span>사진 업로드 중 {pct || 0}% · 완료되면 조치 완료 처리</span>
               </div>
             ) : (
               <button type="button" className="wt-camera" onClick={() => shoot(d)}>
@@ -224,12 +220,12 @@ export default function WorkerTasks({ panels, worker, onSwitch, onShort, shortCo
             <p>
               {todo.length > 0 ? (
                 <>
-                  남은 조치 <b>{todo.length}</b>건
+                  남은 조치 <b>{todo.length}</b>
                 </>
               ) : (
-                '지금 남은 조치가 없습니다'
+                '조치 0'
               )}
-              {wait.length > 0 && <span className="wt-hello-wait"> · 확인 대기 {wait.length}건</span>}
+              {wait.length > 0 && <span className="wt-hello-wait"> · 확인 대기 {wait.length}</span>}
             </p>
           </div>
         </div>
@@ -256,8 +252,7 @@ export default function WorkerTasks({ panels, worker, onSwitch, onShort, shortCo
       ) : (
         <div className="wt-clear">
           <Icon name="check" />
-          <b>맡은 불량을 모두 조치했습니다</b>
-          <span>새 불량이 맡겨지면 여기에 바로 나타납니다.</span>
+          <b>남은 불량 없음</b>
         </div>
       )}
 

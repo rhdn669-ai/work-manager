@@ -112,7 +112,7 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
   async function act(d, kind) {
     const k = keyOf(d);
     if (kind === 'redo' && !reason.trim()) {
-      toast('무엇을 다시 해야 하는지 한 줄 적어 주세요', 'error');
+      toast('다시 할 내용을 한 줄 적어 주세요', 'error');
       return;
     }
     setBusy(k);
@@ -130,15 +130,13 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
       // 그사이 다른 검수자가 먼저 처리했거나 불량이 지워졌으면 저장되지 않는다 — 성공처럼 알리지 않는다
       // (2026-10-13 점검 5번)
       if (!saved) {
-        toast('그사이 다른 사람이 먼저 처리했습니다 — 목록을 다시 확인해 주세요', 'error');
+        toast('다른 사람이 먼저 처리함. 목록을 다시 확인해 주세요', 'error');
         setRedoOf('');
         setReason('');
         return;
       }
       toast(
-        kind === 'ok'
-          ? `${unitNo(d.panel)}호기 ${d.box} 확인 — 완료했습니다`
-          : `${d.item.작업자} 님에게 다시 보냈습니다`,
+        kind === 'ok' ? `${unitNo(d.panel)}호기 ${d.box} 확인 완료` : `${d.item.작업자} 님에게 재작업 전달`,
         'success',
       );
       setRedoOf('');
@@ -146,10 +144,10 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
     } catch (err) {
       console.error(err);
       if (err?.ncrSync) {
-        toast('저장했습니다. 품질보증 연동만 늦어졌습니다 — 품질보증 화면을 열면 다시 맞춥니다.', 'success', 0);
+        toast('저장됨. 품질보증 연동이 늦어졌습니다. 품질보증 화면을 열면 다시 맞춥니다.', 'success', 0);
         setRedoOf('');
         setReason('');
-      } else toast('저장하지 못했습니다', 'error', 0);
+      } else toast('저장 실패', 'error', 0);
     } finally {
       setBusy('');
     }
@@ -161,7 +159,7 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
     const what = it.내용 || it.유형 || (it.사진 ? '사진 불량' : '불량');
     const ok = await confirm({
       title: '불량 삭제',
-      message: `${unitNo(d.panel)}호기 ${boxLabel(d.box, it)} 불량 「${what}」을(를) 지울까요?\n휴지통에서 되살릴 수 있습니다.`,
+      message: `${unitNo(d.panel)}호기 ${boxLabel(d.box, it)} 불량 「${what}」을(를) 지울까요?\n휴지통에서 복원 가능`,
     });
     if (!ok) return;
     const k = keyOf(d);
@@ -172,15 +170,12 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
         { part: d.box, round: d.round, index: d.index, id: it.id, item: it },
         checker,
       );
-      toast(
-        saved ? '삭제했습니다 — 휴지통에서 되살릴 수 있습니다' : '그사이 이미 지워졌습니다',
-        saved ? 'success' : 'error',
-      );
+      toast(saved ? '휴지통으로 이동했습니다' : '이미 지워진 불량입니다', saved ? 'success' : 'error');
     } catch (err) {
       console.error(err);
       if (err?.ncrSync)
-        toast('삭제했습니다. 품질보증 연동만 늦어졌습니다 — 품질보증 화면을 열면 다시 맞춥니다.', 'success', 0);
-      else toast('삭제하지 못했습니다', 'error', 0);
+        toast('삭제됨. 품질보증 연동이 늦어졌습니다. 품질보증 화면을 열면 다시 맞춥니다.', 'success', 0);
+      else toast('삭제 실패', 'error', 0);
     } finally {
       setBusy('');
     }
@@ -348,10 +343,10 @@ export default function DefectBoard({ panels, checker, only = '', onOpen, emptyN
           <Icon name="check" />
           <b>
             {needle
-              ? `「${q.trim()}」 호기의 불량이 없습니다`
+              ? `「${q.trim()}」 호기 불량 없음`
               : (only || filter) === 'wait'
-                ? '확인할 조치가 없습니다'
-                : '해당하는 불량이 없습니다'}
+                ? '확인할 조치 없음'
+                : '해당 불량 없음'}
           </b>
           {emptyNote && <span>{emptyNote}</span>}
         </div>

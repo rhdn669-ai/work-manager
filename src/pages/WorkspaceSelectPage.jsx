@@ -32,7 +32,7 @@ export default function WorkspaceSelectPage() {
       <div className="ws-inner">
         <img className="ws-logo" src="/icnp-emblem.png" alt="IOPN" />
         <h1 className="ws-title">어디로 갈까요?</h1>
-        <p className="ws-sub">{userProfile?.name}님, 사용할 업무 공간을 선택하세요</p>
+        <p className="ws-sub">{userProfile?.name}님, 업무 공간을 선택해 주세요</p>
         <div className="ws-cards">
           <button className="ws-card" onClick={() => go('work')}>
             <span className="ws-card-icon work">

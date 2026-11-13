@@ -16,10 +16,10 @@ export default function CardPicker({ value, onChange, label = '명함' }) {
       <p className="field-hint">
         {cardFileFor(value) ? (
           <>
-            메일 하단에 <strong>{value}</strong> 명함이 붙습니다.
+            메일 하단 명함: <strong>{value}</strong>
           </>
         ) : (
-          '등록된 명함이 없어 명함 없이 나갑니다.'
+          '명함 없음'
         )}
       </p>
     );
@@ -36,7 +36,7 @@ export default function CardPicker({ value, onChange, label = '명함' }) {
         options={[{ value: '', label: '명함 없이 보내기' }, ...cardNames().map((n) => ({ value: n, label: n }))]}
         ariaLabel="명함 선택"
       />
-      <p className="field-hint">메일 하단에 붙습니다. 자료실 「명함」 폴더에 올리면 목록에 나타납니다.</p>
+      <p className="field-hint">메일 하단에 붙는 명함. 자료실 「명함」 폴더에 올리면 목록에 추가됩니다.</p>
     </div>
   );
 }

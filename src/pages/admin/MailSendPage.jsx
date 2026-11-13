@@ -153,7 +153,7 @@ export default function MailSendPage() {
   // 발송 버튼 → 검증 후 미리보기 모달 열기 (바로 발송 X)
   function openPreview() {
     if (recipients.length === 0) {
-      toast('수신 업체를 선택하세요. (이메일이 등록된 업체만 발송됩니다)', 'error');
+      toast('수신 업체를 선택하세요. 이메일이 등록된 업체만 발송됩니다', 'error');
       return;
     }
     if (!subject.trim()) {
@@ -220,11 +220,11 @@ export default function MailSendPage() {
         /* 이력 기록 실패는 무시 */
       }
       if (fail.length === 0) {
-        toast(`${ok}개 업체에 발송 완료했습니다.`, 'success', 0);
+        toast(`${ok}개 업체 발송 완료`, 'success', 0);
         setSelected(new Set());
       } else {
         toast(
-          `${ok}개 발송 · 실패 ${fail.length}개 (${fail.join(', ')})${firstErr ? ` — ${firstErr}` : ''}`,
+          `${ok}개 발송 · 실패 ${fail.length}개 (${fail.join(', ')})${firstErr ? `. ${firstErr}` : ''}`,
           'error',
           0,
         );
@@ -281,7 +281,7 @@ export default function MailSendPage() {
           {logsLoading ? (
             <p className="text-muted">불러오는 중...</p>
           ) : logs.length === 0 ? (
-            <div className="trash-empty">발송 이력이 없습니다.</div>
+            <div className="trash-empty">발송 이력 없음</div>
           ) : (
             <div className="table-scroll-x">
               <table className="table cards-sm">
@@ -372,8 +372,7 @@ export default function MailSendPage() {
       ) : (
         <>
           <p className="field-hint" style={{ margin: '0 0 12px' }}>
-            업체를 여러 개 선택해 같은 내용의 메일을 한 번에 보냅니다. 이메일이 등록된 업체만 발송됩니다.{' '}
-            <strong>발주서로 선택</strong>하면 그 발주서에 속한 구매처만 자동 선택됩니다.
+            이메일이 등록된 업체만 발송됩니다. <strong>발주서로 선택</strong>하면 그 발주서의 구매처만 선택됩니다.
           </p>
 
           {/* 대상 유형 */}
@@ -438,7 +437,7 @@ export default function MailSendPage() {
               </div>
               <div className="mail-send-list">
                 {filtered.length === 0 ? (
-                  <p className="purchase-empty">업체가 없습니다.</p>
+                  <p className="purchase-empty">업체 없음</p>
                 ) : (
                   filtered.map((c) => {
                     const noEmail = !c.email;
@@ -550,7 +549,7 @@ export default function MailSendPage() {
                 )}
               </div>
               <p className="field-hint" style={{ margin: '4px 2px 0' }}>
-                우측 상단 <strong>발송</strong> 버튼으로 선택한 업체에 한 번에 보냅니다.
+                우측 상단 <strong>발송</strong>으로 선택한 업체에 보냅니다.
               </p>
             </div>
           </div>
@@ -596,14 +595,10 @@ export default function MailSendPage() {
         <div className="form-group">
           <label>
             발송 미리보기
-            {recipients.length > 1 && <span className="field-hint-inline"> — {recipients[0]?.name} 기준</span>}
+            {recipients.length > 1 && <span className="field-hint-inline"> ({recipients[0]?.name} 기준)</span>}
           </label>
           <div className="mail-body-preview" dangerouslySetInnerHTML={{ __html: previewHtml }} />
-          {recipients.length > 1 && (
-            <p className="field-hint">
-              「수신」 줄은 업체마다 제 이름으로 나갑니다. 나머지 {recipients.length - 1}곳도 각자 상호로 받습니다.
-            </p>
-          )}
+          {recipients.length > 1 && <p className="field-hint">「수신」 줄은 업체마다 해당 업체명으로 나갑니다.</p>}
         </div>
         {/* (2026-09-05 대표님 UI 기준안) 모달 푸터 순서: 취소(왼쪽)→확인(오른쪽) */}
         <div className="modal-actions">

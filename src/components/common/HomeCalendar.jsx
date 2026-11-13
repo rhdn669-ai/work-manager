@@ -156,11 +156,11 @@ export default function HomeCalendar() {
   async function handleSavePersonal(e) {
     e.preventDefault();
     if (!personalForm.title.trim()) {
-      alert('제목을 입력해주세요.');
+      alert('제목을 입력해 주세요.');
       return;
     }
     if (!personalForm.startDate) {
-      alert('시작일을 선택해주세요.');
+      alert('시작일을 선택해 주세요.');
       return;
     }
     setPersonalBusy(true);
@@ -175,7 +175,7 @@ export default function HomeCalendar() {
       setShowPersonalModal(false);
       await reloadPersonal();
     } catch {
-      toast('저장 중 오류가 발생했습니다', 'error');
+      toast('저장 실패. 다시 시도해 주세요', 'error');
     } finally {
       setPersonalBusy(false);
     }
@@ -194,7 +194,7 @@ export default function HomeCalendar() {
   async function deletePicked() {
     const targets = personalEvents.filter((p) => pick.has(p.id));
     if (targets.length === 0) return;
-    if (!(await confirm(`고른 일정 ${targets.length}건을 삭제하시겠습니까?`))) return;
+    if (!(await confirm(`고른 일정 ${targets.length}건을 삭제할까요?`))) return;
     try {
       for (const ev of targets) {
         const title = [ev.title || '내 일정', ev.startDate].filter(Boolean).join(' ');
@@ -203,7 +203,7 @@ export default function HomeCalendar() {
       setPick(new Set());
       await reloadPersonal();
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -500,7 +500,7 @@ export default function HomeCalendar() {
                 {editMode && pick.size > 0 && (
                   <div className="sel-bar">
                     <span className="sel-count">
-                      <strong>{pick.size}</strong>건 골랐습니다
+                      <strong>{pick.size}</strong>건 선택
                     </span>
                     <button type="button" className="btn btn-sm btn-danger" onClick={deletePicked}>
                       <Icon name="trash" className="btn-ic" />
@@ -512,7 +512,7 @@ export default function HomeCalendar() {
                   </div>
                 )}
                 {selectedEvents.length === 0 ? (
-                  <div className="home-cal-list-empty">이 날짜의 일정이 없습니다.</div>
+                  <div className="home-cal-list-empty">일정 없음</div>
                 ) : (
                   selectedEvents.map((e) => (
                     <div
@@ -645,7 +645,7 @@ export default function HomeCalendar() {
                 ))}
               </>
             ) : (
-              <div className="home-cal-list-empty">이번 달 등록된 일정이 없습니다.</div>
+              <div className="home-cal-list-empty">이번 달 일정 없음</div>
             )}
           </div>
         </>
@@ -677,7 +677,7 @@ export default function HomeCalendar() {
               onChange={(e) => setPersonalForm({ ...personalForm, note: e.target.value })}
             />
           </div>
-          <p className="field-hint">본인만 볼 수 있는 개인 일정입니다.</p>
+          <p className="field-hint">본인만 보는 개인 일정</p>
           <div className="modal-actions">
             <button type="submit" className="btn btn-primary" disabled={personalBusy} style={{ minHeight: 36 }}>
               {personalBusy ? '저장 중...' : '추가'}

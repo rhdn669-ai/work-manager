@@ -170,7 +170,7 @@ function PriceHistoryView({ items, onDelete, editMode }) {
   if (rows.length === 0)
     return (
       <p className="text-muted" style={{ padding: '28px 0', textAlign: 'center' }}>
-        단가 변경 이력이 없습니다 — 품목 탭에서 단가를 수정하면 여기에 기록됩니다.
+        단가 변경 이력 없음
       </p>
     );
   const supplierOptions = [...new Set(rows.map((r) => r.supplierName).filter(Boolean))].sort();
@@ -214,7 +214,7 @@ function PriceHistoryView({ items, onDelete, editMode }) {
       </div>
       {filtered.length === 0 ? (
         <p className="text-muted" style={{ padding: '24px 0', textAlign: 'center' }}>
-          조건에 맞는 이력이 없습니다.
+          이력 없음
         </p>
       ) : (
         <div className="table-scroll-x">
@@ -520,7 +520,7 @@ export default function PurchaseItemPage() {
       await applyGroupLayout(next, before);
     } catch (err) {
       console.error(err);
-      toast('순서를 저장하지 못했습니다 — 화면을 새로 불러옵니다', 'error', 0);
+      toast('순서 저장 실패. 화면을 새로 불러옵니다', 'error', 0);
       loadData();
     }
   }
@@ -568,7 +568,7 @@ export default function PurchaseItemPage() {
         );
         if (others)
           toast(
-            `같은 품목이 이미 있습니다 — ${others.map((x) => x.code || x.name).join(', ')}. 새로 만든 줄을 지우고 그쪽을 쓰세요.`,
+            `같은 품목이 이미 있음: ${others.map((x) => x.code || x.name).join(', ')}. 새로 만든 줄은 지우고 기존 품목을 쓰세요.`,
             'error',
             0,
           );
@@ -593,7 +593,7 @@ export default function PurchaseItemPage() {
         await updatePurchaseItem(id, data);
       }
     } catch {
-      toast('저장 중 오류가 발생했습니다', 'error', 0);
+      toast('저장 실패. 다시 시도해 주세요', 'error', 0);
     }
   }
 
@@ -646,9 +646,9 @@ export default function PurchaseItemPage() {
             : x,
         ),
       );
-      toast('단가 변경 이력이 기록되었습니다.', 'success');
+      toast('단가 변경 이력 기록됨', 'success');
     } catch {
-      toast('단가 변경 이력 기록 중 오류가 발생했습니다', 'error');
+      toast('단가 변경 이력 기록 실패', 'error');
     }
     setPriceChangeModal(null);
   }
@@ -666,9 +666,9 @@ export default function PurchaseItemPage() {
           x.id === itemId ? { ...x, priceChangeHistory: (x.priceChangeHistory || []).filter((h) => h !== entry) } : x,
         ),
       );
-      toast('단가 변경 이력을 삭제했습니다.', 'success');
+      toast('단가 변경 이력 삭제됨', 'success');
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -705,7 +705,7 @@ export default function PurchaseItemPage() {
   function addSameItem(parent) {
     const code = nextSubCode(items, parent.code);
     if (!code) {
-      alert('부모 코드가 잘못되어 동일품명을 추가할 수 없습니다.');
+      alert('부모 코드 오류로 동일품명을 추가할 수 없습니다.');
       return;
     }
     const tmpId = `tmp-${Date.now()}`;
@@ -749,8 +749,8 @@ export default function PurchaseItemPage() {
       !(await confirm({
         title: '대분류 전체 삭제',
         message: `"${mainCode}" 대분류와 하위 품목 ${count}개를 모두 삭제합니다.
-고른 품목만 지우려면 품목을 체크한 뒤 [선택 삭제]를 누르세요.
-(휴지통에서 복원할 수 있습니다)`,
+고른 품목만 지우려면 체크한 뒤 [선택 삭제]를 누르세요.
+휴지통에서 복원 가능`,
       }))
     )
       return;
@@ -771,7 +771,7 @@ export default function PurchaseItemPage() {
       );
       setItems((prev) => prev.filter((it) => !ids.includes(it.id)));
     } catch {
-      toast('대분류 삭제 중 오류가 발생했습니다', 'error');
+      toast('대분류 삭제 실패', 'error');
     }
   }
 
@@ -789,7 +789,7 @@ export default function PurchaseItemPage() {
   async function deletePicked(only = null) {
     const targets = (only || items).filter((it) => pick.has(it.id));
     if (targets.length === 0) return;
-    if (!(await confirm(`고른 품목 ${targets.length}건을 삭제하시겠습니까?\n휴지통에서 복원할 수 있습니다.`))) return;
+    if (!(await confirm(`고른 품목 ${targets.length}건을 삭제할까요?\n휴지통에서 복원 가능`))) return;
     try {
       await Promise.all(
         targets
@@ -809,9 +809,9 @@ export default function PurchaseItemPage() {
       const ids = new Set(targets.map((it) => it.id));
       setItems((prev) => prev.filter((it) => !ids.has(it.id)));
       setPick((prev) => new Set([...prev].filter((id) => !ids.has(id))));
-      toast(`${targets.length}건을 휴지통으로 옮겼습니다.`);
+      toast(`${targets.length}건을 휴지통으로 이동했습니다`);
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
       await loadData();
     }
   }
@@ -990,8 +990,8 @@ export default function PurchaseItemPage() {
                 <Icon name="alert" className="dup-dn-ic" />
                 <span className="dup-dn-title">겹치는 품목 {dupDrawings.length}건</span>
                 <span className="dup-dn-sub">
-                  같은 도번, 또는 같은 품명·규격이 품목 여럿에 붙어 있습니다 — 발주서와 BOM이 서로 다른 쪽을 고르면
-                  입고가 자재에 안 잡힙니다
+                  같은 도번 또는 같은 품명·규격이 품목 여럿에 붙어 있음. 발주서와 BOM이 다른 쪽을 고르면 입고가 자재에
+                  안 잡힘
                 </span>
               </button>
               {dupDnOpen && (
@@ -1021,7 +1021,7 @@ export default function PurchaseItemPage() {
                         className="btn btn-sm btn-outline dup-dn-ack"
                         onClick={() =>
                           ackDupDrawing(dn, dupSig(list), userProfile?.name || '').catch(() =>
-                            toast('확인을 저장하지 못했습니다', 'error'),
+                            toast('확인 저장 실패', 'error'),
                           )
                         }
                       >
@@ -1053,15 +1053,14 @@ export default function PurchaseItemPage() {
 
           {tooManyToExpand && (
             <p className="item-toomany">
-              «{deferredSearch.trim()}» 에 {filtered.length}개가 걸립니다 — 대분류만 보여드립니다. 조금 더 입력하시면
-              품목이 펼쳐집니다.
+              «{deferredSearch.trim()}» {filtered.length}개 해당. 대분류만 표시합니다. 더 입력하면 품목이 펼쳐집니다.
             </p>
           )}
 
           {editMode && pick.size > 0 && (
             <div className="sel-bar">
               <span className="sel-count">
-                <strong>{pick.size}</strong>건 골랐습니다
+                <strong>{pick.size}</strong>건 선택
               </span>
               <button type="button" className="btn btn-sm btn-danger" onClick={() => deletePicked()}>
                 <Icon name="trash" className="btn-ic" />
@@ -1075,9 +1074,7 @@ export default function PurchaseItemPage() {
 
           {groups.length === 0 ? (
             <p className="text-muted text-sm" style={{ padding: '20px 0', textAlign: 'center' }}>
-              {items.length === 0
-                ? '등록된 품목이 없습니다 — 우측 상단 "품목 추가" 또는 "엑셀 일괄 추가"'
-                : '조건에 맞는 품목이 없습니다.'}
+              {items.length === 0 ? '품목 없음. 우측 상단 "품목 추가" 또는 "엑셀 일괄 추가"' : '품목 없음'}
             </p>
           ) : (
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleLayoutDragEnd}>
@@ -1318,7 +1315,7 @@ export default function PurchaseItemPage() {
                                               className="text-muted text-sm"
                                               style={{ textAlign: 'center', padding: 16 }}
                                             >
-                                              소분류가 없습니다 — 우측 상단 "추가"로 등록하세요.
+                                              소분류 없음. 우측 상단 "추가"로 등록하세요.
                                             </td>
                                           </tr>
                                         )}
@@ -1527,7 +1524,7 @@ export default function PurchaseItemPage() {
                                                     tabIndex={-1}
                                                     title={
                                                       Number(it.stockQty)
-                                                        ? `창고 재고 ${Number(it.stockQty).toLocaleString()}개 — 재고 탭에서 수정`
+                                                        ? `창고 재고 ${Number(it.stockQty).toLocaleString()}개. 재고 탭에서 수정`
                                                         : ''
                                                     }
                                                   />
@@ -1672,7 +1669,7 @@ export default function PurchaseItemPage() {
                                                           ...data
                                                         } = { ...it, defaultSupplierId: val };
                                                         updatePurchaseItem(it.id, data).catch(() =>
-                                                          toast('구매처 저장 중 오류가 발생했습니다', 'error'),
+                                                          toast('구매처 저장 실패', 'error'),
                                                         );
                                                       }
                                                     }}

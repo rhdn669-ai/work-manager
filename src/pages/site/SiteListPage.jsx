@@ -335,7 +335,7 @@ export default function SiteListPage() {
       const pool = isAdmin ? sites : await getAllSites();
       const dup = findDuplicateSiteName(pool, name, editSite?.id);
       if (dup) {
-        toast(`같은 이름의 프로젝트가 이미 있습니다: ${dup.name}`, 'error');
+        toast(`같은 이름의 프로젝트가 있습니다: ${dup.name}`, 'error');
         return;
       }
       if (editSite) {
@@ -353,7 +353,7 @@ export default function SiteListPage() {
       setShowModal(false);
       await loadData();
     } catch {
-      toast('처리 중 오류가 발생했습니다', 'error');
+      toast('처리 실패', 'error');
     }
   }
 
@@ -361,7 +361,7 @@ export default function SiteListPage() {
   async function handleSyncFolders() {
     if (
       !(await confirm(
-        '모든 프로젝트의 자료실 폴더(발주이력·자료·견적·BOM)를 생성·동기화할까요?\n이미 있는 폴더는 그대로 두고 빠진 것만 만듭니다.',
+        '모든 프로젝트의 자료실 폴더(발주이력·자료·견적·BOM)를 생성·동기화할까요?\n이미 있는 폴더는 두고 빠진 것만 만듭니다.',
       ))
     )
       return;
@@ -381,13 +381,13 @@ export default function SiteListPage() {
       let movedMsg = '';
       try {
         const moved = await organizeOrderHistory(userProfile);
-        if (moved > 0) movedMsg = `\n발주서 ${moved}건을 월별 폴더로 정리했습니다.`;
+        if (moved > 0) movedMsg = `\n발주서 ${moved}건 월별 폴더로 정리.`;
       } catch (err) {
         console.warn('[자료실] 발주이력 월별 정리 실패:', err);
       }
-      toast(`${ok}/${all.length}개 프로젝트의 자료실 폴더를 동기화했습니다.${movedMsg}`);
+      toast(`${ok}/${all.length}개 프로젝트 자료실 폴더 동기화.${movedMsg}`);
     } catch {
-      toast('동기화 중 오류가 발생했습니다', 'error');
+      toast('동기화 실패', 'error');
     } finally {
       setSyncingFolders(false);
     }
@@ -426,9 +426,9 @@ export default function SiteListPage() {
       for (const s of targets) await trashSite(s);
       setPick(new Set());
       await loadData();
-      toast(`${targets.length}건을 휴지통으로 옮겼습니다.`);
+      toast(`${targets.length}건 휴지통으로 이동`);
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패', 'error');
     }
   }
 
@@ -445,7 +445,7 @@ export default function SiteListPage() {
       await updateSite(site.id, { status: next });
       await loadData();
     } catch {
-      toast('상태 변경 중 오류가 발생했습니다', 'error');
+      toast('상태 변경 실패', 'error');
     }
   }
 
@@ -595,10 +595,10 @@ export default function SiteListPage() {
         <div className="card">
           <div className="card-body empty-state">
             {filter === 'completed'
-              ? '완료된 프로젝트가 없습니다.'
+              ? '완료된 프로젝트 없음'
               : isAdmin
-                ? '등록된 프로젝트가 없습니다. 상단 "프로젝트 추가" 버튼으로 추가하세요.'
-                : '담당 프로젝트가 없습니다. 관리자에게 문의해주세요.'}
+                ? '프로젝트 없음. 상단 "프로젝트 추가"로 추가하세요.'
+                : '담당 프로젝트 없음. 관리자에게 문의해 주세요.'}
           </div>
         </div>
       ) : (
@@ -968,7 +968,7 @@ export default function SiteListPage() {
               <span>CS업무 (직원이 매일 다른 현장 방문)</span>
             </label>
             <p className="field-hint" style={{ marginTop: 4 }}>
-              체크 시 공수표 셀을 탭하면 모달이 열려 <strong>공수와 현장명</strong>을 함께 입력할 수 있습니다.
+              체크하면 공수표 셀에서 <strong>공수와 현장명</strong>을 함께 입력합니다.
             </p>
           </div>
           <div className="form-group">
@@ -1104,13 +1104,13 @@ export default function SiteListPage() {
               지출 합산 대상 프로젝트 <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>(선택)</span>
             </label>
             <p className="field-hint" style={{ marginTop: 0, marginBottom: 6 }}>
-              선택한 프로젝트의 지출이 이 프로젝트 화면에 읽기 전용으로 표시되고 합계에 포함됩니다.
+              선택한 프로젝트의 지출을 이 프로젝트에 읽기 전용으로 표시하고 합계에 포함.
             </p>
             <button type="button" className="select-dropdown-toggle" onClick={() => setMirrorListOpen(!mirrorListOpen)}>
               <span>
                 {form.mirrorFromSiteIds.length > 0
                   ? `${form.mirrorFromSiteIds.length}개 선택됨`
-                  : '합산할 프로젝트를 선택하세요'}
+                  : '합산할 프로젝트 선택'}
               </span>
               <span
                 className="select-dropdown-arrow"
@@ -1135,7 +1135,7 @@ export default function SiteListPage() {
                   })}
                 {sites.filter((s) => s.id !== editSite?.id).length === 0 && (
                   <div className="select-list-item" style={{ color: 'var(--text-muted)' }}>
-                    선택할 다른 프로젝트가 없습니다.
+                    다른 프로젝트 없음
                   </div>
                 )}
               </div>
@@ -1152,7 +1152,7 @@ export default function SiteListPage() {
               <span>매출 섹션 숨기기 (지원성 프로젝트)</span>
             </label>
             <p className="field-hint" style={{ marginTop: 4 }}>
-              체크 시 이 프로젝트의 마감 화면·목록에서 매출이 표시되지 않고 합계 계산에서도 제외됩니다.
+              체크하면 마감 화면·목록에서 매출을 숨기고 합계에서도 제외.
             </p>
           </div>
           {/* (2026-09-05 대표님 UI 기준안) 모달 푸터 순서: 취소(왼쪽)→확인(오른쪽) */}

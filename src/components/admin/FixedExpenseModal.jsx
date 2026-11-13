@@ -50,7 +50,7 @@ export default function FixedExpenseModal({ isOpen, onClose, onSave, initial }) 
     if (!name.trim()) return;
     if (!Number.isFinite(numeric) || numeric < 0) return;
     if (startDate && endDate && endDate < startDate) {
-      alert('종료일이 시작일보다 빠를 수 없습니다.');
+      alert('종료일이 시작일보다 빠릅니다');
       return;
     }
     // 현재 카테고리의 details 키만 남기고 나머지는 제거 (카테고리 바꿨을 때 잔여 데이터 정리)

@@ -96,7 +96,7 @@ export default function WorkRulesPage() {
         </nav>
 
         <div className="wr-doc">
-          {shown.length === 0 && <p className="wr-empty">「{query}」이(가) 들어간 조가 없습니다.</p>}
+          {shown.length === 0 && <p className="wr-empty">「{query}」 해당 조항 없음</p>}
           {shown.map((ch) => (
             <section key={chapterKey(ch)} id={chapterKey(ch)} className="wr-chapter">
               <h3 className="wr-chapter-title">{chapterLabel(ch)}</h3>

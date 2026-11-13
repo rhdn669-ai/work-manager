@@ -126,7 +126,7 @@ export default function MatLogPage({ company = '' }) {
       return true;
     } catch (err) {
       console.error(err);
-      toast(err?.message || '저장하지 못했습니다', 'error', 0);
+      toast(err?.message || '저장 실패', 'error', 0);
       return false;
     } finally {
       busyRef.current = false;
@@ -138,7 +138,7 @@ export default function MatLogPage({ company = '' }) {
     const panel = panelById[x.panelId];
     const row = rowOf(panel, x.box, x.rowId);
     if (!row) return toast('BOM 줄을 찾지 못했습니다', 'error');
-    if (!on && !(await confirm(`「들어옴」을 풉니다 — 재고 통에서 ${x.log.n}개를 다시 뺍니다. 계속할까요?`))) return;
+    if (!on && !(await confirm(`「들어옴」을 풉니다. 재고에서 ${x.log.n}개를 다시 뺍니다. 계속할까요?`))) return;
     await run(
       `back:${x.log.id}`,
       () =>
@@ -183,16 +183,16 @@ export default function MatLogPage({ company = '' }) {
     const row = rowOf(panel, x.box, x.rowId);
     if (
       !(await confirm(
-        `${nameOf(panel)} · ${x.box} · ${itemName(row)} — 「${logLabel(x.log, (id) => nameOf(panelById[id]))}」 기록을 지웁니다.\n수량은 그대로 둡니다(지금 수량이 실물입니다). 계속할까요?`,
+        `${nameOf(panel)} · ${x.box} · ${itemName(row)} · 「${logLabel(x.log, (id) => nameOf(panelById[id]))}」 기록을 지웁니다.\n수량은 그대로 둡니다. 계속할까요?`,
       ))
     )
       return;
     try {
       await removeMatLog(x.panelId, x.box, x.rowId, x.log.id, userProfile?.name || '');
-      toast('기록을 지웠습니다', 'success');
+      toast('기록 삭제됨', 'success');
     } catch (err) {
       console.error(err);
-      toast('지우지 못했습니다', 'error');
+      toast('삭제 실패', 'error');
     }
   }
 
@@ -212,7 +212,7 @@ export default function MatLogPage({ company = '' }) {
           <span className="fstock-sum">
             기록 <b>{list.length}건</b>
           </span>
-          <span className="fstock-sum fstock-sum-other">호기 체크 줄에서 「빼기」를 하면 여기에 쌓입니다</span>
+          <span className="fstock-sum fstock-sum-other">호기 체크 줄의 「빼기」 기록</span>
         </div>
         <input
           className="fstock-search"
@@ -226,8 +226,7 @@ export default function MatLogPage({ company = '' }) {
       {list.length === 0 ? (
         <div className="empty-state">
           <Icon name="box" />
-          <p>{company} 자재 이력이 없습니다</p>
-          <span>호기 체크 줄에서 「빼기」를 하면 여기에 남습니다.</span>
+          <p>{company} 자재 이력 없음</p>
         </div>
       ) : (
         <div className="table-scroll-x pmat-scroll no-print" ref={scrollRef}>
@@ -316,7 +315,7 @@ export default function MatLogPage({ company = '' }) {
                     <td className="u-wrap">{x.log.note || ''}</td>
                     <td>
                       {canComeBack(x.log) && (
-                        <label className="mlog-back" title="돌아온 수량을 재고 통에 넣습니다">
+                        <label className="mlog-back" title="돌아온 수량을 재고에 넣음">
                           <input
                             type="checkbox"
                             checked={!!x.log.back}
@@ -372,14 +371,14 @@ export default function MatLogPage({ company = '' }) {
           </ol>
           {chain.closed ? (
             <p className="field-hint">
-              <strong>종결</strong> — {chain.final.at} 최종 입고 {chain.final.n}개로 {shortOf(chain.end)}호기를
-              채웠습니다{chain.final.by ? ` (${chain.final.by})` : ''}.
+              <strong>종결</strong>: {chain.final.at} 최종 입고 {chain.final.n}개로 {shortOf(chain.end)}호기 채움
+              {chain.final.by ? ` (${chain.final.by})` : ''}
             </p>
           ) : (
             <form onSubmit={submitFinal}>
               <p className="field-hint">
-                발주 물건이 오면 <strong>맨 끝 {shortOf(chain.end)}호기</strong>를 채우고 끝냅니다. 발주서 입고로 재고
-                통에 들어온 것을 꺼내 쓰므로, 통이 비어 있으면 저장되지 않습니다.
+                발주 물건이 오면 <strong>맨 끝 {shortOf(chain.end)}호기</strong>를 채우고 끝냅니다. 재고가 비어 있으면
+                저장되지 않습니다.
               </p>
               <div className="form-row">
                 <div className="form-group">

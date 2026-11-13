@@ -73,10 +73,10 @@ export default function TrashPage() {
     setBusy(id);
     try {
       await restoreTrashItem(id);
-      toast('복원되었습니다.');
+      toast('복원됨');
       await load();
     } catch (err) {
-      toast(err?.message || '복원에 실패했습니다.', 'error');
+      toast(err?.message || '복원 실패', 'error');
     } finally {
       setBusy('');
     }
@@ -84,14 +84,14 @@ export default function TrashPage() {
 
   async function handlePurge(id) {
     if (!isAdmin) return;
-    if (!(await confirm({ title: '영구 삭제', message: '완전히 삭제하면 복구할 수 없습니다.\n계속할까요?' }))) return;
+    if (!(await confirm({ title: '영구 삭제', message: '삭제하면 복구할 수 없습니다.\n계속할까요?' }))) return;
     setBusy(id);
     try {
       await purgeTrashItem(id);
-      toast('영구 삭제되었습니다.');
+      toast('영구 삭제됨');
       await load();
     } catch (err) {
-      toast(err?.message || '삭제에 실패했습니다.', 'error');
+      toast(err?.message || '삭제 실패', 'error');
     } finally {
       setBusy('');
     }
@@ -104,7 +104,7 @@ export default function TrashPage() {
     if (
       !(await confirm({
         title: '전체 영구 삭제',
-        message: `${scope}${items.length}건을 완전히 삭제합니다.\n복구할 수 없습니다. 계속할까요?`,
+        message: `${scope}${items.length}건을 삭제합니다.\n복구할 수 없습니다. 계속할까요?`,
       }))
     )
       return;
@@ -113,12 +113,8 @@ export default function TrashPage() {
       // 200건씩 묶어 차례로 — 한꺼번에 보내면 서버가 막혀 앞부분만 지워졌다 (2026-10-26)
       const { done, failed, lastError } = await purgeTrashItems(items);
       if (failed > 0)
-        toast(
-          `${done}건 삭제, ${failed}건은 지우지 못했습니다 — ${lastError?.message || '다시 눌러 주세요'}`,
-          'error',
-          0,
-        );
-      else toast(`${done}건 영구 삭제되었습니다.`, 'success', 0);
+        toast(`${done}건 삭제, ${failed}건 실패. ${lastError?.message || '다시 시도해 주세요'}`, 'error', 0);
+      else toast(`${done}건 영구 삭제됨`, 'success', 0);
       await load();
     } finally {
       setBusy('');
@@ -155,7 +151,7 @@ export default function TrashPage() {
               className="btn btn-sm btn-danger"
               onClick={handlePurgeAll}
               disabled={loading || busy === '__all__' || items.length === 0}
-              title="현재 분류에 보이는 삭제기록을 모두 영구 삭제합니다"
+              title="현재 분류의 삭제기록 전체 영구 삭제"
             >
               <Icon name="trash" className="btn-ic" />
               {activeTab.types ? '이 분류 전체 삭제' : '휴지통 비우기'}
@@ -166,8 +162,8 @@ export default function TrashPage() {
       </div>
 
       <p className="field-hint" style={{ margin: '0 0 12px' }}>
-        앱 전체의 삭제 기록입니다. 복원하면 원래 위치로 되살아납니다.
-        {isAdmin ? ' 영구 삭제는 되돌릴 수 없습니다.' : ' 영구 삭제는 관리자만 할 수 있습니다.'}
+        앱 전체 삭제 기록. 복원하면 원래 위치로 돌아갑니다.
+        {isAdmin ? ' 영구 삭제는 되돌릴 수 없습니다.' : ' 영구 삭제는 관리자만 가능합니다.'}
       </p>
 
       <TrashList
@@ -177,7 +173,7 @@ export default function TrashPage() {
         onRestore={handleRestore}
         onPurge={handlePurge}
         canPurge={isAdmin}
-        emptyText="이 분류의 삭제 기록이 없습니다."
+        emptyText="삭제 기록 없음"
       />
     </div>
   );

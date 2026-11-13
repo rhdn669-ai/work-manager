@@ -86,7 +86,7 @@ export default function AttendanceHistoryPage() {
   async function deletePicked() {
     const targets = records.filter((r) => pick.has(r.id));
     if (targets.length === 0) return;
-    if (!(await confirm(`고른 ${targets.length}건을 휴지통으로 보내시겠습니까?`))) return;
+    if (!(await confirm(`고른 ${targets.length}건을 휴지통으로 보낼까요?`))) return;
     try {
       for (const r of targets) {
         await deleteOvertimeRecord(r.id, userProfile?.name || '');
@@ -94,7 +94,7 @@ export default function AttendanceHistoryPage() {
       setPick(new Set());
       await loadRecords();
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패', 'error');
     }
   }
 
@@ -117,7 +117,7 @@ export default function AttendanceHistoryPage() {
   async function saveEdit(r) {
     const totalMinutes = parseInt(editForm.hours || 0) * 60 + parseInt(editForm.mins || 0);
     if (totalMinutes <= 0) {
-      alert('잔업 시간을 입력해주세요.');
+      alert('잔업 시간을 입력해 주세요');
       return;
     }
     setBusy(true);
@@ -130,7 +130,7 @@ export default function AttendanceHistoryPage() {
       setEditingId(null);
       await loadRecords();
     } catch {
-      toast('수정 중 오류가 발생했습니다', 'error');
+      toast('수정 실패', 'error');
     } finally {
       setBusy(false);
     }
@@ -209,13 +209,13 @@ export default function AttendanceHistoryPage() {
       {loading ? (
         <Skeleton.Rows count={6} />
       ) : records.length === 0 ? (
-        <p className="text-muted">해당 월의 기록이 없습니다.</p>
+        <p className="text-muted">해당 월 기록 없음</p>
       ) : (
         <>
           {editMode && pick.size > 0 && (
             <div className="sel-bar">
               <span className="sel-count">
-                <strong>{pick.size}</strong>건 골랐습니다
+                <strong>{pick.size}</strong>건 선택
               </span>
               <button type="button" className="btn btn-sm btn-danger" onClick={deletePicked}>
                 <Icon name="trash" className="btn-ic" />
@@ -440,7 +440,7 @@ export default function AttendanceHistoryPage() {
                                 style={{ flex: 1, whiteSpace: 'nowrap' }}
                                 onClick={() => startEdit(r)}
                                 disabled={!editMode}
-                                title={!editMode ? '고칠 권한이 없습니다' : undefined}
+                                title={!editMode ? '수정 권한 없음' : undefined}
                               >
                                 수정
                               </button>

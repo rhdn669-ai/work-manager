@@ -80,7 +80,7 @@ export default function HintSettingModal({ isOpen, onClose }) {
         hintLockedUntil: 0,
       });
       await refreshProfile();
-      setSuccess(hasExistingHint ? '힌트가 변경되었습니다.' : '힌트가 설정되었습니다.');
+      setSuccess(hasExistingHint ? '힌트 변경됨' : '힌트 설정됨');
       setTimeout(() => onClose(), 900);
     } catch (err) {
       setError('저장 실패: ' + (err?.message || '오류'));
@@ -96,8 +96,7 @@ export default function HintSettingModal({ isOpen, onClose }) {
         {success && <div className="alert alert-success">{success}</div>}
 
         <p className="forgot-pw-step-desc">
-          비밀번호 분실 시 본인이 직접 재설정할 수 있도록 힌트 질문과 답변을 설정합니다. 답변은 암호화되어 저장되며
-          관리자도 볼 수 없습니다.
+          비밀번호 분실 시 본인이 재설정하는 데 쓰는 힌트입니다. 답변은 암호화되어 관리자도 볼 수 없습니다.
         </p>
 
         <div className="form-group">

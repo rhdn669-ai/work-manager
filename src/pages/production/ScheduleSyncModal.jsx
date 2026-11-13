@@ -80,7 +80,7 @@ export default function ScheduleSyncModal({ company, panels, bomProjects = [], o
     try {
       const got = parseScheduleText(await visionOcr(await fileToBase64(file)));
       if (!got.length) {
-        toast('사진에서 호기를 찾지 못했습니다 — 화질·범위를 확인하거나 붙여넣어 주세요', 'error', 0);
+        toast('사진에서 호기를 찾지 못함. 화질·범위를 확인하거나 붙여넣어 주세요', 'error', 0);
         setPhase('input');
         return;
       }
@@ -89,9 +89,9 @@ export default function ScheduleSyncModal({ company, panels, bomProjects = [], o
         got.map((r) => [r.프로젝트, r.자재, r.납기, r.턴온].filter((x, i) => i === 0 || x).join('\t')).join('\n'),
       );
       setPhase('input');
-      toast(`사진에서 ${got.length}대를 읽었습니다 — 틀린 곳이 없는지 보고 「비교하기」를 누르세요`, 'success');
+      toast(`사진에서 ${got.length}대 읽음. 틀린 곳을 확인하고 「비교하기」를 누르세요`, 'success');
     } catch (err) {
-      toast(err?.message || '사진을 읽지 못했습니다', 'error', 0);
+      toast(err?.message || '사진 읽기 실패', 'error', 0);
       setPhase('input');
     }
   }
@@ -230,21 +230,21 @@ export default function ScheduleSyncModal({ company, panels, bomProjects = [], o
           changes.length && `바뀐 호기 ${changes.length}대`,
           doOrder && '순서',
         ].filter(Boolean);
-        toast(`일정을 적용했습니다 — ${parts.join(' · ')}`, 'success', 0);
+        toast(`일정 적용: ${parts.join(' · ')}`, 'success', 0);
       } catch (err) {
         console.error(err);
-        toast('일정 적용 중 오류가 났습니다 — 생산현황을 확인하고 다시 넣어 주세요', 'error', 0);
+        toast('일정 적용 실패. 생산현황을 확인하고 다시 넣어 주세요', 'error', 0);
       }
     })();
   }
 
-  const title = phase === 'review' ? '일정 비교 — 고른 것만 적용' : '일정 가져오기';
+  const title = phase === 'review' ? '일정 비교 (고른 것만 적용)' : '일정 가져오기';
   return (
     <Modal isOpen onClose={onClose} title={title} size="lg">
       {phase !== 'review' ? (
         <div className="ss-input">
           <div className="ss-guide">
-            <b>이 순서로 넣어 주세요 — 설비호기 · 자재 · 판넬납기 · 턴온</b>
+            <b>이 순서로 넣어 주세요: 설비호기 · 자재 · 판넬납기 · 턴온</b>
             <div className="ss-example" role="table" aria-label="넣는 순서 예시">
               <div className="ss-ex-row is-head" role="row">
                 <span role="columnheader">설비호기</span>
@@ -264,8 +264,8 @@ export default function ScheduleSyncModal({ company, panels, bomProjects = [], o
               ))}
             </div>
             <p>
-              엑셀에서 그대로 긁어 붙여넣으세요 — 자재·턴온 칸은 없어도 됩니다(위에서 아래 순서가 곧 생산현황 순서).
-              캡처 사진도 됩니다 — 사진은 글자로 읽어 아래 칸에 펼쳐 주니, 틀린 곳을 고친 뒤 비교하세요.
+              엑셀에서 그대로 붙여넣으세요. 자재·턴온 칸은 비워도 됩니다(위에서 아래 순서가 생산현황 순서). 캡처 사진도
+              됩니다. 글자로 읽어 아래 칸에 채우니 틀린 곳을 고친 뒤 비교하세요.
             </p>
           </div>
           <textarea
@@ -345,8 +345,7 @@ export default function ScheduleSyncModal({ company, panels, bomProjects = [], o
               )}
               {noDate.length > 0 && (
                 <div>
-                  날짜를 못 읽은 줄 {noDate.length}개 — 그 날짜는 바꾸지 않습니다:{' '}
-                  {noDate.map((r) => r.프로젝트).join(', ')}
+                  날짜를 못 읽은 줄 {noDate.length}개 (날짜 변경 안 함): {noDate.map((r) => r.프로젝트).join(', ')}
                 </div>
               )}
             </div>
@@ -447,7 +446,7 @@ export default function ScheduleSyncModal({ company, panels, bomProjects = [], o
                         {r.panel && typeImpact[r.panel.id] && r.diff?.자재 && (
                           <em className={`ss-impact${typeImpact[r.panel.id].variant ? '' : ' is-warn'}`}>
                             {!typeImpact[r.panel.id].variant
-                              ? 'BOM 에 없는 타입 — 글자만 바뀜'
+                              ? 'BOM 에 없는 타입. 글자만 바뀜'
                               : typeImpact[r.panel.id].leaving > 0
                                 ? `체크된 줄 ${typeImpact[r.panel.id].leaving}개가 보라색으로 남음`
                                 : ''}
@@ -492,7 +491,7 @@ export default function ScheduleSyncModal({ company, panels, bomProjects = [], o
 
           {total === 0 && (
             <p className="ss-same">
-              <Icon name="check" /> 생산현황이 목록과 같습니다 — 바꿀 것이 없습니다.
+              <Icon name="check" /> 생산현황이 목록과 같음
             </p>
           )}
 

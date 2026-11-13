@@ -40,7 +40,7 @@ export default function SiteManagementPage() {
     } catch (err) {
       console.error(err);
       // 실패하면 빈 표만 보여 «프로젝트가 없다»로 오해했다 (2026-10-15 점검)
-      toast('프로젝트 목록을 불러오지 못했습니다', 'error');
+      toast('프로젝트 목록 불러오기 실패', 'error');
     } finally {
       setLoading(false);
     }
@@ -76,12 +76,12 @@ export default function SiteManagementPage() {
     // (같은 이름이면 자료실 폴더가 겹치고 배치현황에서 다른 프로젝트로 이동했다)
     const name = form.name.trim();
     if (!name) {
-      toast('프로젝트명을 입력하세요', 'error');
+      toast('프로젝트명을 입력해 주세요', 'error');
       return;
     }
     const dup = findDuplicateSiteName(sites, name, editSite?.id);
     if (dup) {
-      toast(`같은 이름의 프로젝트가 이미 있습니다: ${dup.name}`, 'error');
+      toast(`같은 이름의 프로젝트가 있습니다: ${dup.name}`, 'error');
       return;
     }
     try {
@@ -93,18 +93,18 @@ export default function SiteManagementPage() {
       setShowModal(false);
       await loadData();
     } catch {
-      toast('처리 중 오류가 발생했습니다', 'error');
+      toast('처리 실패', 'error');
     }
   }
 
   async function handleDelete(site) {
-    if (!(await confirm(`"${site.name}" 프로젝트를 삭제하시겠습니까?\n휴지통에서 복원할 수 있습니다.`))) return;
+    if (!(await confirm(`"${site.name}" 프로젝트를 삭제할까요?\n휴지통에서 복원 가능`))) return;
     try {
       await trashGeneric('sites', site.id, { title: site.name, summary: '' }, userProfile?.name || '');
-      toast('휴지통으로 이동했습니다.');
+      toast('휴지통으로 이동');
       await loadData();
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패', 'error');
     }
   }
 
@@ -194,7 +194,7 @@ export default function SiteManagementPage() {
             {sites.length === 0 && (
               <tr>
                 <td colSpan="4">
-                  <div className="text-muted text-center">등록된 프로젝트가 없습니다.</div>
+                  <div className="text-muted text-center">프로젝트 없음</div>
                 </td>
               </tr>
             )}
@@ -229,13 +229,15 @@ export default function SiteManagementPage() {
           </div>
           <div className="form-group">
             <label>담당자 선택</label>
-            <p className="field-hint">관리자는 항상 모든 프로젝트에 접근 가능합니다. 그 외 담당 사용자만 체크하세요.</p>
+            <p className="field-hint">관리자는 모든 프로젝트에 접근 가능. 담당 사용자만 체크해 주세요.</p>
             <button
               type="button"
               className="select-dropdown-toggle"
               onClick={() => setManagerListOpen(!managerListOpen)}
             >
-              <span>{form.managerIds.length > 0 ? `${form.managerIds.length}명 선택됨` : '담당자를 선택하세요'}</span>
+              <span>
+                {form.managerIds.length > 0 ? `${form.managerIds.length}명 선택됨` : '담당자를 선택해 주세요'}
+              </span>
               <span
                 className="select-dropdown-arrow"
                 style={{ display: 'inline-flex', transform: managerListOpen ? 'rotate(180deg)' : 'none' }}
@@ -247,7 +249,7 @@ export default function SiteManagementPage() {
               <div className="select-dropdown-list">
                 {candidates.length === 0 && (
                   <p className="empty-state" style={{ padding: '12px', margin: 0 }}>
-                    선택 가능한 사용자가 없습니다.
+                    선택 가능한 사용자 없음
                   </p>
                 )}
                 {candidates.map((u) => {

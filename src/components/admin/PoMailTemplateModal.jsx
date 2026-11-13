@@ -21,8 +21,8 @@ export default function PoMailTemplateModal({ isOpen, onClose, byName = '' }) {
     onClose();
     // 창은 바로 닫고 저장은 뒤에서 — 결과만 알린다(앱 저장 원칙)
     savePoMailTemplate(body, byName)
-      .then(() => toast('메일 공통 문구를 저장했습니다 — 이제부터 보내는 발주 메일에 들어갑니다', 'success', 0))
-      .catch(() => toast('메일 공통 문구를 저장하지 못했습니다', 'error', 0));
+      .then(() => toast('메일 공통 문구 저장됨', 'success', 0))
+      .catch(() => toast('메일 공통 문구 저장 실패', 'error', 0));
   }
 
   return (
@@ -38,9 +38,8 @@ export default function PoMailTemplateModal({ isOpen, onClose, byName = '' }) {
             style={{ fontSize: 15, lineHeight: 1.6 }}
           />
           <p className="field-hint">
-            <b>{SENDER_TOKEN}</b> 자리는 보낼 때 「주식회사 아이오피엔 (담당자)입니다.」로 바뀝니다. 발주서마다 본문을
-            따로 고친 건은 그 글이 우선이고, 비워 둔 발주서에 이 문구가 들어갑니다. 발신·수신 줄과 담당자 명함은
-            자동으로 붙습니다.
+            <b>{SENDER_TOKEN}</b> 자리는 발송 시 「주식회사 아이오피엔 (담당자)입니다.」로 바뀝니다. 본문을 따로 고친
+            발주서는 그 글이 우선입니다.
           </p>
         </div>
         <div className="form-group">

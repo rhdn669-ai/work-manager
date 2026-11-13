@@ -75,7 +75,7 @@ export default function PdfFabGroup({
   function handleSave() {
     const el = document.querySelector(targetSelector);
     if (!el) {
-      alert('인쇄 양식을 찾을 수 없습니다.');
+      alert('인쇄 양식 없음');
       return;
     }
     const name = `${fileName || '문서'}.pdf`;
@@ -88,7 +88,7 @@ export default function PdfFabGroup({
         await new Promise((r) => setTimeout(r, 80));
         const blob = await captureToPdfBlob(el, name);
         await uploadPdfToLibrary(blob, fileName, fid, userProfile);
-        toast(`자료실에 저장되었습니다: ${name}`, 'success', 0);
+        toast(`자료실에 저장됨: ${name}`, 'success', 0);
       } catch (err) {
         toast(`자료실 저장 실패: ${err?.message || err}`, 'error', 0);
       }
@@ -148,7 +148,7 @@ export default function PdfFabGroup({
 
       {options && (
         <Modal isOpen={optOpen} onClose={() => setOptOpen(false)} title="PDF 출력 옵션">
-          <p className="field-hint">출력 형식을 선택하세요.</p>
+          <p className="field-hint">출력 형식 선택</p>
           {options}
           <div className="modal-actions">
             <button type="button" className="btn btn-outline" onClick={() => setOptOpen(false)}>
@@ -162,9 +162,7 @@ export default function PdfFabGroup({
       )}
 
       <Modal isOpen={open} onClose={() => setOpen(false)} title="PDF로 자료실 저장">
-        <p className="field-hint">
-          현재 양식을 PDF 파일로 만들어 사내 자료실에 보관합니다. 저장 위치 폴더와 파일명을 지정하세요.
-        </p>
+        <p className="field-hint">현재 양식을 PDF로 자료실에 보관합니다.</p>
         <div className="form-group">
           <label>파일명</label>
           <input
@@ -174,7 +172,7 @@ export default function PdfFabGroup({
             onChange={(e) => setFileName(e.target.value)}
             placeholder="파일명"
           />
-          <p className="field-hint">확장자(.pdf)는 자동으로 붙습니다.</p>
+          <p className="field-hint">확장자(.pdf)는 자동</p>
         </div>
         <div className="form-group">
           <label>저장 폴더</label>
@@ -187,8 +185,7 @@ export default function PdfFabGroup({
           />
         </div>
         <p className="field-hint">
-          「자료실에 저장」을 누르면 <strong>바로 닫히고</strong> 뒤에서 진행됩니다. 완료되면 알림으로 알려드려요 —
-          기다리실 필요 없습니다.
+          저장은 <strong>백그라운드</strong>로 진행됩니다. 완료되면 알림이 뜹니다.
         </p>
         <div className="modal-actions">
           <button type="button" className="btn btn-primary" onClick={handleSave} disabled={!fileName.trim()}>

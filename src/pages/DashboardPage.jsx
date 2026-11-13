@@ -329,7 +329,7 @@ export default function DashboardPage() {
                 )}
               </ul>
             ) : (
-              <div className="home-empty">결재 대기 항목이 없습니다.</div>
+              <div className="home-empty">결재 대기 없음</div>
             )
           ) : recentApprovals.length > 0 ? (
             <ul className="home-list">
@@ -351,7 +351,7 @@ export default function DashboardPage() {
               ))}
             </ul>
           ) : (
-            <div className="home-empty">최근 결재 결과가 없습니다.</div>
+            <div className="home-empty">최근 결재 결과 없음</div>
           )}
         </section>
 
@@ -382,7 +382,7 @@ export default function DashboardPage() {
               ))}
             </ul>
           ) : (
-            <div className="home-empty">등록된 공지가 없습니다.</div>
+            <div className="home-empty">공지 없음</div>
           )}
         </section>
       </div>

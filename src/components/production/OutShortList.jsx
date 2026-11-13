@@ -48,7 +48,7 @@ export default function OutShortList({ list, ready, worker, onHome }) {
       if (done) toast(done, 'success', 0);
     } catch (err) {
       console.error(err);
-      toast('저장하지 못했습니다. 다시 눌러 주세요.', 'error', 0);
+      toast('저장 실패. 다시 눌러 주세요', 'error', 0);
     } finally {
       setBusy('');
     }
@@ -61,12 +61,7 @@ export default function OutShortList({ list, ready, worker, onHome }) {
       message: `${where(p, box)} 자재를 실물로 모두 확인했나요?\n종결하면 이 목록에서 빠집니다.`,
     });
     if (ok)
-      save(
-        p,
-        box,
-        (cur) => ({ ...cur, 종결: { at: getToday(), by: worker || '' } }),
-        `${where(p, box)} 자재를 종결했습니다`,
-      );
+      save(p, box, (cur) => ({ ...cur, 종결: { at: getToday(), by: worker || '' } }), `${where(p, box)} 자재 종결`);
   }
 
   // 수량은 「받음 / 필요」 한 덩어리 — 아래 한 줄이 그 품목 상태(입고완료 · n개 부족 · 미입고)
@@ -103,8 +98,7 @@ export default function OutShortList({ list, ready, worker, onHome }) {
       {ready && boxN === 0 && (
         <div className="wt-clear">
           <Icon name="check" />
-          <b>맡은 BOX를 모두 종결했습니다</b>
-          <span>내가 맡은 BOX에 자재가 출고되면 여기에 나타납니다.</span>
+          <b>맡은 BOX 모두 종결</b>
         </div>
       )}
 
@@ -140,11 +134,7 @@ export default function OutShortList({ list, ready, worker, onHome }) {
                       </span>
                     )}
                   </div>
-                  {isOpen && (
-                    <p className="os-hint">
-                      실물이 없는 품목은 「미입고」를 눌러 주세요. 사무실 자재 화면에 바로 뜹니다.
-                    </p>
-                  )}
+                  {isOpen && <p className="os-hint">실물이 없는 품목은 「미입고」를 누르세요.</p>}
                   {shown.length > 0 && (
                     <ul className="os-rows">
                       {shown.map(({ row, need, got, short, diff }) => {
@@ -193,7 +183,7 @@ export default function OutShortList({ list, ready, worker, onHome }) {
                       </button>
                     )}
                     {needs ? (
-                      <span className="os-wait">채워지면 종결할 수 있습니다</span>
+                      <span className="os-wait">채우면 종결 가능</span>
                     ) : (
                       <button
                         type="button"

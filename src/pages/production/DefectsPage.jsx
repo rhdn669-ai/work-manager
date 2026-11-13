@@ -211,7 +211,7 @@ export default function DefectsPage() {
                       </button>
                     );
                   })}
-                  {units.length === 0 && <span className="mhub-empty">호기가 없습니다</span>}
+                  {units.length === 0 && <span className="mhub-empty">호기 없음</span>}
                 </div>
               </div>
               <div className="pstrip-side">
@@ -261,7 +261,7 @@ export default function DefectsPage() {
                     </li>
                   );
                 })}
-                {units.length === 0 && <li className="mhub-empty">호기가 없습니다</li>}
+                {units.length === 0 && <li className="mhub-empty">호기 없음</li>}
               </ul>
             </aside>
           )}
@@ -269,8 +269,8 @@ export default function DefectsPage() {
             {!picked ? (
               <div className="empty dreg-empty">
                 <Icon name="list" className="empty-ic" />
-                <div>왼쪽에서 호기를 고르세요</div>
-                <div className="empty-sub">호기 → BOX 순서로 고르면 그 BOX 불량을 등록합니다</div>
+                <div>호기 선택</div>
+                <div className="empty-sub">왼쪽에서 호기, BOX 순으로 선택</div>
               </div>
             ) : (
               <>
@@ -382,7 +382,7 @@ export default function DefectsPage() {
               sub: subsOf(d.box) ? d.item.하위 || subsOf(d.box)[0] : '',
             })
           }
-          emptyNote="불량을 등록하면 여기에 모입니다."
+          emptyNote="불량 없음"
           canDelete={canEdit && allowed}
         />
       ) : tab === 'stats' ? (
@@ -395,8 +395,7 @@ export default function DefectsPage() {
           {workerStats.length === 0 ? (
             <div className="empty">
               <Icon name="list" className="empty-ic" />
-              <div>아직 집계할 불량이 없습니다</div>
-              <div className="empty-sub">불량을 등록할 때 작업자를 고르면 여기에 모입니다</div>
+              <div>집계할 불량 없음</div>
             </div>
           ) : (
             workerStats.map((s) => {
@@ -410,7 +409,7 @@ export default function DefectsPage() {
                       <span className="ws-chip">담당 BOX {s.담당}</span>
                       {s.open > 0 && <span className="ws-chip is-open">남은 조치 {s.open}</span>}
                       {roster !== null && s.open > 0 && !rosterNames.has(s.name) && (
-                        <span className="ws-chip is-left">명단에 없음 · 다른 작업자로 넘겨 주세요</span>
+                        <span className="ws-chip is-left">명단에 없음 · 다른 작업자로 변경 필요</span>
                       )}
                       <span className={`ws-rate is-${level}`}>
                         {s.rate === null ? '맡은 BOX 없음' : `불량률 ${s.rate}%`}
@@ -466,7 +465,7 @@ export default function DefectsPage() {
           onClose={() => {}}
         />
       ) : (
-        <div className="empty">작업자 명단은 생산·품질 권한자만 고칠 수 있습니다</div>
+        <div className="empty">작업자 명단은 생산·품질 권한자만 수정</div>
       )}
     </div>
   );

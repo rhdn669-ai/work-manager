@@ -11,13 +11,7 @@ export default function CheckQueueModal({ isOpen, onClose, panels, checker, onOp
   const n = useMemo(() => waitingChecks(panels).length, [panels]);
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={`확인 대기 ${n}건`} size="lg">
-      <DefectBoard
-        panels={panels}
-        checker={checker}
-        only="wait"
-        onOpen={onOpen}
-        emptyNote="작업자가 조치 사진을 올리면 여기에 모입니다."
-      />
+      <DefectBoard panels={panels} checker={checker} only="wait" onOpen={onOpen} />
     </Modal>
   );
 }

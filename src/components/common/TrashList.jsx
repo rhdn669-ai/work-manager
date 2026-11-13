@@ -62,7 +62,7 @@ export default function TrashList({
   onRestore,
   onPurge,
   canPurge = false,
-  emptyText = '휴지통이 비어 있습니다.',
+  emptyText = '휴지통 비어 있음',
 }) {
   if (loading) return <div className="trash-empty">불러오는 중...</div>;
   if (!items || items.length === 0) return <div className="trash-empty">{emptyText}</div>;

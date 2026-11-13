@@ -438,11 +438,11 @@ export default function PaymentPage() {
       });
       const data = await res.json();
       if (data.configured === false) {
-        toast('코드에프 키/공동인증서가 아직 설정되지 않았습니다. 발급 후 알려주세요.', 'error', 0);
+        toast('코드에프 키·공동인증서 미설정', 'error', 0);
         return;
       }
       if (data.error) {
-        toast('홈택스 조회 오류: ' + data.error, 'error', 0);
+        toast('홈택스 조회 실패: ' + data.error, 'error', 0);
         return;
       }
       const invoices = data.invoices || [];
@@ -456,7 +456,7 @@ export default function PaymentPage() {
         matched += 1;
       }
       await load();
-      toast(`홈택스 세금계산서 ${invoices.length}건 조회 · ${matched}건 매칭 완료`, matched ? 'success' : 'error', 0);
+      toast(`홈택스 세금계산서 ${invoices.length}건 조회 · ${matched}건 매칭`, matched ? 'success' : 'error', 0);
     } catch (e) {
       toast('불러오기 실패: ' + (e.message || e), 'error', 0);
     } finally {
@@ -497,9 +497,9 @@ export default function PaymentPage() {
         await setSupplierPaidAt(r.purchaseId, r.supplierKey || r.supplier, r.seq || 1, paidAt);
         load();
       }
-      toast(`결제일을 ${fmtDate(paidAt)}로 고쳤습니다.`, 'success', 0);
+      toast(`결제일 ${fmtDate(paidAt)}로 수정`, 'success', 0);
     } catch (err) {
-      toast('처리 오류: ' + (err.message || err), 'error', 0);
+      toast('처리 실패: ' + (err.message || err), 'error', 0);
     } finally {
       setBusy('');
     }
@@ -513,8 +513,8 @@ export default function PaymentPage() {
     const fail = rows.length - ok;
     toast(
       fail
-        ? `「${supplier}」 ${rows.length}건 중 ${ok}건 결제 완료 · ${fail}건 실패 — 남은 건을 확인해 주세요.`
-        : `「${supplier}」 ${ok}건 모두 결제 완료 처리했습니다.`,
+        ? `「${supplier}」 ${rows.length}건 중 ${ok}건 결제 완료 · ${fail}건 실패. 남은 건을 확인해 주세요`
+        : `「${supplier}」 ${ok}건 모두 결제 완료`,
       fail ? 'error' : 'success',
       0,
     );
@@ -527,7 +527,7 @@ export default function PaymentPage() {
       if (r.isManual) {
         await markManualPaid(r.manualId, userProfile?.name || '', paidAt);
         loadManual();
-        if (!quiet) toast('결제 완료 처리했습니다.');
+        if (!quiet) toast('결제 완료');
         return true;
       }
       await markSupplierPaid(r.purchaseId, r.supplierKey || r.supplier, userProfile?.name || '', r.supply, paidAt);
@@ -546,11 +546,11 @@ export default function PaymentPage() {
       });
       if (settled) {
         setPurchases((prev) => prev.map((p) => (p.id === r.purchaseId ? { ...p, status: 'settled' } : p)));
-        toast(`결제 완료 — 「${r.title}」 결제·입고가 모두 끝나 결제완료로 넘겼습니다.`, 'success', 0);
-      } else if (!quiet) toast('결제 완료 처리했습니다.');
+        toast(`「${r.title}」 결제완료로 이동`, 'success', 0);
+      } else if (!quiet) toast('결제 완료');
       return true;
     } catch (err) {
-      if (!quiet) toast('처리 오류: ' + (err.message || err), 'error');
+      if (!quiet) toast('처리 실패: ' + (err.message || err), 'error');
       else console.error('결제 완료 실패', r.supplier, r.purchaseId || r.manualId, err);
       return false;
     } finally {
@@ -564,14 +564,14 @@ export default function PaymentPage() {
       if (r.isManual) {
         await unmarkManualPaid(r.manualId);
         loadManual();
-        toast('결제 완료를 취소했습니다.');
+        toast('결제 완료 취소');
         return;
       }
       await unmarkSupplierPaid(r.purchaseId, r.supplierKey || r.supplier);
       applyPaidLocal(r.purchaseId, r.supplierKey || r.supplier, null);
-      toast('결제 완료를 취소했습니다.');
+      toast('결제 완료 취소');
     } catch (err) {
-      toast('처리 오류: ' + (err.message || err), 'error');
+      toast('처리 실패: ' + (err.message || err), 'error');
     } finally {
       setBusy('');
     }
@@ -593,8 +593,7 @@ export default function PaymentPage() {
         </div>
       </div>
       <p className="field-hint" style={{ margin: '0 0 12px' }}>
-        발주서 상세에서 <strong>결제 요청</strong>을 누르면 여기에 <strong>결제 대기</strong>로 올라옵니다. 마감
-        리스트에서 확정하지 않은 건은 <strong>「마감 미확정」</strong>으로 표시됩니다.
+        마감 리스트에서 확정하지 않은 건은 <strong>마감 미확정</strong>으로 표시됩니다.
       </p>
 
       {/* 년월 드롭다운 + 검색 (2026-09-05 대표님 UI 기준안) */}
@@ -638,7 +637,7 @@ export default function PaymentPage() {
       {loading || !has('master', 'manual', 'confirmed') ? (
         <p className="text-muted">불러오는 중...</p>
       ) : folders.length === 0 ? (
-        <div className="trash-empty">결제 요청된 건이 없습니다.</div>
+        <div className="trash-empty">결제 요청 없음</div>
       ) : (
         <>
           {/* 요약 — 마감 리스트와 같은 얼굴. 돈을 다루는 화면은 첫인상이 같아야 한다 */}
@@ -720,7 +719,7 @@ export default function PaymentPage() {
                       {f.paidCount > 0 && <span className="payment-folder-badge is-done">완료 {f.paidCount}</span>}
                     </span>
                     <span className="fold-money">
-                      <span className="payment-folder-amount" title="부가세 포함 — 실제 나갈 돈">
+                      <span className="payment-folder-amount" title="부가세 포함 금액">
                         {f.total.toLocaleString()}원
                       </span>
                       <span className="fold-money-sub">
@@ -768,7 +767,7 @@ export default function PaymentPage() {
                           className="btn btn-sm btn-primary"
                           onClick={() => payAllDlg(f.rows.filter((r) => !r.paid))}
                           disabled={!!busy}
-                          title="이 업체의 결제 대기 건을 한 번에 결제 완료 처리합니다"
+                          title="이 업체의 결제 대기 건 일괄 결제 완료"
                         >
                           전체 결제 완료 {f.pending}건
                         </button>
@@ -858,10 +857,7 @@ export default function PaymentPage() {
 
                                   {/* 마감 확정 전이면 금액이 아직 업체 내역과 대조되지 않았다 */}
                                   {!r.paid && !r.closingConfirmed && (
-                                    <span
-                                      className="pay-unconfirmed"
-                                      title="마감 리스트에서 아직 확정하지 않았습니다 — 금액이 업체 내역과 대조되기 전입니다"
-                                    >
+                                    <span className="pay-unconfirmed" title="마감 리스트 미확정. 업체 내역과 대조 전">
                                       마감 미확정
                                     </span>
                                   )}
@@ -997,7 +993,7 @@ export default function PaymentPage() {
                                         title={
                                           r.canCancel
                                             ? '결제 완료를 취소합니다'
-                                            : '앞선 회차는 무를 수 없습니다 — 마지막 회차부터 취소하세요'
+                                            : '앞선 회차는 취소 불가. 마지막 회차부터 취소'
                                         }
                                       >
                                         결제 취소
@@ -1098,12 +1094,12 @@ export default function PaymentPage() {
         {bizDoc?.loading ? (
           <p className="text-muted">불러오는 중...</p>
         ) : bizDoc?.error ? (
-          <div className="trash-empty">조회 오류: {bizDoc.error}</div>
+          <div className="trash-empty">조회 실패: {bizDoc.error}</div>
         ) : !bizDoc?.files?.length ? (
           <div className="trash-empty">
-            자료실 "거래처 정보 / {bizDoc?.supplier}" 폴더에 저장된 파일이 없습니다.
+            거래처 정보 파일 없음 ({bizDoc?.supplier})
             <br />
-            구매처 관리에서 사업자등록증·통장사본을 등록하면 여기에 표시됩니다.
+            구매처 관리에서 사업자등록증·통장사본을 등록해 주세요.
           </div>
         ) : (
           <div className="biz-doc-list">

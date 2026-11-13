@@ -329,7 +329,7 @@ export default function ProductionMatrix({
     if (
       !(await confirm({
         title: '호기 삭제',
-        message: `고른 호기 ${picked.length}대를 삭제할까요?\n삭제해도 휴지통에서 복원할 수 있습니다.`,
+        message: `고른 호기 ${picked.length}대를 삭제할까요?\n휴지통에서 복원 가능`,
       }))
     )
       return;
@@ -337,10 +337,10 @@ export default function ProductionMatrix({
     try {
       for (const p of picked) await trashPanel(p, checkerName);
       setSel(new Set());
-      toast(`호기 ${picked.length}대를 휴지통으로 보냈습니다`);
+      toast(`호기 ${picked.length}대 휴지통으로 이동`);
     } catch (err) {
       console.error(err);
-      toast('삭제 중 오류가 발생했습니다', 'error', 0);
+      toast('삭제 실패', 'error', 0);
     } finally {
       setRemoving(false);
     }
@@ -379,14 +379,14 @@ export default function ProductionMatrix({
       await savePanelOrder(next);
     } catch (err) {
       console.error(err);
-      toast('순서 저장에 실패했습니다', 'error', 0);
+      toast('순서 저장 실패', 'error', 0);
     }
   }
   const setField = (p, patch) => {
     if (!canEditCells) return;
     updatePanel(p.id, patch).catch((e) => {
       console.error(e);
-      toast('저장에 실패했습니다. 다시 시도해 주세요.', 'error', 0);
+      toast('저장 실패. 다시 시도해 주세요', 'error', 0);
     });
   };
 
@@ -535,15 +535,15 @@ export default function ProductionMatrix({
         const ok = await confirm(
           `${p.프로젝트 || '이 호기'} 의 타입을 「${cur}」 → 「${next}」 로 바꿉니다.\n\n` +
             `체크된 줄 ${plan.leaving.length}개(합 ${plan.leavingQty}개)가 지금 타입에서 빠집니다:\n${list}${more}\n\n` +
-            `수량은 그대로 두고 자재 체크 화면에 보라색으로 표시됩니다. ` +
-            `거기서 「취소」로 재고 통에 돌려주거나 「빼기 → 다른 호기로 빼기」로 넘기세요.\n\n계속할까요?`,
+            `수량은 그대로, 자재 체크 화면에 보라색으로 표시됩니다. ` +
+            `취소로 재고에 돌려주거나 빼기에서 다른 호기로 넘기세요.\n\n계속할까요?`,
         );
         if (!ok) return;
       }
     } catch (err) {
       console.error('[타입 변경] 영향 확인 실패', err);
       // 확인을 못 해도 바꾸는 것 자체는 막지 않는다 — 다만 알린다
-      toast('바뀌는 줄을 확인하지 못했습니다 — 자재 체크 화면에서 보라색 줄을 확인해 주세요', 'error');
+      toast('바뀌는 줄 확인 실패. 자재 체크 화면에서 보라색 줄을 확인해 주세요', 'error');
     }
     setField(p, {
       자재: v ? v.label : '',
@@ -571,7 +571,7 @@ export default function ProductionMatrix({
 
     const values = mapPastedValues(lines, { type: isDateField(field) ? 'date' : 'text' });
     if (values.length === 0) {
-      toast('붙여넣은 내용에서 넣을 값을 찾지 못했습니다', 'error');
+      toast('붙여넣을 값 없음', 'error');
       return;
     }
 
@@ -605,12 +605,12 @@ export default function ProductionMatrix({
       await bulkWritePanels({ creates, updates });
       const n = updates.length + creates.length;
       toast(
-        `${isDateField(field) ? field : field} ${n}개 행에 붙여넣었습니다` +
+        `${isDateField(field) ? field : field} ${n}개 행에 붙여넣기 완료` +
           (creates.length ? ` (호기 ${creates.length}대 추가)` : ''),
       );
     } catch (err) {
       console.error(err);
-      toast('붙여넣기 저장 중 오류가 발생했습니다', 'error', 0);
+      toast('붙여넣기 저장 실패', 'error', 0);
     }
   };
 
@@ -674,7 +674,7 @@ export default function ProductionMatrix({
       {selectable && picked.length > 0 && (
         <div className="sel-bar">
           <span className="sel-count">
-            <strong>{picked.length}</strong>건 골랐습니다
+            <strong>{picked.length}</strong>건 선택
           </span>
           <button type="button" className="btn btn-sm btn-danger" onClick={removePicked} disabled={removing}>
             <Icon name="trash" className="btn-ic" />
@@ -748,12 +748,7 @@ export default function ProductionMatrix({
               <th scope="col" rowSpan={2} className="mx-date-th">
                 판넬예정납기
               </th>
-              <th
-                scope="col"
-                rowSpan={2}
-                className="mx-date-th"
-                title="출고완료일이 자동으로 들어갑니다 — 눌러서 고칠 수 있습니다"
-              >
+              <th scope="col" rowSpan={2} className="mx-date-th" title="출고완료일 자동 입력 · 눌러서 수정">
                 판넬납품일
               </th>
               <th scope="col" rowSpan={2} className="mx-date-th">
@@ -837,7 +832,7 @@ const MatrixRow = memo(function MatrixRow({
     >
       {({ handleProps }) => (
         <>
-          <td className="mx-sticky col-no" title={mis ? '납기 날짜 차례와 다릅니다' : undefined}>
+          <td className="mx-sticky col-no" title={mis ? '납기 날짜 순서와 다름' : undefined}>
             <span className="mx-no-wrap">
               {canDrag && (
                 <button
@@ -979,7 +974,7 @@ function StageCell({ stage, box, field = false, tone, short = 0, date = '', onOp
     <td
       className="mx-cell mx-stage mx-box-start"
       onClick={onOpen}
-      title={field ? `${box} — 눌러서 자재 현황 열기` : `${box} — 눌러서 자재·불량 요약 보기`}
+      title={field ? `${box} · 눌러서 자재 현황 열기` : `${box} · 눌러서 자재·불량 요약 보기`}
     >
       <span className={`mx-tag mx-stage-tag is-${tone || STAGE_TONE[stage.key]}`}>
         {label}

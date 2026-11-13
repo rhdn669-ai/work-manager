@@ -71,7 +71,7 @@ export default function QualitySheet({ formKey, docNo, record, onSave, onClose, 
 
   async function deletePickedLines() {
     if (pick.size === 0) return;
-    if (!(await confirm(`고른 ${pick.size}줄을 지우시겠습니까?`))) return;
+    if (!(await confirm(`고른 ${pick.size}줄을 지울까요?`))) return;
     setLines((draft.lines || []).filter((_, idx) => !pick.has(idx)));
     setPick(new Set());
   }
@@ -157,7 +157,7 @@ export default function QualitySheet({ formKey, docNo, record, onSave, onClose, 
                 {editing && pick.size > 0 && (
                   <div className="sel-bar q-noprint">
                     <span className="sel-count">
-                      <strong>{pick.size}</strong>줄 골랐습니다
+                      <strong>{pick.size}</strong>줄 선택
                     </span>
                     <button type="button" className="btn btn-sm btn-danger" onClick={deletePickedLines}>
                       <Icon name="trash" className="btn-ic" />

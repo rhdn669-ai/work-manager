@@ -111,7 +111,7 @@ export default function MailReplyList({ replies = [], sent = [], compact = false
             {(r.attachments || []).length > 0 && (
               <div className="mail-reply-files">
                 {r.attachments.map((a, i) => (
-                  <span className="mail-reply-file" key={`${a.filename}-${i}`} title="파일은 네이버 메일함에 있습니다">
+                  <span className="mail-reply-file" key={`${a.filename}-${i}`} title="파일은 네이버 메일함에 있음">
                     <Icon name="doc" className="btn-ic" />
                     {a.filename}
                   </span>

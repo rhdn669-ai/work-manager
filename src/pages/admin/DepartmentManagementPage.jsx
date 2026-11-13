@@ -76,7 +76,7 @@ export default function DepartmentManagementPage() {
       setShowModal(false);
       await loadData();
     } catch {
-      toast('처리 중 오류가 발생했습니다', 'error');
+      toast('처리 실패', 'error');
     }
   }
 
@@ -84,7 +84,7 @@ export default function DepartmentManagementPage() {
     if (
       !(await confirm({
         title: '부서 삭제',
-        message: `"${dept.name}" 부서를 삭제할까요?\n휴지통에서 복원할 수 있습니다.`,
+        message: `"${dept.name}" 부서를 삭제할까요?\n휴지통에서 복원 가능`,
       }))
     )
       return;
@@ -99,10 +99,10 @@ export default function DepartmentManagementPage() {
         userProfile?.name || '',
       );
       await deleteDeptChannel(dept.id);
-      toast('휴지통으로 이동했습니다.');
+      toast('휴지통으로 이동했습니다');
       await loadData();
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패', 'error');
     }
   }
 

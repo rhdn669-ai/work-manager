@@ -304,10 +304,10 @@ export default function FreeStockPage({ company }) {
         by: me,
         ours: inOurs,
       });
-      toast(`${r.name || r.code} ${n}개 ${inOurs ? '당사 것으로 ' : ''}받았습니다`, 'success');
+      toast(`${r.name || r.code} ${n}개 ${inOurs ? '당사 ' : ''}입고`, 'success');
     } catch (err) {
       console.error(err);
-      toast('저장에 실패했습니다', 'error');
+      toast('저장 실패. 다시 시도해 주세요', 'error');
     } finally {
       setSaving('');
     }
@@ -330,10 +330,10 @@ export default function FreeStockPage({ company }) {
         reason: `${who} 실물 세어 맞춤`,
       });
       setFixing(null);
-      toast('재고를 수정했습니다', 'success');
+      toast('재고 수정됨', 'success');
     } catch (err) {
       console.error(err);
-      toast('수정에 실패했습니다', 'error');
+      toast('수정 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -362,7 +362,7 @@ export default function FreeStockPage({ company }) {
       await exportXlsx(`${company} 사급재고 ${side}${box} ${getToday()}`, columns, rows, { sheet: `${company} 사급` });
     } catch (err) {
       console.error(err);
-      toast('엑셀 파일을 만들지 못했습니다', 'error', 0);
+      toast('엑셀 파일 생성 실패', 'error', 0);
     }
   }
 
@@ -383,13 +383,10 @@ export default function FreeStockPage({ company }) {
           <span className="fstock-sum">
             품목 <b>{sums.kinds}종</b>
           </span>
-          <span
-            className="fstock-sum"
-            title={inOurs ? '당사가 댄 몫 — 고객사 것과 따로 센다' : '고객사가 준 것 — 사급 본래 몫'}
-          >
+          <span className="fstock-sum" title={inOurs ? '당사 몫. 고객사 몫과 따로 집계' : '고객사 몫 (사급)'}>
             {inOurs ? '당사' : '고객사'} <b>{won(sums.main)}</b>
           </span>
-          <span className="fstock-sum fstock-sum-other" title="반대 통에 있는 양">
+          <span className="fstock-sum fstock-sum-other" title="반대 칸 수량">
             {inOurs ? '고객사' : '당사'} <b>{won(sums.other)}</b>
           </span>
           <span className="fstock-sum" title="남은 것 × 단가">
@@ -421,7 +418,7 @@ export default function FreeStockPage({ company }) {
           className="btn btn-sm btn-outline"
           onClick={downloadXlsx}
           disabled={shownGroups.length === 0}
-          title="지금 보이는 표를 엑셀 파일로 내려받습니다"
+          title="표를 엑셀로 저장"
         >
           <Icon name="download" className="btn-ic" />
           엑셀
@@ -450,8 +447,7 @@ export default function FreeStockPage({ company }) {
       {groups.length === 0 ? (
         <div className="empty-state">
           <Icon name="box" />
-          <p>{`${company} 사급 품목이 없습니다`}</p>
-          <span>BOM 에 사급으로 표시된 품목이 여기에 모입니다.</span>
+          <p>{`${company} 사급 품목 없음`}</p>
         </div>
       ) : (
         <div className="table-scroll-x pmat-scroll no-print" ref={scrollRef}>
@@ -472,19 +468,19 @@ export default function FreeStockPage({ company }) {
                 <th scope="col" className="col-num">
                   1대당
                 </th>
-                <th scope="col" className="col-num" title="호기들에 이미 들어간 양">
+                <th scope="col" className="col-num" title="호기에 들어간 수량">
                   나감
                 </th>
-                <th scope="col" className="col-num" title="재고에 있는 양">
+                <th scope="col" className="col-num" title="재고 수량">
                   보유수량
                 </th>
-                <th scope="col" className="col-num" title="지금 보유수량으로 몇 대분이 되나">
+                <th scope="col" className="col-num" title="보유수량으로 만들 수 있는 대수">
                   가능 SET
                 </th>
-                <th scope="col" title="품목마다 한 줄 메모 — 적고 칸을 나가면 저장">
+                <th scope="col" title="품목별 한 줄 메모. 칸을 나가면 저장">
                   비고
                 </th>
-                <th scope="col" className="col-action" title="이번에 들어온 개수 — 지금 보유수량에 더해집니다">
+                <th scope="col" className="col-action" title="입고 수량. 보유수량에 더해짐">
                   이번 입고
                 </th>
               </tr>
@@ -507,9 +503,7 @@ export default function FreeStockPage({ company }) {
                     <StockSortGroup
                       ids={ids}
                       enabled={canSort}
-                      onReorder={(next) =>
-                        saveBox(g.box, next).catch(() => toast('순서를 저장하지 못했습니다', 'error', 0))
-                      }
+                      onReorder={(next) => saveBox(g.box, next).catch(() => toast('순서 저장 실패', 'error', 0))}
                     >
                       {rows.map((r, i) => (
                         <StockSortRow key={`${g.box}-${r.itemId}`} id={r.itemId} enabled={canSort}>
@@ -528,7 +522,7 @@ export default function FreeStockPage({ company }) {
                                 {/* 타입 전용 품목 — 자재 체크(그 호기 타입만)와 재고(전 타입)의 개수 차이가 여기서
                           난다 (2026-09-17 대표님 「호기체크 MP 갯수와 사급재고 MP 갯수가 다름?」) */}
                                 {(r.variantKeys || []).map((k) => (
-                                  <span key={k} className="stock-variant" title="이 타입 호기에만 쓰이는 품목">
+                                  <span key={k} className="stock-variant" title="이 타입 호기 전용 품목">
                                     {variantLabel[k] || String(k).replace(/^v/, '')}
                                   </span>
                                 ))}
@@ -553,7 +547,7 @@ export default function FreeStockPage({ company }) {
                                     type="button"
                                     className="fstock-have"
                                     onClick={() => setLogOf(r)}
-                                    title={`${r.name || r.code} 들어오고 나간 기록 보기`}
+                                    title={`${r.name || r.code} 입출고 이력 보기`}
                                   >
                                     {/* 여기는 «배정하지 않은» 실물만 적는다 — 호기에 들어가야 할 부족분은
                                 「부족 집계」 탭에서 본다 (2026-09-14 대표님 「재고에는 배정안된
@@ -590,7 +584,7 @@ export default function FreeStockPage({ company }) {
                                   title={`${r.name || r.code} 비고`}
                                   onSave={(v) =>
                                     setStockMemo('free', company, r, v, { by: me }).catch(() =>
-                                      toast('비고를 저장하지 못했습니다', 'error'),
+                                      toast('비고 저장 실패', 'error'),
                                     )
                                   }
                                 />
@@ -668,11 +662,11 @@ export default function FreeStockPage({ company }) {
           </p>
           {logsForSide(logOf.log || [], inOurs ? 'ours' : 'theirs').length === 0 ? (
             <div className="empty-state">
-              <p>이 칸에는 아직 오간 기록이 없습니다</p>
+              <p>이력 없음</p>
               {logsForSide(logOf.log || [], inOurs ? 'theirs' : 'ours').length > 0 && (
                 <span>
-                  {inOurs ? '고객사' : '당사'} 칸에 {logsForSide(logOf.log || [], inOurs ? 'theirs' : 'ours').length}
-                  건이 있습니다 — 위에서 칸을 바꿔 보세요
+                  {inOurs ? '고객사' : '당사'} 칸에 {logsForSide(logOf.log || [], inOurs ? 'theirs' : 'ours').length}건
+                  있음. 위에서 칸을 바꿔 보세요
                 </span>
               )}
             </div>

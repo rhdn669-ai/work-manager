@@ -213,7 +213,7 @@ export default function TeamReportsPage() {
     <div className="reports-page">
       {/* (2026-09-05 대표님 UI 기준안) 페이지 머리 표준화 */}
       <div className="page-header">
-        <h2>우리 팀{myTeam && ` — ${myTeam.name}`}</h2>
+        <h2>우리 팀{myTeam && ` · ${myTeam.name}`}</h2>
         <div className="page-actions"></div>
       </div>
 
@@ -236,7 +236,7 @@ export default function TeamReportsPage() {
         <Skeleton.Rows count={6} />
       ) : rows.length === 0 ? (
         <div className="card">
-          <div className="card-body empty-state">팀원이 없습니다.</div>
+          <div className="card-body empty-state">팀원 없음</div>
         </div>
       ) : (
         <div className="table-wrap table-scroll-x">

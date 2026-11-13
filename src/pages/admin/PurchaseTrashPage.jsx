@@ -53,7 +53,7 @@ export default function PurchaseTrashPage() {
   }
 
   async function handleRestore(t) {
-    if (!(await confirm(`"${t.title}"을(를) 복원하시겠습니까?`))) return;
+    if (!(await confirm(`"${t.title}"을(를) 복원할까요?`))) return;
     setBusyId(t.id);
     try {
       await restoreTrashItem(t.id);
@@ -64,7 +64,7 @@ export default function PurchaseTrashPage() {
         if (await confirm('복원 완료. 해당 프로젝트 BOM으로 이동할까요?')) navigate(`/admin/purchase/bom/${t.refId}`);
       }
     } catch {
-      toast('복원 중 오류가 발생했습니다', 'error');
+      toast('복원 실패. 다시 시도해 주세요', 'error');
     } finally {
       setBusyId('');
     }
@@ -72,13 +72,13 @@ export default function PurchaseTrashPage() {
 
   async function handlePurge(t) {
     if (!isAdmin) return;
-    if (!(await confirm(`"${t.title}"을(를) 영구 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`))) return;
+    if (!(await confirm(`"${t.title}"을(를) 영구 삭제할까요?\n되돌릴 수 없습니다.`))) return;
     setBusyId(t.id);
     try {
       await purgeTrashItem(t.id);
       setItems((prev) => prev.filter((x) => x.id !== t.id));
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     } finally {
       setBusyId('');
     }
@@ -98,11 +98,11 @@ export default function PurchaseTrashPage() {
       </div>
 
       <p className="field-hint" style={{ marginBottom: 12 }}>
-        삭제된 항목이 보관됩니다. 복원하면 원래대로 되살아나고, 영구 삭제하면 되돌릴 수 없습니다.
+        삭제된 항목. 복원하면 원래대로 돌아가고, 영구 삭제하면 되돌릴 수 없습니다.
       </p>
 
       {shown.length === 0 ? (
-        <p className="purchase-empty">휴지통이 비어 있습니다.</p>
+        <p className="purchase-empty">휴지통 비어 있음</p>
       ) : (
         <div className="table-scroll-x">
           <table className="table cards-sm">

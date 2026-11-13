@@ -237,7 +237,7 @@ export default function PhotoMarker({ file, onDone, onCancel, title = '불량 �
             aria-label="불량 사진 — 끌어서 표시"
           />
         </div>
-        <p className="pm-marker-hint">사진 위를 끌어서 불량 자리를 표시하세요. 표시는 사진에 합쳐져 올라갑니다.</p>
+        <p className="pm-marker-hint">사진 위를 끌어서 불량 위치를 표시하세요.</p>
         <div className="modal-actions">
           <button type="button" className="btn btn-outline" onClick={onCancel} style={{ marginRight: 'auto' }}>
             취소

@@ -105,7 +105,7 @@ export default function OutsourceManagementPage() {
       setEditRateFor(null);
       await reloadDetail();
     } catch {
-      toast('단가 저장 중 오류가 발생했습니다', 'error');
+      toast('단가 저장 실패. 다시 시도해 주세요', 'error');
     } finally {
       setDetailBusy(false);
     }
@@ -123,7 +123,7 @@ export default function OutsourceManagementPage() {
         prev ? { ...prev, freelancers: detail.freelancers, projects: detail.projects } : null,
       );
     } catch {
-      toast('상세 조회 중 오류가 발생했습니다', 'error');
+      toast('상세 조회 실패. 다시 시도해 주세요', 'error');
     } finally {
       setDetailLoading(false);
     }
@@ -155,7 +155,7 @@ export default function OutsourceManagementPage() {
         newFreelancerNameRef.current?.focus();
       }, 0);
     } catch {
-      toast('직원 추가 중 오류가 발생했습니다', 'error');
+      toast('직원 추가 실패. 다시 시도해 주세요', 'error');
     } finally {
       setDetailBusy(false);
     }
@@ -178,7 +178,7 @@ export default function OutsourceManagementPage() {
       setNewProject({ name: '', unitPrice: detailVendor.caseRate || 0 });
       await reloadDetail();
     } catch {
-      toast('프로젝트 추가 중 오류가 발생했습니다', 'error');
+      toast('프로젝트 추가 실패. 다시 시도해 주세요', 'error');
     } finally {
       setDetailBusy(false);
     }
@@ -186,13 +186,13 @@ export default function OutsourceManagementPage() {
 
   async function handleRemoveProject(project) {
     if (!editMode) return;
-    if (!(await confirm(`"${project.name}"을(를) 삭제하시겠습니까?`))) return;
+    if (!(await confirm(`"${project.name}"을(를) 삭제할까요?`))) return;
     setDetailBusy(true);
     try {
       await removeVendorProject(detailVendor.id, project);
       await reloadDetail();
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     } finally {
       setDetailBusy(false);
     }
@@ -284,7 +284,7 @@ export default function OutsourceManagementPage() {
         const label = files.length > 1 ? `(${i + 1}/${files.length}) ` : '';
         const { parsed, usedOcr: o } = await extractBizInfo(files[i], (stage, progress) => {
           if (stage === 'reading') setPdfStatus(`${label}PDF 읽는 중…`);
-          else if (stage === 'rendering') setPdfStatus(`${label}스캔 감지 — 이미지 변환 중…`);
+          else if (stage === 'rendering') setPdfStatus(`${label}스캔 감지. 이미지 변환 중…`);
           else if (stage === 'ocr') setPdfStatus(`${label}OCR 인식 중… ${Math.round((progress || 0) * 100)}%`);
         });
         usedOcr = usedOcr || o;
@@ -303,15 +303,13 @@ export default function OutsourceManagementPage() {
       const got = merged.name || merged.businessNumber || merged.bankName || merged.bankAccount;
       if (!got) {
         setPdfStatus('');
-        alert(
-          `정보를 충분히 읽지 못했습니다${usedOcr ? ' (OCR 시도함)' : ''}. 직접 확인·입력해 주세요. 파일은 자료실에 보관됩니다.`,
-        );
+        alert(`정보를 충분히 읽지 못함${usedOcr ? ' (OCR 시도함)' : ''}. 직접 입력해 주세요. 파일은 자료실에 보관`);
       } else {
         setPdfStatus(usedOcr ? 'OCR로 자동 입력됨 (값 확인 권장)' : '자동 입력됨');
       }
     } catch {
       setPdfStatus('');
-      toast('PDF 처리 중 오류가 발생했습니다', 'error', 0);
+      toast('PDF 처리 실패. 다시 시도해 주세요', 'error', 0);
     } finally {
       setPdfBusy(false);
     }
@@ -344,7 +342,7 @@ export default function OutsourceManagementPage() {
       setPdfFiles([]);
       await loadAll();
     } catch {
-      toast('저장 중 오류가 발생했습니다', 'error', 0);
+      toast('저장 실패. 다시 시도해 주세요', 'error', 0);
       setSubmitting(false);
       return;
     }
@@ -363,7 +361,7 @@ export default function OutsourceManagementPage() {
           );
         }
       } catch {
-        toast('PDF 자료실 보관 중 오류가 발생했습니다', 'error');
+        toast('PDF 자료실 보관 실패. 다시 시도해 주세요', 'error');
       }
     }
   }
@@ -407,22 +405,21 @@ export default function OutsourceManagementPage() {
     const list = tab === 'vendor' ? vendors : tab === 'freelancer' ? soloFreelancers : soloDailies;
     const targets = list.filter((it) => pick.has(it.id));
     if (targets.length === 0) return;
-    if (!(await confirm(`고른 ${label} ${targets.length}건을 삭제하시겠습니까?\n휴지통에서 복원할 수 있습니다.`)))
-      return;
+    if (!(await confirm(`고른 ${label} ${targets.length}건을 삭제할까요?\n휴지통에서 복원 가능`))) return;
     try {
       for (const it of targets) await trashItem(it);
       setPick(new Set());
       await loadAll();
-      toast(`${targets.length}건을 휴지통으로 옮겼습니다.`);
+      toast(`${targets.length}건 휴지통으로 이동`);
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     }
   }
 
   if (!isAdmin)
     return (
       <div className="card">
-        <div className="card-body empty-state">접근 권한이 없습니다.</div>
+        <div className="card-body empty-state">접근 권한 없음</div>
       </div>
     );
 
@@ -587,7 +584,7 @@ export default function OutsourceManagementPage() {
             className="outsource-spend-summary is-clickable"
             onClick={() => perPerson.length > 0 && setSummaryModalOpen(true)}
             disabled={perPerson.length === 0}
-            title={perPerson.length > 0 ? `${currentTabLabel} 인원별 상세 보기` : '해당 기간 지출 없음'}
+            title={perPerson.length > 0 ? `${currentTabLabel} 인원별 상세` : '해당 기간 지출 없음'}
           >
             <span className="outsource-spend-summary-label">
               {currentTabLabel} 지출 · {periodLabel}
@@ -598,7 +595,7 @@ export default function OutsourceManagementPage() {
             {perPerson.length > 0 && (
               <span
                 className="outsource-spend-summary-sub"
-                title={`${perPerson.length}명 · 클릭하여 인원별 보기`}
+                title={`${perPerson.length}명 · 인원별 보기`}
                 style={{
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
@@ -617,7 +614,7 @@ export default function OutsourceManagementPage() {
       {editMode && pick.size > 0 && (
         <div className="sel-bar">
           <span className="sel-count">
-            <strong>{pick.size}</strong>건 골랐습니다
+            <strong>{pick.size}</strong>건 선택
           </span>
           <button type="button" className="btn btn-sm btn-danger" onClick={deletePicked}>
             <Icon name="trash" className="btn-ic" />
@@ -634,11 +631,7 @@ export default function OutsourceManagementPage() {
       ) : tab === 'freelancer' || tab === 'daily' ? (
         (tab === 'freelancer' ? soloFreelancers : soloDailies).length === 0 ? (
           <div className="card">
-            <div className="card-body empty-state">
-              {tab === 'freelancer'
-                ? '등록된 개인 프리랜서가 없습니다. (업체 소속 직원은 업체 상세에서 관리)'
-                : '등록된 일용직이 없습니다.'}
-            </div>
+            <div className="card-body empty-state">{tab === 'freelancer' ? '개인 프리랜서 없음' : '일용직 없음'}</div>
           </div>
         ) : (
           <div className="table-scroll-x">
@@ -662,7 +655,7 @@ export default function OutsourceManagementPage() {
                     className={pick.has(f.id) ? 'is-checked' : ''}
                     style={{ cursor: 'pointer' }}
                     onClick={() => setDetailFor({ kind: tab, name: f.name })}
-                    title={`${f.name} 공수표 상세 내역 보기`}
+                    title={`${f.name} 공수표 상세`}
                   >
                     {editMode && (
                       <td className="drag-handle-cell" onClick={(e) => e.stopPropagation()}>
@@ -694,7 +687,7 @@ export default function OutsourceManagementPage() {
                           className="btn btn-sm btn-outline"
                           onClick={() => openEdit(f)}
                           disabled={!editMode}
-                          title={editMode ? '수정' : '고칠 권한이 없습니다'}
+                          title={editMode ? '수정' : '수정 권한 없음'}
                           aria-label="수정"
                           style={{ minHeight: 36 }}
                         >
@@ -711,7 +704,7 @@ export default function OutsourceManagementPage() {
         )
       ) : vendors.length === 0 ? (
         <div className="card">
-          <div className="card-body empty-state">등록된 업체가 없습니다.</div>
+          <div className="card-body empty-state">업체 없음</div>
         </div>
       ) : (
         <div className="table-scroll-x">
@@ -746,7 +739,7 @@ export default function OutsourceManagementPage() {
                   className={pick.has(v.id) ? 'is-checked' : ''}
                   style={{ cursor: 'pointer' }}
                   onClick={() => openVendorDetail(v)}
-                  title={`${v.name} 소속·프로젝트 보기`}
+                  title={`${v.name} 소속·프로젝트`}
                 >
                   {editMode && (
                     <td className="drag-handle-cell" onClick={(e) => e.stopPropagation()}>
@@ -795,7 +788,7 @@ export default function OutsourceManagementPage() {
                         className="btn btn-sm btn-outline"
                         onClick={() => openEdit(v)}
                         disabled={!editMode}
-                        title={editMode ? '수정' : '고칠 권한이 없습니다'}
+                        title={editMode ? '수정' : '수정 권한 없음'}
                         aria-label="수정"
                         style={{ minHeight: 36 }}
                       >
@@ -858,7 +851,7 @@ export default function OutsourceManagementPage() {
                 <p className="field-hint">
                   {pdfBusy
                     ? pdfStatus || 'PDF 처리 중…'
-                    : `${pdfStatus ? pdfStatus + ' · ' : ''}${pdfFiles.map((f) => f.name).join(', ')} — 저장 시 자료실 "거래처 정보/${normalizeCompany(form.name) || (form.name || '').trim() || '업체명'}" 폴더에 보관됩니다.`}
+                    : `${pdfStatus ? pdfStatus + ' · ' : ''}${pdfFiles.map((f) => f.name).join(', ')} · 저장 시 자료실 "거래처 정보/${normalizeCompany(form.name) || (form.name || '').trim() || '업체명'}" 폴더에 보관`}
                 </p>
               )}
             </div>
@@ -1028,7 +1021,7 @@ export default function OutsourceManagementPage() {
               <strong>{fmtMoney(currentSpend)}</strong>
             </div>
             {perPerson.length === 0 ? (
-              <p className="empty-state">해당 기간 지출 내역이 없습니다.</p>
+              <p className="empty-state">지출 내역 없음</p>
             ) : (
               <ul className="outsource-pp-list">
                 {perPerson.map((p) => (
@@ -1082,7 +1075,7 @@ export default function OutsourceManagementPage() {
                   <strong>{fmtMoney(totalAmt)}</strong>
                 </div>
                 {sorted.length === 0 ? (
-                  <p className="empty-state">지출 기록이 없습니다.</p>
+                  <p className="empty-state">지출 기록 없음</p>
                 ) : (
                   <ul className="outsource-detail-list">
                     {sorted.map((it) => {
@@ -1164,7 +1157,7 @@ export default function OutsourceManagementPage() {
             ) : detailTab === 'freelancers' ? (
               <>
                 {detailVendor.freelancers.length === 0 ? (
-                  <p className="empty-state">등록된 소속 직원이 없습니다.</p>
+                  <p className="empty-state">소속 직원 없음</p>
                 ) : (
                   <ul className="vendor-detail-list">
                     {detailVendor.freelancers.map((f) => {
@@ -1224,7 +1217,7 @@ export default function OutsourceManagementPage() {
                               className="btn btn-sm btn-outline"
                               onClick={() => (isEditing ? setEditRateFor(null) : openRateEdit(f))}
                               disabled={!isEditing && !editMode}
-                              title={!isEditing && !editMode ? '고칠 권한이 없습니다' : undefined}
+                              title={!isEditing && !editMode ? '수정 권한 없음' : undefined}
                               style={{ minHeight: 36 }}
                             >
                               {isEditing ? '취소' : '단가 변경'}
@@ -1232,14 +1225,14 @@ export default function OutsourceManagementPage() {
                             <button
                               type="button"
                               className="btn btn-sm btn-danger"
-                              title={editMode ? '이 소속 직원 삭제' : '고칠 권한이 없습니다'}
+                              title={editMode ? '이 소속 직원 삭제' : '수정 권한 없음'}
                               aria-label="삭제"
                               style={{ minHeight: 36 }}
                               onClick={async () => {
                                 if (!editMode) return;
                                 if (
                                   !(await confirm(
-                                    `"${f.name}"을(를) 이 업체에서 완전히 삭제하시겠습니까?\n(외주관리에서도 제거되며, 공수표에 기록된 과거 내역은 남습니다.)`,
+                                    `"${f.name}"을(를) 이 업체에서 완전히 삭제할까요?\n외주관리에서도 제거됩니다. 공수표의 과거 내역은 유지됩니다.`,
                                   ))
                                 )
                                   return;
@@ -1254,7 +1247,7 @@ export default function OutsourceManagementPage() {
                                   if (editRateFor === f.id) setEditRateFor(null);
                                   await reloadDetail();
                                 } catch {
-                                  toast('삭제 중 오류가 발생했습니다', 'error');
+                                  toast('삭제 실패. 다시 시도해 주세요', 'error');
                                 } finally {
                                   setDetailBusy(false);
                                 }
@@ -1297,13 +1290,13 @@ export default function OutsourceManagementPage() {
                                           <button
                                             type="button"
                                             className="btn btn-sm btn-danger"
-                                            title={editMode ? '이 이력 삭제' : '고칠 권한이 없습니다'}
+                                            title={editMode ? '이 이력 삭제' : '수정 권한 없음'}
                                             aria-label="이 이력 삭제"
                                             onClick={async () => {
                                               if (!editMode) return;
                                               if (
                                                 !(await confirm(
-                                                  `${h.rate.toLocaleString()}원 ${period} 이력을 삭제하시겠습니까?`,
+                                                  `${h.rate.toLocaleString()}원 ${period} 이력을 삭제할까요?`,
                                                 ))
                                               )
                                                 return;
@@ -1317,7 +1310,7 @@ export default function OutsourceManagementPage() {
                                                 });
                                                 await reloadDetail();
                                               } catch {
-                                                toast('삭제 중 오류가 발생했습니다', 'error');
+                                                toast('삭제 실패. 다시 시도해 주세요', 'error');
                                               } finally {
                                                 setDetailBusy(false);
                                               }
@@ -1362,9 +1355,7 @@ export default function OutsourceManagementPage() {
                                   onChange={(e) => setRateEdit({ ...rateEdit, rate: e.target.value })}
                                 />
                               </div>
-                              <p className="rate-edit-hint">
-                                지정한 월부터 공수표에 자동 적용됩니다. 과거 공수표는 영향 없습니다.
-                              </p>
+                              <p className="rate-edit-hint">지정한 월부터 적용. 과거 공수표는 그대로</p>
                               <div className="rate-edit-actions">
                                 <button
                                   type="button"
@@ -1413,7 +1404,7 @@ export default function OutsourceManagementPage() {
             ) : (
               <>
                 {(detailVendor.projects || []).length === 0 ? (
-                  <p className="empty-state">등록된 프로젝트가 없습니다.</p>
+                  <p className="empty-state">프로젝트 없음</p>
                 ) : (
                   <ul className="vendor-detail-list">
                     {detailVendor.projects.map((p) => (
@@ -1429,7 +1420,7 @@ export default function OutsourceManagementPage() {
                           className="btn btn-sm btn-danger"
                           onClick={() => handleRemoveProject(p)}
                           disabled={detailBusy || !editMode}
-                          title={editMode ? undefined : '고칠 권한이 없습니다'}
+                          title={editMode ? undefined : '수정 권한 없음'}
                           style={{ minHeight: 36 }}
                         >
                           <Icon name="trash" className="btn-ic" />

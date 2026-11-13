@@ -55,12 +55,8 @@ export default function OvertimePage() {
               <div className="overtime-bar">
                 <div className={`overtime-fill overtime-${warningLevel}`} style={{ width: `${percentage}%` }} />
               </div>
-              {warningLevel === 'danger' && (
-                <div className="alert alert-error">주간 연장근로 한도(12시간)를 초과했습니다!</div>
-              )}
-              {warningLevel === 'warning' && (
-                <div className="alert alert-warning">주간 연장근로 한도의 83%에 도달했습니다.</div>
-              )}
+              {warningLevel === 'danger' && <div className="alert alert-error">주간 연장근로 한도(12시간) 초과</div>}
+              {warningLevel === 'warning' && <div className="alert alert-warning">주간 연장근로 한도의 83% 도달</div>}
 
               {/* 일별 상세 */}
               {currentWeek.dailyBreakdown && Object.keys(currentWeek.dailyBreakdown).length > 0 && (
@@ -84,7 +80,7 @@ export default function OvertimePage() {
               )}
             </>
           ) : (
-            <p className="text-muted">이번 주 초과근무 기록이 없습니다.</p>
+            <p className="text-muted">이번 주 초과근무 기록 없음</p>
           )}
         </div>
       </div>
@@ -94,7 +90,7 @@ export default function OvertimePage() {
         <div className="card-header">최근 8주 이력</div>
         <div className="card-body">
           {history.length === 0 ? (
-            <p className="text-muted">이력이 없습니다.</p>
+            <p className="text-muted">이력 없음</p>
           ) : (
             <div className="table-scroll-x">
               <table className="table cards-sm">

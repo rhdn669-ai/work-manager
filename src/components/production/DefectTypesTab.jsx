@@ -52,7 +52,7 @@ export default function DefectTypesTab({ panels = [], canEdit, checkerName }) {
       if (msg) toast(msg, 'success');
     } catch (err) {
       console.error(err);
-      toast('저장하지 못했습니다', 'error', 0);
+      toast('저장 실패', 'error', 0);
     }
   };
 
@@ -63,28 +63,28 @@ export default function DefectTypesTab({ panels = [], canEdit, checkerName }) {
     setBusy(true);
     try {
       if (form.mode === 'group-add') {
-        if (groups.some((g) => g.label === name)) return toast(`「${name}」 대분류가 이미 있습니다`, 'error');
-        await save([...groups, { id: newGroupId(), label: name, keys: [] }], `「${name}」 대분류를 더했습니다`);
+        if (groups.some((g) => g.label === name)) return toast(`「${name}」 대분류가 이미 있음`, 'error');
+        await save([...groups, { id: newGroupId(), label: name, keys: [] }], `「${name}」 대분류 추가됨`);
       } else if (form.mode === 'group-rename') {
         await save(
           groups.map((g) => (g.id === form.groupId ? { ...g, label: name } : g)),
-          '대분류 이름을 바꿨습니다',
+          '대분류 이름 변경됨',
         );
       } else if (form.mode === 'type-add') {
         const t = await addDefectType(name, checkerName);
         if (!t) return toast(`「${name}」은(는) 이미 있는 유형입니다`, 'error');
         const gid = form.groupId === UNGROUPED ? null : form.groupId;
         if (gid) await save(groups.map((g) => (g.id === gid ? { ...g, keys: [...g.keys, t.key] } : g)));
-        toast(`「${t.label}」 유형을 더했습니다 — 품질 집계에도 바로 잡힙니다`, 'success');
+        toast(`「${t.label}」 유형 추가됨`, 'success');
       } else if (form.mode === 'sub-add') {
         const cur = subs[form.typeKey] || [];
-        if (cur.includes(name)) return toast(`「${name}」 세부가 이미 있습니다`, 'error');
+        if (cur.includes(name)) return toast(`「${name}」 세부가 이미 있음`, 'error');
         await saveDefectSubs(form.typeKey, [...cur, name], checkerName);
       }
       setForm(null);
     } catch (err) {
       console.error(err);
-      toast('저장하지 못했습니다', 'error', 0);
+      toast('저장 실패', 'error', 0);
     } finally {
       setBusy(false);
     }
@@ -94,26 +94,25 @@ export default function DefectTypesTab({ panels = [], canEdit, checkerName }) {
     const next = groups.map((g) => ({ ...g, keys: g.keys.filter((k) => k !== t.key) }));
     const to = next.find((g) => g.id === gid);
     if (to) to.keys = [...to.keys, t.key];
-    save(next, `「${t.label}」을(를) 「${to?.label || '미분류'}」(으)로 옮겼습니다`);
+    save(next, `「${t.label}」을(를) 「${to?.label || '미분류'}」(으)로 이동됨`);
   };
 
   const removeGroup = async (g) => {
-    if (g.types.length) return toast('안에 유형이 있으면 지울 수 없습니다 — 먼저 다른 대분류로 옮겨 주세요', 'error');
+    if (g.types.length) return toast('유형이 남아 있어 지울 수 없음. 먼저 다른 대분류로 옮겨 주세요', 'error');
     if (!(await confirm(`「${g.label}」 대분류를 지울까요?`))) return;
     save(
       groups.filter((x) => x.id !== g.id),
-      '대분류를 지웠습니다',
+      '대분류 삭제됨',
     );
   };
 
   const removeSub = async (t, name) => {
-    if (!(await confirm(`「${t.label} › ${name}」 세부를 지울까요?\n이미 적힌 불량의 세부 글자는 그대로 남습니다.`)))
-      return;
+    if (!(await confirm(`「${t.label} › ${name}」 세부를 지울까요?\n이미 적힌 불량의 세부는 그대로 둡니다.`))) return;
     saveDefectSubs(
       t.key,
       (subs[t.key] || []).filter((x) => x !== name),
       checkerName,
-    ).catch(() => toast('지우지 못했습니다', 'error', 0));
+    ).catch(() => toast('삭제 실패', 'error', 0));
   };
 
   // 유형 지우기 — 쓰인 적이 있으면 옮길 유형을 골라야 한다 (예전 「유형 삭제」 창과 같은 규칙)
@@ -124,7 +123,7 @@ export default function DefectTypesTab({ panels = [], canEdit, checkerName }) {
       setDel((cur) => (cur?.t.key === t.key ? { ...cur, uses: n } : cur));
     } catch {
       setDel(null);
-      toast('불량 기록을 읽지 못했습니다', 'error', 0);
+      toast('불량 기록 불러오기 실패', 'error', 0);
     }
   };
   const runDelete = () => {
@@ -135,13 +134,13 @@ export default function DefectTypesTab({ panels = [], canEdit, checkerName }) {
         if (n) await moveDefectType(t.label, moveTo);
         await setDefectTypeHidden(t.key, true, checkerName);
         toast(
-          n ? `「${t.label}」 불량 ${n}건을 「${moveTo}」(으)로 옮기고 지웠습니다` : `「${t.label}」 유형을 지웠습니다`,
+          n ? `「${t.label}」 불량 ${n}건을 「${moveTo}」(으)로 이동 후 삭제됨` : `「${t.label}」 유형 삭제됨`,
           'success',
           0,
         );
       } catch (err) {
         console.error(err);
-        toast(`「${t.label}」 유형을 지우지 못했습니다 — 옮기다 멈췄을 수 있으니 다시 해 주세요`, 'error', 0);
+        toast(`「${t.label}」 유형 삭제 실패. 이동 중 멈췄을 수 있으니 다시 시도해 주세요`, 'error', 0);
       }
     })();
   };
@@ -150,8 +149,7 @@ export default function DefectTypesTab({ panels = [], canEdit, checkerName }) {
     <div className="dtx">
       <div className="dtx-head">
         <p className="dtx-lede">
-          <b>대분류</b>로 묶고 그 안의 <b>유형</b>을 불량 칸에서 고릅니다. <b>세부</b>는 고르지 않아도 됩니다. 여기서
-          바꾸면 불량 등록 화면과 품질보증 통계에 바로 같이 바뀝니다.
+          <b>대분류</b> 안의 <b>유형</b>을 불량 칸에서 고릅니다. <b>세부</b>는 선택 사항입니다.
         </p>
         {canEdit && (
           <button
@@ -246,7 +244,7 @@ export default function DefectTypesTab({ panels = [], canEdit, checkerName }) {
                   </div>
                 </li>
               ))}
-              {g.types.length === 0 && <li className="dtx-empty">유형이 없습니다</li>}
+              {g.types.length === 0 && <li className="dtx-empty">유형 없음</li>}
             </ul>
             {canEdit && (
               <button
@@ -265,7 +263,7 @@ export default function DefectTypesTab({ panels = [], canEdit, checkerName }) {
       {hidden.length > 0 && (
         <section className="dtx-hidden">
           <h3>지운 유형</h3>
-          <p>고르는 목록에서만 빠졌습니다. 지난 불량과 품질 집계에는 그대로 남아 있습니다.</p>
+          <p>선택 목록에서만 빠짐. 지난 불량과 품질 집계에는 그대로 남음</p>
           <ul>
             {hidden.map((t) => (
               <li key={t.key}>
@@ -276,7 +274,7 @@ export default function DefectTypesTab({ panels = [], canEdit, checkerName }) {
                     type="button"
                     className="btn btn-sm btn-outline"
                     onClick={() =>
-                      setDefectTypeHidden(t.key, false, checkerName).catch(() => toast('되살리지 못했습니다', 'error'))
+                      setDefectTypeHidden(t.key, false, checkerName).catch(() => toast('복원 실패', 'error'))
                     }
                   >
                     되살리기
@@ -342,7 +340,7 @@ export default function DefectTypesTab({ panels = [], canEdit, checkerName }) {
               {del.uses == null
                 ? `「${del.t.label}」(으)로 적힌 불량을 세는 중…`
                 : del.uses === 0
-                  ? `「${del.t.label}」(으)로 적힌 불량이 없습니다. 고르는 목록에서 뺍니다.`
+                  ? `「${del.t.label}」(으)로 적힌 불량 없음. 선택 목록에서 뺍니다.`
                   : `「${del.t.label}」(으)로 적힌 불량 ${del.uses}건을 옮길 유형을 고르세요. 옮긴 뒤 목록에서 뺍니다.`}
             </p>
             {del.uses > 0 && (

@@ -101,7 +101,7 @@ function SortableProjectRow({ p, stat, editMode, checked, onCheck, onOpen, onCop
           <>
             <strong>{won(stat.amount)}</strong>
             {stat.freeCount > 0 && (
-              <span className="bom-card-free" title="고객사 제공 자재는 금액에서 뺀다">
+              <span className="bom-card-free" title="고객사 제공 자재는 금액에서 제외">
                 사급 {stat.freeCount}건 제외
               </span>
             )}
@@ -140,7 +140,7 @@ export default function BomPage() {
     try {
       await saveBomProjectsOrder(next.map((p) => p.id));
     } catch {
-      toast('순서 저장 중 오류가 발생했습니다', 'error');
+      toast('순서 저장 실패', 'error');
     }
   }
   const [trashOpen, setTrashOpen] = useState(false);
@@ -205,7 +205,7 @@ export default function BomPage() {
     setProjects((list) => list.map((x) => (x.id === project.id ? { ...x, siteId, siteName: name } : x)));
     try {
       await setBomProjectSite(project.id, siteId, name);
-      toast(siteId ? `${project.name} → ${name}` : `${project.name} 현장을 비웠습니다`, 'success', 2000);
+      toast(siteId ? `${project.name} → ${name}` : `${project.name} 현장 해제`, 'success', 2000);
     } catch {
       toast('현장 지정에 실패했습니다', 'error');
       setProjects(await getBomProjects());
@@ -220,7 +220,7 @@ export default function BomPage() {
   async function submitAddProject() {
     const name = newProjectName.trim();
     if (!name) {
-      alert('프로젝트 이름을 입력하세요.');
+      alert('프로젝트 이름을 입력하세요');
       return;
     }
     if (projects.some((p) => (p.name || '').trim().toLowerCase() === name.toLowerCase())) {
@@ -233,7 +233,7 @@ export default function BomPage() {
       setAddProjectOpen(false);
       navigate(`/admin/purchase/bom/${ref.id}`);
     } catch {
-      toast('프로젝트 추가 중 오류가 발생했습니다', 'error');
+      toast('프로젝트 추가 실패', 'error');
     } finally {
       setAddingProject(false);
     }
@@ -247,7 +247,7 @@ export default function BomPage() {
   async function submitCopyProject() {
     const name = (copyTarget?.name || '').trim();
     if (!name) {
-      alert('새 프로젝트 이름을 입력하세요.');
+      alert('새 프로젝트 이름을 입력하세요');
       return;
     }
     if (projects.some((p) => (p.name || '').trim().toLowerCase() === name.toLowerCase())) {
@@ -258,10 +258,10 @@ export default function BomPage() {
     try {
       const newId = await duplicateBomProject(copyTarget.project.id, name);
       setCopyTarget(null);
-      toast(`"${copyTarget.project.name}" BOM을 복사했습니다.`);
+      toast(`"${copyTarget.project.name}" BOM 복사됨`);
       navigate(`/admin/purchase/bom/${newId}`);
     } catch {
-      toast('복사 중 오류가 발생했습니다', 'error');
+      toast('복사 실패', 'error');
     } finally {
       setCopying(false);
     }
@@ -280,11 +280,7 @@ export default function BomPage() {
   async function deletePicked() {
     const targets = projects.filter((p) => pick.has(p.id));
     if (targets.length === 0) return;
-    if (
-      !(await confirm(
-        `고른 프로젝트 ${targets.length}건과 등록된 BOM을 모두 삭제하시겠습니까?\n(휴지통에서 복원할 수 있습니다)`,
-      ))
-    )
+    if (!(await confirm(`고른 프로젝트 ${targets.length}건과 등록된 BOM을 모두 삭제할까요?\n휴지통에서 복원 가능`)))
       return;
     try {
       for (const p of targets) {
@@ -294,9 +290,9 @@ export default function BomPage() {
       const ids = new Set(targets.map((p) => p.id));
       setProjects((prev) => prev.filter((p) => !ids.has(p.id)));
       setPick(new Set());
-      toast(`${targets.length}건을 휴지통으로 옮겼습니다.`);
+      toast(`${targets.length}건 휴지통으로 이동`);
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패', 'error');
     }
   }
 
@@ -338,7 +334,7 @@ export default function BomPage() {
       )}
 
       {projects.length === 0 ? (
-        <p className="purchase-empty">등록된 프로젝트가 없습니다 — 우측 상단 "프로젝트 추가"로 시작하세요.</p>
+        <p className="purchase-empty">프로젝트 없음. 우측 상단 "프로젝트 추가"로 시작하세요.</p>
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <div className="table-scroll-x">
@@ -399,7 +395,7 @@ export default function BomPage() {
             autoFocus
           />
         </div>
-        <p className="field-hint">추가 후 자동으로 BOM 편집 페이지로 이동합니다.</p>
+        <p className="field-hint">추가하면 BOM 편집 페이지로 이동합니다.</p>
         <div className="modal-actions">
           <button type="button" className="btn btn-outline" onClick={() => setAddProjectOpen(false)}>
             취소
@@ -431,7 +427,7 @@ export default function BomPage() {
                 autoFocus
               />
             </div>
-            <p className="field-hint">복사 후 자동으로 새 BOM 편집 페이지로 이동합니다.</p>
+            <p className="field-hint">복사하면 새 BOM 편집 페이지로 이동합니다.</p>
             <div className="modal-actions">
               <button type="button" className="btn btn-outline" onClick={() => setCopyTarget(null)}>
                 취소

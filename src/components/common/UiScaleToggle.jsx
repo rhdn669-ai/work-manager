@@ -34,7 +34,7 @@ export default function UiScaleToggle() {
       type="button"
       className={`ui-scale-btn${scale === 'lg' ? ' is-on' : ''}`}
       onClick={toggle}
-      title={scale === 'lg' ? '글씨 크게 — 눌러서 보통으로' : '글씨를 크게 봅니다'}
+      title={scale === 'lg' ? '글씨 크게 (눌러서 보통으로)' : '글씨 크게'}
       aria-label="글씨 크기 전환"
       aria-pressed={scale === 'lg'}
     >

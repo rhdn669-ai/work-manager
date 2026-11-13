@@ -376,10 +376,10 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
     setSaving(r.itemId);
     try {
       await receivePaidStock(company, r, n, { by: me });
-      toast(`${r.name || r.code} ${n}개 넣었습니다`, 'success');
+      toast(`${r.name || r.code} ${n}개 입고`, 'success');
     } catch (err) {
       console.error(err);
-      toast('저장에 실패했습니다', 'error');
+      toast('저장 실패. 다시 시도해 주세요', 'error');
     } finally {
       setSaving('');
     }
@@ -398,10 +398,10 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
         await setStockTo(kind, company, row, t, { by: me, reason: '실물 세어 맞춤' });
       else await setPaidStockTo(company, row, t, { base: row.base, by: me });
       setFixing(null);
-      toast('재고를 수정했습니다', 'success');
+      toast('재고 수정됨', 'success');
     } catch (err) {
       console.error(err);
-      toast('수정에 실패했습니다', 'error');
+      toast('수정 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -426,10 +426,10 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
       for (const v of rows)
         await setStockTo('paid', company, v, 0, { by: me, reason: '실수량 다시 세어 넣기 위해 0 으로 (통 실값 시작)' });
       await enableStockLedger(company);
-      toast(`${rows.length}줄을 0 으로 비우고 실값 규칙을 켰습니다`, 'success', 0);
+      toast(`${rows.length}줄 0으로 비움`, 'success', 0);
     } catch (err) {
       console.error(err);
-      toast('비우지 못했습니다 — 다시 시도해 주세요', 'error', 0);
+      toast('비우기 실패. 다시 시도해 주세요', 'error', 0);
     } finally {
       setRestarting(false);
     }
@@ -532,7 +532,6 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
         <div className="empty-state">
           <Icon name="box" />
           <p>{`${company} ${kind === 'made' ? '판금' : '도급'} 품목이 없습니다`}</p>
-          <span>BOM 에 도급으로 표시된 품목이 여기에 모입니다. 발주서를 BOM 에 연결해야 들어온 양이 잡힙니다.</span>
         </div>
       ) : (
         <div className="table-scroll-x pmat-scroll no-print" ref={scrollRef}>
@@ -562,10 +561,10 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
                 <th scope="col" className="col-num" title="지금 보유수량으로 몇 대분이 되나">
                   가능 SET
                 </th>
-                <th scope="col" title="품목마다 한 줄 메모 — 적고 칸을 나가면 저장">
+                <th scope="col" title="품목별 메모. 칸을 나가면 저장">
                   비고
                 </th>
-                <th scope="col" className="col-action" title="이번에 들어온 개수 — 지금 보유수량에 더해집니다">
+                <th scope="col" className="col-action" title="이번 입고 개수. 보유수량에 더해짐">
                   이번 입고
                 </th>
               </tr>
@@ -588,9 +587,7 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
                     <StockSortGroup
                       ids={ids}
                       enabled={canSort}
-                      onReorder={(next) =>
-                        saveBox(g.box, next).catch(() => toast('순서를 저장하지 못했습니다', 'error', 0))
-                      }
+                      onReorder={(next) => saveBox(g.box, next).catch(() => toast('순서 저장 실패', 'error', 0))}
                     >
                       {rows.map((r, i) => (
                         <StockSortRow key={`${g.box}-${r.itemId}`} id={r.itemId} enabled={canSort}>
@@ -618,7 +615,7 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
                                 {r.offScope && (
                                   <span
                                     className="stock-offscope"
-                                    title="BOM 에서 「안 셈」·「없음」으로 둔 자재 — 통에 남은 것이 있어 보입니다"
+                                    title="BOM에서 「안 셈」·「없음」으로 둔 자재. 통에 남은 수량 있음"
                                   >
                                     안 셈
                                   </span>
@@ -635,7 +632,7 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
                                 className="col-num"
                                 title={
                                   r.offScope
-                                    ? `${won(r.out)}개 나감 — 세지 않는 자재라 SET 은 안 셉니다`
+                                    ? `${won(r.out)}개 나감. 세지 않는 자재라 SET 제외`
                                     : `${won(r.out)}개 · 다 채운 ${r.outSets.full}대 · 부족 ${won(r.outSets.short)}개`
                                 }
                               >
@@ -680,7 +677,7 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
                                   title={`${r.name || r.code} 비고`}
                                   onSave={(v) =>
                                     setStockMemo(kind, company, r, v, { by: me }).catch(() =>
-                                      toast('비고를 저장하지 못했습니다', 'error'),
+                                      toast('비고 저장 실패', 'error'),
                                     )
                                   }
                                 />
@@ -737,12 +734,12 @@ export default function PaidStockPage({ company = '', kind = 'paid' }) {
           <p className="field-hint">
             지금 보유수량 <b>{won(logOf.left)}</b>
             {ledgerOn(settings, company, kind)
-              ? ' · 통에 적힌 실제 값 — 발주 입고는 +, 호기로 나감은 −'
+              ? ' · 통에 적힌 실제 값 (발주 입고 +, 호기 나감 −)'
               : ` · 발주서 입고 ${won(logOf.gotIn)} − 호기로 나감 ${won(logOf.out)}${logOf.adjust ? ` · 손으로 적은 몫 ${won(logOf.adjust)}` : ''}`}
           </p>
           {(logOf.log || []).length === 0 ? (
             <div className="empty-state">
-              <p>손으로 적어 넣은 기록이 없습니다 — 지금 수량은 발주서 입고와 호기 투입으로만 셈한 것입니다</p>
+              <p>수기 기록 없음</p>
             </div>
           ) : (
             <div className="table-scroll-x">

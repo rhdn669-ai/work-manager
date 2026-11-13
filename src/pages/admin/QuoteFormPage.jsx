@@ -204,17 +204,17 @@ export default function QuoteFormPage() {
         setQuote(updated);
         setIsEditing(false);
         setPick(new Set());
-        toast('저장되었습니다.', 'success', 0);
+        toast('저장됨', 'success', 0);
       }
     } catch {
-      toast('처리 중 오류가 발생했습니다', 'error');
+      toast('처리 실패. 다시 시도해 주세요', 'error');
     } finally {
       setSaving(false);
     }
   }
 
   async function handleDelete() {
-    if (!(await confirm(`"${quote?.title}" 견적서를 삭제하시겠습니까?\n휴지통에서 복원할 수 있습니다.`))) return;
+    if (!(await confirm(`"${quote?.title}" 견적서를 삭제할까요?\n휴지통에서 복원 가능`))) return;
     try {
       await trashGeneric(
         'quotes',
@@ -222,10 +222,10 @@ export default function QuoteFormPage() {
         { title: quote?.title || '', summary: [quote?.supplierName, quote?.siteName].filter(Boolean).join(' · ') },
         userProfile?.name || '',
       );
-      toast('휴지통으로 이동했습니다.');
+      toast('휴지통으로 이동했습니다');
       navigate('/admin/purchase/quotes');
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -345,7 +345,7 @@ export default function QuoteFormPage() {
         <form className="quote-form-body screen-only" onSubmit={handleSubmit}>
           <div className="form-group">
             <label>
-              제목 * <span className="field-hint-inline">(목록 표시용 내부 제목 — 견적서에는 인쇄되지 않습니다)</span>
+              제목 * <span className="field-hint-inline">(목록용 내부 제목. 견적서에는 인쇄 안 됨)</span>
             </label>
             <input
               type="text"
@@ -501,7 +501,7 @@ export default function QuoteFormPage() {
                 {editMode && pick.size > 0 && (
                   <div className="sel-bar">
                     <span className="sel-count">
-                      <strong>{pick.size}</strong>줄 골랐습니다
+                      <strong>{pick.size}</strong>줄 선택
                     </span>
                     <button type="button" className="btn btn-sm btn-danger" onClick={deletePicked}>
                       <Icon name="trash" className="btn-ic" />

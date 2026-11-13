@@ -281,14 +281,10 @@ export default function FileLibraryPage() {
       const next = new Set(prev);
       if (next.has(folder.id)) {
         next.delete(folder.id);
-        toast(`"${folder.name}" 폴더를 다시 잠갔습니다.`);
+        toast(`"${folder.name}" 폴더 잠금`);
       } else {
         next.add(folder.id);
-        toast(
-          `"${folder.name}" 폴더 잠금을 일시 해제했습니다. 수정·삭제할 수 있습니다(새로고침하면 다시 잠김).`,
-          'success',
-          0,
-        );
+        toast(`"${folder.name}" 폴더 잠금 일시 해제. 새로고침하면 다시 잠깁니다.`, 'success', 0);
       }
       return next;
     });
@@ -420,7 +416,7 @@ export default function FileLibraryPage() {
       }
     }
     setSelected(new Set());
-    toast('휴지통으로 이동했습니다.');
+    toast('휴지통으로 이동');
   }
 
   const [merging, setMerging] = useState(false);
@@ -430,7 +426,7 @@ export default function FileLibraryPage() {
     const sel = files.filter((x) => selected.has(x.id) && x.downloadURL);
     const pdfs = sel.filter((f) => /\.pdf$/i.test(f.name || '') || f.contentType === 'application/pdf');
     if (pdfs.length === 0) {
-      toast('합쳐서 출력할 PDF가 없습니다. (PDF 파일만 가능)', 'error');
+      toast('합칠 PDF 없음 (PDF 파일만 가능)', 'error');
       return;
     }
     setMerging(true);
@@ -459,7 +455,7 @@ export default function FileLibraryPage() {
       else window.open(url, '_blank', 'noopener');
       setTimeout(() => URL.revokeObjectURL(url), 120000);
       const skipped = sel.length - pdfs.length;
-      toast(`${pdfs.length}개 PDF를 하나로 합쳐 출력했습니다.${skipped ? ` (PDF 아님 ${skipped}개 제외)` : ''}`);
+      toast(`PDF ${pdfs.length}개 합쳐 출력${skipped ? ` (PDF 아님 ${skipped}개 제외)` : ''}`);
     } catch (err) {
       if (win) win.close();
       toast('PDF 합치기 실패: ' + (err.message || err), 'error');
@@ -479,7 +475,7 @@ export default function FileLibraryPage() {
         /* skip */
       }
     }
-    toast(`"${folders.find((x) => x.id === folderId)?.name || '전체'}"(으)로 이동했습니다.`);
+    toast(`"${folders.find((x) => x.id === folderId)?.name || '전체'}"로 이동`);
     setSelected(new Set());
   }
 
@@ -511,7 +507,7 @@ export default function FileLibraryPage() {
     const name = folderName.trim();
     if (!name) return;
     if (folders.some((f) => f.name === name && (f.parentId || null) === selectedFolderId)) {
-      alert('같은 이름의 폴더가 이미 있습니다.');
+      alert('같은 이름의 폴더가 있습니다.');
       return;
     }
     try {
@@ -524,7 +520,7 @@ export default function FileLibraryPage() {
         await trashGeneric('libraryFolders', newId, { title: name }, userProfile?.name || '');
       });
     } catch {
-      toast('폴더 생성 중 오류가 발생했습니다', 'error');
+      toast('폴더 생성 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -544,14 +540,14 @@ export default function FileLibraryPage() {
       (f) => (f.parentId || null) === (renameTarget.parentId || null) && f.id !== renameTarget.id,
     );
     if (siblings.some((f) => f.name === name)) {
-      alert('같은 이름의 폴더가 이미 있습니다.');
+      alert('같은 이름의 폴더가 있습니다.');
       return;
     }
     try {
       await renameFolder(renameTarget.id, name);
       setRenameTarget(null);
     } catch {
-      toast('이름 변경 중 오류가 발생했습니다', 'error');
+      toast('이름 변경 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -576,9 +572,9 @@ export default function FileLibraryPage() {
     try {
       await renameFile(fileRenameTarget.id, newName);
       setFileRenameTarget(null);
-      toast(`파일 이름을 "${newName}"(으)로 변경했습니다.`);
+      toast(`파일 이름 변경: "${newName}"`);
     } catch {
-      toast('이름 변경 중 오류가 발생했습니다', 'error');
+      toast('이름 변경 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -623,9 +619,9 @@ export default function FileLibraryPage() {
         await moveFolder(draggedId, target.id);
         await setFolderOrder(orderUpdates);
         setOpenMap((prev) => ({ ...prev, [target.id]: true })); // 받은 폴더 자동 펼침
-        toast(`"${target.name}" 하위로 이동했습니다.`);
+        toast(`"${target.name}" 하위로 이동`);
       } catch (err) {
-        toast(err?.message || '이동에 실패했습니다.', 'error');
+        toast(err?.message || '이동 실패', 'error');
       }
       return;
     }
@@ -644,7 +640,7 @@ export default function FileLibraryPage() {
       if ((dragged.parentId || null) !== targetParent) await moveFolder(draggedId, targetParent);
       await setFolderOrder(orderUpdates);
     } catch (err) {
-      toast(err?.message || '이동에 실패했습니다.', 'error');
+      toast(err?.message || '이동 실패', 'error');
     }
   }
 
@@ -699,9 +695,9 @@ export default function FileLibraryPage() {
           if (!f || (f.folderId || null) === folder.id) return;
           try {
             await moveFile(fileId, folder.id);
-            toast(`"${folder.name}"(으)로 이동했습니다.`);
+            toast(`"${folder.name}"로 이동`);
           } catch (err) {
-            toast(err?.message || '이동에 실패했습니다.', 'error');
+            toast(err?.message || '이동 실패', 'error');
           }
           return;
         }
@@ -721,7 +717,7 @@ export default function FileLibraryPage() {
         <div className="page-header">
           <h2>자료실</h2>
         </div>
-        <p className="purchase-empty">자료실 열람 권한이 없습니다. 관리자에게 문의하세요.</p>
+        <p className="purchase-empty">자료실 열람 권한 없음. 관리자에게 문의하세요.</p>
       </div>
     );
   }
@@ -811,7 +807,7 @@ export default function FileLibraryPage() {
                   className="btn btn-sm btn-outline"
                   onClick={bulkDownload}
                   disabled={merging}
-                  title="선택한 PDF를 하나로 합쳐 출력(인쇄·저장)"
+                  title="선택한 PDF 합쳐 출력"
                 >
                   <Icon name={merging ? 'clock' : 'download'} className="btn-ic" />
                   {merging ? '합치는 중…' : '출력'}
@@ -862,12 +858,12 @@ export default function FileLibraryPage() {
                 {search.trim() ? (
                   <>
                     <p className="library-empty-title">검색 결과가 없습니다</p>
-                    <p className="library-empty-sub">다른 검색어로 다시 시도해 보세요.</p>
+                    <p className="library-empty-sub">다른 검색어로 찾아보세요.</p>
                   </>
                 ) : (
                   <>
-                    <p className="library-empty-title">이 폴더가 비어 있습니다</p>
-                    <p className="library-empty-sub">파일을 끌어다 놓거나 버튼으로 올리세요.</p>
+                    <p className="library-empty-title">비어 있음</p>
+                    <p className="library-empty-sub">파일을 끌어다 놓거나 올리기 버튼을 누르세요.</p>
                     <button
                       type="button"
                       className="btn btn-primary btn-sm library-empty-cta"
@@ -954,7 +950,7 @@ export default function FileLibraryPage() {
                             </span>
                             <span className="lib-row-name">{folder.name}</span>
                             {folder.protected && (
-                              <span className="lib-auto-badge" title="시스템이 자동 생성한 폴더">
+                              <span className="lib-auto-badge" title="자동 생성 폴더">
                                 <Icon name="lock" />
                                 자동생성
                               </span>
@@ -977,7 +973,7 @@ export default function FileLibraryPage() {
                                   <button
                                     type="button"
                                     className="btn btn-sm btn-outline lib-lock-btn"
-                                    title="관리자 — 클릭하면 잠금을 일시 해제합니다 (수정·삭제 가능)"
+                                    title="관리자. 클릭하면 잠금 일시 해제"
                                     aria-label="잠금 해제"
                                     onClick={(e) => toggleFolderLock(folder, e)}
                                   >
@@ -1133,7 +1129,7 @@ export default function FileLibraryPage() {
             autoFocus
           />
           {selectedFolderId && (
-            <p className="form-hint">"{folders.find((f) => f.id === selectedFolderId)?.name}" 안에 추가됩니다.</p>
+            <p className="form-hint">"{folders.find((f) => f.id === selectedFolderId)?.name}" 안에 추가</p>
           )}
         </div>
         <div className="modal-actions">
@@ -1186,7 +1182,7 @@ export default function FileLibraryPage() {
             )}
           </div>
           <small className="text-muted">
-            확장자({splitExt(fileRenameTarget?.name || '').ext || '없음'})는 자동으로 유지됩니다.
+            확장자({splitExt(fileRenameTarget?.name || '').ext || '없음'})는 그대로 유지됩니다.
           </small>
         </div>
         <div className="modal-actions">

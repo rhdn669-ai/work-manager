@@ -31,17 +31,17 @@ export default function UserMenu() {
       clearBio();
       setBioOn(false);
       setOpen(false);
-      toast('지문 로그인이 해제되었습니다.');
+      toast('지문 로그인 해제');
       return;
     }
     try {
       await registerBio(userProfile);
       setBioOn(true);
       setOpen(false);
-      toast('이 기기에서 지문 로그인이 설정되었습니다.');
+      toast('지문 로그인 설정됨');
     } catch (err) {
-      if (err?.name === 'NotAllowedError') toast('지문 등록이 취소되었습니다.', 'error');
-      else toast(err?.message || '지문 등록에 실패했습니다.', 'error');
+      if (err?.name === 'NotAllowedError') toast('지문 등록 취소', 'error');
+      else toast(err?.message || '지문 등록 실패', 'error');
     }
   }
 

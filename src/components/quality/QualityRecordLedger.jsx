@@ -70,7 +70,7 @@ export default function QualityRecordLedger({ formKey, docNo }) {
       await updateRecord(id, rest);
     } catch (err) {
       console.error('[qualityRecords] 셀 저장 실패:', err);
-      toast('저장 중 오류가 발생했습니다', 'error', 0);
+      toast('저장 실패. 다시 시도해 주세요', 'error', 0);
     }
   };
 
@@ -116,7 +116,7 @@ export default function QualityRecordLedger({ formKey, docNo }) {
     if (
       !(await confirm(
         `${year}년 품질목표 기본안 ${QUALITY_GOAL_SEED.length}건을 넣을까요?
-` + '출하검사 불량률만 원본 값이고 나머지 4건은 임의로 잡은 값입니다 — 넣은 뒤 사내 기준에 맞게 고쳐 주세요.',
+` + '출하검사 불량률만 원본 값이고 나머지 4건은 임의 값입니다. 넣은 뒤 사내 기준에 맞게 고쳐 주세요.',
       ))
     )
       return;
@@ -130,9 +130,9 @@ export default function QualityRecordLedger({ formKey, docNo }) {
           remarks: `[${source}] ${rest.remarks}`,
         });
       }
-      toast(`기본안 ${QUALITY_GOAL_SEED.length}건을 넣었습니다. 목표값을 확인해 주세요.`, 'success', 0);
+      toast(`기본안 ${QUALITY_GOAL_SEED.length}건 등록. 목표값을 확인해 주세요`, 'success', 0);
     } catch {
-      toast('기본안 등록 중 오류가 발생했습니다', 'error', 0);
+      toast('기본안 등록 실패. 다시 시도해 주세요', 'error', 0);
     }
   };
 
@@ -152,7 +152,7 @@ export default function QualityRecordLedger({ formKey, docNo }) {
         );
       await addRecord(formKey, seed);
     } catch {
-      toast('행 추가 중 오류가 발생했습니다', 'error', 0);
+      toast('행 추가 실패. 다시 시도해 주세요', 'error', 0);
     }
   };
 
@@ -174,9 +174,9 @@ export default function QualityRecordLedger({ formKey, docNo }) {
     if (!(await confirm(`${r.recordNo || `${r.itemName || ''} 행`}을(를) 휴지통으로 보내시겠습니까?`))) return;
     try {
       await trashRecord(r, `${def.title} ${r.recordNo}`, userProfile?.name || '');
-      toast('휴지통으로 이동했습니다.', 'success', 0);
+      toast('휴지통으로 이동', 'success', 0);
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error', 0);
+      toast('삭제 실패. 다시 시도해 주세요', 'error', 0);
     }
   };
 
@@ -190,9 +190,9 @@ export default function QualityRecordLedger({ formKey, docNo }) {
         await trashRecord(r, `${def.title} ${r.recordNo}`, userProfile?.name || '');
       }
       setPick(new Set());
-      toast('휴지통으로 이동했습니다.', 'success', 0);
+      toast('휴지통으로 이동', 'success', 0);
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error', 0);
+      toast('삭제 실패. 다시 시도해 주세요', 'error', 0);
     }
   };
 
@@ -210,7 +210,7 @@ export default function QualityRecordLedger({ formKey, docNo }) {
               type="button"
               className="btn btn-sm btn-outline"
               disabled={view.length === 0}
-              title={view.length === 0 ? '출력할 내용이 없습니다' : `${view.length}건이 담긴 대장을 출력합니다`}
+              title={view.length === 0 ? '출력할 내용 없음' : `${view.length}건 출력`}
               onClick={() => setPrinting(view)}
             >
               <Icon name="doc" className="btn-ic" />
@@ -221,7 +221,7 @@ export default function QualityRecordLedger({ formKey, docNo }) {
               type="button"
               className="btn btn-sm btn-outline"
               disabled={checked.size === 0}
-              title={checked.size === 0 ? '출력할 행을 왼쪽 체크박스로 선택하세요' : `${checked.size}건 출력`}
+              title={checked.size === 0 ? '출력할 행을 왼쪽 체크박스로 선택' : `${checked.size}건 출력`}
               onClick={() => setPrinting(view.filter((r) => checked.has(r.id)))}
             >
               <Icon name="doc" className="btn-ic" />
@@ -254,7 +254,7 @@ export default function QualityRecordLedger({ formKey, docNo }) {
       {editMode && pick.size > 0 && (
         <div className="sel-bar">
           <span className="sel-count">
-            <strong>{pick.size}</strong>건 골랐습니다
+            <strong>{pick.size}</strong>건 선택
           </span>
           <button type="button" className="btn btn-sm btn-danger" onClick={deletePicked}>
             <Icon name="trash" className="btn-ic" />
@@ -335,7 +335,7 @@ export default function QualityRecordLedger({ formKey, docNo }) {
                     <input
                       type="checkbox"
                       aria-label="전체 선택"
-                      title="전체 선택 — 출력하려면 먼저 선택하세요"
+                      title="전체 선택"
                       checked={view.length > 0 && checked.size === view.length}
                       onChange={(e) => setChecked(e.target.checked ? new Set(view.map((r) => r.id)) : new Set())}
                     />
@@ -437,7 +437,7 @@ export default function QualityRecordLedger({ formKey, docNo }) {
                       {r.sourceType === 'production' && (
                         <span
                           className="q-locked"
-                          title="생산현황에서 자동으로 만들어진 기록입니다. 생산현황에서 불량을 지우면 여기서도 정리됩니다."
+                          title="생산현황에서 자동 생성된 기록. 생산현황에서 불량을 지우면 함께 정리됨"
                         >
                           생산현황에서 삭제
                         </span>
@@ -489,8 +489,8 @@ export default function QualityRecordLedger({ formKey, docNo }) {
                   <td colSpan={cols.length + (hasVerdict ? 2 : 1) + (isLedger ? 1 : 2) + (editMode ? 1 : 0)}>
                     <div className="q-todo">
                       <Icon name="doc" style={{ width: 34, height: 34 }} />
-                      <b>등록된 항목이 없습니다</b>
-                      <p>우측 상단 「{isLedger ? '행 추가' : '신규'}」로 첫 항목을 등록하세요.</p>
+                      <b>항목 없음</b>
+                      <p>우측 상단 {isLedger ? '행 추가' : '신규'} 버튼으로 등록</p>
                     </div>
                   </td>
                 </tr>

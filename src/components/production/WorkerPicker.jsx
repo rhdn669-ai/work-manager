@@ -17,7 +17,7 @@ export default function WorkerPicker({ workers = [], value = '', onPick, emptyHi
     return (
       <div className="wk-empty">
         <Icon name="users" />
-        <p>{emptyHint || '작업자 명단이 비어 있습니다. 관리자가 「작업자 명단」에서 이름을 넣어 주세요.'}</p>
+        <p>{emptyHint || '작업자 명단 없음. 관리자가 작업자 명단에서 등록해 주세요.'}</p>
       </div>
     );
   }
@@ -49,7 +49,7 @@ export default function WorkerPicker({ workers = [], value = '', onPick, emptyHi
             <span className="wk-label">{w.name}</span>
           </button>
         ))}
-        {shown.length === 0 && <p className="wk-none">「{q.trim()}」 이름이 없습니다</p>}
+        {shown.length === 0 && <p className="wk-none">"{q.trim()}" 이름 없음</p>}
       </div>
     </div>
   );

@@ -137,7 +137,7 @@ function SortablePurchaseCard({ p, dragEnabled, onOpen, onEdit }) {
             type="button"
             className="po-card__drag"
             aria-label="드래그하여 순서 변경"
-            title="드래그하여 순서 변경"
+            title="끌어서 순서 변경"
             onClick={(e) => e.stopPropagation()}
             {...attributes}
             {...listeners}
@@ -304,7 +304,7 @@ function KanbanCard({ p, dragEnabled, editMode, checked, onCheck, onOpen, onEdit
             className="btn btn-sm btn-outline"
             onClick={(e) => onEdit(e, p)}
             disabled={!editMode}
-            title={editMode ? '' : '고칠 권한이 없습니다'}
+            title={editMode ? '' : '수정 권한 없음'}
           >
             수정
           </button>
@@ -337,11 +337,7 @@ function KanbanColumn({ col, cards, dragEnabled, editMode, pick, onCheck, onOpen
             onClose={onClose}
           />
         ))}
-        {cards.length === 0 && (
-          <div className="kb-col__empty">
-            {dragEnabled ? '여기로 카드를 끌어다 놓으세요' : '해당 상태의 발주가 없습니다'}
-          </div>
-        )}
+        {cards.length === 0 && <div className="kb-col__empty">{dragEnabled ? '카드를 끌어 놓기' : '발주 없음'}</div>}
       </div>
     </div>
   );
@@ -418,9 +414,9 @@ export default function PurchaseListPage() {
       setNoteDraft('');
       setNoteEditId(null);
       setNoteModalOpen(false);
-      toast(editing ? '참고 사항을 수정했습니다.' : '참고 사항을 추가했습니다.', 'success', 0);
+      toast(editing ? '참고 사항 수정됨' : '참고 사항 추가됨', 'success', 0);
     } catch {
-      toast(editing ? '수정 중 오류가 발생했습니다.' : '추가 중 오류가 발생했습니다.', 'error', 0);
+      toast(editing ? '수정 실패. 다시 시도해 주세요' : '추가 실패. 다시 시도해 주세요', 'error', 0);
     } finally {
       setNoteSaving(false);
     }
@@ -434,9 +430,9 @@ export default function PurchaseListPage() {
     if (!(await confirm('이 참고 사항을 삭제할까요?'))) return;
     try {
       await removePurchaseNote(id);
-      toast('삭제했습니다.');
+      toast('삭제됨');
     } catch {
-      toast('삭제 중 오류가 발생했습니다.', 'error', 0);
+      toast('삭제 실패. 다시 시도해 주세요', 'error', 0);
     }
   }
 
@@ -624,7 +620,7 @@ export default function PurchaseListPage() {
         navigate(`/admin/purchase/${ref.id}`);
       }
     } catch {
-      toast((editingId ? '수정' : '등록') + ' 중 오류가 발생했습니다', 'error');
+      toast((editingId ? '수정' : '등록') + ' 실패. 다시 시도해 주세요', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -642,7 +638,7 @@ export default function PurchaseListPage() {
       setFactories(cleaned);
       setFactoryModalOpen(false);
     } catch {
-      toast('저장 중 오류가 발생했습니다', 'error');
+      toast('저장 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -691,9 +687,9 @@ export default function PurchaseListPage() {
       }
       setPurchases((prev) => prev.filter((x) => !pick.has(x.id)));
       setPick(new Set());
-      toast(`${targets.length}건을 휴지통으로 옮겼습니다.`);
+      toast(`${targets.length}건 휴지통으로 이동`);
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -708,7 +704,7 @@ export default function PurchaseListPage() {
     const card = purchases.find((p) => p.id === cardId);
     // 결제대기는 저장 상태가 아니라 결제 요청으로 정해지는 칸 — 끌어다 놓아 바꾸지 않는다
     if (newStatus === 'payWait') {
-      toast('결제대기는 발주서 상세에서 「결제 요청」을 하면 저절로 옮겨집니다.', 'error');
+      toast('결제대기는 발주서 상세에서 결제 요청 시 자동으로 옮겨집니다.', 'error');
       return;
     }
     if (!card || !BOARD_COLS.some((c) => c.key === newStatus) || (card.status || 'ordered') === newStatus) return;
@@ -718,14 +714,14 @@ export default function PurchaseListPage() {
       title: '상태 변경',
       message:
         `"${card.title}"\n상태를 [${oldLabel}] → [${newLabel}] 로 변경할까요?\n\n` +
-        '※ 실제 입고·정산 수량 내역은 상세 페이지에서 관리됩니다. 보드 상태는 관리용 표시입니다.',
+        '※ 입고·정산 수량은 상세 페이지 기준입니다. 보드 상태는 관리용 표시입니다.',
     });
     if (!ok) return; // 취소 시 카드는 원래 열에 그대로 (상태 변경 안 함)
     setPurchases((prev) => prev.map((p) => (p.id === cardId ? { ...p, status: newStatus } : p)));
     try {
       await setPurchaseStatus(cardId, newStatus);
     } catch {
-      toast('상태 변경 중 오류가 발생했습니다', 'error');
+      toast('상태 변경 실패. 다시 시도해 주세요', 'error');
       // 실패 시 원복
       setPurchases((prev) => prev.map((p) => (p.id === cardId ? { ...p, status: card.status } : p)));
     }
@@ -736,15 +732,15 @@ export default function PurchaseListPage() {
       title: '발주 종결',
       message: `"${p.title}"
 
-종결하면 보드에서 빠지고 종결 목록으로 옮겨집니다.
-삭제가 아니므로 종결 목록에서 언제든 되돌릴 수 있습니다.`,
+종결하면 보드에서 빠지고 종결 목록으로 이동합니다.
+종결 목록에서 되돌릴 수 있습니다.`,
     });
     if (!ok) return;
     setPurchases((prev) => prev.map((x) => (x.id === p.id ? { ...x, status: 'closed' } : x)));
     try {
       await setPurchaseStatus(p.id, 'closed', { closedAt: new Date() });
     } catch {
-      toast('종결 처리 중 오류가 발생했습니다', 'error');
+      toast('종결 처리 실패. 다시 시도해 주세요', 'error');
       setPurchases((prev) => prev.map((x) => (x.id === p.id ? { ...x, status: p.status } : x)));
     }
   }
@@ -775,7 +771,7 @@ export default function PurchaseListPage() {
             type="button"
             className="btn btn-sm btn-outline"
             onClick={() => setMailTplOpen(true)}
-            title="발주 요청 메일에 들어가는 공통 본문을 고칩니다"
+            title="발주 요청 메일 공통 본문 수정"
           >
             <Icon name="mail" className="btn-ic" />
             메일 공통 문구
@@ -784,7 +780,7 @@ export default function PurchaseListPage() {
             type="button"
             className="btn btn-sm btn-outline"
             onClick={() => setRegenOpen(true)}
-            title="자료실 발주이력에 저장된 발주서를 현재 내부용 양식(계좌+현장명)으로 일괄 재생성합니다"
+            title="자료실 발주이력의 발주서를 내부용 양식(계좌+현장명)으로 일괄 재생성"
           >
             <Icon name="archive" className="btn-ic" />
             저장본 일괄 재생성
@@ -803,7 +799,7 @@ export default function PurchaseListPage() {
       {editMode && pick.size > 0 && (
         <div className="sel-bar no-print">
           <span className="sel-count">
-            <strong>{pick.size}</strong>건 골랐습니다
+            <strong>{pick.size}</strong>건 선택
           </span>
           <button type="button" className="btn btn-sm btn-danger" onClick={deletePicked}>
             <Icon name="trash" className="btn-ic" />
@@ -881,7 +877,7 @@ export default function PurchaseListPage() {
             ))}
           </ul>
         ) : (
-          <p className="pur-note-empty">등록된 참고 사항이 없습니다. "추가"로 한 건씩 등록하세요.</p>
+          <p className="pur-note-empty">참고 사항 없음</p>
         )}
       </div>
 
@@ -979,9 +975,7 @@ export default function PurchaseListPage() {
           </div>
         </DndContext>
       ) : filtered.length === 0 ? (
-        <p className="purchase-empty">
-          {openPurchases.length === 0 ? '등록된 구매 건이 없습니다.' : '해당 조건의 구매 건이 없습니다.'}
-        </p>
+        <p className="purchase-empty">{openPurchases.length === 0 ? '구매 건 없음' : '조건에 맞는 구매 건 없음'}</p>
       ) : (
         <div className="table-scroll-x pur-table-wrap">
           <table className="table pur-table">
@@ -1123,7 +1117,7 @@ export default function PurchaseListPage() {
                                 className="btn btn-sm btn-outline"
                                 onClick={(e) => openEdit(e, p)}
                                 disabled={!editMode}
-                                title={editMode ? '' : '고칠 권한이 없습니다'}
+                                title={editMode ? '' : '수정 권한 없음'}
                               >
                                 수정
                               </button>
@@ -1142,7 +1136,7 @@ export default function PurchaseListPage() {
       )}
       {dragEnabled && filtered.length > 1 && (
         <p className="field-hint no-print" style={{ marginTop: 8, fontSize: '12px' }}>
-          핸들을 끌어 순서를 변경할 수 있습니다.
+          핸들을 끌어 순서 변경
         </p>
       )}
 
@@ -1168,7 +1162,7 @@ export default function PurchaseListPage() {
               type="text"
               value={form.subtitle}
               onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
-              placeholder="현장명 등 내부 식별용 — 업체 발송물에는 표시되지 않습니다"
+              placeholder="현장명 등 내부 식별용 (업체 발송물에는 미표시)"
             />
           </div>
 
@@ -1221,7 +1215,7 @@ export default function PurchaseListPage() {
               placeholder="납품 장소 주소 (발주서에 표시)"
               style={{ marginTop: 8 }}
             />
-            <p className="field-hint">공장을 선택하면 주소가 자동으로 채워집니다. 직접 수정도 가능합니다.</p>
+            <p className="field-hint">공장을 선택하면 주소 자동 입력. 직접 수정 가능</p>
           </div>
 
           <div className="form-group">
@@ -1232,7 +1226,7 @@ export default function PurchaseListPage() {
               value={form.deliveryDue}
               onChange={(e) => setForm({ ...form, deliveryDue: e.target.value })}
             />
-            <p className="field-hint">날짜 또는 "협의·긴급" 등 자유 입력. 비워두면 발주서에 "협의"로 표시됩니다.</p>
+            <p className="field-hint">날짜 또는 "협의·긴급" 등 자유 입력. 비우면 발주서에 "협의"로 표시</p>
           </div>
 
           {/* 담당자는 로그인한 직원으로 자동 들어간다. 다른 사람 이름으로 내보내는 것은 관리자만. */}
@@ -1244,7 +1238,7 @@ export default function PurchaseListPage() {
                 value={`${form.contactName}${form.contactPhone ? ` · ${form.contactPhone}` : ''}`}
                 readOnly
               />
-              <p className="field-hint">발주서에 나갈 담당자입니다. 로그인한 직원으로 들어갑니다.</p>
+              <p className="field-hint">발주서 담당자. 기본값은 로그인한 직원</p>
             </div>
           )}
           {isAdmin && (
@@ -1294,8 +1288,8 @@ export default function PurchaseListPage() {
 
           <p className="field-hint">
             {editingId
-              ? '제목·프로젝트·납기·담당자 등 기본정보를 수정합니다. 품목·수량·단가는 상세 페이지에서 관리합니다.'
-              : '등록 즉시 상세 페이지로 이동합니다. 거기서 품목·수량·단가를 추가하세요. 구매처는 첫 품목의 기본 구매처에서 자동 적용됩니다.'}
+              ? '제목·프로젝트·납기·담당자 등 기본정보 수정. 품목·수량·단가는 상세 페이지에서 관리'
+              : '등록하면 상세 페이지로 이동. 품목·수량·단가는 거기서 추가. 구매처는 첫 품목의 기본 구매처로 자동 적용'}
           </p>
 
           <div className="modal-actions">
@@ -1314,7 +1308,7 @@ export default function PurchaseListPage() {
       )}
 
       <Modal isOpen={factoryModalOpen} onClose={() => setFactoryModalOpen(false)} title="공장 관리">
-        <p className="field-hint">납품 장소 프리셋을 설정합니다. 발주서에서 공장을 선택하면 주소가 자동 입력됩니다.</p>
+        <p className="field-hint">납품 장소 프리셋. 발주서에서 공장을 고르면 주소 자동 입력</p>
         {/* 입력칸은 다른 창과 같은 form-group 규격으로 (2026-09-05 대표님 「입력칸 이상함」) */}
         <div className="factory-rows">
           {factoryForm.map((f, i) => (
@@ -1352,7 +1346,7 @@ export default function PurchaseListPage() {
           ))}
           {factoryForm.length === 0 && (
             <p className="text-muted" style={{ fontSize: 13 }}>
-              등록된 공장이 없습니다.
+              공장 없음
             </p>
           )}
         </div>

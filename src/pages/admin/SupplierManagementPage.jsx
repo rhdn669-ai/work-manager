@@ -121,7 +121,7 @@ export default function SupplierManagementPage() {
         const label = files.length > 1 ? `(${i + 1}/${files.length}) ` : '';
         const { parsed, usedOcr: o } = await extractBizInfo(files[i], (stage, progress) => {
           if (stage === 'reading') setPdfStatus(`${label}PDF 읽는 중…`);
-          else if (stage === 'rendering') setPdfStatus(`${label}스캔 감지 — 이미지 변환 중…`);
+          else if (stage === 'rendering') setPdfStatus(`${label}스캔 감지. 이미지 변환 중…`);
           else if (stage === 'ocr') setPdfStatus(`${label}OCR 인식 중… ${Math.round((progress || 0) * 100)}%`);
         });
         usedOcr = usedOcr || o;
@@ -141,14 +141,14 @@ export default function SupplierManagementPage() {
       if (!got) {
         setPdfStatus('');
         alert(
-          `정보를 충분히 읽지 못했습니다${usedOcr ? ' (OCR 시도함)' : ''}. 직접 확인·입력해 주세요. 파일은 자료실에 보관됩니다.`,
+          `정보를 충분히 읽지 못함${usedOcr ? ' (OCR 시도)' : ''}. 직접 입력해 주세요. 파일은 자료실에 보관됩니다.`,
         );
       } else {
         setPdfStatus(usedOcr ? 'OCR로 자동 입력됨 (값 확인 권장)' : '자동 입력됨');
       }
     } catch {
       setPdfStatus('');
-      toast('PDF 처리 중 오류가 발생했습니다', 'error', 0);
+      toast('PDF 처리 실패', 'error', 0);
     } finally {
       setPdfBusy(false);
     }
@@ -186,7 +186,7 @@ export default function SupplierManagementPage() {
       setPdfFiles([]);
       await loadData();
     } catch {
-      toast('처리 중 오류가 발생했습니다', 'error');
+      toast('처리 실패. 다시 시도해 주세요', 'error');
       setSubmitting(false);
       return;
     }
@@ -205,7 +205,7 @@ export default function SupplierManagementPage() {
           );
         }
       } catch {
-        toast('PDF 자료실 보관 중 오류가 발생했습니다', 'error');
+        toast('PDF 자료실 보관 실패', 'error');
       }
     }
   }
@@ -245,10 +245,10 @@ export default function SupplierManagementPage() {
         await trashSupplierNoConfirm(s);
       }
       setPick(new Set());
-      toast(`${targets.length}건을 휴지통으로 옮겼습니다.`);
+      toast(`${targets.length}건을 휴지통으로 이동했습니다`);
       await loadData();
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -273,7 +273,7 @@ export default function SupplierManagementPage() {
       {editMode && pick.size > 0 && (
         <div className="sel-bar">
           <span className="sel-count">
-            <strong>{pick.size}</strong>건 골랐습니다
+            <strong>{pick.size}</strong>건 선택
           </span>
           <button type="button" className="btn btn-sm btn-danger" onClick={deletePicked}>
             <Icon name="trash" className="btn-ic" />
@@ -304,9 +304,7 @@ export default function SupplierManagementPage() {
       </div>
 
       {filtered.length === 0 ? (
-        <p className="purchase-empty">
-          {suppliers.length === 0 ? '등록된 구매처가 없습니다.' : '검색 결과가 없습니다.'}
-        </p>
+        <p className="purchase-empty">{suppliers.length === 0 ? '구매처 없음' : '검색 결과 없음'}</p>
       ) : (
         <div className="table-scroll-x">
           <table className="table cards-sm supplier-table">
@@ -428,7 +426,7 @@ export default function SupplierManagementPage() {
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title={editTarget ? '구매처 수정' : '구매처 추가'}>
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label>파일 첨부 — 사업자등록증·통장사본 (PDF·사진, 자동 입력 + 자료실 보관)</label>
+            <label>파일 첨부: 사업자등록증·통장사본 (PDF·사진)</label>
             <div
               className={`pdf-dropzone ${pdfDragOver ? 'is-over' : ''} ${pdfBusy ? 'is-busy' : ''}`}
               onClick={() => !pdfBusy && pdfInputRef.current?.click()}
@@ -467,8 +465,8 @@ export default function SupplierManagementPage() {
               {pdfBusy
                 ? pdfStatus || '파일 처리 중…'
                 : pdfFiles.length
-                  ? `${pdfStatus ? pdfStatus + ' · ' : ''}${pdfFiles.map((f) => f.name).join(', ')} — 저장 시 자료실 "거래처 정보/${normalizeCompany(form.name) || form.name.trim() || '상호'}" 폴더에 보관됩니다.`
-                  : '사업자등록증·통장사본을 한 번에(PDF든 사진이든) 첨부하면 둘 다 인식해 상호·대표자·사업자번호·은행·계좌를 채웁니다. 텍스트·스캔·사진 모두 가능(스캔·사진은 OCR).'}
+                  ? `${pdfStatus ? pdfStatus + ' · ' : ''}${pdfFiles.map((f) => f.name).join(', ')} · 저장 시 자료실 "거래처 정보/${normalizeCompany(form.name) || form.name.trim() || '상호'}" 폴더에 보관`
+                  : '사업자등록증·통장사본을 함께 첨부하면 상호·대표자·사업자번호·은행·계좌를 채웁니다. 스캔·사진은 OCR.'}
             </p>
           </div>
           <div className="form-group">
@@ -643,18 +641,18 @@ export default function SupplierManagementPage() {
                 틀리므로 다시 고르게 한다 (2026-08-28 대표님) */}
             {form.paymentTermType === 'prepaid' ? (
               <small className="field-warn">
-                선결제가 <strong>발주시</strong>·<strong>입고전</strong> 두 종류로 나뉘었습니다. 어느 쪽인지 다시 골라
-                주세요 — 기준일이 발주일이냐 입고일이냐가 갈립니다.
+                선결제가 <strong>발주시</strong>·<strong>입고전</strong>으로 나뉘었습니다. 다시 골라 주세요. 기준일이
+                발주일인지 입고일인지가 갈립니다.
               </small>
             ) : (
               <small className="text-muted">
                 {form.paymentTermType === 'prepaidOrder'
-                  ? '돈을 먼저 보내야 물건이 오는 업체입니다. 마감일·마감 달이 발주일 기준으로 채워지고, 결제 요청 전이면 발주서에서 알려 줍니다.'
+                  ? '선결제 업체. 마감일·마감 달은 발주일 기준'
                   : form.paymentTermType === 'prepaidArrival'
-                    ? '물건 오기 직전에 보내는 업체입니다. 마감일·마감 달이 입고 완료일 기준으로 채워집니다.'
+                    ? '입고 직전 결제 업체. 마감일·마감 달은 입고 완료일 기준'
                     : paymentTermLabel(form)
-                      ? `발주 결제 요청 시 마감일이 「${paymentTermLabel(form)}」로 자동 계산됩니다.`
-                      : '지정하면 발주 결제 요청 시 마감일이 자동으로 채워집니다.'}
+                      ? `결제 요청 마감일: ${paymentTermLabel(form)}`
+                      : '지정하면 결제 요청 마감일이 자동 입력됩니다.'}
               </small>
             )}
           </div>

@@ -30,7 +30,7 @@ export default function MemoCell({ value = '', onSave, readOnly = false, title =
         className={`memo-cell${has ? ' has-text' : ''}`}
         onClick={start}
         disabled={readOnly}
-        title={has ? value : readOnly ? '' : '눌러서 비고를 적습니다'}
+        title={has ? value : readOnly ? '' : '비고 입력'}
         aria-label={ariaLabel || title}
       >
         {has ? value : readOnly ? '' : '메모'}

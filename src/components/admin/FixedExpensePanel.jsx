@@ -71,7 +71,7 @@ export default function FixedExpensePanel({ year, month, items, onChange, saving
       </div>
 
       {items.length === 0 ? (
-        <div className="fixed-expense-empty">등록된 고정지출이 없습니다. 항목을 추가하세요.</div>
+        <div className="fixed-expense-empty">고정지출 없음</div>
       ) : (
         <ul className="fixed-expense-list">
           {items.map((it) => {

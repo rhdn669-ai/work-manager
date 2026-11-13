@@ -149,7 +149,7 @@ export default function ShortagePage({ embedded = false, company: companyProp = 
         setBomByProject((prev) => ({ ...prev, ...Object.fromEntries(pairs) }));
       })
       .catch(() => {
-        if (alive) toast('BOM 을 불러오지 못했습니다', 'error');
+        if (alive) toast('BOM 불러오기 실패', 'error');
       });
     return () => {
       alive = false;
@@ -351,11 +351,11 @@ export default function ShortagePage({ embedded = false, company: companyProp = 
       const ok = document.execCommand('copy');
       ta.remove();
       if (!ok) {
-        toast('복사에 실패했습니다', 'error');
+        toast('복사 실패', 'error');
         return;
       }
     }
-    toast(`${list.length}건을 복사했습니다 — 발주서 「품목 불러오기」에 붙여넣으세요`, 'success');
+    toast(`${list.length}건 복사됨. 발주서 품목 불러오기에 붙여넣으세요`, 'success');
   };
 
   const back = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/production', { replace: true }));
@@ -467,7 +467,7 @@ export default function ShortagePage({ embedded = false, company: companyProp = 
           </div>
           <div className="admin-stat-sub">
             {pickIds
-              ? '고른 호기 가운데 — 집계에 넣음'
+              ? '고른 호기만 집계'
               : waiting > 0
                 ? `집계에서 내림 · 아직 시작 안 함 ${waiting}대`
                 : '집계에서 내림'}
@@ -501,11 +501,7 @@ export default function ShortagePage({ embedded = false, company: companyProp = 
                 <th scope="col" className="pmat-num">
                   부족
                 </th>
-                <th
-                  scope="col"
-                  className="pmat-num"
-                  title="재고 화면의 「보유수량」과 같은 숫자 — 여기서 꺼내 쓸 수 있습니다"
-                >
+                <th scope="col" className="pmat-num" title="재고 화면의 보유수량과 같은 숫자">
                   재고
                 </th>
                 <th scope="col">모자란 호기</th>
@@ -553,13 +549,13 @@ export default function ShortagePage({ embedded = false, company: companyProp = 
       ) : (
         <div className="card sht-empty no-print">
           <Icon name="check" className="sht-empty-ic" />
-          <strong>모자란 구성품이 없습니다</strong>
+          <strong>모자란 구성품 없음</strong>
           <span>
             {started.length === 0
-              ? '아직 수량을 적기 시작한 호기가 없습니다 — 호기 체크에서 수량을 적으면 여기에 모입니다'
+              ? '수량 입력된 호기 없음'
               : linked.length === 0
-                ? `체크 중인 ${started.length}대가 모두 배정 완료입니다`
-                : `${linked.length}대의 ${supplyTab === MADE ? MADE : supplyTab === 'free' ? '사급' : '도급'} 구성품이 전부 들어왔습니다`}
+                ? `체크 중인 ${started.length}대 모두 배정 완료`
+                : `${linked.length}대 ${supplyTab === MADE ? MADE : supplyTab === 'free' ? '사급' : '도급'} 구성품 모두 입고`}
           </span>
         </div>
       )}
@@ -641,7 +637,7 @@ export default function ShortagePage({ embedded = false, company: companyProp = 
               className="fstock-search sht-pick-q"
               value={pickQ}
               onChange={(e) => setPickQ(e.target.value)}
-              placeholder="찾기 — 번호 또는 범위 221~272"
+              placeholder="번호 또는 범위 (221~272)"
               aria-label="호기 찾기"
             />
             {pickQ.trim() && (

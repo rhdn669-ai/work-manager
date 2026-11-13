@@ -70,10 +70,10 @@ export default function ReplyMailModal({ reply, onClose }) {
             replyTo: reply.id || '',
           },
         );
-        toast(`${reply.vendor || addr} 에 회신했습니다`, 'success', 0);
+        toast(`${reply.vendor || addr} 에 회신 완료`, 'success', 0);
       } catch (err) {
         console.error('회신 실패', err);
-        toast(`회신을 보내지 못했습니다 — ${err?.message || err}`, 'error', 0);
+        toast(`회신 실패: ${err?.message || err}`, 'error', 0);
       }
     })();
   }
@@ -105,7 +105,7 @@ export default function ReplyMailModal({ reply, onClose }) {
         <div className="form-group">
           <label htmlFor="reply-body">내용</label>
           <textarea id="reply-body" rows={8} value={body} onChange={(e) => setBody(e.target.value)} autoFocus />
-          <p className="field-hint">아래에 업체가 보낸 원문이 인용되어 함께 나갑니다.</p>
+          <p className="field-hint">업체가 보낸 원문이 아래에 인용됩니다.</p>
         </div>
         <div className="form-group">
           <label>명함</label>

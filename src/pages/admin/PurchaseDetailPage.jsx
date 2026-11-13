@@ -545,7 +545,7 @@ export default function PurchaseDetailPage() {
         getPurchaseConfig(),
       ]);
       if (!p) {
-        alert('해당 구매 건을 찾을 수 없습니다.');
+        alert('구매 건 없음');
         navigate('/admin/purchase');
         return;
       }
@@ -578,7 +578,7 @@ export default function PurchaseDetailPage() {
       });
     } catch (err) {
       console.error(err);
-      toast('불러오기 중 오류가 발생했습니다', 'error');
+      toast('불러오기 실패. 다시 시도해 주세요', 'error');
     } finally {
       if (!silent) setLoading(false);
     }
@@ -636,7 +636,7 @@ export default function PurchaseDetailPage() {
       if (cells.length && navigator.clipboard?.writeText) {
         navigator.clipboard
           .writeText(cells.join('\n'))
-          .then(() => toast(`${cells.length}칸 복사됨 (붙여넣기 가능)`))
+          .then(() => toast(`${cells.length}칸 복사됨`))
           .catch(() => toast('복사 실패', 'error'));
       }
       setTimeout(clear, 800);
@@ -694,7 +694,7 @@ export default function PurchaseDetailPage() {
     // 다시 쓰기 — 처음 담을 때가 아니라 '지금' 남은 재고를 기준으로 한다
     const have = haveOf(ln.itemId);
     if (have <= 0) {
-      toast('창고에 남은 재고가 없습니다', 'error');
+      toast('남은 재고 없음', 'error');
       return;
     }
     const use = Math.min(have, need);
@@ -707,7 +707,7 @@ export default function PurchaseDetailPage() {
     const filled = Number(ln?.stockShort) || 0;
     if (filled <= 0) return;
     updateLine(idx, { qty: Math.max(0, (Number(ln.qty) || 0) - filled), stockShort: 0 });
-    toast(`더했던 ${filled}개를 도로 뺐습니다`);
+    toast(`더했던 ${filled}개 뺌`);
   }
 
   // 세트 내역 고치기 — 옛 발주서엔 타입명 없이 세트 수만 남아 있어 이름을 채워 넣어야 한다
@@ -727,7 +727,7 @@ export default function PurchaseDetailPage() {
     setForm((f) => ({ ...f, setLots: clean, setCount: totalSetCount(clean) }));
     scheduleAutoSave();
     setSetLotsDraft(null);
-    toast(clean.length ? `세트 내역을 ${clean.length}줄로 저장했습니다.` : '세트 내역을 비웠습니다.');
+    toast(clean.length ? `세트 내역 ${clean.length}줄 저장됨` : '세트 내역 비움');
   }
 
   // 발주 수량 변경 모달 열기 (보유자재 있으면 감량)
@@ -748,7 +748,7 @@ export default function PurchaseDetailPage() {
     if (!qtyModal) return;
     const n = Number(String(qtyModal.value).replace(/[^\d]/g, '')) || 0;
     if (qtyModal.receivedQty > 0 && n < qtyModal.receivedQty) {
-      toast(`이미 ${qtyModal.receivedQty}개 입고됨 — 발주 수량을 그보다 작게 할 수 없습니다`, 'error', 0);
+      toast(`이미 ${qtyModal.receivedQty}개 입고됨. 발주 수량을 그보다 작게 할 수 없습니다`, 'error', 0);
       return;
     }
     updateLine(qtyModal.idx, { qty: n });
@@ -781,7 +781,7 @@ export default function PurchaseDetailPage() {
     });
     if (patch) {
       updateLine(priceModal.idx, patch);
-      toast(`단가를 ${priceModal.was.toLocaleString()}원 → ${patch.unitPrice.toLocaleString()}원으로 고쳤습니다`);
+      toast(`단가 ${priceModal.was.toLocaleString()}원 → ${patch.unitPrice.toLocaleString()}원`);
     }
     setPriceModal(null);
   }
@@ -916,10 +916,11 @@ export default function PurchaseDetailPage() {
     const gotQty = Number(formRef.current?.items?.[idx]?.receivedQty) || 0;
     if (gotQty > 0) {
       const nm = formRef.current?.items?.[idx]?.name || '이 품목';
-      if (!(await confirm(`${nm} 은 이미 ${gotQty}개 입고됐습니다.\n지우면 그 입고 기록도 없어집니다. 삭제할까요?`)))
+      if (
+        !(await confirm(`${nm} 은 이미 ${gotQty}개 입고됐습니다.\n삭제하면 입고 기록도 함께 지워집니다. 삭제할까요?`))
+      )
         return;
-    } else if (!skipConfirm && !(await confirm('이 품목 행을 삭제하시겠습니까?\n발주 휴지통에서 복원할 수 있습니다.')))
-      return;
+    } else if (!skipConfirm && !(await confirm('이 품목 행을 삭제할까요?\n발주 휴지통에서 복원 가능'))) return;
     setForm((f) => {
       const removed = f.items[idx];
       const hasContent = (removed?.name || '').trim() || removed?.itemId;
@@ -947,7 +948,7 @@ export default function PurchaseDetailPage() {
       };
     });
     scheduleAutoSave();
-    toast('복원되었습니다.');
+    toast('복원됨');
   }
   function purgeDeletedItem(i) {
     setForm((f) => ({ ...f, deletedItems: (f.deletedItems || []).filter((_, k) => k !== i) }));
@@ -967,7 +968,7 @@ export default function PurchaseDetailPage() {
   async function deletePickedLines() {
     const idxs = Array.from(pickLines).sort((a, b) => b - a);
     if (idxs.length === 0) return;
-    if (!(await confirm(`고른 품목 ${idxs.length}줄을 삭제하시겠습니까?\n발주 휴지통에서 복원할 수 있습니다.`))) return;
+    if (!(await confirm(`고른 품목 ${idxs.length}줄을 삭제할까요?\n발주 휴지통에서 복원 가능`))) return;
     for (const i of idxs) removeLine(i, { skipConfirm: true });
     setPickLines(new Set());
   }
@@ -976,7 +977,7 @@ export default function PurchaseDetailPage() {
   async function clearAllLines() {
     const count = form.items.filter((ln) => (ln.name || '').trim()).length;
     if (count === 0) return;
-    if (!(await confirm(`품목 ${count}개를 모두 삭제하시겠습니까?\n저장하면 반영됩니다.`))) return;
+    if (!(await confirm(`품목 ${count}개를 모두 삭제할까요?\n저장하면 반영됩니다.`))) return;
     setForm((f) => ({ ...f, items: [{ ...EMPTY_LINE }], setCount: 0, setLots: [] }));
     scheduleAutoSave();
   }
@@ -996,7 +997,7 @@ export default function PurchaseDetailPage() {
         const projs = await getBomProjects();
         setBomProjects(projs);
       } catch {
-        toast('BOM 목록 불러오기 중 오류가 발생했습니다', 'error');
+        toast('BOM 목록 불러오기 실패', 'error');
       } finally {
         setBomLoading(false);
       }
@@ -1010,7 +1011,7 @@ export default function PurchaseDetailPage() {
     if (!bomAlsoImport) {
       applyBomLink(`${bp.id}|${variantKey}`);
       setBomModalOpen(false);
-      toast(`${bp.name} 에 걸었습니다 — 입고하면 그 BOM 의 「들어온 양」으로 잡힙니다`, 'success', 0);
+      toast(`${bp.name} BOM에 연결됨`, 'success', 0);
       return;
     }
     const fwd = Math.max(0, Number(bomFwd) || 0);
@@ -1029,7 +1030,7 @@ export default function PurchaseDetailPage() {
       const all = await getBomBySite(bp.id);
       const allItems = bomItemsForVariant(all, variantKey);
       if (!allItems || allItems.length === 0) {
-        alert('해당 BOM에 품목이 없습니다.');
+        alert('BOM에 품목 없음');
         return;
       }
       // 사급은 고객사 제공 자재다. 발주서로 넘어가면 우리가 사게 되고 그대로
@@ -1046,7 +1047,7 @@ export default function PurchaseDetailPage() {
         ? allItems.filter((b) => inKind(b) && (Number(b.qty) || 0) <= 0 && timesOf(b) > 0).length
         : 0;
       if (items.length === 0) {
-        alert(`이 BOM 에는 발주할 ${kindName} 품목이 없습니다.`);
+        alert(`BOM에 발주할 ${kindName} 품목 없음`);
         return;
       }
       const newLines = [...items]
@@ -1104,8 +1105,8 @@ export default function PurchaseDetailPage() {
       setBomModalOpen(false);
       const tail =
         report?.mergedCount > 0
-          ? `품목 ${report.addedCount}개 추가 · 이미 있던 ${report.mergedCount}개는 수량을 더했습니다.`
-          : `품목 ${newLines.length}개를 가져왔습니다.`;
+          ? `품목 ${report.addedCount}개 추가 · 기존 ${report.mergedCount}개 수량 합산`
+          : `품목 ${newLines.length}개 가져옴`;
       // 말없이 빠지면 「왜 몇 개가 없지?」 하게 된다 — 몇 건이 왜 빠졌는지 함께 알린다
       // 다른 갈래(도급↔판금)로 빠진 것도 함께 알린다 — 그쪽은 따로 발주서를 만든다
       const otherName = bomKind === 'made' ? '도급' : '판금';
@@ -1118,12 +1119,12 @@ export default function PurchaseDetailPage() {
       toast(`"${bp.name}"${vLabel ? ` · ${vLabel}` : ''} BOM에서 ${tail}${skipped}`);
       if (needVariant > 0)
         toast(
-          `타입마다 수량이 다른 자재 ${needVariant}개는 담기지 않았습니다 — 타입을 골라서 다시 가져오세요`,
+          `타입마다 수량이 다른 자재 ${needVariant}개는 담기지 않았습니다. 타입을 골라 다시 가져오세요`,
           'error',
           0,
         );
     } catch {
-      toast('BOM 가져오기 중 오류가 발생했습니다', 'error');
+      toast('BOM 가져오기 실패', 'error');
     } finally {
       setBomImporting(false);
     }
@@ -1180,27 +1181,27 @@ export default function PurchaseDetailPage() {
   async function handleClosePurchase() {
     const ok = await confirm({
       title: '발주 종결',
-      message: '종결하면 보드에서 빠지고 종결 목록으로 옮겨집니다. 삭제가 아니므로 언제든 되돌릴 수 있습니다.',
+      message: '보드에서 빠지고 종결 목록으로 옮겨집니다. 삭제가 아니라 언제든 되돌릴 수 있습니다.',
     });
     if (!ok) return;
     try {
       await setPurchaseStatus(id, 'closed', { closedAt: new Date() });
       setPurchase((prev) => ({ ...prev, status: 'closed' }));
-      toast('종결 목록으로 옮겼습니다', 'success');
+      toast('종결 목록으로 이동', 'success');
     } catch {
-      toast('종결 처리 중 오류가 발생했습니다', 'error');
+      toast('종결 실패. 다시 시도해 주세요', 'error');
     }
   }
 
   async function handleReopenPurchase() {
-    const ok = await confirm({ title: '종결 해제', message: '종결을 풀고 결제완료 상태로 되돌립니다.' });
+    const ok = await confirm({ title: '종결 해제', message: '결제완료 상태로 되돌립니다.' });
     if (!ok) return;
     try {
       await setPurchaseStatus(id, 'settled', { closedAt: null });
       setPurchase((prev) => ({ ...prev, status: 'settled' }));
-      toast('보드로 되돌렸습니다', 'success');
+      toast('보드로 복귀', 'success');
     } catch {
-      toast('되돌리는 중 오류가 발생했습니다', 'error');
+      toast('되돌리기 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -1422,14 +1423,14 @@ export default function PurchaseDetailPage() {
       .then((r) => {
         if (r?.missingCompany)
           toast(
-            `BOM 프로젝트「${r.projectName}」에 회사가 없어 재고에 적지 못했습니다 — BOM 화면에서 회사를 정해 주세요`,
+            `BOM 프로젝트「${r.projectName}」에 회사가 없어 재고에 적지 못했습니다. BOM 화면에서 회사를 정해 주세요`,
             'error',
             0,
           );
       })
       .catch((err) => {
         console.error('[재고] 발주 입고 기록 실패', err);
-        toast('재고에 입고를 적지 못했습니다 — 재고 화면에서 확인해 주세요', 'error', 0);
+        toast('재고에 입고 기록 실패. 재고 화면에서 확인해 주세요', 'error', 0);
       });
   };
 
@@ -1451,7 +1452,7 @@ export default function PurchaseDetailPage() {
       await autoSettleAfterReceive(res.status);
       await loadData({ silent: true });
     } catch {
-      toast('입고 처리 중 오류가 발생했습니다', 'error');
+      toast('입고 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -1462,7 +1463,7 @@ export default function PurchaseDetailPage() {
       console.error('자동 정산 실패', err);
       return false;
     });
-    if (settled) toast('입고 완료 — 결제도 모두 끝나 결제완료로 넘겼습니다.', 'success', 0);
+    if (settled) toast('입고 완료. 결제도 끝나 결제완료로 이동', 'success', 0);
   }
 
   async function openBulk(mode) {
@@ -1482,7 +1483,7 @@ export default function PurchaseDetailPage() {
       return q > 0 && r < q;
     }).length;
     if (mode === 'remaining' && remainingCount === 0) {
-      alert('잔여 입고할 라인이 없습니다.');
+      alert('잔여 입고 라인 없음');
       return;
     }
     const msg =
@@ -1503,13 +1504,13 @@ export default function PurchaseDetailPage() {
       await autoSettleAfterReceive(res.status);
       await loadData({ silent: true });
     } catch {
-      toast('일괄 입고 처리 중 오류가 발생했습니다', 'error');
+      toast('일괄 입고 실패. 다시 시도해 주세요', 'error');
     }
   }
 
   async function clearLineReceive(lineIdx) {
     await flushAutoSave();
-    if (!(await confirm('이 라인의 입고 기록을 취소하시겠습니까?'))) return;
+    if (!(await confirm('이 라인의 입고 기록을 취소할까요?'))) return;
     try {
       const prevItems = purchaseRef.current?.items || [];
       const res = await receivePurchaseLine(purchaseRef.current, lineIdx, {
@@ -1521,7 +1522,7 @@ export default function PurchaseDetailPage() {
       noteIntake(prevItems, res.items);
       await loadData({ silent: true });
     } catch {
-      toast('입고 취소 중 오류가 발생했습니다', 'error');
+      toast('입고 취소 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -1539,7 +1540,7 @@ export default function PurchaseDetailPage() {
       await settlePurchase(purchase, userProfile?.name || '');
       await loadData({ silent: true });
     } catch {
-      toast('정산 중 오류가 발생했습니다', 'error');
+      toast('정산 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -1555,7 +1556,7 @@ export default function PurchaseDetailPage() {
       await cancelSettlePurchase(purchase);
       await loadData({ silent: true });
     } catch {
-      toast('정산 취소 중 오류가 발생했습니다', 'error');
+      toast('정산 취소 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -1589,7 +1590,7 @@ export default function PurchaseDetailPage() {
           navigate(`/admin/purchase/${purchaseId}`);
         });
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -1600,7 +1601,7 @@ export default function PurchaseDetailPage() {
       await confirmPurchase(id, userProfile?.name || '');
       await loadData({ silent: true });
     } catch {
-      toast('발주 확정 중 오류가 발생했습니다', 'error');
+      toast('발주 확정 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -1738,7 +1739,7 @@ export default function PurchaseDetailPage() {
     try {
       await confirmPurchase(id, userProfile?.name || '');
       await loadData({ silent: true });
-      toast('모든 업체 메일 발송 완료 — 「발주완료」 상태로 이동했습니다.');
+      toast('모든 업체 메일 발송 완료. 발주완료로 이동');
     } catch (err) {
       console.error('자동 발주 전환 오류:', err);
     }
@@ -1779,7 +1780,7 @@ export default function PurchaseDetailPage() {
     try {
       await setPurchaseReplied(id, userProfile?.name || '');
       await loadData({ silent: true });
-      toast('모든 업체 회신 확인 — 「회신」 상태로 이동했습니다.');
+      toast('모든 업체 회신 확인. 회신으로 이동');
     } catch (err) {
       console.error('자동 회신 전환 오류:', err);
     }
@@ -1910,7 +1911,7 @@ export default function PurchaseDetailPage() {
       };
       purchaseRef.current = { ...(purchaseRef.current || {}), paymentRequested: nextReq };
       setPurchase((prev) => ({ ...prev, paymentRequested: nextReq }));
-      toast('결제 요청했습니다. 마감 리스트와 결제 페이지에서 확인하세요.');
+      toast('결제 요청됨');
     } catch {
       toast('처리 중 오류가 발생했습니다', 'error');
     }
@@ -1926,7 +1927,7 @@ export default function PurchaseDetailPage() {
         purchaseRef.current = { ...(purchaseRef.current || {}), paymentRequested: next };
         return { ...prev, paymentRequested: next };
       });
-      toast('결제 요청을 취소했습니다.');
+      toast('결제 요청 취소됨');
     } catch {
       toast('처리 중 오류가 발생했습니다', 'error');
     }
@@ -2167,7 +2168,7 @@ export default function PurchaseDetailPage() {
     // ★ 안전 가드 — 업체명이 비어 있으면 필터가 무력화되어 "전체 품목"이 첨부될 수 있으므로
     //   발송을 거부한다. (전체 리스트가 한 업체에 나가던 사고의 두 번째 경로 차단)
     if (!supplierName || !String(supplierName).trim()) {
-      toast('업체가 지정되지 않아 발송을 중단했습니다. (전체 발주서 오발송 방지)', 'error');
+      toast('업체 미지정으로 발송 중단', 'error');
       clearPct();
       return;
     }
@@ -2228,7 +2229,7 @@ export default function PurchaseDetailPage() {
           setPrintAccountMode(false);
         }
         if (attachments.length === 0) {
-          toast('발주서 PDF 생성에 실패했습니다. (배포 환경에서만 동작)', 'error', 0);
+          toast('발주서 PDF 생성 실패. 배포 환경에서만 동작합니다', 'error', 0);
           clearPct();
           return;
         }
@@ -2296,7 +2297,7 @@ export default function PurchaseDetailPage() {
           '메일 발송',
         );
         setPct(100);
-        toast(`"${supplierName}" 발주서(PDF 첨부)를 발송했습니다.`, 'success', 0);
+        toast(`"${supplierName}" 발주서 발송됨`, 'success', 0);
         // 발송 이력에도 남긴다. 지금까지는 발주서 안에만 「발송 완료」 표시가 있어
         // 「이 업체에 언제 뭘 보냈더라」를 메일 발송 화면에서 볼 수 없었다
         // (2026-09-01 대표님). 실패해도 메일은 이미 나갔으니 삼킨다.
@@ -2397,7 +2398,7 @@ export default function PurchaseDetailPage() {
         return { ...prev, supplierSent: next };
       });
     } catch {
-      toast('취소 중 오류가 발생했습니다', 'error');
+      toast('취소 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -2603,12 +2604,7 @@ export default function PurchaseDetailPage() {
             </button>
           )}
           {/* 출력은 다른 화면과 같이 머리 줄에 — 우하단 FAB(자료실 저장·PDF 출력) 제거 (2026-09-05 대표님) */}
-          <button
-            type="button"
-            className="btn btn-sm btn-outline"
-            onClick={handlePdfOutput}
-            title="브라우저 인쇄로 발주서를 출력합니다 (인쇄 대화상자에서 'PDF로 저장' 선택 가능)"
-          >
+          <button type="button" className="btn btn-sm btn-outline" onClick={handlePdfOutput} title="발주서 인쇄">
             <Icon name="doc" className="btn-ic" />
             출력
           </button>
@@ -2668,7 +2664,7 @@ export default function PurchaseDetailPage() {
         <div className="purchase-nobom no-print">
           <Icon name="alert" className="btn-ic" />
           <span>
-            이 발주서는 <b>BOM 에 걸려 있지 않습니다</b> — 입고해도 도급 재고의 「들어온 양」으로 잡히지 않습니다.
+            이 발주서는 <b>BOM에 연결되지 않음</b>. 입고해도 도급 재고에 잡히지 않습니다.
           </span>
           <button type="button" className="btn btn-sm btn-primary" onClick={() => openBomModal({ alsoImport: false })}>
             BOM 에 걸기
@@ -2734,8 +2730,7 @@ export default function PurchaseDetailPage() {
           </div>
         </div>
         <p className="field-hint">
-          우측 상단 「품목 불러오기」로 구매 품목을 선택해 추가하세요. 입력 즉시 자동 저장됩니다. 구매처는 첫 품목의
-          기본 구매처로 자동 적용.
+          품목은 우측 상단 「품목 불러오기」로 추가. 입력 즉시 자동 저장. 구매처는 첫 품목의 기본 구매처.
         </p>
         {form.items.length > 0 && (
           <div style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -2857,7 +2852,7 @@ export default function PurchaseDetailPage() {
                       {form.items.length === 0 && (
                         <tr>
                           <td colSpan={16} className="text-muted text-sm" style={{ textAlign: 'center', padding: 16 }}>
-                            품목이 없습니다 — 상단 「품목 불러오기」로 시작하세요.
+                            품목 없음
                           </td>
                         </tr>
                       )}
@@ -2871,12 +2866,12 @@ export default function PurchaseDetailPage() {
                               style={{ textAlign: 'center', padding: 16 }}
                             >
                               {itemView === 'short' && !itemSearch.trim() && itemSupplierFilter === 'all'
-                                ? '부족한 품목이 없습니다 — 모두 들어왔습니다.'
+                                ? '부족한 품목 없음'
                                 : itemView === 'done' && !itemSearch.trim() && itemSupplierFilter === 'all'
-                                  ? '다 들어온 품목이 아직 없습니다.'
+                                  ? '입고 끝난 품목 없음'
                                   : itemSupplierFilter !== 'all' && !itemSearch.trim()
-                                    ? `"${itemSupplierFilter}" 업체 품목이 없습니다.`
-                                    : `"${itemSearch}" 검색 결과가 없습니다.`}
+                                    ? `"${itemSupplierFilter}" 업체 품목 없음`
+                                    : `"${itemSearch}" 검색 결과 없음`}
                             </td>
                           </tr>
                         )}
@@ -2920,8 +2915,8 @@ export default function PurchaseDetailPage() {
                                     value={master?.drawingNo || ln.drawingNo || ''}
                                     title={
                                       master?.drawingNo || ln.drawingNo
-                                        ? `${master?.drawingNo || ln.drawingNo} — 품목·BOM 에서 고칩니다`
-                                        : '품목이나 BOM 에서 도번을 입력하세요'
+                                        ? `${master?.drawingNo || ln.drawingNo} · 품목·BOM에서 수정`
+                                        : '품목이나 BOM에서 도번 입력'
                                     }
                                     placeholder="-"
                                     aria-label="도번"
@@ -2951,7 +2946,7 @@ export default function PurchaseDetailPage() {
                                 <input
                                   className="purchase-line-item bom-readonly-input"
                                   type="text"
-                                  placeholder="‘변경’ 버튼으로 품목 선택"
+                                  placeholder="품목 선택"
                                   value={ln.itemId && master ? master.name : ln.name}
                                   title={ln.itemId && master ? master.name : ln.name || ''}
                                   readOnly
@@ -3101,10 +3096,7 @@ export default function PurchaseDetailPage() {
                               )}
                               {/* 실재고(통 그대로) — 사용가능은 다른 발주서 예약을 뺀 값이라 둘을 따로 보인다 */}
                               {showStock && tongTracked(ln.itemId) && (
-                                <small
-                                  className="stock-real"
-                                  title="통에 실제로 있는 양 — 호기체크에서 채울 때만 줄어듭니다"
-                                >
+                                <small className="stock-real" title="실제 보유 수량. 호기체크에서 채울 때만 줄어듭니다">
                                   실재고 {(Number(tongQty[bin(ln.itemId)]?.qty) || 0).toLocaleString()}
                                 </small>
                               )}
@@ -3210,7 +3202,7 @@ export default function PurchaseDetailPage() {
                                   onClick={() => openItemPickerReplace(idx)}
                                   aria-label="품목 변경"
                                   disabled={cellsLocked}
-                                  title="이 행의 품목을 다른 품목으로 변경"
+                                  title="품목 변경"
                                 >
                                   <Icon name="edit" className="btn-ic" />
                                   변경
@@ -3261,9 +3253,7 @@ export default function PurchaseDetailPage() {
                 {liveList.length}개 업체 · {sentCount}개 발주완료
               </span>
             </label>
-            <p className="field-hint">
-              「메일 발송」을 누르면 그 업체 품목만 담은 발주서가 첨부됩니다. 메일을 보내면 발주완료로 표시됩니다.
-            </p>
+            <p className="field-hint">메일 발송 시 해당 업체 품목만 담은 발주서가 첨부되고 발주완료로 표시됩니다.</p>
             {!isReadOnly && (
               <div className="form-group" style={{ marginBottom: 12 }}>
                 <label>발주서 메일 본문 (공통 문구 — 수정 가능)</label>
@@ -3452,7 +3442,7 @@ export default function PurchaseDetailPage() {
                           )}
                         </td>
                         <td data-label="입고">
-                          <span title="상단 품목 입고 처리가 완료되면 자동으로 반영됩니다">
+                          <span title="상단 품목 입고 완료 시 자동 반영">
                             {recvDone ? (
                               <span className="purchase-badge purchase-badge-instock">
                                 입고 · {fmtDate(recv.latest)}
@@ -3537,10 +3527,7 @@ export default function PurchaseDetailPage() {
                               // 메일 보내기 — 답장 상자의 「메일 다시 발송」도 이걸 부른다
                               const openMail = () => {
                                 if (!sup.email) {
-                                  toast(
-                                    `"${sup.name}"에 등록된 이메일이 없습니다.\n구매처 관리에서 이메일을 먼저 등록해주세요.`,
-                                    'error',
-                                  );
+                                  toast(`"${sup.name}" 이메일 없음.\n구매처 관리에서 먼저 등록해 주세요.`, 'error');
                                   return;
                                 }
                                 openMailPreview(
@@ -3590,7 +3577,7 @@ export default function PurchaseDetailPage() {
                                   className={`btn btn-sm btn-outline purchase-sup-mail${sup.email ? '' : ' is-no-email'}${sendingPct != null ? ' is-sending' : ''}`}
                                   disabled={sendingPct != null}
                                   onClick={openMail}
-                                  title={sup.email ? '발주서 메일 발송' : '이메일 미등록 — 구매처 관리에서 등록하세요'}
+                                  title={sup.email ? '발주서 메일 발송' : '이메일 미등록. 구매처 관리에서 등록'}
                                 >
                                   {sendingPct != null ? `발송 중 ${sendingPct}%` : '메일 발송'}
                                 </button>
@@ -3634,14 +3621,14 @@ export default function PurchaseDetailPage() {
                               <span
                                 className="btn btn-sm purchase-sup-toggle is-static"
                                 style={{ opacity: 0.5 }}
-                                title={`결제는 "${sup.name}" 업체 단위로 위 줄에서 함께 처리됩니다`}
+                                title={`결제는 "${sup.name}" 업체 단위로 위 줄에서 처리`}
                               >
                                 업체 합산
                               </span>
                             ) : paid ? (
                               <span
                                 className="btn btn-sm purchase-sup-toggle is-static po-act-paid"
-                                title={`결제 완료 ${fmtDate(paid.paidAt)} — 결제 페이지에서 처리됨`}
+                                title={`결제 완료 ${fmtDate(paid.paidAt)}`}
                               >
                                 결제완료
                               </span>
@@ -3650,7 +3637,7 @@ export default function PurchaseDetailPage() {
                                 type="button"
                                 className="btn btn-sm po-act-btn--on purchase-sup-toggle"
                                 onClick={() => handleCancelPaymentRequest(sup.name)}
-                                title={`결제 요청됨 ${fmtDate(payReq.requestedAt)} — 클릭 시 요청 취소`}
+                                title={`결제 요청됨 ${fmtDate(payReq.requestedAt)} · 클릭하면 취소`}
                               >
                                 요청 취소
                               </button>
@@ -3663,10 +3650,10 @@ export default function PurchaseDetailPage() {
                                 onClick={() => handleRequestPayment(sup.name, recv.latest)}
                                 title={
                                   payFirstPending(sup)
-                                    ? '발주시 선결제 업체입니다 — 돈을 먼저 보내야 물건이 옵니다. 아직 결제 요청 전입니다'
+                                    ? '발주 시 선결제 업체. 아직 결제 요청 전'
                                     : paidRows.length > 0
-                                      ? `이미 ${paidRows.length}회 결제했습니다. 새로 들어온 ${unpaidLeft.toLocaleString()}원을 요청합니다`
-                                      : '결제를 요청하면 마감 리스트와 결제 페이지에 함께 올라갑니다'
+                                      ? `${paidRows.length}회 결제함. 새로 들어온 ${unpaidLeft.toLocaleString()}원 요청`
+                                      : '결제 요청'
                                 }
                               >
                                 {payFirstPending(sup) && <Icon name="alert" className="btn-ic" />}
@@ -3690,7 +3677,7 @@ export default function PurchaseDetailPage() {
                                 type="button"
                                 className="btn btn-sm btn-outline"
                                 onClick={() => mailOpenRef.current[openReply.key]?.()}
-                                title="발주서 메일을 다시 보냅니다"
+                                title="발주서 메일 다시 발송"
                               >
                                 <Icon name="mail" className="btn-ic" />
                                 메일 다시 발송
@@ -3729,8 +3716,8 @@ export default function PurchaseDetailPage() {
       {(status === 'ordered' || status === 'partial') && (
         <p className="purchase-status-hint screen-only">
           {status === 'partial'
-            ? '부분 입고 진행 중 — 상단의 “일괄 입고” 또는 “잔여 무시하고 입고 마감” 버튼을 사용하세요'
-            : '품목별로 입고 처리하거나 상단 “일괄 입고”로 전체 완료 처리하세요'}
+            ? '부분 입고 중. 상단 “일괄 입고” 또는 “잔여 무시하고 입고 마감”을 누르세요'
+            : '품목별로 입고하거나 상단 “일괄 입고”를 누르세요'}
         </p>
       )}
       {status === 'settled' && (
@@ -3787,7 +3774,7 @@ export default function PurchaseDetailPage() {
                   <label>{isClose ? '종결 대상 라인' : '대상 라인'}</label>
                   <ul className="purchase-recv-bulk-list">
                     {affected.length === 0 ? (
-                      <li className="purchase-recv-bulk-empty">대상 라인이 없습니다.</li>
+                      <li className="purchase-recv-bulk-empty">대상 라인 없음</li>
                     ) : (
                       affected.map((it, i) => {
                         const r = Number(it.receivedQty) || 0;
@@ -3888,7 +3875,7 @@ export default function PurchaseDetailPage() {
                 />
               </div>
             </div>
-            <p className="field-hint">일부만 들어왔으면 수량을 줄여 적으세요. 메모는 품목 줄의 비고 칸에 적습니다.</p>
+            <p className="field-hint">일부만 들어왔으면 수량을 줄여 적으세요. 메모는 비고 칸.</p>
             <div className="modal-actions">
               <button type="button" className="btn btn-outline" onClick={() => setReceiveModal(null)}>
                 취소
@@ -3903,8 +3890,7 @@ export default function PurchaseDetailPage() {
 
       <Modal isOpen={!!setLotsDraft} onClose={() => setSetLotsDraft(null)} title="세트 내역">
         <p className="field-hint" style={{ marginBottom: 12 }}>
-          BOM에서 가져올 때는 저절로 쌓이지만, 예전에 만든 발주서는 타입 구분 없이 세트 수만 남아 있습니다. 타입명을
-          적어 주세요.
+          예전 발주서는 타입 구분 없이 세트 수만 남아 있습니다. 타입명을 적어 주세요.
         </p>
         <div className="po-setlot-list">
           {(setLotsDraft || []).map((l, i) => (
@@ -3977,7 +3963,7 @@ export default function PurchaseDetailPage() {
           {bomLoading ? (
             <p className="purchase-empty">불러오는 중...</p>
           ) : bomPickList.length === 0 ? (
-            <p className="purchase-empty">등록된 BOM 프로젝트가 없습니다. (프로젝트별 BOM에서 먼저 만드세요)</p>
+            <p className="purchase-empty">BOM 프로젝트 없음</p>
           ) : (
             <div className="bom-pick-list">
               {bomPickList.map((bp) => (
@@ -4032,7 +4018,7 @@ export default function PurchaseDetailPage() {
             <span className="toggle-row-main">
               <span className="toggle-row-title">품목도 함께 불러오기</span>
               <small className="text-muted">
-                {bomAlsoImport ? '고른 갈래의 품목·수량·단가를 담습니다 (사급은 뺍니다)' : '끄면 연결만 겁니다'}
+                {bomAlsoImport ? '고른 구분의 품목·수량·단가를 담음 (사급 제외)' : '끄면 연결만 함'}
               </small>
             </span>
             <span className="toggle-switch">
@@ -4122,8 +4108,8 @@ export default function PurchaseDetailPage() {
         <form onSubmit={addPickedToPO}>
           <p className="field-hint">
             {itemPickerTargetIdx !== null
-              ? '교체할 품목을 클릭하면 해당 행이 그 품목으로 바뀝니다. (수량·비고 유지, 단가는 표준단가 적용)'
-              : '구매 품목 관리에 등록된 품목 중에서 선택해 발주에 추가합니다. 체크 후 수량을 입력하세요. (대분류 제외)'}
+              ? '교체할 품목 클릭 (수량·비고 유지, 단가는 표준단가)'
+              : '추가할 품목을 체크하고 수량 입력 (대분류 제외)'}
           </p>
           <div className="form-group">
             <input
@@ -4155,9 +4141,7 @@ export default function PurchaseDetailPage() {
               const sorted = list.sort((a, b) => collator.compare(a.code || '', b.code || ''));
               if (sorted.length === 0) {
                 return (
-                  <p className="purchase-empty">
-                    {itemMaster.length === 0 ? '등록된 구매 품목이 없습니다.' : '검색 결과가 없습니다.'}
-                  </p>
+                  <p className="purchase-empty">{itemMaster.length === 0 ? '구매 품목 없음' : '검색 결과 없음'}</p>
                 );
               }
               return sorted.map((m) => {
@@ -4239,12 +4223,12 @@ export default function PurchaseDetailPage() {
       </Modal>
 
       <Modal isOpen={pdfOptOpen} onClose={() => setPdfOptOpen(false)} title="PDF 출력 옵션">
-        <p className="field-hint">발주서 출력 형식을 선택하세요.</p>
+        <p className="field-hint">출력 형식 선택</p>
         <div className="toggle-row" style={{ marginBottom: 10 }}>
           <div className="toggle-row-text">
             <span className="toggle-row-title">금액 표기</span>
             <small className="text-muted">
-              단가·금액·합계·총액 표시. 끄면 수량·품목만 출력됩니다 (메일 발송·자료실 저장은 항상 금액 포함)
+              단가·금액·합계·총액 표시. 끄면 수량·품목만 출력 (메일·자료실 저장은 항상 금액 포함)
             </small>
           </div>
           <label className="toggle-switch">
@@ -4255,7 +4239,7 @@ export default function PurchaseDetailPage() {
         <div className="toggle-row" style={{ marginBottom: 10 }}>
           <div className="toggle-row-text">
             <span className="toggle-row-title">BOX 표시</span>
-            <small className="text-muted">품목표의 품번 옆에 BOX 열을 추가합니다 (전체 PDF 출력에만 적용)</small>
+            <small className="text-muted">품번 옆에 BOX 열 추가 (전체 PDF 출력만)</small>
           </div>
           <label className="toggle-switch">
             <input type="checkbox" checked={pdfShowBox} onChange={(e) => setPdfShowBox(e.target.checked)} />
@@ -4276,7 +4260,7 @@ export default function PurchaseDetailPage() {
         {qtyModal && (
           <>
             <p className="field-hint">
-              「<strong>{qtyModal.name}</strong>」의 발주 수량을 입력하세요. 보유자재가 있으면 그만큼 줄이면 됩니다.
+              「<strong>{qtyModal.name}</strong>」의 발주 수량 입력. 보유자재가 있으면 그만큼 줄이세요.
             </p>
             <div className="form-group">
               <label>발주 수량</label>
@@ -4291,7 +4275,7 @@ export default function PurchaseDetailPage() {
               />
               {qtyModal.receivedQty > 0 && (
                 <p className="field-hint">
-                  이미 <strong>{qtyModal.receivedQty}개</strong> 입고됨 — 이보다 작게는 설정할 수 없습니다.
+                  이미 <strong>{qtyModal.receivedQty}개</strong> 입고됨. 이보다 작게 할 수 없습니다.
                 </p>
               )}
             </div>
@@ -4311,7 +4295,7 @@ export default function PurchaseDetailPage() {
         {priceModal && (
           <>
             <p className="field-hint">
-              「<strong>{priceModal.name}</strong>」 — 이 발주서의 이 줄만 바뀝니다. 품목 기본 단가는 그대로입니다.
+              「<strong>{priceModal.name}</strong>」 이 발주서의 이 줄만 바뀝니다. 품목 기본 단가는 그대로입니다.
             </p>
             {/* 바꾼 기록 — 사유를 적어도 볼 곳이 없었다. 태블릿은 마우스 설명(title)이 안 뜬다
                 (2026-11-12 대표님 「사유를 적어도 아무곳도 안뜨네」) */}
@@ -4388,7 +4372,7 @@ export default function PurchaseDetailPage() {
                 type="text"
                 value={mailPreview.to}
                 onChange={(e) => setMailPreview((p) => ({ ...p, to: e.target.value }))}
-                placeholder="담당자 주소 (여러 명은 쉼표로)"
+                placeholder="담당자 주소 (쉼표로 구분)"
               />
             </div>
             <div className="form-group">
@@ -4425,9 +4409,9 @@ export default function PurchaseDetailPage() {
                 type="text"
                 value={mailPreview.cc || ''}
                 onChange={(e) => setMailPreview((p) => ({ ...p, cc: e.target.value }))}
-                placeholder="함께 받을 주소 (여러 명은 쉼표로)"
+                placeholder="참조 주소 (쉼표로 구분)"
               />
-              <p className="field-hint">구매처에 적어 둔 참조는 위에서 눌러 고릅니다. 다른 주소는 직접 적으세요.</p>
+              <p className="field-hint">구매처 참조는 위에서 고르고, 다른 주소는 직접 입력하세요.</p>
             </div>
             <div className="form-group">
               <label>제목</label>
@@ -4449,15 +4433,13 @@ export default function PurchaseDetailPage() {
                     buildMailPdf(mailPreview.supplierName, mailPreview.contact, mailPreview.fileName);
                 }}
                 disabled={mailAttachBusy}
-                title={mailAttachBusy ? '첨부본을 만드는 중입니다' : '눌러서 실제 첨부될 발주서를 확인합니다'}
+                title={mailAttachBusy ? '첨부본 생성 중' : '첨부될 발주서 확인'}
               >
                 <Icon name={mailAttachBusy ? 'clock' : 'download'} className="btn-ic" />
                 {mailAttachBusy ? '첨부본 준비 중…' : mailPdf.error ? '다시 만들기' : mailPreview.fileName}
               </button>
               <p className="field-hint">
-                {mailPdf.error
-                  ? `첨부본을 만들지 못했습니다 — ${mailPdf.error}`
-                  : '여기서 여는 파일이 그대로 첨부됩니다. 모달을 여는 순간 만들어 두므로 발송도 바로 끝납니다.'}
+                {mailPdf.error ? `첨부본 생성 실패. ${mailPdf.error}` : '이 파일이 그대로 첨부됩니다.'}
               </p>
             </div>
             <div className="form-group">
@@ -4521,9 +4503,7 @@ export default function PurchaseDetailPage() {
                   ))}
                 </ul>
               )}
-              <p className="field-hint">
-                발주서 PDF 외에 도면·사양서 등을 함께 보낼 수 있습니다. (추가 첨부 합계 {MAIL_EXTRA_MAX_MB}MB 이하)
-              </p>
+              <p className="field-hint">도면·사양서 등 추가 첨부 (합계 {MAIL_EXTRA_MAX_MB}MB 이하)</p>
             </div>
             <div className="form-group">
               <label>본문 (이 건만 고쳐 보냅니다)</label>
@@ -4535,7 +4515,7 @@ export default function PurchaseDetailPage() {
                 aria-label="메일 본문"
               />
               <p className="field-hint">
-                여기서 고친 글은 이번 발송에만 쓰입니다. 늘 쓰는 문구는 상단 「메일 본문」에서 바꾸세요.
+                여기서 고친 글은 이번 발송에만 적용됩니다. 기본 문구는 상단 「메일 본문」에서 수정.
               </p>
             </div>
             {/* 실제로 나갈 모습 그대로 — 본문을 고치면 여기도 바로 따라 바뀐다.
@@ -4576,9 +4556,9 @@ export default function PurchaseDetailPage() {
 
       {/* 발주 품목 휴지통 */}
       <Modal isOpen={lineTrashOpen} onClose={() => setLineTrashOpen(false)} title="발주 품목 휴지통" size="lg">
-        <p className="field-hint">삭제한 품목 행이 보관됩니다. 복원하면 품목 목록으로 되살아납니다.</p>
+        <p className="field-hint">삭제한 품목 행. 복원하면 품목 목록으로 돌아갑니다.</p>
         {(form.deletedItems || []).length === 0 ? (
-          <div className="trash-empty">삭제한 품목이 없습니다.</div>
+          <div className="trash-empty">삭제한 품목 없음</div>
         ) : (
           <div className="table-scroll-x">
             <table className="table cards-sm">
@@ -4650,7 +4630,7 @@ export default function PurchaseDetailPage() {
         {replyModal && (
           <>
             <p className="field-hint">
-              <strong>{replyModal.supplierName}</strong> 업체의 회신을 확인 처리합니다. 회신받은 납기일을 입력하세요.
+              <strong>{replyModal.supplierName}</strong> 업체 회신 확인. 회신받은 납기일을 입력하세요.
             </p>
             <div className="form-group">
               <label>납기일</label>
@@ -4680,14 +4660,14 @@ export default function PurchaseDetailPage() {
         {payReqModal && (
           <>
             <p className="field-hint">
-              <strong>{payReqModal.supplierName}</strong> 업체 건의 결제를 요청합니다. 누르면{' '}
+              <strong>{payReqModal.supplierName}</strong> 업체 건 결제 요청.{' '}
               <strong>마감 리스트와 결제 리스트에 함께</strong> 올라갑니다.
             </p>
             {payReqModal.termLabel && (
               <p className="field-hint">
                 이 구매처의 결제 조건은 <strong>{payReqModal.termLabel}</strong>입니다
                 {payReqModal.autoFilled
-                  ? ` — ${fmtDate(payReqModal.baseDate)} 기준으로 마감일을 미리 채웠습니다. 그대로 두거나 고치세요.`
+                  ? ` ${fmtDate(payReqModal.baseDate)} 기준 마감일이 채워져 있습니다. 필요하면 고치세요.`
                   : '.'}
               </p>
             )}
@@ -4701,7 +4681,7 @@ export default function PurchaseDetailPage() {
                 autoFocus
               />
               {/* 입고는 8월인데 결제는 9월인 일이 흔하다. 달을 자동으로 정하면 늘 어긋난다 */}
-              <p className="field-hint">이 건이 어느 달 마감에 잡힐지 정합니다. 입고 완료일로 미리 채웠습니다.</p>
+              <p className="field-hint">어느 달 마감에 잡을지 정합니다. 입고 완료일 기준.</p>
             </div>
             <div className="form-group">
               <label>결제 마감일</label>

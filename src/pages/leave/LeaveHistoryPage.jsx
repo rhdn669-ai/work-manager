@@ -116,7 +116,7 @@ export default function LeaveHistoryPage() {
       setPick(new Set());
       await loadLeaves();
     } catch {
-      toast('취소 중 오류가 발생했습니다', 'error');
+      toast('취소 실패. 다시 시도해 주세요', 'error');
     } finally {
       setBusy(false);
     }
@@ -149,7 +149,7 @@ export default function LeaveHistoryPage() {
       setEditingId(null);
       await loadLeaves();
     } catch {
-      toast('수정 중 오류가 발생했습니다', 'error');
+      toast('수정 실패. 다시 시도해 주세요', 'error');
     } finally {
       setBusy(false);
     }
@@ -174,7 +174,7 @@ export default function LeaveHistoryPage() {
       {editMode && pick.size > 0 && (
         <div className="sel-bar">
           <span className="sel-count">
-            <strong>{pick.size}</strong>건 골랐습니다
+            <strong>{pick.size}</strong>건 선택
           </span>
           <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={cancelPicked}>
             <Icon name="trash" className="btn-ic" />
@@ -189,7 +189,7 @@ export default function LeaveHistoryPage() {
       {loading ? (
         <Skeleton.Rows count={6} />
       ) : leaves.length === 0 ? (
-        <p className="text-muted">해당 연도의 기록이 없습니다.</p>
+        <p className="text-muted">기록 없음</p>
       ) : (
         <div className="record-list">
           {leaves.map((l) => {

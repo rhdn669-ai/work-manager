@@ -137,7 +137,7 @@ export default function MarginClosingPage() {
         await loadClosing();
       } catch (err) {
         console.error(err);
-        toast('마감 자료를 불러오지 못했습니다', 'error');
+        toast('마감 자료 불러오기 실패', 'error');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -241,7 +241,7 @@ export default function MarginClosingPage() {
 
   // ── 확정·금액 수정 ──────────────────────────────────────
   async function toggleConfirm(row) {
-    if (locked) return toast('마감된 달입니다. 잠금을 풀어야 고칠 수 있습니다', 'error');
+    if (locked) return toast('마감된 달. 잠금을 풀어야 수정 가능', 'error');
     setBusy(row.key);
     try {
       await setRowConfirm(year, month, row.key, {
@@ -252,7 +252,7 @@ export default function MarginClosingPage() {
       await loadClosing();
     } catch (err) {
       console.error(err);
-      toast('확정에 실패했습니다', 'error');
+      toast('확정 실패', 'error');
     } finally {
       setBusy('');
     }
@@ -274,10 +274,10 @@ export default function MarginClosingPage() {
     try {
       await setRowConfirm(year, month, row.key, { amount, confirmed: row.confirmed, by: me, reason });
       await loadClosing();
-      toast('금액을 수정했습니다', 'success');
+      toast('금액 수정됨', 'success');
     } catch (err) {
       console.error(err);
-      toast('금액을 저장하지 못했습니다', 'error');
+      toast('금액 저장 실패', 'error');
     }
   }
 
@@ -300,7 +300,7 @@ export default function MarginClosingPage() {
   function openAskModal(vendor) {
     const sup = suppliers.find((x) => x.name === vendor);
     const to = resolveEmail(sup, '');
-    if (!to) return toast(`"${vendor}" 이메일이 없습니다. 구매처 관리에서 등록해 주세요`, 'error', 0);
+    if (!to) return toast(`"${vendor}" 이메일 없음. 구매처 관리에서 등록해 주세요`, 'error', 0);
     setAskModal({ vendor, to, cardName: me, body: askBodyOf(me) });
   }
 
@@ -339,10 +339,10 @@ export default function MarginClosingPage() {
         sentAt: new Date(),
       });
       setAsked((prev) => ({ ...prev, [vendor]: new Date() }));
-      toast(`${vendor}에 마감내역을 요청했습니다`, 'success', 0);
+      toast(`${vendor} 마감내역 요청 완료`, 'success', 0);
     } catch (err) {
       console.error(err);
-      toast('메일 발송에 실패했습니다', 'error', 0);
+      toast('메일 발송 실패', 'error', 0);
     } finally {
       setMailing('');
     }
@@ -350,10 +350,10 @@ export default function MarginClosingPage() {
 
   async function onLock() {
     if (locked) {
-      if (!(await confirm(`${month}월 마감을 풀까요? 다시 고칠 수 있게 됩니다.`))) return;
+      if (!(await confirm(`${month}월 마감을 풀까요?`))) return;
       await unlockMonth(year, month);
       await loadClosing();
-      return toast(`${month}월 마감을 풀었습니다`, 'success');
+      return toast(`${month}월 마감 해제`, 'success');
     }
     const msg =
       leftCount > 0
@@ -362,21 +362,21 @@ export default function MarginClosingPage() {
     if (!(await confirm(msg))) return;
     await lockMonth(year, month, me);
     await loadClosing();
-    toast(`${month}월 마감을 완료했습니다`, 'success', 0);
+    toast(`${month}월 마감 완료`, 'success', 0);
   }
 
   async function onAdd(e) {
     e.preventDefault();
     const f = adding;
-    if (!f.description.trim() || !Number(f.amount)) return toast('내역과 금액을 적어 주세요', 'error');
+    if (!f.description.trim() || !Number(f.amount)) return toast('내역과 금액을 입력해 주세요', 'error');
     try {
       await addManualItem(year, month, { ...f, createdBy: me });
       setAdding(null);
       await loadClosing();
-      toast('항목을 추가했습니다', 'success');
+      toast('항목 추가됨', 'success');
     } catch (err) {
       console.error(err);
-      toast('추가에 실패했습니다', 'error');
+      toast('추가 실패', 'error');
     }
   }
 
@@ -393,15 +393,15 @@ export default function MarginClosingPage() {
   async function deletePicked() {
     const targets = manual.filter((m) => pick.has(m.id));
     if (targets.length === 0) return;
-    if (!(await confirm(`고른 항목 ${targets.length}건을 휴지통으로 보내시겠습니까?`))) return;
+    if (!(await confirm(`고른 ${targets.length}건을 휴지통으로 보낼까요?`))) return;
     try {
       for (const m of targets) await trashManualItem(m.id, me);
       setPick(new Set());
       await loadClosing();
-      toast(`${targets.length}건을 휴지통으로 보냈습니다`, 'success');
+      toast(`${targets.length}건 휴지통으로 이동`, 'success');
     } catch (err) {
       console.error(err);
-      toast('삭제에 실패했습니다', 'error');
+      toast('삭제 실패', 'error');
     }
   }
 
@@ -409,7 +409,7 @@ export default function MarginClosingPage() {
   if (!canApproveAll && !canPurchase) {
     return (
       <div className="card">
-        <div className="card-body empty-state">접근 권한이 없습니다.</div>
+        <div className="card-body empty-state">접근 권한 없음</div>
       </div>
     );
   }
@@ -439,7 +439,7 @@ export default function MarginClosingPage() {
           disabled={locked || !editMode}
           title={
             !editMode
-              ? '고칠 권한이 없습니다'
+              ? '수정 권한 없음'
               : row.edited
                 ? `자동 계산 ${won(row.autoAmount)}원${row.reason ? ` · ${row.reason}` : ''}`
                 : '눌러서 수정'
@@ -504,10 +504,10 @@ export default function MarginClosingPage() {
           disabled={locked || busy === row.key}
           title={
             row.paid
-              ? `결제 완료 ${payMonthLabel(row.paidAt)} — 돈이 나갔으므로 확정입니다`
+              ? `결제 완료 ${payMonthLabel(row.paidAt)} · 확정`
               : row.confirmed
-                ? '금액을 확정했습니다 (아직 결제 전)'
-                : '업체 내역과 대조한 뒤 눌러 확정하세요'
+                ? '금액 확정 (결제 전)'
+                : '업체 내역과 대조 후 확정'
           }
         >
           {row.confirmed ? '확정' : '미확정'}
@@ -622,7 +622,7 @@ export default function MarginClosingPage() {
               supply={expSum.confirmed + expSum.pending}
               tone="wait"
               hidden={tab === 'revenue'}
-              sub={expSum.pendingCount > 0 ? `미확정 ${expSum.pendingCount}건을 더한 값` : '모두 확정되었습니다'}
+              sub={expSum.pendingCount > 0 ? `미확정 ${expSum.pendingCount}건 포함` : '모두 확정'}
             />
             {/* 차액은 매출에서 지출을 뺀 값이라 둘 다 보는 「전체」에서만 뜻이 있다 */}
             {/* 마이너스인데 초록이면 「좋다」로 읽힌다 — 부호에 색을 맞춘다 */}
@@ -632,7 +632,7 @@ export default function MarginClosingPage() {
               supply={revSum.confirmed - expSum.confirmed}
               tone={revSum.confirmed - expSum.confirmed >= 0 ? 'good' : 'bad'}
               hidden={tab !== 'all'}
-              sub={leftCount > 0 ? `미확정 ${leftCount}건이 빠진 금액입니다` : '모두 확정되었습니다'}
+              sub={leftCount > 0 ? `미확정 ${leftCount}건 제외` : '모두 확정'}
             />
           </div>
 
@@ -649,7 +649,7 @@ export default function MarginClosingPage() {
           {editMode && pick.size > 0 && (
             <div className="sel-bar">
               <span className="sel-count">
-                <strong>{pick.size}</strong>건 골랐습니다
+                <strong>{pick.size}</strong>건 선택
               </span>
               <button type="button" className="btn btn-sm btn-danger" onClick={deletePicked}>
                 <Icon name="trash" className="btn-ic" />
@@ -670,11 +670,7 @@ export default function MarginClosingPage() {
               <div className="mc-sec-total">{won(revSum.confirmed)}</div>
             </div>
             {revenue.length === 0 ? (
-              <EmptyState
-                icon="inbox"
-                title="이 달 매출이 없습니다"
-                desc="프로젝트 마감에 매출을 적으면 여기 올라옵니다."
-              />
+              <EmptyState icon="inbox" title="이 달 매출 없음" desc="프로젝트 마감에 매출을 적으면 여기 올라옵니다." />
             ) : (
               <div className="table-scroll-x">
                 <table className="table mc-table">
@@ -726,7 +722,7 @@ export default function MarginClosingPage() {
             {expenseRows.length === 0 ? (
               <EmptyState
                 icon="inbox"
-                title="이 달 업체 결제분이 없습니다"
+                title="이 달 결제분 없음"
                 desc="그달에 입고 확정된 발주가 있으면 업체별로 올라옵니다."
               />
             ) : (
@@ -793,7 +789,7 @@ export default function MarginClosingPage() {
                               {/* 입고는 됐는데 결제 요청 전 — 눌러야 결제 목록으로 넘어간다
                                   (2026-09-01 대표님). 누르면 그 발주서로 간다. */}
                               {g.lines.some((l) => l.purchaseId && !l.requested) && (
-                                <span className="mc-unreq-tag" title="결제 요청을 아직 안 눌렀습니다">
+                                <span className="mc-unreq-tag" title="결제 요청 전">
                                   결제요청 전
                                 </span>
                               )}
@@ -807,12 +803,12 @@ export default function MarginClosingPage() {
                             )}
                           </span>
                           <span className="fold-money">
-                            <span className="payment-folder-amount" title="확정·미확정을 모두 더한 공급가">
+                            <span className="payment-folder-amount" title="확정·미확정 합계 공급가">
                               {won(g.total)}원
                             </span>
                             <span className="fold-money-sub">
-                              <span title="부가세 포함 — 실제 나갈 돈">VAT {won(withVat(g.total))}</span>
-                              <span title="확정한 금액 — 합계에 들어가는 값">확정 {won(gConfirmed)}</span>
+                              <span title="부가세 포함 금액">VAT {won(withVat(g.total))}</span>
+                              <span title="확정 금액">확정 {won(gConfirmed)}</span>
                             </span>
                           </span>
                         </button>
@@ -823,7 +819,7 @@ export default function MarginClosingPage() {
                             type="button"
                             className="btn btn-sm mc-ask-btn mc-ask-btn--got"
                             onClick={() => setOpenReply((v) => (v === g.vendor ? '' : g.vendor))}
-                            title={`${payMonthLabel(replies[g.vendor].at(-1).receivedAt)} 에 답장이 왔습니다 — 눌러서 읽기`}
+                            title={`${payMonthLabel(replies[g.vendor].at(-1).receivedAt)} 에 답장 도착 · 눌러서 읽기`}
                           >
                             <Icon name="inbox" className="btn-ic" />
                             내역 도착 {payMonthLabel(replies[g.vendor].at(-1).receivedAt)}
@@ -836,7 +832,7 @@ export default function MarginClosingPage() {
                             disabled={mailing === g.vendor}
                             title={
                               asked[g.vendor]
-                                ? `${payMonthLabel(asked[g.vendor])} 에 요청함 — 눌러서 다시 보낼 수 있습니다`
+                                ? `${payMonthLabel(asked[g.vendor])} 에 요청함 · 눌러서 다시 보내기`
                                 : `${g.vendor}에 ${month}월 마감내역을 요청합니다`
                             }
                           >
@@ -884,7 +880,7 @@ export default function MarginClosingPage() {
                                         type="button"
                                         className="mc-po-link"
                                         onClick={() => navigate(`/admin/purchase/${r.purchaseId}`)}
-                                        title={`${r.title || ''} — 눌러서 발주서로 이동`}
+                                        title={`${r.title || ''} · 눌러서 발주서로 이동`}
                                       >
                                         {r.title || '(제목 없음)'}
                                       </button>
@@ -1105,11 +1101,9 @@ export default function MarginClosingPage() {
                 }),
               }}
             />
-            <p className="field-hint">받는 업체에게 이대로 보입니다.</p>
+            <p className="field-hint">발송 내용 미리보기</p>
           </div>
-          <p className="field-hint">
-            금액은 넣지 않습니다 — 업체 장부에서 나온 숫자를 받아 우리 것과 대조하기 위해서입니다.
-          </p>
+          <p className="field-hint">금액은 넣지 않습니다. 업체 장부 숫자와 대조하기 위함입니다.</p>
           <div className="modal-actions">
             <button type="button" className="btn btn-outline" onClick={() => setAskModal(null)}>
               취소

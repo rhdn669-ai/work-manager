@@ -241,7 +241,7 @@ function Overview({ assets, records, panels, now, period: trendPeriod, anchor })
           {hasTrend ? (
             <AreaChart labels={buckets.map((b) => b.label)} series={seriesWithTarget} unit="%" />
           ) : (
-            <EmptyBox text="출하검사·부적합 실적이 쌓이면 추이가 표시됩니다." />
+            <EmptyBox text="추이 데이터 없음" />
           )}
         </div>
 
@@ -274,13 +274,7 @@ function Overview({ assets, records, panels, now, period: trendPeriod, anchor })
               }
             />
           ) : (
-            <EmptyBox
-              text={
-                hasAnySlice
-                  ? '이 발주사에는 유형이 집계된 불량이 없습니다.'
-                  : '생산현황에서 불량 유형을 고르면 분포가 표시됩니다.'
-              }
-            />
+            <EmptyBox text={hasAnySlice ? '유형이 집계된 불량 없음' : '불량 유형 데이터 없음'} />
           )}
         </div>
       </div>
@@ -306,7 +300,7 @@ function Overview({ assets, records, panels, now, period: trendPeriod, anchor })
               ))}
             </ul>
           ) : (
-            <EmptyBox text="아직 등록된 기록이 없습니다." />
+            <EmptyBox text="기록 없음" />
           )}
         </div>
 
@@ -332,7 +326,7 @@ function Overview({ assets, records, panels, now, period: trendPeriod, anchor })
                 ))}
               </ul>
             ) : (
-              <EmptyBox text="교정 임박·초과 자산이 없습니다." />
+              <EmptyBox text="교정 임박·초과 자산 없음" />
             )}
           </div>
 
@@ -353,7 +347,7 @@ function Overview({ assets, records, panels, now, period: trendPeriod, anchor })
                 ))}
               </ul>
             ) : (
-              <EmptyBox text="미종결 부적합이 없습니다." />
+              <EmptyBox text="미종결 부적합 없음" />
             )}
           </div>
         </div>

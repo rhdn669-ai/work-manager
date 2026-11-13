@@ -71,19 +71,14 @@ export default function QualitySheetPage() {
   const save = async (draft) => {
     let no = String(draft[noKey] ?? '').trim();
     if (!no) {
-      toast(
-        isAsset
-          ? '관리번호를 입력하세요 (사내 관리번호 규칙에 따라)'
-          : '문서번호를 입력하세요 (사내 문서번호 규칙에 따라)',
-        'error',
-      );
+      toast(isAsset ? '관리번호를 입력해 주세요' : '문서번호를 입력해 주세요', 'error');
       return;
     }
     // 열어 둔 사이에 다른 사람이 같은 번호를 먼저 저장했을 수 있다.
     // 우리가 매긴 번호면 조용히 다음 번호로 밀고, 손으로 적은 번호면 덮어쓰지 않고 알린다.
     if (isNew && (all || []).some((r) => String(r[noKey] ?? '').trim() === no)) {
       if (no !== autoNo) {
-        toast(`${no} 은(는) 이미 있는 번호입니다`, 'error');
+        toast(`${no} 은(는) 이미 있는 번호`, 'error');
         return;
       }
       no = numberOf((all || []).map((r) => r[noKey]));
@@ -103,11 +98,11 @@ export default function QualitySheetPage() {
         else await addAsset(payload);
       } else if (rid) await updateRecord(rid, rest);
       else await addRecord(formKey, rest);
-      toast(rid ? '수정했습니다.' : '등록했습니다.', 'success', 0);
+      toast(rid ? '수정됨' : '등록됨', 'success', 0);
       back();
     } catch (err) {
       console.error('[qualityRecords] 저장 실패:', err);
-      toast('저장 중 오류가 발생했습니다', 'error', 0);
+      toast('저장 실패. 다시 시도해 주세요', 'error', 0);
     }
   };
 

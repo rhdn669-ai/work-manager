@@ -78,7 +78,7 @@ export default function LeaveBalancePage() {
       ) : (
         <div className="card">
           <div className="card-body">
-            <p className="text-muted">연차 정보가 없습니다. 관리자에게 문의해주세요.</p>
+            <p className="text-muted">연차 정보 없음. 관리자에게 문의해 주세요.</p>
           </div>
         </div>
       )}

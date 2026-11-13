@@ -56,9 +56,9 @@ export default function QuotePage() {
       await saveCompanyInfo(settingsForm);
       refreshCompanyInfo();
       setSettingsOpen(false);
-      toast('견적서·발주서·BOM 양식에 공통 반영되었습니다.');
+      toast('견적서·발주서·BOM 양식에 반영됨');
     } catch {
-      toast('저장 중 오류가 발생했습니다', 'error', 0);
+      toast('저장 실패. 다시 시도해 주세요', 'error', 0);
     } finally {
       setSavingSettings(false);
     }
@@ -118,10 +118,10 @@ export default function QuotePage() {
         await trashQuoteNoConfirm(q);
       }
       setPick(new Set());
-      toast(`${targets.length}건을 휴지통으로 옮겼습니다.`);
+      toast(`${targets.length}건을 휴지통으로 이동했습니다`);
       await loadAll();
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -164,7 +164,7 @@ export default function QuotePage() {
       {editMode && pick.size > 0 && (
         <div className="sel-bar">
           <span className="sel-count">
-            <strong>{pick.size}</strong>건 골랐습니다
+            <strong>{pick.size}</strong>건 선택
           </span>
           <button type="button" className="btn btn-sm btn-danger" onClick={deletePicked}>
             <Icon name="trash" className="btn-ic" />
@@ -185,9 +185,7 @@ export default function QuotePage() {
       />
 
       <Modal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} title="견적서·발주서·BOM 양식 설정">
-        <p className="field-hint">
-          여기서 수정하면 견적서·발주서·BOM 리스트 3종 출력물의 발행처 정보에 공통으로 반영됩니다.
-        </p>
+        <p className="field-hint">견적서·발주서·BOM 리스트 발행처 정보에 공통 반영됩니다.</p>
         <form onSubmit={handleSaveSettings}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 12 }}>
             {INFO_FIELDS.map((f) => (
@@ -203,7 +201,7 @@ export default function QuotePage() {
             <div className="form-group" style={{ margin: 0 }}>
               <label>견적서 기본 특이사항</label>
               <p className="field-hint" style={{ margin: '2px 0 6px' }}>
-                새 견적서를 만들면 이 문구가 자동으로 들어갑니다. 견적서별로 수정할 수 있습니다.
+                새 견적서에 기본 입력됩니다.
               </p>
               <textarea
                 rows={4}
@@ -236,9 +234,7 @@ export default function QuotePage() {
 
       {filtered.length === 0 ? (
         <p className="purchase-empty">
-          {quotes.length === 0
-            ? '등록된 견적서가 없습니다. 우측 상단 "견적서 작성"으로 시작하세요.'
-            : '검색 결과가 없습니다.'}
+          {quotes.length === 0 ? '견적서 없음. 우측 상단 "견적서 작성"으로 등록' : '검색 결과 없음'}
         </p>
       ) : (
         <div className="table-scroll-x">

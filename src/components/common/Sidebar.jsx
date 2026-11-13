@@ -331,7 +331,7 @@ export default function Sidebar({ isOpen }) {
   }
 
   async function resetOrder() {
-    if (!(await confirm('사이드바 순서와 추가한 대분류를 모두 기본으로 초기화하시겠습니까?'))) return;
+    if (!(await confirm('사이드바 순서와 추가한 대분류를 기본값으로 되돌릴까요?'))) return;
     const uid = userProfile?.uid;
     const key = lsKeyFor(uid);
     if (key) {
@@ -367,7 +367,7 @@ export default function Sidebar({ isOpen }) {
   }
 
   async function deleteGroup(groupKey) {
-    if (!(await confirm('이 대분류를 삭제하시겠습니까?'))) return;
+    if (!(await confirm('이 대분류를 삭제할까요?'))) return;
     setGroups((gs) => gs.filter((g) => g.key !== groupKey));
     setOrder((o) => (o ? o.filter((k) => k !== groupKey) : o));
   }
@@ -499,7 +499,7 @@ export default function Sidebar({ isOpen }) {
             maxLength={20}
           />
           <p className="field-hint" style={{ marginTop: 6 }}>
-            메뉴 사이에 들어가는 그룹 헤더입니다. 이후 드래그로 위치를 조정할 수 있어요.
+            메뉴 사이에 들어가는 그룹 제목. 위치는 드래그로 조정.
           </p>
         </div>
         <div className="modal-actions">

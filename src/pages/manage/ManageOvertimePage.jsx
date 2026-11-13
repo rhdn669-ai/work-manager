@@ -53,7 +53,7 @@ export default function ManageOvertimePage() {
       await approveOvertimeRecord(id);
       await loadData();
     } catch {
-      toast('승인 중 오류가 발생했습니다', 'error');
+      toast('승인 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -62,7 +62,7 @@ export default function ManageOvertimePage() {
       await rejectOvertimeRecord(id);
       await loadData();
     } catch {
-      toast('반려 중 오류가 발생했습니다', 'error');
+      toast('반려 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -170,7 +170,7 @@ export default function ManageOvertimePage() {
         <div className="card-header">직원별 요약 (승인분)</div>
         <div className="card-body">
           {Object.keys(byUser).length === 0 ? (
-            <p className="text-muted">해당 월의 승인된 기록이 없습니다.</p>
+            <p className="text-muted">해당 월 승인 기록 없음</p>
           ) : (
             <div className="table-scroll-x">
               <table className="table cards-sm">

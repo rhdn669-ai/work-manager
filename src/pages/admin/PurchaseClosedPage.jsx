@@ -65,9 +65,9 @@ export default function PurchaseClosedPage() {
     try {
       await setPurchaseStatus(p.id, 'settled', { closedAt: null });
       setRows((prev) => prev.filter((x) => x.id !== p.id));
-      toast('보드로 되돌렸습니다', 'success');
+      toast('보드로 복귀', 'success');
     } catch {
-      toast('되돌리는 중 오류가 발생했습니다', 'error');
+      toast('되돌리기 실패. 다시 시도해 주세요', 'error');
     } finally {
       setBusyId('');
     }
@@ -84,7 +84,7 @@ export default function PurchaseClosedPage() {
       </div>
 
       <p className="field-hint" style={{ marginBottom: 12 }}>
-        정산까지 끝나 보드에서 내린 발주입니다. 삭제된 것이 아니므로 언제든 되돌릴 수 있습니다.
+        정산까지 끝나 보드에서 내린 발주. 삭제가 아니라 언제든 되돌릴 수 있습니다.
       </p>
 
       <div className="purchase-filters no-print">
@@ -98,9 +98,7 @@ export default function PurchaseClosedPage() {
       </div>
 
       {shown.length === 0 ? (
-        <p className="purchase-empty">
-          {rows.length === 0 ? '종결된 발주가 없습니다.' : '해당 조건의 발주가 없습니다.'}
-        </p>
+        <p className="purchase-empty">{rows.length === 0 ? '종결된 발주 없음' : '조건에 맞는 발주 없음'}</p>
       ) : (
         <>
           <div className="table-scroll-x pur-table-wrap">

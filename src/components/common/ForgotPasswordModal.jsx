@@ -40,17 +40,17 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
     try {
       const u = await getUserByCode(code.trim());
       if (!u) {
-        setError('해당 코드로 등록된 사용자가 없습니다.');
+        setError('등록된 사용자 없음');
         return;
       }
       if (!u.passwordHintQuestion || !u.passwordHintAnswer) {
-        setError('이 계정은 비밀번호 힌트가 설정되지 않았습니다. 관리자에게 문의해주세요.');
+        setError('이 계정은 비밀번호 힌트가 없습니다. 관리자에게 문의해 주세요.');
         return;
       }
       const lockedUntil = Number(u.hintLockedUntil || 0);
       if (lockedUntil > Date.now()) {
         const minLeft = Math.ceil((lockedUntil - Date.now()) / 60000);
-        setError(`시도 횟수 초과로 잠겨있습니다. 약 ${minLeft}분 후 다시 시도해주세요.`);
+        setError(`시도 횟수 초과로 잠김. 약 ${minLeft}분 후 다시 시도해 주세요.`);
         return;
       }
       setUser(u);
@@ -80,7 +80,7 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
         const result = await recordWrongHintAttempt(user.uid);
         const remaining = Math.max(0, 5 - result.wrongAttempts);
         if (result.locked) {
-          setError('5회 실패로 30분간 잠겼습니다. 시간 후 다시 시도해주세요.');
+          setError('5회 실패로 30분간 잠김. 시간이 지난 뒤 다시 시도해 주세요.');
         } else {
           setError(`답변이 일치하지 않습니다. (남은 시도: ${remaining}회)`);
         }
@@ -108,7 +108,7 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
     try {
       await updateUser(user.uid, { password: next });
       await resetHintAttempts(user.uid);
-      setSuccess('비밀번호가 재설정되었습니다. 새 비밀번호로 로그인해주세요.');
+      setSuccess('비밀번호 재설정됨. 새 비밀번호로 로그인해 주세요.');
       setTimeout(() => onClose(), 1500);
     } catch (err) {
       setError('저장 실패: ' + (err?.message || '오류'));

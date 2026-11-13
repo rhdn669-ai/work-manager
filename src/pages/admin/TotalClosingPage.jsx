@@ -96,7 +96,7 @@ export default function TotalClosingPage() {
       await saveFixedExpenses(year, month, next);
     } catch (err) {
       console.error(err);
-      toast('저장 중 오류가 발생했습니다', 'error', 0);
+      toast('저장 실패. 다시 시도해 주세요', 'error', 0);
     } finally {
       setFixedSaving(false);
     }
@@ -163,7 +163,7 @@ export default function TotalClosingPage() {
   if (!isAdmin && !canViewSalary) {
     return (
       <div className="card">
-        <div className="card-body empty-state">접근 권한이 없습니다.</div>
+        <div className="card-body empty-state">접근 권한 없음</div>
       </div>
     );
   }
@@ -284,7 +284,7 @@ export default function TotalClosingPage() {
                     {sortedSites.length === 0 && (
                       <tr>
                         <td colSpan={6}>
-                          <div className="empty-state">표시할 프로젝트가 없습니다.</div>
+                          <div className="empty-state">프로젝트 없음</div>
                         </td>
                       </tr>
                     )}

@@ -25,7 +25,7 @@ export default function LoginPage() {
     try {
       const reason = sessionStorage.getItem('autoLogoutReason');
       if (reason === 'inactivity') {
-        setInfo('장시간 활동이 없어 자동 로그아웃되었습니다. 다시 로그인해주세요.');
+        setInfo('장시간 활동이 없어 자동 로그아웃됐습니다. 다시 로그인해 주세요.');
         sessionStorage.removeItem('autoLogoutReason');
       }
     } catch {
@@ -46,13 +46,13 @@ export default function LoginPage() {
       window.location.href = '/workspace';
     } catch (err) {
       if (err?.name === 'NotAllowedError') {
-        setError('지문 인증이 취소되었습니다.');
+        setError('지문 인증 취소됨');
       } else if (err?.name === 'InvalidStateError') {
         clearBio();
         setBioReady(false);
-        setError('등록된 지문이 유효하지 않습니다. 코드로 로그인 후 다시 등록해주세요.');
+        setError('등록된 지문이 유효하지 않습니다. 코드로 로그인한 뒤 다시 등록해 주세요.');
       } else {
-        setError(err?.message || '지문 로그인에 실패했습니다.');
+        setError(err?.message || '지문 로그인 실패');
       }
     } finally {
       setBioBusy(false);
@@ -68,8 +68,8 @@ export default function LoginPage() {
       return;
     }
     if (newPwStep) {
-      if (newPw.length < 4) return setError('비밀번호는 4자 이상이어야 합니다.');
-      if (newPw !== newPw2) return setError('비밀번호가 일치하지 않습니다.');
+      if (newPw.length < 4) return setError('비밀번호는 4자 이상');
+      if (newPw !== newPw2) return setError('비밀번호 불일치');
       setLoading(true);
       try {
         await firstLoginSetPassword(code.trim(), newPw);
@@ -126,7 +126,7 @@ export default function LoginPage() {
               type="text"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              placeholder="코드를 입력하세요"
+              placeholder="코드 입력"
               required
               autoFocus
             />
@@ -134,7 +134,7 @@ export default function LoginPage() {
           {newPwStep ? (
             <>
               <p className="login-newpw-hint">
-                관리자가 비밀번호를 초기화한 경우, 사용할 새 비밀번호를 정해 주세요.
+                비밀번호가 초기화됐습니다. 새 비밀번호를 정해 주세요.
                 <br />
                 초기화하지 않았다면{' '}
                 <button type="button" className="login-inline-link" onClick={() => setNewPwStep(false)}>
@@ -173,7 +173,7 @@ export default function LoginPage() {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="비밀번호를 입력하세요"
+                placeholder="비밀번호 입력"
               />
             </div>
           )}

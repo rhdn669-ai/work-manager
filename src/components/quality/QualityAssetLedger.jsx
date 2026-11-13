@@ -43,7 +43,7 @@ export default function QualityAssetLedger({ assetType, docNo, label }) {
       await updateAsset(id, { ...rest, cycleMonths: Number(rest.cycleMonths) || 0 });
     } catch (err) {
       console.error('[qualityAssets] 셀 저장 실패:', err);
-      toast('저장 중 오류가 발생했습니다', 'error', 0);
+      toast('저장 실패. 다시 시도해 주세요', 'error', 0);
     }
   };
 
@@ -51,7 +51,7 @@ export default function QualityAssetLedger({ assetType, docNo, label }) {
     try {
       await addAsset({ assetType, assetNo: '' });
     } catch {
-      toast('행 추가 중 오류가 발생했습니다', 'error', 0);
+      toast('행 추가 실패. 다시 시도해 주세요', 'error', 0);
     }
   };
   // JIG(706A)는 원본에 교정주기·차기일 칸이 없다 — 상태/잔여 칸을 띄우지 않는다
@@ -104,9 +104,9 @@ export default function QualityAssetLedger({ assetType, docNo, label }) {
         await trashAsset(a, userProfile?.name || '');
       }
       setPick(new Set());
-      toast('휴지통으로 이동했습니다.', 'success', 0);
+      toast('휴지통으로 이동', 'success', 0);
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error', 0);
+      toast('삭제 실패. 다시 시도해 주세요', 'error', 0);
     }
   };
 
@@ -122,7 +122,7 @@ export default function QualityAssetLedger({ assetType, docNo, label }) {
             type="button"
             className="btn btn-sm btn-outline"
             disabled={view.length === 0}
-            title={view.length === 0 ? '출력할 내용이 없습니다' : `${view.length}건이 담긴 대장을 출력합니다`}
+            title={view.length === 0 ? '출력할 내용 없음' : `${view.length}건 출력`}
             onClick={() => setPrinting(view)}
           >
             <Icon name="doc" className="btn-ic" />
@@ -143,7 +143,7 @@ export default function QualityAssetLedger({ assetType, docNo, label }) {
       {editMode && pick.size > 0 && (
         <div className="sel-bar">
           <span className="sel-count">
-            <strong>{pick.size}</strong>건 골랐습니다
+            <strong>{pick.size}</strong>건 선택
           </span>
           <button type="button" className="btn btn-sm btn-danger" onClick={deletePicked}>
             <Icon name="trash" className="btn-ic" />
@@ -274,8 +274,8 @@ export default function QualityAssetLedger({ assetType, docNo, label }) {
                   <td colSpan={cols.length + (hasCycle ? 4 : 2) + (editMode ? 1 : 0)}>
                     <div className="q-todo">
                       <Icon name="doc" style={{ width: 34, height: 34 }} />
-                      <b>등록된 항목이 없습니다</b>
-                      <p>우측 상단 「행 추가」로 첫 항목을 등록하세요.</p>
+                      <b>항목 없음</b>
+                      <p>우측 상단 행 추가 버튼으로 등록</p>
                     </div>
                   </td>
                 </tr>

@@ -116,7 +116,7 @@ function TaskCard({ t, editMode, checked, onCheck, onEdit, onMove }) {
             type="button"
             className="btn btn-sm btn-outline"
             disabled={!editMode}
-            title={!editMode ? '고칠 권한이 없습니다' : undefined}
+            title={!editMode ? '수정 권한 없음' : undefined}
             onClick={() => onEdit(t)}
           >
             수정
@@ -165,7 +165,7 @@ function TaskCard({ t, editMode, checked, onCheck, onEdit, onMove }) {
             type="button"
             className="task-move__btn"
             disabled={!editMode || colIdx <= 0}
-            title={!editMode ? '고칠 권한이 없습니다' : undefined}
+            title={!editMode ? '수정 권한 없음' : undefined}
             onClick={() => onMove(t.id, -1)}
             aria-label="이전 단계로"
           >
@@ -176,7 +176,7 @@ function TaskCard({ t, editMode, checked, onCheck, onEdit, onMove }) {
             type="button"
             className="task-move__btn"
             disabled={!editMode || colIdx >= COLS.length - 1}
-            title={!editMode ? '고칠 권한이 없습니다' : undefined}
+            title={!editMode ? '수정 권한 없음' : undefined}
             onClick={() => onMove(t.id, 1)}
             aria-label="다음 단계로"
           >
@@ -277,7 +277,7 @@ export default function HomeTaskBoard() {
 
   async function save() {
     if (!form.title.trim()) {
-      alert('업무 제목을 입력하세요.');
+      alert('업무 제목을 입력해 주세요');
       return;
     }
     const assignee = users.find((u) => u.uid === form.assigneeId);
@@ -288,7 +288,7 @@ export default function HomeTaskBoard() {
       setModalOpen(false);
       await load();
     } catch {
-      toast('저장 중 오류가 발생했습니다', 'error');
+      toast('저장 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -305,7 +305,7 @@ export default function HomeTaskBoard() {
   async function deletePicked() {
     const targets = tasks.filter((t) => pick.has(t.id));
     if (targets.length === 0) return;
-    if (!(await confirm(`고른 업무 ${targets.length}건을 삭제하시겠습니까?`))) return;
+    if (!(await confirm(`고른 업무 ${targets.length}건을 삭제할까요?`))) return;
     try {
       for (const t of targets) {
         await trashGeneric('tasks', t.id, { title: t.title || '업무' }, userProfile?.name || '');
@@ -313,9 +313,9 @@ export default function HomeTaskBoard() {
       const ids = new Set(targets.map((t) => t.id));
       setTasks((prev) => prev.filter((t) => !ids.has(t.id)));
       setPick(new Set());
-      toast(`${targets.length}건을 휴지통으로 옮겼습니다.`);
+      toast(`${targets.length}건 휴지통으로 이동`);
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패', 'error');
       load();
     }
   }
@@ -332,7 +332,7 @@ export default function HomeTaskBoard() {
     try {
       await setTaskStatus(id, next.key);
     } catch {
-      toast('상태 변경 중 오류가 발생했습니다', 'error');
+      toast('상태 변경 실패', 'error');
       load();
     }
   }
@@ -348,7 +348,7 @@ export default function HomeTaskBoard() {
     try {
       await setTaskStatus(id, newStatus);
     } catch {
-      toast('상태 변경 중 오류가 발생했습니다', 'error');
+      toast('상태 변경 실패', 'error');
       load();
     }
   }
@@ -372,7 +372,7 @@ export default function HomeTaskBoard() {
       {editMode && pick.size > 0 && (
         <div className="sel-bar">
           <span className="sel-count">
-            <strong>{pick.size}</strong>건 골랐습니다
+            <strong>{pick.size}</strong>건 선택
           </span>
           <button type="button" className="btn btn-sm btn-danger" onClick={deletePicked}>
             <Icon name="trash" className="btn-ic" />

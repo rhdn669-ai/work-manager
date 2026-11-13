@@ -58,7 +58,7 @@ export default function LeaveRequestPage() {
     const days = calculateDays();
 
     if (days <= 0) {
-      setError('올바른 날짜를 선택해주세요.');
+      setError('올바른 날짜를 선택해 주세요.');
       return;
     }
 
@@ -73,12 +73,12 @@ export default function LeaveRequestPage() {
         days,
         reason,
       });
-      setMessage('연차가 등록되었습니다.');
+      setMessage('연차 등록됨');
       setStartDate('');
       setEndDate('');
       setReason('');
     } catch {
-      setError('신청 중 오류가 발생했습니다.');
+      setError('신청 실패. 다시 시도해 주세요');
     } finally {
       setLoading(false);
     }
@@ -183,7 +183,7 @@ export default function LeaveRequestPage() {
               aria-label="사유"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="사유를 입력해주세요 (선택)"
+              placeholder="사유 (선택)"
               rows={3}
             />
           </div>

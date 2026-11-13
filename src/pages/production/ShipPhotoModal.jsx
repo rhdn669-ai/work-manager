@@ -90,7 +90,7 @@ export default function ShipPhotoModal({ panel, box, canEdit, checkerName, onClo
     try {
       await attachShipPhoto(panel.id, { box, side: key, url: '', by: checkerName, today: today() });
     } catch {
-      toast('사진을 지우지 못했습니다', 'error');
+      toast('사진 삭제 실패. 다시 시도해 주세요', 'error');
     }
   }
 
@@ -134,15 +134,15 @@ export default function ShipPhotoModal({ panel, box, canEdit, checkerName, onClo
   };
 
   return (
-    <Modal isOpen onClose={onClose} title={`출고사진 — ${box}`} size="lg">
+    <Modal isOpen onClose={onClose} title={`출고사진 · ${box}`} size="lg">
       {withCert ? (
         <p className="field-hint" style={{ marginTop: 0 }}>
-          <strong>성적서</strong>를 등록해야 출고완료를 할 수 있습니다(여러 쪽이면 <strong>페이지 추가</strong>). 사진은
-          원하는 만큼 남깁니다 · 성적서 {certs.length}쪽 · 사진 {extras.length}장
+          <strong>성적서</strong>를 등록해야 출고완료할 수 있습니다(여러 쪽이면 <strong>페이지 추가</strong>). 사진은
+          자유롭게 추가 · 성적서 {certs.length}쪽 · 사진 {extras.length}장
         </p>
       ) : (
         <p className="field-hint" style={{ marginTop: 0 }}>
-          사진은 원하는 만큼 남깁니다 · 사진 {extras.length}장
+          사진 {extras.length}장
         </p>
       )}
       {withCert && (

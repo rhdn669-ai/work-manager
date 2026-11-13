@@ -89,7 +89,7 @@ export default function VehicleLogPage() {
     const odo = Number(String(editForm.odometer).replace(/[^\d]/g, '')) || 0;
     const prev = Number(String(editForm.prevOdometer).replace(/[^\d]/g, '')) || 0;
     if (odo <= 0) {
-      setEditError('이번월 누적 키로수를 입력해주세요.');
+      setEditError('이번월 누적 키로수를 입력해 주세요.');
       return;
     }
     if (prev > 0 && odo < prev) {
@@ -153,7 +153,7 @@ export default function VehicleLogPage() {
         /* 다음 새로고침 때 재동기화 */
       });
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     } finally {
       setDeleting(false);
     }
@@ -332,15 +332,15 @@ export default function VehicleLogPage() {
         <Skeleton.Rows count={6} />
       ) : drivers.length === 0 ? (
         <div className="card vehicle-log-empty">
-          <p>차량 운행자로 지정된 직원이 없습니다.</p>
-          <p className="text-muted text-sm">직원 관리에서 사용자 편집 → "차량 운행자 지정"을 켜주세요.</p>
+          <p>차량 운행자 없음</p>
+          <p className="text-muted text-sm">직원 관리의 사용자 편집에서 "차량 운행자 지정"을 켜 주세요.</p>
         </div>
       ) : (
         <>
           {editMode && pick.size > 0 && (
             <div className="sel-bar">
               <span className="sel-count">
-                <strong>{pick.size}</strong>건 골랐습니다
+                <strong>{pick.size}</strong>건 선택
               </span>
               <button type="button" className="btn btn-sm btn-danger" disabled={deleting} onClick={deletePicked}>
                 <Icon name="trash" className="btn-ic" />
@@ -530,7 +530,7 @@ export default function VehicleLogPage() {
                             className="btn btn-sm btn-outline"
                             onClick={() => openEdit(r)}
                             disabled={r.hasInput && !editMode}
-                            title={r.hasInput && !editMode ? '고칠 권한이 없습니다' : undefined}
+                            title={r.hasInput && !editMode ? '수정 권한 없음' : undefined}
                           >
                             {r.hasInput ? '수정' : '입력'}
                           </button>
@@ -624,7 +624,7 @@ export default function VehicleLogPage() {
                     style={{ flex: 1, minWidth: 80 }}
                     onClick={() => openEdit(r)}
                     disabled={r.hasInput && !editMode}
-                    title={r.hasInput && !editMode ? '고칠 권한이 없습니다' : undefined}
+                    title={r.hasInput && !editMode ? '수정 권한 없음' : undefined}
                   >
                     {r.hasInput ? '수정' : '입력'}
                   </button>
@@ -639,7 +639,7 @@ export default function VehicleLogPage() {
       <Modal
         isOpen={!!editTarget}
         onClose={() => !editSaving && setEditTarget(null)}
-        title={editTarget ? `${editTarget.name} — ${year}년 ${month}월 운행 키로수` : ''}
+        title={editTarget ? `${editTarget.name} · ${year}년 ${month}월 운행 키로수` : ''}
       >
         {editTarget &&
           (() => {

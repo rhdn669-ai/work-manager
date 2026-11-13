@@ -37,7 +37,7 @@ export default function HintReminderBanner() {
           <Icon name="lock" />
         </span>
         <span className="hint-reminder-text">
-          비밀번호 분실 시 직접 재설정할 수 있도록 <strong>힌트를 설정</strong>해주세요.
+          비밀번호 분실에 대비해 <strong>힌트를 설정</strong>해 주세요.
         </span>
         <div className="hint-reminder-actions">
           <button type="button" className="hint-reminder-btn primary" onClick={() => setOpen(true)}>

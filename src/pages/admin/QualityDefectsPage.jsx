@@ -40,7 +40,7 @@ function Shot({ src, label, tone, big = false }) {
           {src ? (
             <FileImage src={src} alt={label} fallback={<span className="qles-shot-empty">불러오는 중…</span>} />
           ) : (
-            <span className="qles-shot-empty">{tone === 'fix' ? '조치 사진이 없습니다' : '사진이 없습니다'}</span>
+            <span className="qles-shot-empty">{tone === 'fix' ? '조치 사진 없음' : '사진 없음'}</span>
           )}
         </div>
         <figcaption>{label}</figcaption>
@@ -396,7 +396,7 @@ export default function QualityDefectsPage() {
       ) : list.length === 0 ? (
         <div className="empty-state">
           <Icon name="check" />
-          <p>조건에 맞는 불량이 없습니다</p>
+          <p>조건에 맞는 불량 없음</p>
         </div>
       ) : view === 'card' ? (
         <div className="qdef-grid">

@@ -167,7 +167,7 @@ export default function MaterialsHubPage() {
       const next = list[at + 1] || list[at - 1];
       if (next) patch({ panel: next.id });
     }
-    updatePanel(cur.id, { 자재숨김: hide }).catch(() => toast('숨김을 저장하지 못했습니다', 'error', 0));
+    updatePanel(cur.id, { 자재숨김: hide }).catch(() => toast('숨김 저장 실패', 'error', 0));
   };
   // 호기 탭인데 아직 안 골랐으면 BOM 연결된 첫 호기
   useEffect(() => {
@@ -199,7 +199,7 @@ export default function MaterialsHubPage() {
       if (s[k].total === 0) return { cls: 'is-none', label: '–', title: `${kind} 줄 없음` };
       // 아직 아무것도 안 적었으면 「대기」 — 부족 숫자를 띄워 봤자 계획만 있는 호기다
       // (2026-09-14 대표님 「도급도 수량 하나도안넣은거 대기로」)
-      if (s[k].entered === 0) return { cls: 'is-wait', label: '대기', title: `${kind} 수량을 아직 적지 않았습니다` };
+      if (s[k].entered === 0) return { cls: 'is-wait', label: '대기', title: `${kind} 수량 미입력` };
       return s[k].short > 0
         ? { cls: 'is-short', label: String(s[k].short), title: `${kind} ${s[k].short}줄 부족` }
         : { cls: 'is-ok', label: '완료', title: `${kind} 자재 다 들어옴` };
@@ -341,7 +341,7 @@ export default function MaterialsHubPage() {
                       </button>
                     );
                   })}
-                  {list.length === 0 && <span className="mhub-empty">호기가 없습니다</span>}
+                  {list.length === 0 && <span className="mhub-empty">호기 없음</span>}
                 </div>
               </div>
               <div className="pstrip-side">
@@ -437,7 +437,7 @@ export default function MaterialsHubPage() {
                     </button>
                   </li>
                 ))}
-                {list.length === 0 && <li className="mhub-empty">호기가 없습니다</li>}
+                {list.length === 0 && <li className="mhub-empty">호기 없음</li>}
               </ul>
             </aside>
           )}

@@ -37,11 +37,11 @@ export default function TrashModal({ isOpen, onClose, types, title = '휴지통'
     setBusy(id);
     try {
       await restoreTrashItem(id);
-      toast('복원되었습니다.');
+      toast('복원됨');
       await load();
       onChange?.();
     } catch (err) {
-      toast(err?.message || '복원에 실패했습니다.', 'error');
+      toast(err?.message || '복원 실패', 'error');
     } finally {
       setBusy('');
     }
@@ -53,10 +53,10 @@ export default function TrashModal({ isOpen, onClose, types, title = '휴지통'
     setBusy(id);
     try {
       await purgeTrashItem(id);
-      toast('영구 삭제되었습니다.');
+      toast('영구 삭제됨');
       await load();
     } catch (err) {
-      toast(err?.message || '삭제에 실패했습니다.', 'error');
+      toast(err?.message || '삭제 실패', 'error');
     } finally {
       setBusy('');
     }
@@ -75,10 +75,10 @@ export default function TrashModal({ isOpen, onClose, types, title = '휴지통'
     setBusy('__all__');
     try {
       await Promise.all(items.map((t) => purgeTrashItem(t.id)));
-      toast(`${items.length}건 영구 삭제되었습니다.`);
+      toast(`${items.length}건 영구 삭제됨`);
       await load();
     } catch (err) {
-      toast(err?.message || '삭제에 실패했습니다.', 'error');
+      toast(err?.message || '삭제 실패', 'error');
     } finally {
       setBusy('');
     }
@@ -88,8 +88,7 @@ export default function TrashModal({ isOpen, onClose, types, title = '휴지통'
     <Modal isOpen={isOpen} onClose={onClose} title={title} size="xl">
       <div className="trash-modal-bar">
         <p className="field-hint" style={{ margin: 0 }}>
-          삭제된 항목이 보관됩니다. 복원하면 원래대로 되살아납니다.
-          {isAdmin ? ' 영구 삭제는 되돌릴 수 없습니다.' : ' 영구 삭제는 관리자만 할 수 있습니다.'}
+          {isAdmin ? '영구 삭제는 되돌릴 수 없습니다.' : '영구 삭제는 관리자만 가능합니다.'}
         </p>
         {isAdmin && items.length > 0 && (
           <button

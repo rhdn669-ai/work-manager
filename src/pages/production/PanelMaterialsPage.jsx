@@ -201,7 +201,7 @@ export default function PanelMaterialsPage({
         setBomFor(link.projectId);
       })
       .catch(() => {
-        if (alive) toast('BOM 을 불러오지 못했습니다', 'error');
+        if (alive) toast('BOM 불러오기 실패', 'error');
       });
     return () => {
       alive = false;
@@ -496,7 +496,7 @@ export default function PanelMaterialsPage({
     e.preventDefault();
     const f = undoForm;
     if (!f) return;
-    if (f.mode === 'move' && !f.mate) return toast('바꿀 호기를 고르세요', 'error');
+    if (f.mode === 'move' && !f.mate) return toast('바꿀 호기를 골라 주세요', 'error');
     setUndoSaving(true);
     try {
       await resetMatRow(panel, boxOf(f.row), f.row, {
@@ -518,10 +518,10 @@ export default function PanelMaterialsPage({
         });
       }
       setUndoForm(null);
-      toast(f.mode === 'move' ? '다른 호기에서 가져온 것으로 바꿨습니다' : '처음 상태로 되돌렸습니다', 'success');
+      toast(f.mode === 'move' ? '다른 호기에서 가져온 것으로 변경' : '처음 상태로 복원', 'success');
     } catch (err) {
       console.error(err);
-      toast(err?.message || '되돌리지 못했습니다', 'error', 0);
+      toast(err?.message || '복원 실패', 'error', 0);
     } finally {
       setUndoSaving(false);
     }
@@ -555,10 +555,10 @@ export default function PanelMaterialsPage({
       const memo = String(f.note || '').trim();
       if (memo !== String(recOf(f.row)[f.row.id]?.note || '').trim()) await saveNote(f.row, memo);
       setLogForm(null);
-      toast('기록했습니다', 'success');
+      toast('기록됨', 'success');
     } catch (err) {
       console.error(err);
-      toast(err?.message || '기록하지 못했습니다', 'error', 0);
+      toast(err?.message || '기록 실패', 'error', 0);
     } finally {
       setLogSaving(false);
     }
@@ -664,7 +664,7 @@ export default function PanelMaterialsPage({
     try {
       await setNote(panelId, boxOf(r), r.id, v);
     } catch {
-      toast('비고 저장에 실패했습니다', 'error');
+      toast('비고 저장 실패', 'error');
     }
   };
 
@@ -711,7 +711,7 @@ export default function PanelMaterialsPage({
       changed = true;
     }
     if (!changed) return;
-    updatePanel(panel.id, { 박스입고, 박스입고일자 }).catch(() => toast('자재 칸 갱신에 실패했습니다', 'error'));
+    updatePanel(panel.id, { 박스입고, 박스입고일자 }).catch(() => toast('자재 칸 갱신 실패', 'error'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panel, rows, rec, received, box, toast, isMadeRow, inScope]);
 
@@ -732,7 +732,7 @@ export default function PanelMaterialsPage({
     const next = cur ? null : { at: getToday(), by: by(), short: outShortByBox[b] || 0 };
     const map = { ...(panel.자재출고 || {}), [b]: next };
     updatePanel(panel.id, { 자재출고: map, 자재출고완료: allOutDate(map) }).catch(() =>
-      toast('자재 출고 저장에 실패했습니다', 'error', 0),
+      toast('자재 출고 저장 실패', 'error', 0),
     );
   };
   // ── 판금 출고 — 묶음(로컬·박스)째 (2026-10-30 대표님 「판금 눌렀을때 출고 묶음」) ──
@@ -748,7 +748,7 @@ export default function PanelMaterialsPage({
     }
     const next = cur ? null : { at: getToday(), by: by(), short: sheetShort[g]?.short || 0 };
     updatePanel(panel.id, { 판금출고: { ...(panel.판금출고 || {}), [g]: next } }).catch(() =>
-      toast('판금 출고 저장에 실패했습니다', 'error', 0),
+      toast('판금 출고 저장 실패', 'error', 0),
     );
   };
   // 체크가 바뀌면 나간 묶음의 모자란 줄 수를 다시 맞춘다 — BOX 자재 출고와 같은 방식
@@ -847,10 +847,10 @@ export default function PanelMaterialsPage({
       // quiet 라 부족 알림이 안 뜬다 — 반쪽만 되돌아갔으면 여기서 알린다 (2026-09-16 조사 S19)
       const { after } = await applyQty(r, appliedQty, prevQty, { quiet: true });
       if (after !== Number(prevQty)) {
-        toast(`${r.name} 재고가 모자라 ${after}개까지만 되돌렸습니다`, 'error', 0);
+        toast(`${r.name} 재고 부족. ${after}개까지만 복원`, 'error', 0);
       }
     } catch {
-      toast('되돌리지 못했습니다', 'error', 0);
+      toast('복원 실패', 'error', 0);
     }
   };
 
@@ -908,7 +908,7 @@ export default function PanelMaterialsPage({
       if (after - b > have) {
         const short = after - b - have;
         after = b + have;
-        if (!quiet) toast(`${r.name} 재고에 ${short}개 부족 — 재고 화면에서 입고한 뒤 다시 적어 주세요`, 'error');
+        if (!quiet) toast(`${r.name} 재고 ${short}개 부족. 재고 화면에서 입고한 뒤 다시 적어 주세요`, 'error');
       }
       // 사급은 고객사 것부터 나간다 — 그것으로 모자라 «당사» 몫까지 쓰게 되면 한 번 묻는다
       // (2026-09-15 대표님 「당사껄 사용하게되면 확인 문구 한번더」)
@@ -989,7 +989,7 @@ export default function PanelMaterialsPage({
       return true;
     } catch (err) {
       console.error('[재고] 맞추기 실패', err);
-      toast('재고를 맞추지 못해 이 줄을 되돌렸습니다 — 재고 화면에서 확인해 주세요', 'error', 0);
+      toast('재고가 맞지 않아 이 줄을 복원했습니다. 재고 화면에서 확인해 주세요', 'error', 0);
       return false;
     }
   };
@@ -1011,7 +1011,7 @@ export default function PanelMaterialsPage({
       undoable(n > 0 ? `${r.name} ${n}개 들어옴` : `${r.name} 0 으로`, restoreOne(r, before, n));
     } catch {
       clearOpt(r);
-      toast('저장 중 오류가 발생했습니다', 'error', 0);
+      toast('저장 실패. 다시 시도해 주세요', 'error', 0);
     }
   };
 
@@ -1066,7 +1066,7 @@ export default function PanelMaterialsPage({
       if (applied === was) return;
       undoable(`${r.name} ${applied}개`, restoreOne(r, was, applied));
     } catch {
-      toast('저장 중 오류가 발생했습니다', 'error', 0);
+      toast('저장 실패. 다시 시도해 주세요', 'error', 0);
     }
   };
   // 이 호기에서만 줄을 일시 제외/복귀 — 기본 BOM 은 그대로 (세트 배정 호기의 도급 탭에서)
@@ -1075,7 +1075,7 @@ export default function PanelMaterialsPage({
     try {
       await setSkipped(panelId, boxOf(r), r.id, on, userProfile?.name || '');
     } catch {
-      toast('저장에 실패했습니다', 'error');
+      toast('저장 실패. 다시 시도해 주세요', 'error');
     }
   };
   // 부족한 도급 줄을 창고 재고에서 (2026-09-05 대표님 「부족한 거 재고에서 땡겨오는 버튼 없나」)
@@ -1134,7 +1134,7 @@ export default function PanelMaterialsPage({
   async function runPrint() {
     const cfg = printCfg;
     if (!cfg || cfg.panels.size === 0 || cfg.kinds.size === 0) {
-      toast('호기와 갈래를 하나 이상 고르세요', 'error');
+      toast('호기와 구분을 하나 이상 골라 주세요', 'error');
       return;
     }
     const jobs = [];
@@ -1155,7 +1155,7 @@ export default function PanelMaterialsPage({
       const boxes = cfg.box === ALL_BOXES ? CHECKABLE_BOXES : [cfg.box];
       const rows = shortageSummary(entries, cfg.kinds, boxes);
       if (rows.length === 0) {
-        toast('고른 호기 범위에 부족한 자재가 없습니다', 'success');
+        toast('부족한 자재 없음', 'success');
         return;
       }
       const total = rows.reduce(
@@ -1378,7 +1378,7 @@ export default function PanelMaterialsPage({
         const rec = allMaterials[p.id]?.[boxOf(row)]?.[row.id];
         return !rec?.skip && (Number(rec?.qty) || 0) > 0;
       })
-      .map((p) => ({ value: p.id, label: isShipped(p) ? `${panelName(p)} — 출고됨` : panelName(p) }));
+      .map((p) => ({ value: p.id, label: isShipped(p) ? `${panelName(p)} (출고됨)` : panelName(p) }));
   };
   // 「가져간 호기」 목록에서 앞 호기가 왜 빠졌는지 — 목록이 비면 이유를 한 줄로 보여 준다
   // (2026-10-02 대표님 「289 174b 빼기에 209가 안뜸」 — 화면이 무엇을 보고 뺐는지 드러나게)
@@ -1418,7 +1418,7 @@ export default function PanelMaterialsPage({
   if (!panel)
     return (
       <div className="page">
-        <p className="text-muted">호기를 찾을 수 없습니다.</p>
+        <p className="text-muted">호기 없음</p>
         {/* (2026-09-05 뒤로가기 표준) */}
         <button type="button" className="btn btn-sm btn-outline" onClick={back}>
           <Icon name="chevronLeft" className="btn-ic" />
@@ -1430,9 +1430,7 @@ export default function PanelMaterialsPage({
     return (
       <div className="page">
         <h2 className="page-title pmat-title">{title}</h2>
-        <p className="text-muted">
-          이 호기에 연결된 BOM 이 없습니다. 생산현황 표의 「상세」에서 BOM 프로젝트와 타입을 먼저 골라 주세요.
-        </p>
+        <p className="text-muted">연결된 BOM 없음. 생산현황 상세에서 BOM 프로젝트와 타입을 먼저 골라 주세요.</p>
         {/* (2026-09-05 뒤로가기 표준) · BOM 없는 호기도 숨기고 풀 수 있게 「이 호기 숨김」 (2026-11-09 대표님 —
             v187.8 에 단추를 윗줄로 옮기며 이 화면에서 빠졌다) */}
         <div className="pmat-nobom-actions">
@@ -1585,8 +1583,8 @@ export default function PanelMaterialsPage({
         (2026-09-17 대표님 「경고만 표시」) */}
       {!link?.variantKey && boxesWithRows.length > 0 && (
         <p className="pmat-novariant no-print">
-          이 호기는 <strong>타입(형번)이 정해지지 않았습니다</strong> — 타입 전용 자재가 모두 보여 같은 품목이 두 줄로
-          나올 수 있습니다. 생산현황에서 타입을 먼저 정해 주세요.
+          이 호기는 <strong>타입(형번) 미정</strong>. 타입 전용 자재가 모두 보여 같은 품목이 두 줄로 나올 수 있습니다.
+          생산현황에서 타입을 먼저 정해 주세요.
         </p>
       )}
 
@@ -1634,7 +1632,7 @@ export default function PanelMaterialsPage({
         {supplyTab === 'paid' && locked && (
           <span
             className="pmat-hint pmat-hint-paid"
-            title="발주서를 입고하면 도급 재고에 쌓이고, 여기서 세트를 만들며 체크한 만큼 빠집니다"
+            title="발주서 입고분이 도급 재고에 쌓이고, 세트 체크한 만큼 빠짐"
             aria-label="도급 재고 설명"
           >
             ⓘ
@@ -1667,11 +1665,7 @@ export default function PanelMaterialsPage({
             className={`btn btn-sm ${noStock ? 'btn-primary' : 'btn-outline'}`}
             aria-pressed={noStock}
             onClick={() => setNoStock((v) => !v)}
-            title={
-              noStock
-                ? '켜짐 — 줄을 누르면 사급 재고를 거치지 않고 바로 입고됩니다. 다시 누르면 꺼집니다'
-                : '켜면 사급 재고(통)에 수량이 없어도 줄을 바로 입고 체크할 수 있습니다'
-            }
+            title={noStock ? '켜짐. 줄을 누르면 사급 재고 없이 바로 입고' : '켜면 사급 재고가 없어도 바로 입고 체크'}
           >
             <Icon name="check" className="btn-ic" />
             재고 없이 입고{noStock ? ' 켜짐' : ''}
@@ -1686,7 +1680,7 @@ export default function PanelMaterialsPage({
             className={`filter-chip pmat-gray-toggle${showGray ? ' on' : ''}`}
             onClick={toggleGray}
             aria-pressed={showGray}
-            title="「안셈」으로 정한 줄 — 쓰긴 쓰는데 우리가 수량을 안 세는 자재입니다"
+            title="안셈 줄. 쓰지만 수량은 세지 않는 자재"
           >
             {showGray ? `안셈 ${grayCount} 보는 중` : `안셈 ${grayCount} 숨김`}
           </button>
@@ -1779,12 +1773,12 @@ export default function PanelMaterialsPage({
       {shown.length === 0 ? (
         <p className="purchase-empty no-print">
           {searching
-            ? `${allBoxes ? '' : `${box} 에 `}「${q.trim()}」에 맞는 자재가 없습니다.${hitElsewhere ? ` 다른 갈래(도급·사급·판금)에 ${hitElsewhere}줄 있습니다.` : ''}${hitOtherBox ? ` 다른 BOX 에 ${hitOtherBox}줄 있습니다 — 「전체」에서 찾아 보세요.` : ''}`
+            ? `${allBoxes ? '' : `${box} 에 `}「${q.trim()}」에 맞는 자재 없음.${hitElsewhere ? ` 다른 구분(도급·사급·판금)에 ${hitElsewhere}줄 있음.` : ''}${hitOtherBox ? ` 다른 BOX 에 ${hitOtherBox}줄 있음. 전체에서 찾아 보세요.` : ''}`
             : rowView === 'short'
-              ? '부족한 줄이 없습니다.'
+              ? '부족한 줄 없음'
               : rowView === 'done'
-                ? '완료된 줄이 없습니다.'
-                : `이 BOX 에 ${supplyTab === MADE ? MADE : supplyTab === 'free' ? '사급' : '도급'} 구성품이 없습니다.`}
+                ? '완료된 줄 없음'
+                : `이 BOX 에 ${supplyTab === MADE ? MADE : supplyTab === 'free' ? '사급' : '도급'} 구성품 없음`}
         </p>
       ) : (
         <div className="table-scroll-x pmat-scroll no-print" ref={scrollRef}>
@@ -1984,15 +1978,15 @@ export default function PanelMaterialsPage({
                         {overOf(r) > 0 && (
                           <span
                             className="pmat-over-tag"
-                            title="BOM 필요 수량이 줄어 체크가 넘칩니다. 「빼기 → 수량 줄어듦」으로 재고 통에 돌려주세요"
+                            title="BOM 필요 수량이 줄어 체크가 넘침. 빼기에서 수량 줄어듦을 골라 재고로 돌려주세요"
                           >
-                            초과 {overOf(r)}개 · 통에 돌려주세요
+                            초과 {overOf(r)}개 · 재고로 복원
                           </span>
                         )}
                         {r._stray && (
                           <span
                             className="pmat-stray-tag"
-                            title="호기 타입이 바뀌어 지금 타입에는 없는 줄입니다. 「취소」로 재고 통에 돌려주거나 「빼기 → 다른 호기로 빼기」로 넘기세요"
+                            title="호기 타입이 바뀌어 현재 타입에 없는 줄. 취소로 재고에 돌려주거나 빼기에서 다른 호기로 넘기세요"
                           >
                             타입 바뀜 · 지금 타입에 없는 줄
                           </span>
@@ -2024,7 +2018,7 @@ export default function PanelMaterialsPage({
                         {(() => {
                           const s = rowSummary(recOf(r)[r.id]?.log || [], shortOfId);
                           return s ? (
-                            <span className="pmat-incident" title={`${s} — 자재 이력 탭에서 볼 수 있습니다`}>
+                            <span className="pmat-incident" title={`${s} · 자재 이력 탭 참고`}>
                               {s}
                             </span>
                           ) : null;
@@ -2069,7 +2063,7 @@ export default function PanelMaterialsPage({
                               className="btn btn-sm btn-outline pmat-act-btn"
                               onClick={() => openUndo(r)}
                               disabled={locked}
-                              title={locked ? '고칠 권한이 없습니다' : '이 줄을 처음 상태로 되돌립니다'}
+                              title={locked ? '고칠 권한이 없습니다' : '이 줄을 처음 상태로 복원'}
                             >
                               취소
                             </button>
@@ -2080,7 +2074,7 @@ export default function PanelMaterialsPage({
                               className="btn btn-sm btn-outline pmat-act-btn"
                               onClick={() => openLog(r, 'out', 1)}
                               disabled={locked}
-                              title={locked ? '고칠 권한이 없습니다' : '입고된 것을 뺍니다 — 왜 빼는지 고릅니다'}
+                              title={locked ? '고칠 권한이 없습니다' : '입고분 빼기. 사유 선택'}
                             >
                               빼기
                             </button>
@@ -2098,7 +2092,7 @@ export default function PanelMaterialsPage({
                                 className="btn btn-sm btn-primary pmat-act-btn"
                                 onClick={() => openLog(r, 'in', Math.max(1, (Number(r.qty) || 0) - got))}
                                 disabled={locked}
-                                title={locked ? '고칠 권한이 없습니다' : '어떻게 채웠는지 적고 수량을 올립니다'}
+                                title={locked ? '고칠 권한이 없습니다' : '채운 방법을 적고 수량 올리기'}
                               >
                                 입고
                               </button>
@@ -2115,8 +2109,8 @@ export default function PanelMaterialsPage({
                                 locked
                                   ? '고칠 권한이 없습니다'
                                   : (recOf(r)[r.id]?.log || []).some((l) => !(l.kind === 'why' && l.why === '미입고'))
-                                    ? '부족 사유를 다시 적습니다 — 수량은 그대로, 옛 기록은 자재 이력에 남습니다'
-                                    : '부족 사유만 적습니다 — 수량은 그대로'
+                                    ? '부족 사유 다시 적기. 수량은 그대로, 이전 기록은 자재 이력에 남음'
+                                    : '부족 사유만 적기. 수량은 그대로'
                               }
                             >
                               {(recOf(r)[r.id]?.log || []).some((l) => !(l.kind === 'why' && l.why === '미입고'))
@@ -2589,14 +2583,14 @@ export default function PanelMaterialsPage({
           )}
           <p className="field-hint">
             {printCfg.layout === 'short'
-              ? '고른 호기 범위에서 모자란 품목만 한 표로 — 같은 품목은 BOX·호기를 더해 「부족 합계」와 「어느 호기에 몇 개」를 함께 적습니다. 발주서 작성용.'
+              ? '고른 호기의 부족 품목만 한 표로. 같은 품목은 BOX·호기를 합산하고 호기별 수량도 적습니다. 발주서 작성용.'
               : printCfg.layout === 'wide'
                 ? printCfg.merge
-                  ? '가로 용지에 품목이 줄, 호기가 칸 — 칸마다 「입고/필요」. 고른 갈래를 한 표에 모읍니다.'
-                  : '가로 용지에 품목이 줄, 호기가 칸 — 칸마다 「입고/필요」. 갈래마다 따로 나옵니다.'
+                  ? '가로 용지, 품목은 줄 · 호기는 칸. 칸마다 입고/필요. 고른 구분을 한 표로.'
+                  : '가로 용지, 품목은 줄 · 호기는 칸. 칸마다 입고/필요. 구분별로 따로 출력.'
                 : printCfg.merge
-                  ? '호기 한 대에 한 표 — 모든 BOX·갈래를 모아 BOX 순서로. 줄이 많으면 다음 장으로 이어집니다.'
-                  : '호기 · BOX · 갈래마다 종이가 한 장씩 나옵니다. 줄이 없는 조합은 건너뜁니다.'}
+                  ? '호기당 한 표. 모든 BOX·구분을 BOX 순서로. 줄이 많으면 다음 장으로.'
+                  : '호기 · BOX · 구분마다 한 장씩 출력. 줄 없는 조합은 제외.'}
           </p>
           <div className="modal-actions">
             <button type="button" className="btn btn-outline" onClick={() => setPrintCfg(null)}>
@@ -2644,7 +2638,7 @@ export default function PanelMaterialsPage({
                   value={logForm.mate}
                   onChange={(v) => setLogForm((f) => ({ ...f, mate: v }))}
                   options={[
-                    { value: '', label: '호기 아님 — 비고에 적기' },
+                    { value: '', label: '호기 아님 (비고에 적기)' },
                     ...mateList(logForm.row, logForm.kind === 'in' ? 'later' : 'earlier'),
                   ]}
                   placeholder="호기 선택"
@@ -2659,15 +2653,15 @@ export default function PanelMaterialsPage({
                       <p className="field-hint pmat-mate-skip">
                         앞 호기 {sk.total}대 중 {sk.full > 0 && `이미 채움 ${sk.full}대`}
                         {sk.full > 0 && sk.type > 0 && ' · '}
-                        {sk.type > 0 && `이 자재를 안 쓰는 호기(타입·방향·제외) ${sk.type}대`}는 목록에서 뺐습니다.
+                        {sk.type > 0 && `이 자재를 안 쓰는 호기(타입·방향·제외) ${sk.type}대`}는 목록에서 제외.
                       </p>
                     );
                   })()}
                 <p className="field-hint">
                   {logForm.kind === 'out'
-                    ? '호기를 고르면 그 호기 줄이 그만큼 늘고 양쪽에 기록이 남습니다.'
+                    ? '호기를 고르면 그 호기 줄이 그만큼 늘고 양쪽에 기록 남음'
                     : logForm.kind === 'in'
-                      ? '호기를 고르면 그 호기 줄이 그만큼 줄어(0 밑이면 빚) 부족 집계에 뜹니다.'
+                      ? '호기를 고르면 그 호기 줄이 그만큼 줄고 부족 집계에 반영'
                       : '수량은 그대로 두고 양쪽에 기록만 남깁니다.'}{' '}
                   고객사처럼 호기가 아닌 곳이면 고르지 말고 비고에 적어 주세요.
                 </p>
@@ -2675,20 +2669,20 @@ export default function PanelMaterialsPage({
             )}
             {(logForm.kind === 'why' || logForm.kind === 'out') && logForm.why === '제외' && (
               <p className="field-hint">
-                이 줄을 <strong>이 호기 셈에서 뺍니다</strong> — 회색으로 바뀌고 부족에도 안 잡힙니다. 기본 BOM 은
-                그대로고, 되돌리려면 그 줄의 「포함」을 누르세요.
+                이 줄을 <strong>이 호기 집계에서 제외</strong>. 회색 표시, 부족에도 안 잡힙니다. 기본 BOM 은 그대로.
+                되돌리려면 포함을 누르세요.
               </p>
             )}
             {logForm.kind === 'out' && (logForm.why === '불량' || logForm.why === '대여') && (
               <p className="field-hint">
-                밖으로 나간 것으로 남기고 <strong>재고 통에는 넣지 않습니다</strong>. 교환품이 오거나 빌려준 것이
-                돌아오면 「자재 이력」에서 그 줄의 「들어옴」을 체크하세요 — 그때 재고 통에 들어갑니다.
-                {logForm.why === '대여' && ' 어디에 빌려줬는지 비고에 꼭 적어 주세요.'}
+                외부 반출로 기록하고 <strong>재고에는 넣지 않습니다</strong>. 교환품이 오거나 대여분이 돌아오면 자재
+                이력에서 들어옴을 체크하세요.
+                {logForm.why === '대여' && ' 대여처를 비고에 적어 주세요.'}
               </p>
             )}
             {logForm.kind === 'out' && logForm.why === '미입고' && (
               <p className="field-hint">
-                안 들어온 것을 채운 걸로 잘못 표시했던 경우 — 뺀 만큼 <strong>실물은 재고 통으로 돌아갑니다</strong>.
+                잘못 채움 표시한 경우. 뺀 만큼 <strong>재고로 복원</strong>됩니다.
               </p>
             )}
             {logForm.kind !== 'why' && (
@@ -2756,7 +2750,7 @@ export default function PanelMaterialsPage({
               ))}
               {undoForm.plan.kept.map((m) => (
                 <li key={`k${m.mate}`} className="is-muted">
-                  이 줄에서 <b>{shortOfId(m.mate)}</b>호기로 보낸 {m.n}개는 그대로 둡니다 (실물이 거기 있습니다)
+                  이 줄에서 <b>{shortOfId(m.mate)}</b>호기로 보낸 {m.n}개는 그대로 둡니다 (실물은 그 호기에 있음)
                 </li>
               ))}
             </ul>

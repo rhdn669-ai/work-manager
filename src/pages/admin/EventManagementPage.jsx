@@ -124,7 +124,7 @@ export default function EventManagementPage() {
   async function handleSubmit(e) {
     e.preventDefault();
     if (!form.title.trim()) {
-      alert('제목을 입력하세요.');
+      alert('제목을 입력해 주세요.');
       return;
     }
     if (form.endDate < form.startDate) {
@@ -145,7 +145,7 @@ export default function EventManagementPage() {
       setShowModal(false);
       await loadData();
     } catch {
-      toast('저장 중 오류가 발생했습니다', 'error', 0);
+      toast('저장 실패. 다시 시도해 주세요', 'error', 0);
     }
   }
 
@@ -182,19 +182,17 @@ export default function EventManagementPage() {
         );
       }
       setPick(new Set());
-      toast('휴지통으로 이동했습니다.');
+      toast('휴지통으로 이동');
       await loadData();
     } catch {
-      toast('삭제 중 오류가 발생했습니다', 'error');
+      toast('삭제 실패. 다시 시도해 주세요', 'error');
     }
   }
 
   async function handleSyncKoreanHolidays() {
     const koreanEvents = getKoreanHolidaysAsEvents(currentYear);
     if (koreanEvents.length === 0) {
-      alert(
-        `${currentYear}년 한국 공휴일 데이터가 코드에 등록되어 있지 않습니다.\n개발자에게 koreanHolidays.js 업데이트를 요청하세요.`,
-      );
+      alert(`${currentYear}년 한국 공휴일 데이터가 없습니다.\n개발자에게 koreanHolidays.js 업데이트를 요청하세요.`);
       return;
     }
     const existing = new Set(
@@ -213,7 +211,7 @@ export default function EventManagementPage() {
     );
     const toAdd = koreanEvents.filter((kh) => !existing.has(kh.startDate));
     if (toAdd.length === 0) {
-      alert(`${currentYear}년 한국 공휴일은 이미 모두 등록되어 있습니다.`);
+      alert(`${currentYear}년 한국 공휴일은 모두 등록됨`);
       return;
     }
     if (
@@ -238,10 +236,10 @@ export default function EventManagementPage() {
           createdBy: userProfile?.uid || '',
         });
       }
-      toast(`${toAdd.length}개 공휴일이 등록되었습니다.`);
+      toast(`공휴일 ${toAdd.length}개 등록`);
       await loadData();
     } catch {
-      toast('등록 중 오류가 발생했습니다', 'error');
+      toast('등록 실패. 다시 시도해 주세요', 'error');
     } finally {
       setSyncing(false);
     }
@@ -269,7 +267,7 @@ export default function EventManagementPage() {
             className="btn btn-sm btn-outline"
             onClick={handleSyncKoreanHolidays}
             disabled={syncing}
-            title={`${currentYear}년 한국 공휴일을 Firestore에 일괄 등록합니다`}
+            title={`${currentYear}년 한국 공휴일 일괄 등록`}
             style={{ whiteSpace: 'nowrap', ...(isNarrow ? { fontSize: 12 } : {}) }}
           >
             {syncing ? (
@@ -314,8 +312,8 @@ export default function EventManagementPage() {
             >
               <Icon name="calendar" size={14} /> 신규 연도 알림
             </strong>{' '}
-            · {currentYear}년 한국 공휴일 중 <strong>{missingThisYearCount}개</strong>가 아직 등록되지 않았습니다. 위
-            [갱신] 버튼을 눌러 일괄 등록하세요.
+            · {currentYear}년 한국 공휴일 중 <strong>{missingThisYearCount}개</strong>가 아직 미등록입니다. 위 [갱신]
+            버튼으로 일괄 등록하세요.
           </div>
         </div>
       )}
@@ -323,7 +321,7 @@ export default function EventManagementPage() {
       {editMode && pick.size > 0 && (
         <div className="sel-bar">
           <span className="sel-count">
-            <strong>{pick.size}</strong>건 골랐습니다
+            <strong>{pick.size}</strong>건 선택
           </span>
           <button type="button" className="btn btn-sm btn-danger" onClick={deletePicked}>
             <Icon name="trash" className="btn-ic" />
@@ -337,7 +335,7 @@ export default function EventManagementPage() {
 
       {events.length === 0 ? (
         <div className="empty-state card">
-          <div className="card-body">등록된 이벤트/공지가 없습니다.</div>
+          <div className="card-body">이벤트/공지 없음</div>
         </div>
       ) : (
         <div className="event-list">
@@ -417,7 +415,7 @@ export default function EventManagementPage() {
                   className="btn btn-sm btn-outline"
                   onClick={() => openEdit(ev)}
                   disabled={!editMode}
-                  title={editMode ? undefined : '고칠 권한이 없습니다'}
+                  title={editMode ? undefined : '수정 권한 없음'}
                 >
                   수정
                 </button>

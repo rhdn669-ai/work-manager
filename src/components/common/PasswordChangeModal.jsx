@@ -56,7 +56,7 @@ export default function PasswordChangeModal({ isOpen, onClose }) {
       if (isServer) await setOwnServerPassword(next);
       await updateUser(userProfile.uid, { password: next });
       await refreshProfile();
-      setSuccess('비밀번호가 변경되었습니다.');
+      setSuccess('비밀번호 변경됨');
       setTimeout(() => onClose(), 900);
     } catch (err) {
       setError('변경 실패: ' + (err?.message || '알 수 없는 오류'));

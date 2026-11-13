@@ -136,13 +136,11 @@ export default function ProductionPanelModal({
     updatePanel(p.id, patch)
       .then((sync) => {
         // 부적합 실적에 새 줄이 생겼을 때만 알린다(갱신은 조용히 — 셀 편집마다 토스트가 뜨면 시끄럽다)
-        if (sync === 'created') toast('품질보증 「부적합 실적」에 등록되었습니다.', 'success', 0);
+        if (sync === 'created') toast('품질보증 부적합 실적에 등록됨', 'success', 0);
       })
       .catch((err) =>
         toast(
-          err?.ncrSync
-            ? '저장은 됐지만 품질보증 연동에 실패했습니다. 품질보증 화면을 열면 다시 시도합니다.'
-            : '저장 중 오류가 발생했습니다',
+          err?.ncrSync ? '저장됨. 품질보증 연동 실패. 품질보증 화면을 열면 다시 시도' : '저장 실패. 다시 시도해 주세요',
           'error',
           0,
         ),
@@ -154,13 +152,13 @@ export default function ProductionPanelModal({
   const saveFresh = (part, mut, opts) =>
     mutatePanelInsp(p.id, part, mut, opts)
       .then((sync) => {
-        if (sync === 'created') toast('품질보증 「부적합 실적」에 등록되었습니다.', 'success', 0);
+        if (sync === 'created') toast('품질보증 부적합 실적에 등록됨', 'success', 0);
       })
       .catch((err) =>
         toast(
           err?.ncrSync
-            ? '저장은 됐지만 품질보증 연동에 실패했습니다. 품질보증 화면을 열면 다시 시도합니다.'
-            : err?.message || '저장 중 오류가 발생했습니다',
+            ? '저장됨. 품질보증 연동 실패. 품질보증 화면을 열면 다시 시도'
+            : err?.message || '저장 실패. 다시 시도해 주세요',
           'error',
           0,
         ),
@@ -234,7 +232,7 @@ export default function ProductionPanelModal({
       )
       .catch((err) =>
         err?.ncrSync
-          ? toast('저장했습니다. 품질보증 연동만 늦어졌습니다 — 품질보증 화면을 열면 다시 맞춥니다.', 'success', 0)
+          ? toast('저장됨. 품질보증 연동 지연. 품질보증 화면을 열면 다시 맞춤', 'success', 0)
           : toast('사진 업로드에 실패했습니다. 다시 시도해 주세요.', 'error', 0),
       )
       .finally(() =>
@@ -345,9 +343,9 @@ export default function ProductionPanelModal({
     if (!(await confirm(`같은 회사의 다른 호기 ${copyTargets.length}개에 이 BOM 연결을 복사하시겠습니까?`))) return;
     try {
       await Promise.all(copyTargets.map((q) => updatePanel(q.id, { bomLink: link })));
-      toast(`${copyTargets.length}개 호기에 연결을 복사했습니다`, 'success');
+      toast(`${copyTargets.length}개 호기에 연결 복사됨`, 'success');
     } catch {
-      toast('연결 복사 중 오류가 발생했습니다', 'error');
+      toast('연결 복사 실패. 다시 시도해 주세요', 'error');
     }
   };
 
@@ -400,14 +398,14 @@ export default function ProductionPanelModal({
           {subsOf(part) && items.some((it) => isDefect(it) && !it.하위 && !it.완료) && (
             <em className="defect-untyped-warn">
               {part === 'MP'
-                ? '항목(MAIN·PLC…)을 고르지 않은 불량이 있습니다 — 어느 부위 불량인지 남지 않습니다'
+                ? '항목(MAIN·PLC…) 미선택 불량 있음. 부위가 기록되지 않음'
                 : part === 'P/W BOX'
-                  ? '층을 고르지 않은 불량이 있습니다 — 어느 층 불량인지 남지 않습니다'
-                  : '칸을 고르지 않은 불량이 있습니다 — 어느 칸 불량인지 남지 않습니다'}
+                  ? '층 미선택 불량 있음. 층이 기록되지 않음'
+                  : '칸 미선택 불량 있음. 칸이 기록되지 않음'}
             </em>
           )}
           {items.some((it) => isDefect(it) && !it.유형) && (
-            <em className="defect-untyped-warn">유형을 고르지 않은 건이 있습니다 — 분포 집계에서 빠집니다</em>
+            <em className="defect-untyped-warn">유형 미선택 건 있음. 분포 집계에서 제외</em>
           )}
         </div>
         <div className="defect-list">
@@ -430,7 +428,7 @@ export default function ProductionPanelModal({
                       const checked = e.target.checked;
                       // 유형을 안 고른 불량은 끝낼 수 없다 — 분포 집계에서 빠진다 (2026-10-16 대표님 「불량 유형 선택 안하면 안넘어가지게」)
                       if (checked && isDefect(it) && !it.유형) {
-                        toast('불량 유형을 먼저 골라 주세요', 'error');
+                        toast('불량 유형을 먼저 선택해 주세요', 'error');
                         e.target
                           .closest('.defect-card-top')
                           ?.querySelector('.defect-type-pick button, .defect-type-pick select')
@@ -445,7 +443,7 @@ export default function ProductionPanelModal({
                         !it.조치사진 &&
                         !(await confirm({
                           title: '조치 사진 없음',
-                          message: `${it.작업자}의 조치 사진이 아직 없습니다. 그래도 완료로 넘길까요?`,
+                          message: `${it.작업자}의 조치 사진이 없습니다. 그래도 완료로 넘길까요?`,
                         }))
                       )
                         return;
@@ -588,9 +586,7 @@ export default function ProductionPanelModal({
                         const what = it.내용 || it.유형 || (it.사진 ? '사진 불량' : '빈 불량');
                         if (
                           isDefect(it) &&
-                          !(await confirm(
-                            `${round}차 ${part} 불량 「${what}」을(를) 지울까요?\n휴지통에서 되살릴 수 있습니다.`,
-                          ))
+                          !(await confirm(`${round}차 ${part} 불량 「${what}」을(를) 지울까요?\n휴지통에서 복원 가능`))
                         )
                           return;
                         if (isDefect(it))
@@ -614,7 +610,7 @@ export default function ProductionPanelModal({
                       className={`defect-worker-chip${it.작업자 ? '' : ' is-empty'}`}
                       disabled={!canDefect || it.완료}
                       onClick={() => setPickFor({ type: 'item', part, round, index: i, id: it.id })}
-                      title={it.완료 ? '끝난 불량입니다' : '작업자 바꾸기'}
+                      title={it.완료 ? '완료된 불량' : '작업자 바꾸기'}
                     >
                       <Icon name="user" />
                       {it.작업자 || '작업자 지정'}
@@ -817,12 +813,12 @@ export default function ProductionPanelModal({
                     {subNoneLabel(part, sub)}
                     <em>
                       {floorItems.length > 0
-                        ? `이 ${part === 'P/W BOX' ? '층' : '칸'}에 등록된 불량이 있어 체크할 수 없습니다`
+                        ? `이 ${part === 'P/W BOX' ? '층' : '칸'}에 불량이 있어 체크 불가`
                         : rec
                           ? `${rec.확인자 || ''} · ${rec.확인일자 || ''}`
-                          : `확인 후 체크 — ${sectionsOf(part)
+                          : `확인 후 체크. ${sectionsOf(part)
                               .map((k) => subLabel(part, k))
-                              .join('·')}이(가) 다 끝나면 ${part}가 검수완료됩니다`}
+                              .join('·')}이(가) 모두 끝나면 ${part} 검수완료`}
                     </em>
                   </span>
                 </label>
@@ -849,10 +845,10 @@ export default function ProductionPanelModal({
                 불량 없음
                 <em>
                   {items.length > 0
-                    ? '등록된 불량이 있어 체크할 수 없습니다'
+                    ? '불량이 있어 체크 불가'
                     : sec.불량없음
                       ? `${sec.확인자 || ''} · ${sec.확인일자 || ''}`
-                      : '확인 후 체크하면 이 박스가 완료됩니다'}
+                      : '확인 후 체크하면 박스 완료'}
                 </em>
               </span>
             </label>
@@ -880,7 +876,7 @@ export default function ProductionPanelModal({
       : 0;
   const closeGuarded = () => {
     if (untypedToday > 0) {
-      toast(`유형을 고르지 않은 불량이 ${untypedToday}건 있습니다 — 유형을 골라야 닫힙니다`, 'error');
+      toast(`유형 미선택 불량 ${untypedToday}건. 유형을 선택해야 닫을 수 있습니다`, 'error');
       const el = document.querySelector('.defect-card-top [data-need-type="1"]');
       el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       el?.querySelector('button, select')?.focus({ preventScroll: true });
@@ -983,19 +979,15 @@ export default function ProductionPanelModal({
                   onClick={copyLinkToSiblings}
                   title={
                     copyTargets.length
-                      ? `같은 회사의 다른 호기 ${copyTargets.length}개에 이 연결을 복사합니다`
-                      : '복사할 다른 호기가 없거나 이미 같은 연결입니다'
+                      ? `같은 회사의 다른 호기 ${copyTargets.length}개에 이 연결 복사`
+                      : '복사할 호기 없음 또는 이미 같은 연결'
                   }
                 >
                   다른 호기에 복사{copyTargets.length ? ` (${copyTargets.length})` : ''}
                 </button>
               </div>
             </div>
-            {!link && (
-              <p className="pm-bomlink-hint">
-                BOM 을 연결하면 생산현황 표의 BOX 칸에서 구성품 입고를 하나씩 체크할 수 있습니다.
-              </p>
-            )}
+            {!link && <p className="pm-bomlink-hint">BOM 을 연결하면 생산현황 BOX 칸에서 구성품 입고를 체크합니다.</p>}
           </div>
 
           <div className="pm-section">
@@ -1024,7 +1016,7 @@ export default function ProductionPanelModal({
                       type="button"
                       className={`jaip-chip ${p.정역 === v ? 'on' : ''}`}
                       disabled={!canEdit || dirLocked(p)}
-                      title={dirLocked(p) ? '호기 번호 홀짝으로 정해집니다' : undefined}
+                      title={dirLocked(p) ? '호기 번호 홀짝으로 결정' : undefined}
                       onClick={() => save({ 정역: p.정역 === v ? '' : v })}
                     >
                       {v}
@@ -1077,7 +1069,7 @@ export default function ProductionPanelModal({
                   // 성적서가 빠진 BOX 가 있으면 출고 처리를 막는다 (2026-10-27 대표님). 해제는 언제나 된다
                   const missing = p.출고완료 ? [] : missingShipCert(p);
                   if (missing.length) {
-                    toast(`성적서를 먼저 등록해 주세요 — ${missing.join(', ')}`, 'error', 0);
+                    toast(`성적서를 먼저 등록해 주세요: ${missing.join(', ')}`, 'error', 0);
                     return;
                   }
                   save({
@@ -1121,12 +1113,12 @@ export default function ProductionPanelModal({
       >
         <p className="wk-pick-lede">
           {pickFor?.type === 'add-photo'
-            ? '이름을 누르면 카메라가 열립니다. 불량 사진을 찍어 주세요.'
+            ? '이름을 누르면 카메라가 열립니다.'
             : pickFor?.type === 'add-plain'
-              ? '이름을 누르면 사진 없이 불량이 하나 생깁니다.'
+              ? '이름을 누르면 사진 없이 불량 1건 추가'
               : pickFor?.type === 'item'
-                ? '이 불량을 맡을 사람을 고르세요. 그 사람 화면에 바로 나타납니다.'
-                : '이 BOX 를 만든 사람을 고르세요.'}
+                ? '이 불량을 맡을 사람 선택'
+                : '이 BOX 를 만든 사람 선택'}
         </p>
         <WorkerPicker
           workers={workers}

@@ -273,7 +273,7 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
         await loadLeaves();
         setReasonModal(null);
       } catch {
-        toast('취소 중 오류가 발생했습니다', 'error');
+        toast('취소 실패. 다시 시도해 주세요', 'error');
       } finally {
         setLeaveBusy(false);
       }
@@ -284,7 +284,7 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
         await loadOvertimes();
         setReasonModal(null);
       } catch {
-        toast('반려 중 오류가 발생했습니다', 'error');
+        toast('반려 실패. 다시 시도해 주세요', 'error');
       } finally {
         setOtBusy(null);
       }
@@ -315,7 +315,7 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
       setEditingLeaveId(null);
       await loadLeaves();
     } catch {
-      toast('수정 중 오류가 발생했습니다', 'error');
+      toast('수정 실패. 다시 시도해 주세요', 'error');
     } finally {
       setLeaveBusy(false);
     }
@@ -358,7 +358,7 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
       setEditingOtId(null);
       await loadOvertimes();
     } catch {
-      toast('수정 중 오류가 발생했습니다', 'error');
+      toast('수정 실패. 다시 시도해 주세요', 'error');
     } finally {
       setOtBusy(null);
     }
@@ -369,7 +369,7 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
       await approveOvertimeRecord(r.id);
       await loadOvertimes();
     } catch {
-      toast('승인 중 오류가 발생했습니다', 'error');
+      toast('승인 실패. 다시 시도해 주세요', 'error');
     } finally {
       setOtBusy(null);
     }
@@ -404,7 +404,7 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
         setPick(new Set());
         await loadLeaves();
       } catch {
-        toast('삭제 중 오류가 발생했습니다', 'error');
+        toast('삭제 실패. 다시 시도해 주세요', 'error');
       } finally {
         setBulkDeleting(false);
       }
@@ -420,7 +420,7 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
         setPick(new Set());
         await loadOvertimes();
       } catch {
-        toast('삭제 중 오류가 발생했습니다', 'error');
+        toast('삭제 실패. 다시 시도해 주세요', 'error');
       } finally {
         setBulkDeleting(false);
       }
@@ -450,7 +450,7 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
       {editMode && pick.size > 0 && (
         <div className="sel-bar">
           <span className="sel-count">
-            <strong>{pick.size}</strong>건 골랐습니다
+            <strong>{pick.size}</strong>건 선택
           </span>
           <button type="button" className="btn btn-sm btn-danger" disabled={bulkDeleting} onClick={deletePicked}>
             <Icon name="trash" className="btn-ic" />
@@ -597,7 +597,7 @@ export default function LeaveManagementPage({ embedded = false } = {}) {
                   onChange={(e) => setReasonModal({ ...reasonModal, reason: e.target.value })}
                 />
                 <p className="field-hint" style={{ marginTop: 4 }}>
-                  입력한 사유는 당사자의 연차/잔업 내역에 함께 표시됩니다.
+                  입력한 사유는 당사자의 연차/잔업 내역에도 표시
                 </p>
               </div>
               {/* (2026-09-05 대표님 UI 기준안) 모달 푸터 순서: 닫기(왼쪽)→처리(오른쪽) */}
@@ -662,7 +662,7 @@ function LeaveTab({
         <Skeleton.Rows count={6} />
       ) : filtered.length === 0 ? (
         <div className="card">
-          <div className="card-body empty-state">조건에 맞는 연차 신청이 없습니다.</div>
+          <div className="card-body empty-state">연차 신청 없음</div>
         </div>
       ) : (
         <div className="record-list">
@@ -968,7 +968,7 @@ function OvertimeTab({
         <Skeleton.Rows count={6} />
       ) : filtered.length === 0 ? (
         <div className="card">
-          <div className="card-body empty-state">조건에 맞는 잔업 신청이 없습니다.</div>
+          <div className="card-body empty-state">잔업 신청 없음</div>
         </div>
       ) : (
         <div className="record-list">
