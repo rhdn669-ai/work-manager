@@ -41,17 +41,47 @@ export default function ImageLightbox({ images, index, onIndex, onClose }) {
     zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15);
   }
 
+  // 손가락 — 둘이면 벌리기·오므리기로 확대, 하나면(키운 상태에서) 끌어 옮기기.
+  // 보기 칸은 브라우저 자체 확대를 꺼 두었는데(touch-action: none) 대신 오므리기를 받는 곳이 없어
+  // 태블릿에서 사진이 안 커졌다 (2026-11-14 대표님 「확대가 안됨 불량사진」)
+  const touches = useRef(new Map()); // pointerId → { x, y }
+  const pinchRef = useRef(null);
+  const gap = () => {
+    const [a, b] = [...touches.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  };
   function onPointerDown(e) {
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* 붙잡기 못 해도 확대·끌기는 된다 */
+    }
+    if (touches.current.size === 2) {
+      dragRef.current = null;
+      pinchRef.current = { dist: gap(), zoom };
+      return;
+    }
     if (zoom <= 1) return; // 원래 크기에서는 끌 것이 없다
     dragRef.current = { startX: e.clientX, startY: e.clientY, baseX: pan.x, baseY: pan.y };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
   }
   function onPointerMove(e) {
+    if (!touches.current.has(e.pointerId)) return;
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = pinchRef.current;
+    if (p && touches.current.size >= 2) {
+      const next = Math.min(6, Math.max(1, (p.zoom * gap()) / p.dist));
+      setZoom(next);
+      if (next === 1) setPan({ x: 0, y: 0 });
+      return;
+    }
     const d = dragRef.current;
     if (!d) return;
     setPan({ x: d.baseX + (e.clientX - d.startX), y: d.baseY + (e.clientY - d.startY) });
   }
-  function onPointerUp() {
+  function onPointerUp(e) {
+    touches.current.delete(e.pointerId);
+    if (touches.current.size < 2) pinchRef.current = null;
     dragRef.current = null;
   }
 
@@ -107,7 +137,15 @@ export default function ImageLightbox({ images, index, onIndex, onClose }) {
       )}
 
       <figure className="lib-lightbox-stage" onClick={(e) => e.stopPropagation()}>
-        <div className="lib-lightbox-view" onWheel={onWheel} onDoubleClick={() => (zoom > 1 ? reset() : zoomBy(2))}>
+        <div
+          className="lib-lightbox-view"
+          onWheel={onWheel}
+          onDoubleClick={() => (zoom > 1 ? reset() : zoomBy(2))}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+        >
           <img
             loading="lazy"
             src={curUrl}
@@ -115,10 +153,6 @@ export default function ImageLightbox({ images, index, onIndex, onClose }) {
             className={zoom > 1 ? 'is-zoomed' : undefined}
             style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
             draggable={false}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerUp}
           />
         </div>
         <figcaption className="lib-lightbox-cap">
