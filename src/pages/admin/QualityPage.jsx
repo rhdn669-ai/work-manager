@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { NO_TYPE, countByType, countUnclassified } from '../../domain/defectTypes';
 import { trendBuckets, inWindow, shiftAnchor, anchorBucket } from '../../domain/qualityPeriod';
-import { collectPanelDefects } from '../../domain/productionQuality';
+import { collectPanelDefects, shipDefectRate } from '../../domain/productionQuality';
 import { normalizeBoxKeys } from '../../domain/boxes';
 import { subscribePanels } from '../../services/productionService';
 import Icon from '../../components/common/Icon';
@@ -72,24 +72,18 @@ function EmptyBox({ text }) {
 
 function Overview({ assets, records, panels, now, period: trendPeriod, anchor }) {
   const navigate = useNavigate();
-  // ── 월별 불량률 추이 — 출하검사·부적합 실적의 (불량수/검사수)
+  // ── 불량률 추이 — 그 기간에 나간 호기 전체 기준 (불량 BOX ÷ 검사 BOX). 예전엔 불량 난 호기만 셌다 (2026-11-14)
   // 고른 달·주까지 최근 6개월·12주 — 맨 끝 칸이 고른 달·주
   const buckets = useMemo(() => trendBuckets(trendPeriod, anchor), [trendPeriod, anchor]);
   // 전체 · 메티스 · 디에이치 — 발주사별로 불량률이 어떻게 다른지 나눠 본다
   const [trendView, setTrendView] = useState('all');
-  const rateOf = (rows) => {
-    const insp = rows.reduce((a, r) => a + (Number(r.inspectedQty) || 0), 0);
-    const def = rows.reduce((a, r) => a + (Number(r.defectQty) || 0), 0);
-    return insp ? Math.round((def / insp) * 10000) / 100 : 0;
-  };
   const trendByCompany = useMemo(() => {
-    const src = records.filter((r) => tabOf(r.formKey) === 'oqc');
-    const of = (filter) => buckets.map((b) => rateOf(src.filter((r) => inBucket(r, b) && filter(r))));
+    const of = (co) => buckets.map((b) => shipDefectRate(panels, b, co).rate);
     return {
-      all: of(() => true),
-      ...Object.fromEntries(COMPANIES.map((c) => [c, of((r) => r.customerName === c)])),
+      all: of(null),
+      ...Object.fromEntries(COMPANIES.map((c) => [c, of(c)])),
     };
-  }, [records, buckets]);
+  }, [panels, buckets]);
   const trendSeries = useMemo(() => {
     if (trendView !== 'compare')
       return [
@@ -419,15 +413,11 @@ export default function QualityPage() {
     // 숫자 카드도 위 기간을 따른다 — 월별이면 당월·지난달, 주별이면 이번 주·지난주
     // (2026-10-30 대표님 「품질보증 메인화면 월별 주별로」)
     const months = trendBuckets(period, anchor);
-    const oqc = records.filter((r) => tabOf(r.formKey) === 'oqc');
 
-    const rateOf = (m) => {
-      const rows = oqc.filter((r) => inBucket(r, m));
-      const insp = rows.reduce((a, r) => a + (Number(r.inspectedQty) || 0), 0);
-      const def = rows.reduce((a, r) => a + (Number(r.defectQty) || 0), 0);
-      return insp ? def / insp : 0;
-    };
-    const rates = months.map(rateOf);
+    // 출하 불량률 — 그 기간에 나간 호기 전체 기준, % (2026-11-14 대표님 「해당하는 기간에 전체 호기로」)
+    const shipped = months.map((m) => shipDefectRate(panels, m));
+    const rates = shipped.map((x) => x.rate);
+    const curShip = shipped[shipped.length - 1];
     const cur = rates[rates.length - 1];
     const prev = rates[rates.length - 2] ?? 0;
     const diff = cur - prev;
@@ -448,10 +438,13 @@ export default function QualityPage() {
       {
         key: 'index',
         label: isNow
-          ? { month: '당월 불량지수', week: '금주 불량지수', day: '금일 불량지수' }[period]
-          : `${sel.label} 불량지수`,
-        value: cur.toFixed(2),
-        delta: records.length ? `${diff <= 0 ? '▼' : '▲'} ${Math.abs(diff).toFixed(2)}` : '기록 없음',
+          ? { month: '당월 출하 불량률', week: '금주 출하 불량률', day: '금일 출하 불량률' }[period]
+          : `${sel.label} 출하 불량률`,
+        value: cur.toFixed(1),
+        unit: '%',
+        delta: curShip.units
+          ? `출하 ${curShip.units}대 · ${diff <= 0 ? '▼' : '▲'} ${Math.abs(diff).toFixed(1)}%p`
+          : '출하 없음',
         good: diff <= 0,
         spark: rates,
         hero: true,
@@ -484,7 +477,7 @@ export default function QualityPage() {
         spark: months.map(() => dueAssets),
       },
     ];
-  }, [records, assets, period, anchor, isNow, sel.label]);
+  }, [records, assets, panels, period, anchor, isNow, sel.label]);
 
   // ── 탭 건수 — 실제 등록 건수
   const tabCounts = useMemo(() => {

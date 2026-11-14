@@ -2,6 +2,7 @@ import { BUPMOK } from './production';
 import { normalizeBoxKeys } from './boxes';
 import { allDefectTypes, countByType, countUnclassified } from './defectTypes';
 import { isDefect } from './defectRule';
+import { basisField } from './monthlyLoad';
 
 // 생산현황 판넬 → 품질보증 「출하·부적합 > 부적합 실적」 연동 규칙 (2026-07-31 대표님 확정)
 //  · 판넬(호기) 1대 = 부적합 1건        · 처리 전(미완료)·후(완료) 불량 모두 대상
@@ -137,4 +138,38 @@ export function panelToShipmentFacts(raw) {
     ...countByType(defects),
     defectUnclassified: countUnclassified(defects),
   };
+}
+
+/**
+ * 출하 불량률(%) — 그 기간에 «나간 호기 전체»를 분모로 센다.
+ * 예전 불량지수는 불량이 난 호기만 놓고 나눠, 40대 중 2대만 불량이어도 그 2대 기준 25% 로 나왔다
+ * (2026-11-14 대표님 「해당하는 기간에 전체 호기로 해야하는게 맞지않나?」 → 「출하기준 진행」).
+ * 기간에 넣는 날짜 — 출하 기준. 생산현황의 출하일(메티스)·I/O CHECK(디에이치) 칸은 실제로 거의 비어 있어
+ * (실측 263대 중 2대), 「출고완료」를 누른 날(출고완료일)을 출하일로 쓴다. 출하·I/O CHECK 를 적었으면 그게 먼저.
+ * 「강제 종결」로 한꺼번에 닫은 호기는 닫은 날이 출하일이 아니라 뺀다 (10/15 일괄 종결 90대).
+ * 호기마다 BOX 6칸(MP 는 불량 났을 때만 +1)을 검사한 것으로, 불량 난 BOX 칸 수를 불량으로 센다.
+ * @returns {{ units: number, inspected: number, defective: number, rate: number }} rate 는 % (소수 둘째 자리)
+ */
+export function shipDateOf(p) {
+  const basis = String(p?.[basisField(p?.회사 || '')] || '').slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(basis)) return basis;
+  if (p?.강제종결) return '';
+  return String(p?.출고완료일 || '').slice(0, 10);
+}
+
+export function shipDefectRate(panels, win, company = null) {
+  let units = 0;
+  let inspected = 0;
+  let defective = 0;
+  for (const raw of panels || []) {
+    const co = raw?.회사 || '';
+    if (company && co !== company) continue;
+    const d = shipDateOf(raw);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < win.from || d > win.to) continue;
+    const defects = collectPanelDefects(normalizeBoxKeys(raw));
+    units += 1;
+    inspected += inspectedUnits(defects);
+    defective += defectUnits(defects);
+  }
+  return { units, inspected, defective, rate: inspected ? Math.round((defective / inspected) * 10000) / 100 : 0 };
 }
