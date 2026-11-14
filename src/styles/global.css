@@ -24014,15 +24014,17 @@ a.lib-row-name:hover {
    (2026-11-14 대표님 「숨긴호기보면 호기가 제대로안뜸 / 뒷 배경이랑 색상이 겹쳐서」).
    불투명하게 두고 바탕만 한 단 진한 회색으로 바꿔 구분한다 */
 .mhub-item.is-done:not(.on) {
-  background: var(--grey-100);
+  background: var(--grey-200);
   color: var(--text-muted);
 }
 .pstrip-chip.is-done:not(.on) {
-  background: var(--grey-200);
-  border-color: var(--border-strong);
+  /* 한 단 회색은 아직 흐리다 (같은 날 「진하게 바꿔야할듯」) — grey-300 바탕·grey-400 테두리 */
+  background: var(--grey-300);
+  border-color: var(--grey-400);
 }
+.pstrip-chip.is-done:not(.on) .pstrip-name,
 .pstrip-chip.is-done:not(.on) .pstrip-name .proj-tail {
-  color: var(--text-light);
+  color: var(--text);
 }
 .pstrip-chip.no-bom:not(.on) {
   border-style: dashed;
