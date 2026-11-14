@@ -5,6 +5,9 @@ import { subscribePurchaseItems } from '../../services/purchaseService';
 import { updatePanel } from '../../services/productionService';
 import { patchOut, toggleDiff } from '../../domain/outShort';
 import { getToday } from '../../utils/dateUtils';
+import { useProdCompany } from '../../utils/prodCompany';
+import { COMPANIES } from '../../domain/production';
+import CompanyTabs from './CompanyTabs';
 
 // 공용 아이디 「출고 부족 자재」 — 출고한 BOX 를 현장에서 실물로 확인하고 종결한다.
 //   · 품목을 펼치면 줄마다 「입고완료」가 보이고, 실물이 없으면 「미입고」를 누른다
@@ -20,7 +23,13 @@ const unitNo = (p) => {
   return m ? m[1] : String(p?.프로젝트 || '').slice(-6) || '호기';
 };
 
-export default function OutShortList({ list, ready, worker, onHome }) {
+export default function OutShortList({ list: all, ready, worker, onHome }) {
+  // 메티스·디에이치 탭 — 생산현황과 같은 「고른 회사」를 기억한다 (2026-11-14 대표님 「출고 부족 자재 안에 메티스 디에이치 탭 나눠줘」)
+  const [company, setCompany] = useProdCompany();
+  const boxCount = (us) => us.reduce((n, u) => n + u.boxes.length, 0);
+  const counts = Object.fromEntries(COMPANIES.map((c) => [c, boxCount(all.filter((u) => (u.panel.회사 || '') === c))]));
+  const list = all.filter((u) => (u.panel.회사 || '') === company);
+  const allN = boxCount(all);
   const { toast, confirm } = useDialog();
   // 품명·규격은 품목 마스터가 최신이다 — BOM 줄에 남은 옛 글자보다 먼저 쓴다
   const [master, setMaster] = useState([]);
@@ -95,10 +104,12 @@ export default function OutShortList({ list, ready, worker, onHome }) {
         </div>
       </header>
 
+      <CompanyTabs value={company} onChange={setCompany} counts={ready ? counts : null} />
+
       {ready && boxN === 0 && (
         <div className="wt-clear">
           <Icon name="check" />
-          <b>맡은 BOX 모두 종결</b>
+          <b>{allN === 0 ? '맡은 BOX 모두 종결' : `${company} BOX 모두 종결`}</b>
         </div>
       )}
 
@@ -108,7 +119,6 @@ export default function OutShortList({ list, ready, worker, onHome }) {
             <div className="os-unit-head">
               <b>{unitNo(panel)}호기</b>
               <span className="os-unit-proj">{panel.프로젝트}</span>
-              {panel.회사 && <span className="os-unit-co">{panel.회사}</span>}
             </div>
             {boxes.map(({ box, out, rows, shortN, diffN, lastAt }) => {
               const k = `${panel.id}|${box}`;
@@ -186,7 +196,7 @@ export default function OutShortList({ list, ready, worker, onHome }) {
                       </button>
                     )}
                     {needs ? (
-                      <span className="os-wait">채우면 종결 가능</span>
+                      <span className="os-wait">입고 완료 시 종결 가능</span>
                     ) : (
                       <button
                         type="button"

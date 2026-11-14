@@ -1320,16 +1320,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.os-unit-co {
-  margin-left: auto;
-  flex: none;
-  padding: 2px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  color: var(--primary);
-  font-size: var(--font-xs);
-  font-weight: 700;
-}
 /* BOX = 카드 안 한 단. BOX 사이는 바탕색 띠(12px) + 경계선, 머리줄은 옅은 회색 바탕으로 품목 줄과 가른다
    (2026-11-14 대표님 「박스간에 구분이 한눈에 안들어옴」) */
 .os-box + .os-box {
@@ -1475,7 +1465,7 @@
   align-items: center;
   justify-content: center;
   min-width: 60px;
-  min-height: 40px;
+  min-height: 44px; /* 폰 엄지 기준 (2026-11-14 작업자 화면 점검) */
   padding: 0 var(--space-3);
   border: 0;
   border-radius: var(--radius-sm);
@@ -1512,7 +1502,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 40px;
+  min-height: 44px; /* 폰 엄지 기준 (2026-11-14 작업자 화면 점검) */
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
@@ -1529,7 +1519,7 @@
 }
 .os-act {
   margin-left: auto;
-  min-height: 40px;
+  min-height: 44px; /* 폰 엄지 기준 (2026-11-14 작업자 화면 점검) */
   padding: 0 var(--space-4);
   font-size: var(--font-sm);
   white-space: nowrap;
@@ -1538,4 +1528,19 @@
   margin-left: auto;
   color: var(--text-muted);
   font-size: var(--font-sm);
+}
+
+/* 출고 부족 자재 — 메티스·디에이치 탭 (2026-11-14). 작업자가 폰으로 보는 화면이라 사무실용 글자 탭(42px)
+   대신 반씩 나눈 큰 단추로 — 엄지로 누르기 쉽고, 지금 어느 회사를 보는지 한눈에 */
+.os-page .company-tabs {
+  gap: 0;
+  margin-bottom: var(--space-4);
+}
+.os-page .company-tab {
+  flex: 1;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 12px;
+  font-size: 16px;
+  white-space: nowrap;
 }
