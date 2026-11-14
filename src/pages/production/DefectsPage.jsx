@@ -136,11 +136,27 @@ export default function DefectsPage() {
     return c;
   }, [panels]);
 
-  // 등록 탭 — 출고·종결된 호기는 뺀다. 번호로 찾는다
+  // 등록 탭 — 출고·종결된 호기는 평소엔 뺀다. 「끝난 호기 N」 단추로 함께 볼 수 있다 — 자재 화면 「숨김」과 같은 단추
+  // (2026-11-14 대표님 「끝난 호기를 볼 수 있는 버튼 생성」). 번호로 찾는다
+  const [showDone, setShowDone] = useState(false);
+  const doneN = useMemo(() => companyPanels.filter(shippedOf).length, [companyPanels]);
   const units = useMemo(() => {
     const needle = q.trim();
-    return companyPanels.filter((p) => !shippedOf(p) && (!needle || String(p.프로젝트 || '').includes(needle)));
-  }, [companyPanels, q]);
+    return companyPanels.filter(
+      (p) => (showDone || !shippedOf(p)) && (!needle || String(p.프로젝트 || '').includes(needle)),
+    );
+  }, [companyPanels, q, showDone]);
+  const doneBtn =
+    doneN > 0 ? (
+      <button
+        type="button"
+        className={`filter-chip mhub-done-toggle${showDone ? ' on' : ''}`}
+        aria-pressed={showDone}
+        onClick={() => setShowDone((v) => !v)}
+      >
+        끝난 호기 {doneN}
+      </button>
+    ) : null;
   const picked = panels.find((p) => p.id === panelId) || null;
   // 준비작업도 검수한다 — 맨 앞에 (2026-10-30 대표님 「준비작업도 나머지 판넬과 동일한 순서로」).
   // 메티스 짝수 호기는 준비작업이 없다 — 그 호기에서만 뺀다
@@ -197,7 +213,7 @@ export default function DefectsPage() {
                         type="button"
                         role="tab"
                         aria-selected={p.id === panelId}
-                        className={`pstrip-chip${p.id === panelId ? ' on' : ''}`}
+                        className={`pstrip-chip${p.id === panelId ? ' on' : ''}${shippedOf(p) ? ' is-done' : ''}`}
                         onClick={() => patch({ panel: p.id, box: '', sub: '' })}
                       >
                         <span className="pstrip-no">{i + 1}</span>
@@ -215,6 +231,7 @@ export default function DefectsPage() {
                 </div>
               </div>
               <div className="pstrip-side">
+                {doneBtn}
                 <input
                   className="dreg-search"
                   value={q}
@@ -237,6 +254,7 @@ export default function DefectsPage() {
                   aria-label="호기 찾기"
                   inputMode="numeric"
                 />
+                {doneBtn}
               </div>
               <ul>
                 {units.map((p, i) => {
@@ -245,7 +263,7 @@ export default function DefectsPage() {
                     <li key={p.id}>
                       <button
                         type="button"
-                        className={`mhub-item${p.id === panelId ? ' on' : ''}`}
+                        className={`mhub-item${p.id === panelId ? ' on' : ''}${shippedOf(p) ? ' is-done' : ''}`}
                         onClick={() => patch({ panel: p.id, box: '', sub: '' })}
                       >
                         <span className="mhub-item-no">{i + 1}</span>
