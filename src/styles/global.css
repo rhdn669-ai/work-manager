@@ -24009,12 +24009,20 @@ a.lib-row-name:hover {
   background: rgba(255, 255, 255, 0.14);
   color: rgba(255, 255, 255, 0.8);
 }
-/* 숨긴 호기를 잠깐 펼쳐 볼 때 — 흐리게 (2026-10-23) */
+/* 숨긴 호기를 잠깐 펼쳐 볼 때 — 회색 칩으로 (2026-10-23)
+   반투명(0.5)으로 흐리면 흰 칩이 뒤 회색 바탕에 묻혀 칩 테두리·글자가 안 보였다
+   (2026-11-14 대표님 「숨긴호기보면 호기가 제대로안뜸 / 뒷 배경이랑 색상이 겹쳐서」).
+   불투명하게 두고 바탕만 한 단 진한 회색으로 바꿔 구분한다 */
 .mhub-item.is-done:not(.on) {
-  opacity: 0.5;
+  background: var(--grey-100);
+  color: var(--text-muted);
 }
 .pstrip-chip.is-done:not(.on) {
-  opacity: 0.5;
+  background: var(--grey-200);
+  border-color: var(--border-strong);
+}
+.pstrip-chip.is-done:not(.on) .pstrip-name .proj-tail {
+  color: var(--text-light);
 }
 .pstrip-chip.no-bom:not(.on) {
   border-style: dashed;
