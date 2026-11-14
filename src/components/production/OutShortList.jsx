@@ -66,11 +66,11 @@ export default function OutShortList({ list: all, ready, worker, onHome }) {
 
   async function close(p, box) {
     const ok = await confirm({
-      title: '자재 종결',
+      title: '확인 완료',
       message: `${where(p, box)} 자재를 실물로 모두 확인했나요?\n종결하면 이 목록에서 빠집니다.`,
     });
     if (ok)
-      save(p, box, (cur) => ({ ...cur, 종결: { at: getToday(), by: worker || '' } }), `${where(p, box)} 자재 종결`);
+      save(p, box, (cur) => ({ ...cur, 종결: { at: getToday(), by: worker || '' } }), `${where(p, box)} 확인 완료`);
   }
 
   // 수량은 「받음 / 필요」 한 덩어리 — 아래 한 줄이 그 품목 상태(입고완료 · n개 부족 · 미입고)
@@ -205,7 +205,7 @@ export default function OutShortList({ list: all, ready, worker, onHome }) {
                         onClick={() => close(panel, box)}
                       >
                         <Icon name="check" className="btn-ic" />
-                        실물 확인 · 종결
+                        확인 완료
                       </button>
                     )}
                   </div>

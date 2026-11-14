@@ -1292,20 +1292,21 @@
 .os-unit {
   /* 호기 카드 테두리 — 연한 1px 은 바탕에 묻혀 어디까지가 한 호기인지 안 보였다
      (2026-11-14 대표님 「같은 호기 테두리를 진하게」) */
-  border: 2px solid var(--grey-400);
+  border: 2px solid var(--primary); /* grey-400·600 도 연하다 「좀 더 진하게」 → 남색 띠와 한 몸으로 */
   border-radius: var(--radius-lg);
   background: var(--bg-card);
   overflow: hidden;
   box-shadow: var(--shadow-sm);
 }
-/* 호기 = 카드 한 장. 머리줄은 앱 공통 연남색 바탕 + 남색 글씨 */
+/* 호기 = 카드 한 장. 머리줄은 남색 띠 + 흰 글씨 — 연남색은 BOX 머리줄과 비슷해 호기가 안 갈렸다
+   (2026-11-14 대표님 「호기 띠는 남색으로」) */
 .os-unit-head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  background: var(--primary-soft);
-  color: var(--primary);
+  background: var(--primary);
+  color: #fff;
 }
 .os-unit-head > b {
   font-size: var(--font-xl);
@@ -1316,7 +1317,7 @@
 }
 .os-unit-proj {
   min-width: 0;
-  color: var(--text-secondary);
+  color: rgba(255, 255, 255, 0.78);
   font-size: var(--font-sm);
   overflow: hidden;
   text-overflow: ellipsis;
