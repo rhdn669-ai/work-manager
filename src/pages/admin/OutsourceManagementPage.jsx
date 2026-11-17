@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/useAuth';
 import {
   getFreelancers,
@@ -201,6 +202,25 @@ export default function OutsourceManagementPage() {
   useEffect(() => {
     if (isAdmin) loadAll();
   }, [isAdmin]);
+
+  // 홈 「외주 단가 미입력」에서 누르고 오면 그 사람 단가를 넣는 창을 바로 연다 (2026-11-17 대표님
+  // 「누르면 이동해야지 입력 가능한곳으로」). 업체 소속은 업체 상세의 단가 칸, 아니면 편집 창
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rateTarget = searchParams.get('rate');
+  useEffect(() => {
+    if (!rateTarget || loading) return;
+    const f = freelancers.find((x) => x.id === rateTarget);
+    setSearchParams({}, { replace: true });
+    if (!f) return;
+    const v = (f.vendor || '').trim() && vendors.find((x) => (x.name || '').trim() === f.vendor.trim());
+    if (v) {
+      setTab('vendor');
+      openVendorDetail(v).then(() => openRateEdit(f));
+    } else {
+      setTab(f.workerType === 'daily' ? 'daily' : 'freelancer');
+      openEdit(f);
+    }
+  }, [rateTarget, loading]);
 
   // 탭을 바꾸면 고른 것도 함께 비운다 — 다른 목록으로 넘어가서도 체크가 남아 있으면 헷갈린다
   useEffect(() => {

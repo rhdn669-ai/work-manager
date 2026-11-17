@@ -303,8 +303,11 @@ export default function DashboardPage() {
           <ul className="home-norate-list">
             {noRate.map((f) => (
               <li key={f.id}>
-                <b>{f.name}</b>
-                <span>{f.vendor || (f.workerType === 'daily' ? '일용직' : '프리랜서')}</span>
+                {/* 누르면 그 사람 단가 넣는 창으로 바로 (2026-11-17 대표님) */}
+                <Link to={`/admin/outsource?rate=${encodeURIComponent(f.id)}`}>
+                  <b>{f.name}</b>
+                  <span>{f.vendor || (f.workerType === 'daily' ? '일용직' : '프리랜서')}</span>
+                </Link>
               </li>
             ))}
           </ul>
