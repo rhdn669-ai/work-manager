@@ -7,6 +7,7 @@ import { getSitesByManager, getAllSites } from '../services/siteService';
 import { getUsers } from '../services/userService';
 import { getDepartments } from '../services/departmentService';
 import { getEvents } from '../services/eventService';
+import { getFreelancers } from '../services/outsourceService';
 import { formatMinutes, getMonthStart, getMonthEnd, formatDisplayDate } from '../utils/dateUtils';
 import HomeCalendar from '../components/common/HomeCalendar';
 import Skeleton from '../components/common/Skeleton';
@@ -24,6 +25,8 @@ export default function DashboardPage() {
   const [pendingMore, setPendingMore] = useState({ ot: 0, leave: 0 }); // 목록에 못 담은 나머지 수
   const [recentApprovals, setRecentApprovals] = useState([]); // 최근 결재 결과 (직원)
   const [notices, setNotices] = useState([]); // 공지사항
+  // 단가 미입력 외주 인력 (관리자) — 현장에서 직원만 올리고 단가는 관리자가 채운다 (2026-11-17 대표님)
+  const [noRate, setNoRate] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -60,10 +63,12 @@ export default function DashboardPage() {
         const activeUsers = users.filter((u) => u.isActive !== false && isRealStaff(u)).length;
         setAdminStats({ users: activeUsers, departments: departments.length });
 
-        const [pendingOt, leaves] = await Promise.all([
+        const [pendingOt, leaves, freelancers] = await Promise.all([
           getPendingOvertimeRecords(),
           getAllLeavesByYear(year).catch(() => []),
+          getFreelancers().catch(() => []),
         ]);
+        setNoRate((freelancers || []).filter((f) => !f.deleted && (f.name || '').trim() && !(Number(f.dailyRate) > 0)));
 
         const userName = {};
         users.forEach((u) => {
@@ -285,6 +290,25 @@ export default function DashboardPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {isAdmin && noRate.length > 0 && (
+        <section className="home-panel home-norate">
+          <div className="home-panel-head">
+            <strong>외주 단가 미입력 {noRate.length}명</strong>
+            <Link className="home-panel-more" to="/admin/outsource">
+              입력하기
+            </Link>
+          </div>
+          <ul className="home-norate-list">
+            {noRate.map((f) => (
+              <li key={f.id}>
+                <b>{f.name}</b>
+                <span>{f.vendor || (f.workerType === 'daily' ? '일용직' : '프리랜서')}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <div className="dashboard-main-grid">

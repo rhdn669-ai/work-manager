@@ -895,17 +895,22 @@ export default function SiteClosingPage() {
       // 업체 직원 — 외주관리에 그 업체 소속으로 올린다(같은 업체·이름이 있으면 그대로)
       try {
         if (!freelancers.some((f) => (f.name || '').trim() === name && (f.vendor || '').trim() === vendor)) {
+          // 개인 단가는 관리자가 외주관리에서 넣는다 — 비워 두면 관리자 홈에 「단가 미입력」으로 뜬다
+          // (2026-11-17 대표님 「단가는 관리자에서 입력… 누락된거 관리자 홈 화면에」). 줄은 업체 기본 단가로 시작
           await addFreelancer({
             name,
             vendor,
-            dailyRate,
+            dailyRate: 0,
             contact: '',
             note: '',
             workerType: 'freelancer',
             autoCreated: true,
             createdBy: userProfile?.uid || '',
           });
-          setFreelancers((prev) => [...prev, { id: `auto-${Date.now()}`, name, vendor, dailyRate, autoCreated: true }]);
+          setFreelancers((prev) => [
+            ...prev,
+            { id: `auto-${Date.now()}`, name, vendor, dailyRate: 0, autoCreated: true },
+          ]);
         }
         await addVendorRow({
           itemType: 'vendor',
@@ -3866,7 +3871,7 @@ export default function SiteClosingPage() {
                     />
                   </label>
                 )}
-                {canViewSalary && (
+                {canViewSalary && !isVendor && (
                   <label className="direct-input-row">
                     <span className="direct-input-label">{isDaily ? '시급/일급' : '공수 단가'}</span>
                     <MoneyInput
@@ -3880,7 +3885,7 @@ export default function SiteClosingPage() {
                 )}
                 <p className="direct-input-hint">
                   {isVendor
-                    ? `외주관리에 ${directInputModal.vendor} 직원으로 등록`
+                    ? `외주관리에 ${directInputModal.vendor} 직원으로 등록 · 단가는 관리자 입력`
                     : '외주관리에 없는 이름은 자동 등록'}
                 </p>
               </div>
