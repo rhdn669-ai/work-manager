@@ -43,6 +43,8 @@ const hasBomLink = (p) => !!p?.bomLink?.projectId;
 
 // 기록에 적히는 말 — 통에 들어옴 / 호기로 나감 / 되돌아옴 / 손으로 맞춤
 const LOG_LABEL = { in: '들어옴', out: '호기로', back: '되돌림', fix: '손으로 맞춤' };
+// 재고 없이 입고한 «들어옴»은 따로 — 입고 이력과 같은 말 (2026-11-17 대표님 「재고없이 입고 된 것도 표시」)
+const logKindLabel = (l) => (l?.direct && l?.kind === 'in' ? '재고 없이 입고' : LOG_LABEL[l?.kind] || l?.kind || '');
 // 서버에서 읽어 온 날짜는 «글자가 아니라 값»으로 온다(toDate 를 가진 객체).
 // 앱 곳곳이 쓰는 규칙과 같게 둘 다 받는다 — 글자로만 다루면 빈칸이 된다 (2026-09-11 대표님)
 const whenMs = (v) => {
@@ -699,7 +701,7 @@ export default function FreeStockPage({ company }) {
                     <tr key={`${l.at}-${i}`}>
                       <td>{fmtWhen(l.at)}</td>
                       <td>
-                        {LOG_LABEL[l.kind] || l.kind || ''}
+                        {logKindLabel(l)}
                         {/* 어느 칸인지 안 적힌 옛 손맞춤 — 두 칸 합계를 고친 것이라 몫을 못 가른다 */}
                         {l.whole === false && <span className="field-hint"> · 두 칸 합계</span>}
                       </td>
