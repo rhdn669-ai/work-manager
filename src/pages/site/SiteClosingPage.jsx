@@ -876,15 +876,51 @@ export default function SiteClosingPage() {
       alert('이름을 입력해주세요.');
       return;
     }
-    const dup = items.some((it) => it.itemType === m_.type && (it.detail || '').trim() === name);
+    const vendor = (m_.vendor || '').trim();
+    const isVendor = m_.type === 'vendor';
+    const dup = items.some(
+      (it) =>
+        it.itemType === m_.type &&
+        (it.detail || '').trim() === name &&
+        (!isVendor || (it.vendor || '').trim() === vendor),
+    );
     if (dup) {
       alert(`${name}은(는) 이미 추가되어 있습니다.`);
       return;
     }
     const nextOrder = items.length ? Math.max(...items.map((i) => i.order || 0)) + 1 : 1;
     const nextNo = items.length ? Math.max(...items.map((i) => i.no || 0)) + 1 : 1;
-    const vendor = (m_.vendor || '').trim();
     const dailyRate = Number(m_.dailyRate) || 0;
+    if (isVendor) {
+      // 업체 직원 — 외주관리에 그 업체 소속으로 올린다(같은 업체·이름이 있으면 그대로)
+      try {
+        if (!freelancers.some((f) => (f.name || '').trim() === name && (f.vendor || '').trim() === vendor)) {
+          await addFreelancer({
+            name,
+            vendor,
+            dailyRate,
+            contact: '',
+            note: '',
+            workerType: 'freelancer',
+            autoCreated: true,
+            createdBy: userProfile?.uid || '',
+          });
+          setFreelancers((prev) => [...prev, { id: `auto-${Date.now()}`, name, vendor, dailyRate, autoCreated: true }]);
+        }
+        await addVendorRow({
+          itemType: 'vendor',
+          vendorName: vendor,
+          projectName: name,
+          unitPrice: dailyRate,
+          vendorLocked: true,
+          detailLocked: true,
+        });
+        setDirectInputModal(null);
+      } catch {
+        toast('추가 실패. 다시 시도해 주세요', 'error');
+      }
+      return;
+    }
     try {
       await addClosingItem(siteId, y, m, {
         no: nextNo,
@@ -1008,14 +1044,14 @@ export default function SiteClosingPage() {
     resetVendorPicker();
   }
 
-  async function handlePickMemberBlank() {
-    await addVendorRow({
-      itemType: 'vendor',
-      vendorName: pickedVendor?.name || '',
-      projectName: '',
-      unitPrice: Number(pickedVendor?.dailyRate) || 0,
-      vendorLocked: true,
-      detailLocked: false,
+  // 「직원 없이 추가」 → 「직원 추가」: 이 업체 소속 직원을 새로 적어 외주관리에 올리고 줄도 만든다
+  // (2026-11-17 대표님 「직원없이 추가가 아니라 직원 추가 버튼으로 변경」)
+  function handleAddVendorMember() {
+    setDirectInputModal({
+      type: 'vendor',
+      name: '',
+      vendor: pickedVendor?.name || '',
+      dailyRate: Number(pickedVendor?.dailyRate) || 0,
     });
     resetVendorPicker();
   }
@@ -3595,8 +3631,8 @@ export default function SiteClosingPage() {
                       <button type="button" className="btn btn-outline" onClick={() => setVendorPickerStep('vendor')}>
                         이전
                       </button>
-                      <button type="button" className="btn btn-primary" onClick={handlePickMemberBlank}>
-                        직원 없이 추가
+                      <button type="button" className="btn btn-primary" onClick={handleAddVendorMember}>
+                        직원 추가
                       </button>
                     </div>
                   </>
@@ -3638,8 +3674,8 @@ export default function SiteClosingPage() {
                       <button type="button" className="btn btn-outline" onClick={() => setVendorPickerStep('vendor')}>
                         이전
                       </button>
-                      <button type="button" className="btn btn-outline" onClick={handlePickMemberBlank}>
-                        직원 없이 추가
+                      <button type="button" className="btn btn-outline" onClick={handleAddVendorMember}>
+                        직원 추가
                       </button>
                     </div>
                   </>
@@ -3798,7 +3834,10 @@ export default function SiteClosingPage() {
       {directInputModal &&
         (() => {
           const isDaily = directInputModal.type === 'daily';
-          const title = `${isDaily ? '일용직' : '프리랜서'} 직접 입력`;
+          const isVendor = directInputModal.type === 'vendor';
+          const title = isVendor
+            ? `직원 추가 — ${directInputModal.vendor}`
+            : `${isDaily ? '일용직' : '프리랜서'} 직접 입력`;
           return (
             <Modal isOpen={!!directInputModal} onClose={() => setDirectInputModal(null)} title={title}>
               <div className="direct-input-form" style={{ maxWidth: '100%', boxSizing: 'border-box' }}>
@@ -3811,20 +3850,22 @@ export default function SiteClosingPage() {
                     className="direct-input-text"
                     value={directInputModal.name}
                     onChange={(e) => setDirectInputModal({ ...directInputModal, name: e.target.value })}
-                    placeholder={`${isDaily ? '일용직' : '프리랜서'} 이름`}
+                    placeholder={isVendor ? '직원 이름' : `${isDaily ? '일용직' : '프리랜서'} 이름`}
                     autoFocus
                   />
                 </label>
-                <label className="direct-input-row">
-                  <span className="direct-input-label">소속 업체</span>
-                  <input
-                    type="text"
-                    className="direct-input-text"
-                    value={directInputModal.vendor}
-                    onChange={(e) => setDirectInputModal({ ...directInputModal, vendor: e.target.value })}
-                    placeholder="없으면 비워두세요"
-                  />
-                </label>
+                {!isVendor && (
+                  <label className="direct-input-row">
+                    <span className="direct-input-label">소속 업체</span>
+                    <input
+                      type="text"
+                      className="direct-input-text"
+                      value={directInputModal.vendor}
+                      onChange={(e) => setDirectInputModal({ ...directInputModal, vendor: e.target.value })}
+                      placeholder="없으면 비워두세요"
+                    />
+                  </label>
+                )}
                 {canViewSalary && (
                   <label className="direct-input-row">
                     <span className="direct-input-label">{isDaily ? '시급/일급' : '공수 단가'}</span>
@@ -3837,7 +3878,11 @@ export default function SiteClosingPage() {
                     />
                   </label>
                 )}
-                <p className="direct-input-hint">외주관리에 없는 이름은 자동 등록</p>
+                <p className="direct-input-hint">
+                  {isVendor
+                    ? `외주관리에 ${directInputModal.vendor} 직원으로 등록`
+                    : '외주관리에 없는 이름은 자동 등록'}
+                </p>
               </div>
               <div className="modal-actions">
                 <button type="button" className="btn btn-outline" onClick={() => setDirectInputModal(null)}>
