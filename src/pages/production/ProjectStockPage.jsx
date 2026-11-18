@@ -989,9 +989,12 @@ export default function ProjectStockPage({ company }) {
                     const got = coveredOf(r);
                     const short = Math.max(0, r.need - got);
                     return (
-                      // 다 찬 줄 초록 띠 · 모자란 줄 빨강 띠 — 호기 자재 체크와 같은 색
-                      // (2026-11-18 대표님 「체크된 항목 자재처럼 초록띠」 · 「부족 빨강처리」)
-                      <tr key={r.itemId} className={r.need > 0 ? (short === 0 ? 'is-done' : 'is-lack') : ''}>
+                      // 다 찬 줄 초록 띠 · 일부만 들어와 모자란 줄 빨강 띠. 하나도 안 온 줄(미입고)은 칠하지 않는다
+                      // (2026-11-18 대표님 「체크된 항목 자재처럼 초록띠」 · 「부족 빨강처리」 → 「미입고 빨강 말고 수량 부족입고」)
+                      <tr
+                        key={r.itemId}
+                        className={r.need > 0 ? (short === 0 ? 'is-done' : got > 0 ? 'is-lack' : '') : ''}
+                      >
                         <td className="col-no">{i + 1}</td>
                         <td>{r.drawingNo || r.code}</td>
                         <td>

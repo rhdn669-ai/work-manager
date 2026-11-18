@@ -3981,7 +3981,7 @@ body:has(.pr-page .mx-wrap) .main-content {
   color: #fff;
 }
 
-/* 프로젝트 품목 표 — 모자란 줄 옅은 빨강 (호기 자재 체크 빨간 줄과 같은 색) (2026-11-18 대표님 「부족 빨강처리」) */
+/* 프로젝트 품목 표 — 일부만 들어와 모자란 줄 옅은 빨강(미입고 줄은 칠하지 않음) (호기 자재 체크 빨간 줄과 같은 색) (2026-11-18 대표님 「부족 빨강처리」) */
 .pstock-table tr.is-lack > td {
   background: var(--danger-soft, #fdeceb);
 }
