@@ -12,6 +12,7 @@ import { subscribeAllMaterials } from '../../services/panelMaterialsService';
 import { subscribeFreeStock } from '../../services/freeStockService';
 import { subscribeStock } from '../../services/stockService';
 import { subscribePaidSetSettings } from '../../services/paidSetService';
+import { subscribePurchaseItems } from '../../services/purchaseService';
 import { ledgerOn } from '../../domain/stockLedger';
 import { getBomBySite, getBomProjectById } from '../../services/bomService';
 import {
@@ -88,6 +89,11 @@ export default function ProjectStockPage({ company }) {
   useEffect(() => subscribePaidSetSettings(take('settings', setSettings)), [take]);
   const madeLedger = ledgerOn(settings, company, 'made');
   const madeAvail = (doc, g) => (madeLedger ? groupAvail(doc, g) : groupLeft(doc, g));
+  // 분류 — 품목 마스터 값 (호기 자재 체크와 같은 출처)
+  const [master, setMaster] = useState([]);
+  useEffect(() => subscribePurchaseItems(setMaster), []);
+  const masterMap = useMemo(() => Object.fromEntries(master.map((m) => [m.id, m])), [master]);
+  const catOf = (r) => masterMap[r.itemId]?.category || r.category || '';
   const stockOf = isMadeKind ? madeStock : stock;
   const rowPick = pickOf(kind);
 
@@ -305,7 +311,7 @@ export default function ProjectStockPage({ company }) {
     const k = q.trim().toLowerCase();
     const hit = (r) =>
       !k ||
-      [r.drawingNo, r.code, r.name, r.spec].some((v) =>
+      [r.drawingNo, r.code, r.name, r.spec, catOf(r)].some((v) =>
         String(v || '')
           .toLowerCase()
           .includes(k),
@@ -316,7 +322,7 @@ export default function ProjectStockPage({ company }) {
     };
     const base = boxTab === '전체' ? boxGroups : byBox.filter((g) => g.box === boxTab);
     return base.map((g) => ({ ...g, rows: g.rows.filter((r) => hit(r) && pass(r)) })).filter((g) => g.rows.length > 0);
-  }, [boxGroups, byBox, boxTab, q, rowView]);
+  }, [boxGroups, byBox, boxTab, q, rowView, masterMap]);
 
   // ── 입고 — 호기 자재 체크와 같은 손: 누르면 필요 수량까지 채우고, 길게 누르면 수를 적는다
   // (2026-11-06 대표님 「이번입고를 입고로 변경하고 누르면 필요수량 자동 채움 꾹 누르면 수동 입력」).
@@ -472,6 +478,7 @@ export default function ProjectStockPage({ company }) {
       { header: '도번', width: 18 },
       { header: '품명', width: 24, wrap: true },
       { header: '규격', width: 34, wrap: true },
+      { header: '분류', width: 18, wrap: true },
       { header: '필요', num: true },
       { header: '입고', num: true },
       { header: '부족', num: true },
@@ -488,6 +495,7 @@ export default function ProjectStockPage({ company }) {
           r.drawingNo || r.code,
           r.also.length ? `${r.name} (공용 BOX: ${r.also.join(' · ')})` : r.name,
           r.spec,
+          catOf(r),
           r.need,
           got,
           Math.max(0, r.need - got) || '',
@@ -836,6 +844,8 @@ export default function ProjectStockPage({ company }) {
               {/* 품명은 정하고 규격이 남는 폭을 — 규격이 잘려 「…」로 나왔다 (2026-11-06 대표님 「규격 칸 늘리고」) */}
               <col style={{ width: 220 }} />
               <col />
+              {/* 분류 — 호기 자재 체크처럼 규격 옆, 길면 두 줄 (2026-11-18 대표님 「여기도 분류 넣어줘 자재처럼」) */}
+              <col style={{ width: 150 }} />
               <col style={{ width: 80 }} />
               <col style={{ width: 96 }} />
               <col style={{ width: 80 }} />
@@ -848,6 +858,7 @@ export default function ProjectStockPage({ company }) {
                 <th scope="col">도번</th>
                 <th scope="col">품명</th>
                 <th scope="col">규격</th>
+                <th scope="col">분류</th>
                 <th scope="col" className="col-num" title="이 프로젝트 호기들의 합계">
                   필요
                 </th>
@@ -867,7 +878,7 @@ export default function ProjectStockPage({ company }) {
               {shownGroups.map((g, gi) => (
                 <Fragment key={g.box}>
                   <tr className="fstock-boxrow">
-                    <th scope="colgroup" colSpan={7}>
+                    <th scope="colgroup" colSpan={8}>
                       {g.box}
                       <em>{g.rows.length}품목</em>
                     </th>
@@ -885,6 +896,9 @@ export default function ProjectStockPage({ company }) {
                           {r.also.length > 0 && <em className="pstock-also">공용 BOX: {r.also.join(' · ')}</em>}
                         </td>
                         <td>{r.spec}</td>
+                        <td className="u-wrap" title={catOf(r)}>
+                          {catOf(r)}
+                        </td>
                         <td className="col-num">{won(r.need)}</td>
                         <td className="col-num pstock-recv">
                           {typing === r.itemId ? (
@@ -934,7 +948,7 @@ export default function ProjectStockPage({ company }) {
               ))}
               {shownGroups.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="pstock-empty">
+                  <td colSpan={8} className="pstock-empty">
                     {q.trim()
                       ? `「${q.trim()}」에 맞는 품목 없음`
                       : rowView === 'short'
