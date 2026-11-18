@@ -69,8 +69,16 @@ export default function ProjectStockPage({ company }) {
   // 판금 — 기록 꼬리표로만 센다(통 수량은 안 씀). 도급과 같은 통(paidStock) (2026-11-18 대표님 「디에이치 판금도 프로젝트단위로」)
   const [madeStock, setMadeStock] = useState({});
   useEffect(() => subscribeStock('paid', company, take('made', setMadeStock)), [company, take]);
-  // 프로젝트 화면 갈래 — 자재(사급) | 판금
-  const [kind, setKind] = useState('free');
+  const [sp, setSp] = useSearchParams();
+  // 갈래 — 자재(사급) | 판금. 첫 화면부터 따로 본다 (2026-11-18 대표님 「프로젝트 재고에서 자재 판금 페이지 따로」 ·
+  // 「한 탭, 첫 화면부터 전환」). 주소(?pk=made)에 두어 프로젝트를 골랐다 돌아와도 같은 갈래
+  const kind = sp.get('pk') === 'made' ? 'made' : 'free';
+  const setKind = (v) => {
+    const q = new URLSearchParams(sp);
+    if (v === 'made') q.set('pk', 'made');
+    else q.delete('pk');
+    setSp(q);
+  };
   const isMadeKind = kind === 'made';
   const stockOf = isMadeKind ? madeStock : stock;
   const rowPick = pickOf(kind);
@@ -87,7 +95,6 @@ export default function ProjectStockPage({ company }) {
   // 보이고 전체 호기가 보여야함」). 프로젝트를 고르면 품목표·입고·분배
   // 고른 프로젝트는 주소(?pg=)에 «쌓아» 둔다 — 뒤로가기가 사이드바 탭이 아니라 바로 앞 화면(전체 표)으로
   // 돌아오게 (2026-11-05 대표님 「개별 자재 이동 후 뒤로가기시에 … 바로 이전화면으로」)
-  const [sp, setSp] = useSearchParams();
   // 표 상자를 화면 아래까지 늘려 그 안에서 스크롤 — 머리줄·앞 칸이 붙어 있게 (2026-11-06 대표님 「셀 고정 해줘야함」).
   // 첫 화면 표와 품목 표는 한 번에 하나만 그려지므로 하나를 같이 쓴다
   const fillRef = useFillHeight();
@@ -204,6 +211,10 @@ export default function ProjectStockPage({ company }) {
     return { projs, boxes, cols, hasMade: usedMade.size > 0 };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [overview, groups, bomRows, materials, defaultProj, stock, madeStock]);
+  // 첫 화면은 고른 갈래의 BOX 칸만 — 호기 줄의 수는 자재면 short, 판금이면 made
+  const viewCols = sheet ? sheet.cols.filter((c) => c.kind === kind) : [];
+  const sumOfKind = (g) => (isMadeKind ? g.msum : g.sum);
+  const shortOfKind = (x) => (isMadeKind ? x.made || {} : x.short);
 
   // 호기마다 { panel, rows(BOM 없으면 null), mats } — 차례는 JET → 순번
   const list = useMemo(
@@ -405,43 +416,30 @@ export default function ProjectStockPage({ company }) {
     });
   // 첫 화면 — 프로젝트 줄 + 호기 줄 × BOX 미입고
   const downloadOverview = () => {
-    const cols = [
-      ...sheet.cols,
-      { box: '합계', kind: 'free' },
-      ...(sheet.hasMade ? [{ box: '합계', kind: 'made' }] : []),
-    ];
     const columns = [
       { header: '프로젝트 · 호기', width: 26 },
       { header: '자재 입고예정', width: 12 },
-      ...cols.map((c) => ({ header: `${c.box} ${c.kind === 'made' ? '판금' : '자재'}`, width: 12, num: true })),
+      ...viewCols.map((c) => ({ header: c.box, width: 12, num: true })),
+      { header: '합계', width: 12, num: true },
     ];
     const sumOf = (m) => Object.values(m || {}).reduce((a, n) => a + n, 0);
     const rows = [];
     for (const g of sheet.projs) {
-      rows.push([
-        `${g.group} (${g.panels.length}대)`,
-        '',
-        ...sheet.cols.map((c) => (c.kind === 'made' ? g.msum : g.sum)[c.box] || ''),
-        sumOf(g.sum) || '',
-        ...(sheet.hasMade ? [sumOf(g.msum) || ''] : []),
-      ]);
-      for (const { panel: p, short, made } of g.panels)
+      const gs = sumOfKind(g);
+      rows.push([`${g.group} (${g.panels.length}대)`, '', ...viewCols.map((c) => gs[c.box] || ''), sumOf(gs) || '']);
+      for (const x of g.panels) {
+        const p = x.panel;
+        const m = x.short ? shortOfKind(x) : null;
         rows.push([
           `  ${p.프로젝트}`,
           p.JET ? p.JET.slice(2).replace(/-/g, '.') : '',
-          ...(short
-            ? [
-                ...sheet.cols.map((c) => {
-                  const m = c.kind === 'made' ? made || {} : short;
-                  return c.box in m ? m[c.box] : '';
-                }),
-                sumOf(short) || '완료',
-                ...(sheet.hasMade ? [sumOf(made) || '완료'] : []),
-              ]
+          ...(m
+            ? [...viewCols.map((c) => (c.box in m ? m[c.box] : '')), sumOf(m) || '완료']
             : [`BOM 없음 · 자재 타입 「${p.자재 || '없음'}」`]),
         ]);
+      }
     }
-    xlsx('전체', columns, rows);
+    xlsx(isMadeKind ? '전체 판금' : '전체', columns, rows);
   };
   // 프로젝트를 고른 화면 — 품목 표 (BOX 탭·찾기·전체/부족/완료가 걸린 그대로)
   const downloadItems = () => {
@@ -513,12 +511,31 @@ export default function ProjectStockPage({ company }) {
     />
   );
 
+  // 자재 | 판금 — 첫 화면·프로젝트 화면 같은 자리(고르기 옆). 판금 줄이 없는 회사엔 안 띄운다
+  const kindSwitch = ((overview ? sheet?.hasMade : hasMadeRows) || isMadeKind) && (
+    <ViewSwitch
+      options={[
+        { value: 'free', label: '자재' },
+        { value: 'made', label: '판금' },
+      ]}
+      value={kind}
+      onChange={(v) => {
+        setKind(v);
+        setBoxTab('전체');
+      }}
+      ariaLabel="자재 · 판금"
+    />
+  );
+
   if (overview)
     return (
       <div className="pstock">
         <div className="pstock-head no-print">
           {picker}
-          <span className="field-hint">BOX 별 미입고 수 · 프로젝트 줄을 누르면 품목·입고·분배</span>
+          {kindSwitch}
+          <span className="field-hint">
+            BOX 별 {isMadeKind ? '판금' : '자재'} 미입고 수 · 프로젝트 줄을 누르면 품목·입고·분배
+          </span>
           <button type="button" className="btn btn-outline btn-sm pstock-dist" onClick={() => setShowGroups(true)}>
             프로젝트 입력
           </button>
@@ -536,50 +553,31 @@ export default function ProjectStockPage({ company }) {
               <colgroup>
                 <col style={{ width: 200 }} />
                 <col style={{ width: 116 }} />
-                {sheet.cols.map((c) => (
-                  <col key={c.box + c.kind} />
+                {viewCols.map((c) => (
+                  <col key={c.box} />
                 ))}
                 <col />
-                {sheet.hasMade && <col />}
               </colgroup>
               <thead>
                 <tr>
-                  <th scope="col" rowSpan={2}>
-                    프로젝트 · 호기
-                  </th>
-                  <th scope="col" rowSpan={2} className="col-center">
+                  <th scope="col">프로젝트 · 호기</th>
+                  <th scope="col" className="col-center">
                     자재 입고예정
                   </th>
-                  {sheet.boxes.map((b) => (
-                    <th
-                      scope="colgroup"
-                      key={b}
-                      colSpan={sheet.cols.filter((c) => c.box === b).length}
-                      className="col-num"
-                    >
-                      {b}
+                  {viewCols.map((c) => (
+                    <th scope="col" key={c.box} className="col-num">
+                      {c.box}
                     </th>
                   ))}
-                  <th scope="colgroup" colSpan={sheet.hasMade ? 2 : 1} className="col-num">
+                  <th scope="col" className="col-num">
                     합계
                   </th>
-                </tr>
-                <tr className="pstock-sub">
-                  {[
-                    ...sheet.cols,
-                    { box: '합계', kind: 'free' },
-                    ...(sheet.hasMade ? [{ box: '합계', kind: 'made' }] : []),
-                  ].map((c) => (
-                    <th scope="col" key={c.box + c.kind} className={`col-num${c.kind === 'made' ? ' is-made' : ''}`}>
-                      {c.kind === 'made' ? '판금' : '자재'}
-                    </th>
-                  ))}
                 </tr>
               </thead>
               <tbody>
                 {sheet.projs.map((g) => {
-                  const total = Object.values(g.sum).reduce((a, n) => a + n, 0);
-                  const mtotal = Object.values(g.msum).reduce((a, n) => a + n, 0);
+                  const gs = sumOfKind(g);
+                  const total = Object.values(gs).reduce((a, n) => a + n, 0);
                   return (
                     <Fragment key={g.group}>
                       <tr
@@ -594,53 +592,33 @@ export default function ProjectStockPage({ company }) {
                           </span>
                         </td>
                         <td />
-                        {sheet.cols.map(({ box: b, kind }) => {
-                          const n = (kind === 'made' ? g.msum : g.sum)[b];
-                          return (
-                            <td
-                              key={b + kind}
-                              className={`col-num${n ? ' pstock-bad' : ''}${kind === 'made' ? ' is-made' : ''}`}
-                            >
-                              {n ? won(n) : ''}
-                            </td>
-                          );
-                        })}
-                        <td className={`col-num${total ? ' pstock-bad' : ''}`}>{total ? won(total) : ''}</td>
-                        {sheet.hasMade && (
-                          <td className={`col-num is-made${mtotal ? ' pstock-bad' : ''}`}>
-                            {mtotal ? won(mtotal) : ''}
+                        {viewCols.map(({ box: b }) => (
+                          <td key={b} className={`col-num${gs[b] ? ' pstock-bad' : ''}`}>
+                            {gs[b] ? won(gs[b]) : ''}
                           </td>
-                        )}
+                        ))}
+                        <td className={`col-num${total ? ' pstock-bad' : ''}`}>{total ? won(total) : ''}</td>
                       </tr>
-                      {g.panels.map(({ panel: p, link, short, made }) => {
-                        const t = Object.values(short || {}).reduce((a, n) => a + n, 0);
-                        const mt = Object.values(made || {}).reduce((a, n) => a + n, 0);
+                      {g.panels.map((x) => {
+                        const { panel: p, link } = x;
+                        const m = x.short ? shortOfKind(x) : null;
+                        const t = Object.values(m || {}).reduce((a, n) => a + n, 0);
                         return (
                           <tr key={p.id} className={`${link ? '' : 'is-nobom'}`}>
                             <td className="pstock-pname">{p.프로젝트}</td>
                             <td className="col-center">{p.JET ? p.JET.slice(2).replace(/-/g, '.') : ''}</td>
-                            {short ? (
-                              sheet.cols.map(({ box: b, kind }) => {
-                                const m = kind === 'made' ? made || {} : short;
-                                return (
-                                  <td
-                                    key={b + kind}
-                                    className={`col-num${m[b] ? ' pstock-bad' : ''}${kind === 'made' ? ' is-made' : ''}`}
-                                  >
-                                    {b in m ? m[b] ? won(m[b]) : <span className="pstock-zero">0</span> : ''}
-                                  </td>
-                                );
-                              })
+                            {m ? (
+                              viewCols.map(({ box: b }) => (
+                                <td key={b} className={`col-num${m[b] ? ' pstock-bad' : ''}`}>
+                                  {b in m ? m[b] ? won(m[b]) : <span className="pstock-zero">0</span> : ''}
+                                </td>
+                              ))
                             ) : (
-                              <td colSpan={sheet.cols.length + (sheet.hasMade ? 1 : 0)} className="pstock-nobom-cell">
+                              <td colSpan={viewCols.length} className="pstock-nobom-cell">
                                 BOM 없음 · 자재 타입 「{p.자재 || '없음'}」
                               </td>
                             )}
-                            {short && <td className={`col-num${t ? ' pstock-bad' : ''}`}>{t ? won(t) : '완료'}</td>}
-                            {short && sheet.hasMade && (
-                              <td className={`col-num is-made${mt ? ' pstock-bad' : ''}`}>{mt ? won(mt) : '완료'}</td>
-                            )}
-                            {!short && <td />}
+                            {m ? <td className={`col-num${t ? ' pstock-bad' : ''}`}>{t ? won(t) : '완료'}</td> : <td />}
                           </tr>
                         );
                       })}
@@ -658,20 +636,7 @@ export default function ProjectStockPage({ company }) {
     <div className="pstock">
       <div className="pstock-head no-print">
         {picker}
-        {(hasMadeRows || isMadeKind) && (
-          <ViewSwitch
-            options={[
-              { value: 'free', label: '자재' },
-              { value: 'made', label: '판금' },
-            ]}
-            value={kind}
-            onChange={(v) => {
-              setKind(v);
-              setBoxTab('전체');
-            }}
-            ariaLabel="자재 · 판금"
-          />
-        )}
+        {kindSwitch}
         <div className="fstock-sums">
           <span className="fstock-sum">
             품목 <b>{items.length}종</b>
