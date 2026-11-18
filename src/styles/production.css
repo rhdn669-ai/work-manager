@@ -3981,6 +3981,30 @@ body:has(.pr-page .mx-wrap) .main-content {
 .pstrip-chip.on .pstrip-name.pstock-chipname {
   color: #fff;
 }
+/* 마우스 PC — 프로젝트 목록을 왼쪽에, 나머지는 오른쪽 한 칸 (호기 자재 체크 .mhub-body 와 같은 폭)
+   (2026-11-18 대표님 「피씨는 프젝 상단말고 자재처럼 좌측」) */
+.pstock.is-side {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: start;
+}
+.pstock.is-side > .mhub-list {
+  grid-column: 1;
+  grid-row: 1 / span 20;
+}
+.pstock.is-side > :not(.mhub-list) {
+  grid-column: 2;
+  min-width: 0;
+}
+.mhub-item-name.pstock-chipname {
+  font-weight: 800;
+}
+@media (max-width: 1023px) {
+  .pstock.is-side {
+    display: block;
+  }
+}
 
 /* 프로젝트 품목 표 — 일부만 들어와 모자란 줄 옅은 빨강(미입고 줄은 칠하지 않음) (호기 자재 체크 빨간 줄과 같은 색) (2026-11-18 대표님 「부족 빨강처리」) */
 .pstock-table tr.is-lack > td {

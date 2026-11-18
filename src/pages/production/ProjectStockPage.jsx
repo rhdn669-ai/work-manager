@@ -45,6 +45,7 @@ import { isMade } from '../../domain/itemKind';
 const BOX_ORDER = ['준비작업', 'LOCAL', ...MATRIX_BOXES.filter((b) => b !== '준비작업' && b !== 'LOCAL')];
 import { useArrived } from '../../utils/useArrived';
 import { useFillHeight } from '../../utils/useFillHeight';
+import { isFinePointer } from '../../utils/finePointer';
 import { exportXlsx } from '../../utils/exportXlsx';
 import { getToday, fmtShort, fmtLong } from '../../utils/dateUtils';
 
@@ -759,7 +760,65 @@ export default function ProjectStockPage({ company }) {
     const hasMade = g.panels.some((x) => x.made && Object.keys(x.made).length > 0);
     return [['자재', sumAll(g.sum)], ...(hasMade ? [['판금', sumAll(g.msum)]] : [])];
   };
-  const strip = (
+  // 마우스 PC 는 호기 자재 체크처럼 왼쪽 세로 목록, 터치 기기(태블릿)는 위쪽 칩 줄
+  // (2026-11-18 대표님 「피씨는 프젝 상단말고 자재처럼 좌측」)
+  const side = isFinePointer();
+  const sideList = (
+    <aside className="mhub-list no-print">
+      <div className="mhub-list-title">프로젝트</div>
+      <ul>
+        <li>
+          <button type="button" className="mhub-item" onClick={() => setPick('')}>
+            <span className="mhub-item-no" />
+            <span className="mhub-item-name pstock-chipname">전체</span>
+            <span className="mhub-item-tag">{groups.reduce((a, g) => a + g.panels.length, 0)}대</span>
+          </button>
+        </li>
+        {stripGroups.map((g, i) => {
+          const s = shortOfGroup(g.group);
+          return (
+            <li key={g.group}>
+              <button
+                type="button"
+                className={`mhub-item${g.group === group ? ' on' : ''}${s && s.every(([, n]) => !n) ? ' is-done' : ''}`}
+                onClick={() => g.group !== group && setPick(g.group)}
+                title={`${g.group} · ${g.panels.length}대`}
+              >
+                <span className="mhub-item-no">{i + 1}</span>
+                <span className="mhub-item-name pstock-chipname">{g.group}</span>
+                <span className="mhub-item-tag">{g.panels.length}대</span>
+                <span className="mhub-item-states">
+                  {(s || []).map(([label, n]) => (
+                    <span key={label} className={`mhub-item-state ${n ? 'is-short' : 'is-ok'}`}>
+                      <b>{label}</b>
+                      {n ? won(n) : '완료'}
+                    </span>
+                  ))}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </aside>
+  );
+  const sidePick = (
+    <div className="mhub-pick no-print">
+      <Select
+        value={group}
+        onChange={(v) => setPick(v)}
+        options={[{ value: '', label: '전체' }, ...stripGroups.map((g) => ({ value: g.group, label: g.group }))]}
+        ariaLabel="프로젝트 선택"
+        native
+      />
+    </div>
+  );
+  const strip = side ? (
+    <>
+      {sideList}
+      {sidePick}
+    </>
+  ) : (
     <div className="pstrip no-print">
       <div className="pstrip-fade">
         <div className="pstrip-scroll" role="tablist" aria-label="프로젝트">
@@ -805,7 +864,7 @@ export default function ProjectStockPage({ company }) {
   );
 
   return (
-    <div className="pstock">
+    <div className={`pstock${side ? ' is-side' : ''}`}>
       {strip}
       <div className="pstock-head no-print">
         {kindSwitch}
