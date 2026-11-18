@@ -3950,3 +3950,15 @@ body:has(.pr-page .mx-wrap) .main-content {
   border-left: 1px dashed var(--border);
 }
 
+
+/* 프로젝트 칩 이름 — 호기 칩은 이름 앞 토막을 작고 흐리게(뒤 토막만 진하게) 쓰는데, 프로젝트 이름은 통째가
+   주인공이라 진하게 (2026-11-18 대표님 「상단 프로젝트 진하게」) */
+.pstrip-name.pstock-chipname {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--primary);
+  letter-spacing: -0.01em;
+}
+.pstrip-chip.on .pstrip-name.pstock-chipname {
+  color: #fff;
+}

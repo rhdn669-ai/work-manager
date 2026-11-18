@@ -758,7 +758,7 @@ export default function ProjectStockPage({ company }) {
       <div className="pstrip-fade">
         <div className="pstrip-scroll" role="tablist" aria-label="프로젝트">
           <button type="button" role="tab" aria-selected={false} className="pstrip-chip" onClick={() => setPick('')}>
-            <span className="pstrip-name">전체</span>
+            <span className="pstrip-name pstock-chipname">전체</span>
             <span className="pstrip-sub">
               <span className="pstrip-tag">{groups.reduce((a, g) => a + g.panels.length, 0)}대</span>
             </span>
@@ -776,7 +776,7 @@ export default function ProjectStockPage({ company }) {
                 title={`${g.group} · ${g.panels.length}대`}
               >
                 <span className="pstrip-no">{i + 1}</span>
-                <span className="pstrip-name">{g.group}</span>
+                <span className="pstrip-name pstock-chipname">{g.group}</span>
                 <span className="pstrip-sub">
                   <span className="pstrip-tag">{g.panels.length}대</span>
                   {(s || []).map(([label, n]) => (
