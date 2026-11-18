@@ -169,6 +169,19 @@ export function distributionsOf(stock, group) {
   return [...m.values()].filter((d) => d.moves.length).sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
 
+/** 호기 한 대의 BOX 별 필요 합계 — boxShortOf 와 같은 줄을 센다(빼기 줄 제외). 첫 화면 칸의 «미입고/총수량»
+ *  (2026-11-18 대표님 「빨간숫자만 있으니 구분이 힘듬, 총수량 미입고 수량」 · 답: 상태 색 + 미입고/총수량) */
+export function boxNeedOf(rows, mats, pick = isGroupRow) {
+  if (!rows) return null;
+  const out = {};
+  for (const r of rows) {
+    if (!pick(r)) continue;
+    if (isSkipped(mats?.[r.box] || {}, r.id)) continue;
+    out[r.box] = (out[r.box] || 0) + Math.max(0, Number(r.qty) || 0);
+  }
+  return out;
+}
+
 /**
  * 호기 한 대의 BOX 별 사급 미입고 수 — { [box]: 모자란 개수 } (첫 화면 표, 2026-11-05 대표님 「각 박스별 미입고 수량」)
  * rows 가 null(BOM 을 모름)이면 null. pick — 셀 줄 (기본 사급, 판금은 isMade — 2026-11-06 「자재,판금을 박스별 구분」)

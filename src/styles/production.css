@@ -3747,6 +3747,30 @@ body:has(.pr-page .mx-wrap) .main-content {
   color: var(--danger, #d92d20);
   font-weight: 700;
 }
+/* 첫 화면 칸 상태 — 하나도 안 옴(빨강) · 일부(주황, 미입고/총수량) · 다 참(초록 ✓)
+   (2026-11-18 대표님 「빨간숫자만 있으니 구분이 힘듬」 · 답: 상태 색 + 미입고/총수량) */
+.pstock-sheet td.pstock-st {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pstock-sheet td.pstock-st.is-none {
+  background: var(--danger-tint, #fdebec);
+  color: var(--danger, #dc2626);
+}
+.pstock-sheet td.pstock-st.is-part {
+  background: var(--accent-soft, #feefe7);
+  color: var(--warning, #d97706);
+}
+.pstock-sheet td.pstock-st.is-full {
+  background: var(--success-soft-weak, #eef7f0);
+  color: var(--success, #15803d);
+}
+.pstock-sheet td.pstock-st.is-full svg {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
 .pstock-sheet .pstock-zero {
   color: var(--text-muted);
   font-weight: 400;

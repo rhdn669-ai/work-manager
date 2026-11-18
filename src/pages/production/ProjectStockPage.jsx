@@ -34,6 +34,7 @@ import {
   distributePlan,
   distributionsOf,
   boxShortOf,
+  boxNeedOf,
   pickOf,
   isMadeGroupRow,
 } from '../../domain/projectStock';
@@ -231,15 +232,25 @@ export default function ProjectStockPage({ company }) {
           used.add(b);
           usedMade.add(b);
         }
-        return { ...e, short, made };
+        // 칸의 «미입고/총수량» 중 총수량 — 같은 줄을 센 필요 합계
+        const need = boxNeedOf(e.rows, e.mats);
+        const mneed = boxNeedOf(e.rows, e.mats, isMade);
+        return { ...e, short, made, need, mneed };
       });
       const sum = {};
       const msum = {};
+      const nsum = {};
+      const mnsum = {};
+      const add = (to, from) => {
+        for (const [b, n] of Object.entries(from || {})) to[b] = (to[b] || 0) + n;
+      };
       for (const x of panelsOf) {
-        for (const [b, n] of Object.entries(x.short || {})) sum[b] = (sum[b] || 0) + n;
-        for (const [b, n] of Object.entries(x.made || {})) msum[b] = (msum[b] || 0) + n;
+        add(sum, x.short);
+        add(msum, x.made);
+        add(nsum, x.need);
+        add(mnsum, x.mneed);
       }
-      return { group: g.group, panels: panelsOf, sum, msum };
+      return { group: g.group, panels: panelsOf, sum, msum, nsum, mnsum };
     });
     const boxes = [...BOX_ORDER.filter((b) => used.has(b)), ...[...used].filter((b) => !BOX_ORDER.includes(b))];
     // BOX 마다 아래 칸 — 자재(사급) 늘, 판금은 그 BOX 에 판금 줄이 있을 때만
@@ -253,6 +264,8 @@ export default function ProjectStockPage({ company }) {
   // 첫 화면은 고른 갈래의 BOX 칸만 — 호기 줄의 수는 자재면 short, 판금이면 made
   const viewCols = sheet ? sheet.cols.filter((c) => c.kind === kind) : [];
   const sumOfKind = (g) => (isMadeKind ? g.msum : g.sum);
+  const needSumOfKind = (g) => (isMadeKind ? g.mnsum : g.nsum);
+  const needOfKind = (x) => (isMadeKind ? x.mneed || {} : x.need || {});
   const shortOfKind = (x) => (isMadeKind ? x.made || {} : x.short);
 
   // 호기마다 { panel, rows(BOM 없으면 null), mats } — 차례는 JET → 순번
@@ -560,6 +573,21 @@ export default function ProjectStockPage({ company }) {
     />
   );
 
+  // 첫 화면 칸 — 상태 색 + «미입고/총수량» (2026-11-18 대표님 「빨간숫자만 있으니 구분이 힘듬」 · 답: 상태 색 + 미입고/총수량)
+  //   하나도 안 들어옴: 연한 빨강 «16» · 일부: 주황 «5/16» · 다 참: 초록 ✓ · 그 BOX 에 줄 없음: 빈 칸
+  const sumAll = (m) => Object.values(m || {}).reduce((a, n) => a + n, 0);
+  const stCell = (key, short, need) => {
+    const n = Number(need) || 0;
+    const s = Math.max(0, Number(short) || 0);
+    if (!n) return <td key={key} className="col-num" />;
+    const st = s === 0 ? 'is-full' : s >= n ? 'is-none' : 'is-part';
+    return (
+      <td key={key} className={`col-num pstock-st ${st}`} title={`미입고 ${won(s)} / 필요 ${won(n)}`}>
+        {st === 'is-full' ? <Icon name="check" /> : st === 'is-none' ? won(s) : `${won(s)}/${won(n)}`}
+      </td>
+    );
+  };
+
   // 자재 | 판금 — 첫 화면·프로젝트 화면 같은 자리(고르기 옆). 판금 줄이 없는 회사엔 안 띄운다
   const kindSwitch = ((overview ? sheet?.hasMade : hasMadeRows) || isMadeKind) && (
     <ViewSwitch
@@ -641,6 +669,7 @@ export default function ProjectStockPage({ company }) {
                   const vis = g.panels.filter((x) => seen(x.panel));
                   if (vis.length === 0) return null;
                   const gs = sumOfKind(g);
+                  const gn = needSumOfKind(g);
                   const total = Object.values(gs).reduce((a, n) => a + n, 0);
                   const raw = g.panels.map((x) => x.panel);
                   const allHid = raw.every(isHid);
@@ -658,12 +687,8 @@ export default function ProjectStockPage({ company }) {
                           </span>
                         </td>
                         <td />
-                        {viewCols.map(({ box: b }) => (
-                          <td key={b} className={`col-num${gs[b] ? ' pstock-bad' : ''}`}>
-                            {gs[b] ? won(gs[b]) : ''}
-                          </td>
-                        ))}
-                        <td className={`col-num${total ? ' pstock-bad' : ''}`}>{total ? won(total) : ''}</td>
+                        {viewCols.map(({ box: b }) => stCell(b, gs[b], gn[b]))}
+                        {stCell('합계', total, sumAll(gn))}
                         <td className="col-action">
                           <button
                             type="button"
@@ -687,17 +712,13 @@ export default function ProjectStockPage({ company }) {
                             <td className="pstock-pname">{p.프로젝트}</td>
                             <td className="col-center">{p.JET ? p.JET.slice(2).replace(/-/g, '.') : ''}</td>
                             {m ? (
-                              viewCols.map(({ box: b }) => (
-                                <td key={b} className={`col-num${m[b] ? ' pstock-bad' : ''}`}>
-                                  {b in m ? m[b] ? won(m[b]) : <span className="pstock-zero">0</span> : ''}
-                                </td>
-                              ))
+                              viewCols.map(({ box: b }) => stCell(b, m[b], needOfKind(x)[b]))
                             ) : (
                               <td colSpan={viewCols.length} className="pstock-nobom-cell">
                                 BOM 없음 · 자재 타입 「{p.자재 || '없음'}」
                               </td>
                             )}
-                            {m ? <td className={`col-num${t ? ' pstock-bad' : ''}`}>{t ? won(t) : '완료'}</td> : <td />}
+                            {m ? stCell('합계', t, sumAll(needOfKind(x))) : <td />}
                             <td className="col-action">
                               <button
                                 type="button"
@@ -726,7 +747,6 @@ export default function ProjectStockPage({ company }) {
   // (2026-11-18 대표님 「수량체크하는 화면도 상단에 프로젝트단위로 고를수있게 자재화면처럼」 · 답: 번호·이름·대수·부족)
   const stripGroups = groups.filter((g) => g.group === group || g.panels.some(seen));
   // 자재 · 판금 부족을 따로 — 호기 칩의 도급·사급·판금 알약처럼 (2026-11-18 대표님 「자재, 판금 부족칩 구분 상단」)
-  const sumAll = (m) => Object.values(m || {}).reduce((a, n) => a + n, 0);
   const shortOfGroup = (name) => {
     const g = sheet?.projs.find((x) => x.group === name);
     if (!g) return null;
