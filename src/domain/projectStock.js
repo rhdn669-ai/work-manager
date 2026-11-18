@@ -31,19 +31,30 @@ export function groupAvail(stockDoc, group) {
   return Math.min(left, Math.max(0, Number(stockDoc?.qty) || 0));
 }
 
-/** 분배 대상 줄 — 사급이고 품목이 연결된 줄 (판금은 지금대로) */
+/** 분배 대상 줄 — 사급이고 품목이 연결된 줄 */
 export const isGroupRow = (r) => !!r?.itemId && !isMade(r) && (r.supplyType || '') === FREE;
+/** 판금 줄 — 판금도 프로젝트로 받고 분배 (2026-11-18 대표님 「디에이치 판금도 프로젝트단위로 입고체크」 · 「사급처럼 받고 분배」) */
+export const isMadeGroupRow = (r) => !!r?.itemId && isMade(r);
+/** 갈래 → 고르는 줄 */
+export const pickOf = (kind) => (kind === 'made' ? isMadeGroupRow : isGroupRow);
+
+/** 판금 몫 — 판금 통은 수량을 안 쓰고(굳히기 전) 기록 꼬리표로만 세므로 «프로젝트 남음» 그대로 */
+export function groupLeft(stockDoc, group) {
+  const t = groupTally(stockDoc?.log, group);
+  return Math.max(0, t.in - t.out);
+}
 
 /**
  * 프로젝트 품목표 — 품목마다 필요(BOM 있는 호기 합계) · 호기에 들어간 수.
  * @param list [{ panel, rows(rowsForPanel 결과) | null, mats({ [box]: items }) }]
+ * @param pick 셀 줄 — 기본 사급, 판금은 isMadeGroupRow
  * @returns [{ itemId, name, spec, drawingNo, code, unit, need, got }]
  */
-export function groupItems(list) {
+export function groupItems(list, pick = isGroupRow) {
   const m = new Map();
   for (const { rows, mats } of list || []) {
     for (const r of rows || []) {
-      if (!isGroupRow(r)) continue;
+      if (!pick(r)) continue;
       const rec = mats?.[r.box] || {};
       if (isSkipped(rec, r.id)) continue;
       const cur = m.get(r.itemId) || {
@@ -69,11 +80,11 @@ export function groupItems(list) {
  * 한 품목이 여러 BOX 에 쓰이면 BOX 마다 한 줄 — 필요·들어감은 그 BOX 몫이다
  * (2026-11-06 대표님 「여기도 박스별로 자재 구분선」, 사급 재고와 같은 꼴)
  */
-export function groupItemsByBox(list) {
+export function groupItemsByBox(list, pick = isGroupRow) {
   const boxes = new Map();
   for (const { rows, mats } of list || []) {
     for (const r of rows || []) {
-      if (!isGroupRow(r)) continue;
+      if (!pick(r)) continue;
       const rec = mats?.[r.box] || {};
       if (isSkipped(rec, r.id)) continue;
       if (!boxes.has(r.box)) boxes.set(r.box, new Map());
@@ -102,7 +113,7 @@ export function groupItemsByBox(list) {
  * @returns { moves: [{ panelId, name, box, rowId, itemId, before, n }],
  *            panels: [{ panelId, name, n, short }], noBom: [이름], left: { [itemId]: 남는 수 } }
  */
-export function distributePlan(list, avail) {
+export function distributePlan(list, avail, pick = isGroupRow) {
   const left = { ...(avail || {}) };
   const moves = [];
   const panels = [];
@@ -116,7 +127,7 @@ export function distributePlan(list, avail) {
     let n = 0;
     let short = 0;
     for (const r of rows) {
-      if (!isGroupRow(r)) continue;
+      if (!pick(r)) continue;
       const rec = mats?.[r.box] || {};
       if (isSkipped(rec, r.id)) continue;
       const before = receivedQty(rec, r.id);

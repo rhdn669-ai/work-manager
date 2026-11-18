@@ -10,6 +10,7 @@ import { useDialog } from '../../components/common/useDialog';
 import { subscribePanels } from '../../services/productionService';
 import { subscribeAllMaterials } from '../../services/panelMaterialsService';
 import { subscribeFreeStock } from '../../services/freeStockService';
+import { subscribeStock } from '../../services/stockService';
 import { getBomBySite, getBomProjectById } from '../../services/bomService';
 import {
   receiveProjectStock,
@@ -25,9 +26,12 @@ import {
   groupItemsByBox,
   groupTally,
   groupAvail,
+  groupLeft,
   distributePlan,
   distributionsOf,
   boxShortOf,
+  pickOf,
+  isMadeGroupRow,
 } from '../../domain/projectStock';
 import { MATRIX_BOXES } from '../../domain/production';
 import { isMade } from '../../domain/itemKind';
@@ -62,6 +66,14 @@ export default function ProjectStockPage({ company }) {
   useEffect(() => subscribePanels(take('panels', setPanels)), [take]);
   useEffect(() => subscribeAllMaterials(take('materials', setMaterials)), [take]);
   useEffect(() => subscribeFreeStock(company, take('stock', setStock)), [company, take]);
+  // 판금 — 기록 꼬리표로만 센다(통 수량은 안 씀). 도급과 같은 통(paidStock) (2026-11-18 대표님 「디에이치 판금도 프로젝트단위로」)
+  const [madeStock, setMadeStock] = useState({});
+  useEffect(() => subscribeStock('paid', company, take('made', setMadeStock)), [company, take]);
+  // 프로젝트 화면 갈래 — 자재(사급) | 판금
+  const [kind, setKind] = useState('free');
+  const isMadeKind = kind === 'made';
+  const stockOf = isMadeKind ? madeStock : stock;
+  const rowPick = pickOf(kind);
 
   const companyPanels = useMemo(() => panels.filter((p) => p.회사 === company), [panels, company]);
   // 숨김은 이 화면과 무관 — 프로젝트 재고는 늘 전체 호기 (2026-11-09 대표님 「프로젝트 재고에서는 숨기는 버튼을
@@ -152,13 +164,23 @@ export default function ProjectStockPage({ company }) {
       const given = {};
       for (const m of distributePlan(entries, avail).moves)
         given[`${m.panelId}|${m.box}`] = (given[`${m.panelId}|${m.box}`] || 0) + m.n;
+      // 판금도 프로젝트로 받아 안 나눈 몫은 뺀다 (2026-11-18)
+      const mavail = {};
+      for (const e of entries)
+        for (const r of e.rows || [])
+          if (r.itemId && !(r.itemId in mavail)) mavail[r.itemId] = groupLeft(madeStock[r.itemId], g.group);
+      const mgiven = {};
+      for (const m of distributePlan(entries, mavail, isMadeGroupRow).moves)
+        mgiven[`${m.panelId}|${m.box}`] = (mgiven[`${m.panelId}|${m.box}`] || 0) + m.n;
       const panelsOf = entries.map((e) => {
         const short = boxShortOf(e.rows, e.mats);
         if (short)
           for (const b of Object.keys(short)) short[b] = Math.max(0, short[b] - (given[`${e.panel.id}|${b}`] || 0));
         Object.keys(short || {}).forEach((b) => used.add(b));
-        // 판금 — BOX 칸을 자재 | 판금 둘로 (2026-11-06 대표님 「자재,판금을 박스별 구분」). 판금은 분배와 무관
+        // 판금 — BOX 칸을 자재 | 판금 둘로 (2026-11-06 대표님 「자재,판금을 박스별 구분」)
         const made = boxShortOf(e.rows, e.mats, isMade);
+        if (made)
+          for (const b of Object.keys(made)) made[b] = Math.max(0, made[b] - (mgiven[`${e.panel.id}|${b}`] || 0));
         for (const b of Object.keys(made || {})) {
           used.add(b);
           usedMade.add(b);
@@ -181,7 +203,7 @@ export default function ProjectStockPage({ company }) {
     ]);
     return { projs, boxes, cols, hasMade: usedMade.size > 0 };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overview, groups, bomRows, materials, defaultProj, stock]);
+  }, [overview, groups, bomRows, materials, defaultProj, stock, madeStock]);
 
   // 호기마다 { panel, rows(BOM 없으면 null), mats } — 차례는 JET → 순번
   const list = useMemo(
@@ -192,6 +214,7 @@ export default function ProjectStockPage({ company }) {
   const loading =
     !has('materials') ||
     !has('stock') ||
+    !has('made') ||
     (!!defaultPid && !defaultProj) ||
     list.some((x) => x.link && !x.rows) ||
     (!!sheet && sheet.projs.some((g) => g.panels.some((x) => x.link && !x.rows)));
@@ -199,26 +222,30 @@ export default function ProjectStockPage({ company }) {
 
   const items = useMemo(
     () =>
-      groupItems(list).map((it) => {
-        const t = groupTally(stock[it.itemId]?.log, group);
+      groupItems(list, rowPick).map((it) => {
+        const t = groupTally(stockOf[it.itemId]?.log, group);
         return { ...it, pin: t.in, pout: t.out, left: Math.max(0, t.in - t.out) };
       }),
-    [list, stock, group],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [list, stockOf, group, kind],
   );
+  // 이 프로젝트에 판금 줄이 있을 때만 「자재 | 판금」 전환을 보인다
+  const hasMadeRows = list.some((x) => (x.rows || []).some(isMadeGroupRow));
   // 화면 표는 BOX 구분줄로 나눈다 (2026-11-06 대표님 「여기도 박스별로 자재 구분선」). 입고는 품목 하나에
   // 하나라, 여러 BOX 에 쓰이는 품목은 처음 BOX(생산현황 차례) 아래 한 번만 — 숫자는 품목 전체, 다른 BOX 는 이름 옆에
   // byBox — BOX 마다 그 BOX 에 쓰이는 품목 전부 (BOX 탭에서 그대로 보인다)
   const byBox = useMemo(() => {
     const byId = new Map(items.map((it) => [it.itemId, it]));
     const at = (b) => (BOX_ORDER.includes(b) ? BOX_ORDER.indexOf(b) : 99);
-    const sorted = groupItemsByBox(list).sort((a, b) => at(a.box) - at(b.box));
+    const sorted = groupItemsByBox(list, rowPick).sort((a, b) => at(a.box) - at(b.box));
     const boxesOf = new Map();
     for (const g of sorted) for (const r of g.rows) boxesOf.set(r.itemId, [...(boxesOf.get(r.itemId) || []), g.box]);
     return sorted.map((g) => ({
       box: g.box,
       rows: g.rows.map((r) => ({ ...byId.get(r.itemId), also: boxesOf.get(r.itemId).filter((b) => b !== g.box) })),
     }));
-  }, [list, items]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list, items, kind]);
   // 전체 탭 — 한 품목은 처음 BOX 아래 한 번만
   const boxGroups = useMemo(() => {
     const placed = new Set();
@@ -306,7 +333,7 @@ export default function ProjectStockPage({ company }) {
   const cancel = async (r, n) => {
     setSaving(r.itemId);
     try {
-      const { take } = await cancelProjectStock(company, group, r.itemId, n, me);
+      const { take } = await cancelProjectStock(company, group, r.itemId, Math.min(n, r.left), me, kind);
       toast(`${r.name} ${won(take)}개 입고 취소`, 'success');
     } catch {
       toast('입고 취소 실패', 'error', 0);
@@ -317,7 +344,7 @@ export default function ProjectStockPage({ company }) {
   const receive = async (r, n) => {
     setSaving(r.itemId);
     try {
-      const s = stock[r.itemId] || {};
+      const s = stockOf[r.itemId] || {};
       await receiveProjectStock(
         company,
         group,
@@ -331,6 +358,7 @@ export default function ProjectStockPage({ company }) {
         },
         n,
         me,
+        kind,
       );
       toast(`${r.name} ${n}개 ${group} 입고`, 'success');
     } catch {
@@ -344,8 +372,9 @@ export default function ProjectStockPage({ company }) {
   const [preview, setPreview] = useState(null);
   const openPreview = () => {
     const avail = {};
-    for (const it of items) avail[it.itemId] = groupAvail(stock[it.itemId], group);
-    setPreview(distributePlan(list, avail));
+    for (const it of items)
+      avail[it.itemId] = isMadeKind ? groupLeft(madeStock[it.itemId], group) : groupAvail(stock[it.itemId], group);
+    setPreview({ ...distributePlan(list, avail, rowPick), kind });
   };
   const ctx = () => ({
     panels: Object.fromEntries(list.map((x) => [x.panel.id, x.panel])),
@@ -353,16 +382,17 @@ export default function ProjectStockPage({ company }) {
   });
   const runIt = () => {
     const moves = preview?.moves || [];
+    const k = preview?.kind || 'free';
     setPreview(null); // 창은 바로 닫고 뒤에서 — 끝나면 결과만 알린다
-    runDistribution(company, group, moves, me, ctx())
+    runDistribution(company, group, moves, me, ctx(), k)
       .then(({ total }) => toast(`${group} 호기에 ${won(total)}개 분배`, 'success', 0))
       .catch(() => toast('분배 실패. 아래 분배 기록을 확인해 주세요', 'error', 0));
   };
 
-  const dists = useMemo(() => distributionsOf(stock, group), [stock, group]);
+  const dists = useMemo(() => distributionsOf(stockOf, group), [stockOf, group]);
   const undo = async (d) => {
     if (!(await confirm(`${when(d.at)} 분배(${won(d.n)}개)를 취소할까요? 호기에서 빼서 재고로 돌립니다.`))) return;
-    undoDistribution(company, group, d, me, ctx())
+    undoDistribution(company, group, d, me, ctx(), kind)
       .then((n) => toast(`${won(n)}개 재고로 복원`, 'success', 0))
       .catch(() => toast('복원 실패', 'error', 0));
   };
@@ -442,7 +472,8 @@ export default function ProjectStockPage({ company }) {
         ]);
       }
     }
-    xlsx(boxTab === '전체' ? group : `${group} ${boxTab}`, columns, rows);
+    const name = `${group}${isMadeKind ? ' 판금' : ''}`;
+    xlsx(boxTab === '전체' ? name : `${name} ${boxTab}`, columns, rows);
   };
   const xlsxBtn = (onClick, disabled) => (
     <button
@@ -487,7 +518,7 @@ export default function ProjectStockPage({ company }) {
       <div className="pstock">
         <div className="pstock-head no-print">
           {picker}
-          <span className="field-hint">BOX 별 사급 미입고 수 — 프로젝트 줄을 누르면 품목·입고·분배</span>
+          <span className="field-hint">BOX 별 미입고 수 · 프로젝트 줄을 누르면 품목·입고·분배</span>
           <button type="button" className="btn btn-outline btn-sm pstock-dist" onClick={() => setShowGroups(true)}>
             프로젝트 입력
           </button>
@@ -627,11 +658,25 @@ export default function ProjectStockPage({ company }) {
     <div className="pstock">
       <div className="pstock-head no-print">
         {picker}
+        {(hasMadeRows || isMadeKind) && (
+          <ViewSwitch
+            options={[
+              { value: 'free', label: '자재' },
+              { value: 'made', label: '판금' },
+            ]}
+            value={kind}
+            onChange={(v) => {
+              setKind(v);
+              setBoxTab('전체');
+            }}
+            ariaLabel="자재 · 판금"
+          />
+        )}
         <div className="fstock-sums">
           <span className="fstock-sum">
             품목 <b>{items.length}종</b>
           </span>
-          <span className="fstock-sum" title="이 프로젝트 호기들의 사급 필요 합계">
+          <span className="fstock-sum" title={`이 프로젝트 호기들의 ${isMadeKind ? '판금' : '사급'} 필요 합계`}>
             필요 <b>{won(sums.need)}</b>
           </span>
           <span className="fstock-sum" title="호기에 들어간 수 + 받아서 아직 안 나눈 수">
@@ -738,6 +783,10 @@ export default function ProjectStockPage({ company }) {
       {loading ? (
         <div className="empty-state">
           <p>불러오는 중…</p>
+        </div>
+      ) : items.length === 0 && isMadeKind ? (
+        <div className="empty-state">
+          <p>판금 품목 없음</p>
         </div>
       ) : items.length === 0 ? (
         <div className="empty-state">
@@ -892,7 +941,12 @@ export default function ProjectStockPage({ company }) {
       )}
 
       {preview && (
-        <Modal isOpen onClose={() => setPreview(null)} title={`${group} 호기 분배`} size="md">
+        <Modal
+          isOpen
+          onClose={() => setPreview(null)}
+          title={`${group} 호기 분배${preview.kind === 'made' ? ' · 판금' : ''}`}
+          size="md"
+        >
           <p className="field-hint">JET 일정 → 순번이 빠른 호기부터 모자란 만큼 채웁니다.</p>
           <div className="table-scroll-x">
             <table className="table pstock-preview">

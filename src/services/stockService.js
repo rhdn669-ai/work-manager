@@ -227,6 +227,25 @@ export async function noteOrderIntake(kind, company, item, n, { by = '', note = 
 }
 
 /**
+ * 기록만 — 통 수량은 그대로 두고 기록 줄 하나만 남긴다. 판금 통을 굳히기 전 디에이치 프로젝트 판금이
+ * 「프로젝트로 들어옴 · 분배 · 취소」를 꼬리표로 셀 때 쓴다 (2026-11-18). 수량을 움직이면 판금 재고 화면의
+ * «발주 입고 − 호기 나감 + 조정치» 셈에 조정치로 끼어 어긋난다.
+ */
+export async function noteStockLog(kind, company, item, entry, { by = '' } = {}) {
+  if (!item?.itemId || !entry) return;
+  await setDoc(
+    docOf(kind, company, item.itemId),
+    {
+      ...(item.name !== undefined ? itemFields(company, item) : { company, itemId: item.itemId }),
+      updatedAt: serverTimestamp(),
+      updatedBy: by,
+      log: arrayUnion({ at: new Date().toISOString(), by, logOnly: true, ...entry }),
+    },
+    { merge: true },
+  );
+}
+
+/**
  * 재고 없이 입고 — 통 수량은 그대로 두고, 통을 거쳐 간 것과 똑같이 «들어옴 → 호기로 나감» 기록을 한 쌍 남긴다.
  * 그래야 입고 이력·출납이 통을 거친 입고와 같은 모양으로 읽힌다
  * (2026-10-30 대표님 「재고없이 입고도 기록 통 거쳐 가는거랑 동일하게 기록 남겨줘야함」).

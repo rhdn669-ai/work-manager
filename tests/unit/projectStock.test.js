@@ -7,6 +7,9 @@ import {
   groupItemsByBox,
   distributePlan,
   distributionsOf,
+  groupLeft,
+  isMadeGroupRow,
+  pickOf,
 } from '../../src/domain/projectStock';
 
 const row = (id, itemId, qty, extra = {}) => ({
@@ -112,5 +115,35 @@ describe('분배', () => {
       ['d1', 3, false],
       ['d0', 1, true],
     ]);
+  });
+});
+
+// 판금도 프로젝트로 받고 분배 — 판금 통은 수량을 안 쓰고 꼬리표로만 센다 (2026-11-18 대표님)
+describe('판금 프로젝트 분배', () => {
+  const pA = { id: 'a', 프로젝트: 'A' };
+  const rows = [row('r1', 'sheet', 2, { supplyType: 'made' }), row('r2', 'cable', 3)];
+  const list = [{ panel: pA, rows, mats: {} }];
+  it('판금 몫은 통 수량 없이 꼬리표로', () => {
+    expect(
+      groupLeft(
+        {
+          qty: 0,
+          log: [
+            { kind: 'in', n: 5, group: 'H1' },
+            { kind: 'out', n: 2, group: 'H1' },
+          ],
+        },
+        'H1',
+      ),
+    ).toBe(3);
+  });
+  it('판금 줄만 고른다', () => {
+    expect(groupItems(list, isMadeGroupRow).map((x) => x.itemId)).toEqual(['sheet']);
+    expect(groupItems(list).map((x) => x.itemId)).toEqual(['cable']);
+    expect(pickOf('made')).toBe(isMadeGroupRow);
+  });
+  it('판금 분배는 판금 줄에만', () => {
+    const plan = distributePlan(list, { sheet: 5, cable: 5 }, isMadeGroupRow);
+    expect(plan.moves).toEqual([expect.objectContaining({ rowId: 'r1', itemId: 'sheet', n: 2 })]);
   });
 });
