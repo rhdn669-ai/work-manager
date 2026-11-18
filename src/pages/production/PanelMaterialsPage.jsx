@@ -880,7 +880,10 @@ export default function PanelMaterialsPage({
   }
   const noStockRef = useRef(false);
   noStockRef.current = noStock;
-  const skipTake = (r) => noStockRef.current && stockKindOf(r) === 'free';
+  // 판금도 통이 실값이면 같은 단추로 (2026-11-18 대표님 「디에이치 판넬 재고없이 입고버튼 생성」 — 판금 통을 실값으로 켠 뒤
+  // 통이 비면 판금 체크가 막혔다)
+  const skipTake = (r) => noStockRef.current && ['free', 'made'].includes(stockKindOf(r));
+  const madeLedger = !!company && ledgerOn(settings, company, 'made');
 
   // 줄마다 한 번에 하나씩 — 빨리 누르면 앞 저장이 화면에 오기 전에 다음 클릭이 «옛 값»으로 계산돼
   // 통에서 두 번 꺼내고 한 번만 돌려줬다 (2026-09-16 대표님 「빠르게 누르다보면 수량이 점점 줄어드는데」).
@@ -1659,13 +1662,17 @@ export default function PanelMaterialsPage({
           ariaLabel="줄 보기"
         />
         {/* 「재고 없이 입고」·「이 호기 숨김」은 전체·부족·완료 옆으로 (2026-11-06 대표님 「이 버튼 … 위로 이동」「이것도 그 옆으로」) */}
-        {supplyTab === 'free' && (
+        {(supplyTab === 'free' || (supplyTab === MADE && madeLedger)) && (
           <button
             type="button"
             className={`btn btn-sm ${noStock ? 'btn-primary' : 'btn-outline'}`}
             aria-pressed={noStock}
             onClick={() => setNoStock((v) => !v)}
-            title={noStock ? '켜짐. 줄을 누르면 사급 재고 없이 바로 입고' : '켜면 사급 재고가 없어도 바로 입고 체크'}
+            title={
+              noStock
+                ? `켜짐. 줄을 누르면 ${supplyTab === MADE ? MADE : '사급'} 재고 없이 바로 입고`
+                : `켜면 ${supplyTab === MADE ? MADE : '사급'} 재고가 없어도 바로 입고 체크`
+            }
           >
             <Icon name="check" className="btn-ic" />
             재고 없이 입고{noStock ? ' 켜짐' : ''}
