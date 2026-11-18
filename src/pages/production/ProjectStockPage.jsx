@@ -989,8 +989,9 @@ export default function ProjectStockPage({ company }) {
                     const got = coveredOf(r);
                     const short = Math.max(0, r.need - got);
                     return (
-                      // 다 찬 줄 — 호기 자재 체크처럼 초록 띠 (2026-11-18 대표님 「체크된 항목 자재처럼 초록띠」)
-                      <tr key={r.itemId} className={r.need > 0 && short === 0 ? 'is-done' : ''}>
+                      // 다 찬 줄 초록 띠 · 모자란 줄 빨강 띠 — 호기 자재 체크와 같은 색
+                      // (2026-11-18 대표님 「체크된 항목 자재처럼 초록띠」 · 「부족 빨강처리」)
+                      <tr key={r.itemId} className={r.need > 0 ? (short === 0 ? 'is-done' : 'is-lack') : ''}>
                         <td className="col-no">{i + 1}</td>
                         <td>{r.drawingNo || r.code}</td>
                         <td>
