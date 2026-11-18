@@ -246,6 +246,24 @@ export async function noteStockLog(kind, company, item, entry, { by = '' } = {})
 }
 
 /**
+ * 프로젝트 × 품목 비고 — 통 문서의 groupMemo[프로젝트] 한 칸. 수량·기록은 안 건드린다
+ * (2026-11-18 대표님 「프로젝트재고 … 비고도 넣어주고」 · 답: 프로젝트 × 품목마다). 빈 글이면 그 칸을 비운다
+ */
+export async function setGroupMemo(kind, company, item, group, text, { by = '' } = {}) {
+  if (!item?.itemId || !group) return;
+  await setDoc(
+    docOf(kind, company, item.itemId),
+    {
+      ...(item.name !== undefined ? itemFields(company, item) : { company, itemId: item.itemId }),
+      groupMemo: { [group]: String(text || '').trim() },
+      updatedAt: serverTimestamp(),
+      updatedBy: by,
+    },
+    { merge: true },
+  );
+}
+
+/**
  * 재고 없이 입고 — 통 수량은 그대로 두고, 통을 거쳐 간 것과 똑같이 «들어옴 → 호기로 나감» 기록을 한 쌍 남긴다.
  * 그래야 입고 이력·출납이 통을 거친 입고와 같은 모양으로 읽힌다
  * (2026-10-30 대표님 「재고없이 입고도 기록 통 거쳐 가는거랑 동일하게 기록 남겨줘야함」).

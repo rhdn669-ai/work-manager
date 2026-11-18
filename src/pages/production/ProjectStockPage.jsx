@@ -10,7 +10,8 @@ import { useDialog } from '../../components/common/useDialog';
 import { subscribePanels, bulkWritePanels } from '../../services/productionService';
 import { subscribeAllMaterials } from '../../services/panelMaterialsService';
 import { subscribeFreeStock } from '../../services/freeStockService';
-import { subscribeStock } from '../../services/stockService';
+import { subscribeStock, setGroupMemo } from '../../services/stockService';
+import MemoCell from '../../components/common/MemoCell';
 import { subscribePaidSetSettings } from '../../services/paidSetService';
 import { subscribePurchaseItems } from '../../services/purchaseService';
 import { ledgerOn } from '../../domain/stockLedger';
@@ -94,6 +95,17 @@ export default function ProjectStockPage({ company }) {
   useEffect(() => subscribePurchaseItems(setMaster), []);
   const masterMap = useMemo(() => Object.fromEntries(master.map((m) => [m.id, m])), [master]);
   const catOf = (r) => masterMap[r.itemId]?.category || r.category || '';
+  // 비고 — 프로젝트 × 품목. 그 갈래 통 문서의 groupMemo[프로젝트] (사급 → 사급 통, 판금 → 판금 통)
+  const memoOf = (r) => stockOf[r.itemId]?.groupMemo?.[pick] || '';
+  const saveMemo = (r, v) =>
+    setGroupMemo(
+      isMadeKind ? 'paid' : 'free',
+      company,
+      { itemId: r.itemId, code: r.code, name: r.name, spec: r.spec, unit: r.unit, drawingNo: r.drawingNo },
+      pick,
+      v,
+      { by: me },
+    ).catch(() => toast('비고 저장 실패', 'error', 0));
   const stockOf = isMadeKind ? madeStock : stock;
   const rowPick = pickOf(kind);
 
@@ -155,7 +167,8 @@ export default function ProjectStockPage({ company }) {
 
   // 이 묶음 호기들이 쓰는 BOM 을 읽어 둔다
   useEffect(() => {
-    const shown = overview ? groups.flatMap((g) => g.panels) : cur?.panels || [];
+    // 프로젝트 화면에서도 위 칩 줄의 «부족»을 세려고 늘 전부 읽는다 (호기들이 BOM 하나를 같이 쓴다)
+    const shown = groups.flatMap((g) => g.panels);
     const ids = [...new Set(shown.map((p) => linkOf(p)?.projectId).filter(Boolean))].filter((id) => !(id in bomRows));
     if (ids.length === 0) return undefined;
     let alive = true;
@@ -180,7 +193,7 @@ export default function ProjectStockPage({ company }) {
   };
   // 첫 화면 — 프로젝트마다 호기 줄 · BOX 별 미입고
   const sheet = useMemo(() => {
-    if (!overview) return null;
+    // 첫 화면 표 + 프로젝트 화면 칩 줄의 부족 수 — 늘 셈한다 (2026-11-18 대표님 「프로젝트단위로 고를수있게 자재화면처럼」)
     const used = new Set();
     const usedMade = new Set();
     const projs = groups.map((g) => {
@@ -482,6 +495,7 @@ export default function ProjectStockPage({ company }) {
       { header: '필요', num: true },
       { header: '입고', num: true },
       { header: '부족', num: true },
+      { header: '비고', width: 24, wrap: true },
     ];
     const rows = [];
     let i = 0;
@@ -499,6 +513,7 @@ export default function ProjectStockPage({ company }) {
           r.need,
           got,
           Math.max(0, r.need - got) || '',
+          memoOf(r),
         ]);
       }
     }
@@ -706,10 +721,56 @@ export default function ProjectStockPage({ company }) {
       </div>
     );
 
+  // 프로젝트 칩 줄 — 호기 자재 체크의 호기 칩 줄과 같은 모양. 번호·이름·대수·부족(고른 갈래).
+  // 맨 앞 「전체」는 첫 화면으로. 묶음째 숨긴 프로젝트는 빼되 지금 보는 것은 남긴다
+  // (2026-11-18 대표님 「수량체크하는 화면도 상단에 프로젝트단위로 고를수있게 자재화면처럼」 · 답: 번호·이름·대수·부족)
+  const stripGroups = groups.filter((g) => g.group === group || g.panels.some(seen));
+  const shortOfGroup = (name) => {
+    const g = sheet?.projs.find((x) => x.group === name);
+    return g ? Object.values(sumOfKind(g)).reduce((a, n) => a + n, 0) : null;
+  };
+  const strip = (
+    <div className="pstrip no-print">
+      <div className="pstrip-fade">
+        <div className="pstrip-scroll" role="tablist" aria-label="프로젝트">
+          <button type="button" role="tab" aria-selected={false} className="pstrip-chip" onClick={() => setPick('')}>
+            <span className="pstrip-name">전체</span>
+            <span className="pstrip-sub">
+              <span className="pstrip-tag">{groups.reduce((a, g) => a + g.panels.length, 0)}대</span>
+            </span>
+          </button>
+          {stripGroups.map((g, i) => {
+            const s = shortOfGroup(g.group);
+            return (
+              <button
+                key={g.group}
+                type="button"
+                role="tab"
+                aria-selected={g.group === group}
+                className={`pstrip-chip${g.group === group ? ' on' : ''}${s === 0 ? ' is-done' : ''}`}
+                onClick={() => g.group !== group && setPick(g.group)}
+                title={`${g.group} · ${g.panels.length}대`}
+              >
+                <span className="pstrip-no">{i + 1}</span>
+                <span className="pstrip-name">{g.group}</span>
+                <span className="pstrip-sub">
+                  <span className="pstrip-tag">{g.panels.length}대</span>
+                  {s !== null && (
+                    <span className={`pstrip-st ${s ? 'is-short' : 'is-ok'}`}>{s ? `부족 ${won(s)}` : '완료'}</span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div className="pstock">
+      {strip}
       <div className="pstock-head no-print">
-        {picker}
         {kindSwitch}
         <div className="fstock-sums">
           <span className="fstock-sum">
@@ -842,13 +903,15 @@ export default function ProjectStockPage({ company }) {
               <col style={{ width: 48 }} />
               <col style={{ width: 132 }} />
               {/* 품명은 정하고 규격이 남는 폭을 — 규격이 잘려 「…」로 나왔다 (2026-11-06 대표님 「규격 칸 늘리고」) */}
-              <col style={{ width: 220 }} />
+              <col style={{ width: 180 }} />
               <col />
               {/* 분류 — 호기 자재 체크처럼 규격 옆, 길면 두 줄 (2026-11-18 대표님 「여기도 분류 넣어줘 자재처럼」) */}
-              <col style={{ width: 150 }} />
+              <col style={{ width: 130 }} />
               <col style={{ width: 80 }} />
               <col style={{ width: 96 }} />
               <col style={{ width: 80 }} />
+              {/* 비고 — 프로젝트 × 품목 한 줄 (2026-11-18 대표님 「비고도 넣어주고」) */}
+              <col style={{ width: 140 }} />
             </colgroup>
             <thead>
               <tr>
@@ -872,13 +935,14 @@ export default function ProjectStockPage({ company }) {
                 <th scope="col" className="col-num">
                   부족
                 </th>
+                <th scope="col">비고</th>
               </tr>
             </thead>
             <tbody>
               {shownGroups.map((g, gi) => (
                 <Fragment key={g.box}>
                   <tr className="fstock-boxrow">
-                    <th scope="colgroup" colSpan={8}>
+                    <th scope="colgroup" colSpan={9}>
                       {g.box}
                       <em>{g.rows.length}품목</em>
                     </th>
@@ -941,6 +1005,14 @@ export default function ProjectStockPage({ company }) {
                           )}
                         </td>
                         <td className={`col-num${short > 0 ? ' pstock-bad' : ''}`}>{short ? won(short) : ''}</td>
+                        <td className="pmat-note-cell">
+                          <MemoCell
+                            value={memoOf(r)}
+                            title={`${r.name} 비고`}
+                            ariaLabel={`${r.name} 비고`}
+                            onSave={(v) => saveMemo(r, v)}
+                          />
+                        </td>
                       </tr>
                     );
                   })}
@@ -948,7 +1020,7 @@ export default function ProjectStockPage({ company }) {
               ))}
               {shownGroups.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="pstock-empty">
+                  <td colSpan={9} className="pstock-empty">
                     {q.trim()
                       ? `「${q.trim()}」에 맞는 품목 없음`
                       : rowView === 'short'
