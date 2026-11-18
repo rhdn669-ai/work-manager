@@ -622,7 +622,13 @@ export default function ProjectStockPage({ company }) {
             </button>
           )}
           <span className="field-hint">
-            BOX 별 {isMadeKind ? '판금' : '자재'} 미입고 수 · 프로젝트 줄을 누르면 품목·입고·분배
+            BOX 별 {isMadeKind ? '판금' : '자재'} 입고 상태 · 프로젝트 줄을 누르면 품목·입고·분배
+          </span>
+          {/* 범례 — 칸 색·숫자 뜻 (2026-11-18 대표님 「뭐가뭔데」) */}
+          <span className="pstock-legend" aria-label="칸 표시 뜻">
+            <span className="pstock-lg is-none">미입고 수</span>
+            <span className="pstock-lg is-part">남음/필요</span>
+            <span className="pstock-lg is-full">완료</span>
           </span>
           <button type="button" className="btn btn-outline btn-sm pstock-dist" onClick={() => setShowGroups(true)}>
             프로젝트 입력

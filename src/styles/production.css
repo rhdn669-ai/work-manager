@@ -3754,13 +3754,31 @@ body:has(.pr-page .mx-wrap) .main-content {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.pstock-sheet td.pstock-st.is-none {
-  background: var(--danger-tint, #fdebec);
-  color: var(--danger, #dc2626);
+/* 빨강·노랑을 또렷이 — 주황 바탕은 태블릿에서 빨강 바탕과 같은 분홍으로 보였다 (2026-11-18 대표님 「뭐가뭔데」) */
+.pstock-sheet td.pstock-st.is-none,
+.pstock-lg.is-none {
+  background: #fde2e2;
+  color: #b91c1c;
 }
-.pstock-sheet td.pstock-st.is-part {
-  background: var(--accent-soft, #feefe7);
-  color: var(--warning, #d97706);
+.pstock-sheet td.pstock-st.is-part,
+.pstock-lg.is-part {
+  background: #fff3c4;
+  color: #8a4b08;
+}
+.pstock-lg.is-full {
+  background: var(--success-soft-weak, #eef7f0);
+  color: var(--success, #15803d);
+}
+.pstock-legend {
+  display: inline-flex;
+  gap: 4px;
+}
+.pstock-lg {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 .pstock-sheet td.pstock-st.is-full {
   background: var(--success-soft-weak, #eef7f0);
