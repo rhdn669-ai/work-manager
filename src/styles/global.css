@@ -25007,8 +25007,10 @@ a.lib-row-name:hover {
   z-index: 4;
 }
 /* 붙은 칸은 뒤 글자가 비치지 않게 바탕을 준다 — 줄 상태색(is-done 등)은 그 규칙이 더 세서 그대로 이긴다 */
-.pmat-scroll .pmat-table tbody td:nth-child(1),
-.pmat-scroll .pmat-table tbody td:nth-child(2) {
+/* :where 로 세기를 낮춘다 — 전엔 이 규칙이 더 세서 다 찬 줄(is-done)의 앞 두 칸만 흰색으로 남았다
+   (2026-11-18 대표님 「체크된 항목 자재처럼 초록띠」 실측) */
+:where(.pmat-scroll .pmat-table tbody) td:nth-child(1),
+:where(.pmat-scroll .pmat-table tbody) td:nth-child(2) {
   background: var(--card-bg, #fff);
 }
 
