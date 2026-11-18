@@ -7,7 +7,7 @@ import ViewSwitch from '../../components/common/ViewSwitch';
 import GroupImportModal from './GroupImportModal';
 import { useAuth } from '../../contexts/useAuth';
 import { useDialog } from '../../components/common/useDialog';
-import { subscribePanels } from '../../services/productionService';
+import { subscribePanels, bulkWritePanels } from '../../services/productionService';
 import { subscribeAllMaterials } from '../../services/panelMaterialsService';
 import { subscribeFreeStock } from '../../services/freeStockService';
 import { subscribeStock } from '../../services/stockService';
@@ -84,10 +84,22 @@ export default function ProjectStockPage({ company }) {
   const rowPick = pickOf(kind);
 
   const companyPanels = useMemo(() => panels.filter((p) => p.회사 === company), [panels, company]);
-  // 숨김은 이 화면과 무관 — 프로젝트 재고는 늘 전체 호기 (2026-11-09 대표님 「프로젝트 재고에서는 숨기는 버튼을
-  // 아예 없애고」). 숨김은 자재 › 호기 자재 체크의 「이 호기 숨김」만
   const groups = useMemo(() => projectGroupsOf(companyPanels), [companyPanels]);
   const anyGroup = groups.length > 0;
+  // 숨김 — 이 화면 전용 값(프로젝트재고숨김). 호기 자재 체크의 「이 호기 숨김」(자재숨김)과 따로 간다.
+  // 표에서만 감추고 필요 수량·분배 셈은 그대로 (2026-11-18 대표님 「프로젝트재고에도 묶음, 개별호기 숨김」 ·
+  // 답: 전용 · 화면에서만 감춤 · 「숨김 N」 칩). 11-09 「숨기는 버튼 없애고」는 공용 값이라 뺐던 것
+  const [showHidden, setShowHidden] = useState(false);
+  const isHid = (p) => !!p.프로젝트재고숨김;
+  const seen = (p) => showHidden || !isHid(p);
+  const hiddenCount = useMemo(
+    () => groups.reduce((a, g) => a + g.panels.filter((p) => p.프로젝트재고숨김).length, 0),
+    [groups],
+  );
+  const setHidden = (list, hide, label) =>
+    bulkWritePanels({ updates: list.map((p) => ({ id: p.id, patch: { 프로젝트재고숨김: hide } })) })
+      .then(() => toast(hide ? `${label} 숨김` : `${label} 숨김 풀림`, 'success', 0))
+      .catch(() => toast('숨김 저장 실패', 'error', 0));
   // 프로젝트 묶음 붙여넣기 — 이 탭 안에서 (2026-11-05 대표님 「프로젝트 묶음은 자재 프로젝트 재고 안에서 작동하는 기능」)
   const [showGroups, setShowGroups] = useState(false);
   const groupModal = showGroups && <GroupImportModal panels={companyPanels} onClose={() => setShowGroups(false)} />;
@@ -425,9 +437,11 @@ export default function ProjectStockPage({ company }) {
     const sumOf = (m) => Object.values(m || {}).reduce((a, n) => a + n, 0);
     const rows = [];
     for (const g of sheet.projs) {
+      const vis = g.panels.filter((x) => seen(x.panel));
+      if (vis.length === 0) continue;
       const gs = sumOfKind(g);
       rows.push([`${g.group} (${g.panels.length}대)`, '', ...viewCols.map((c) => gs[c.box] || ''), sumOf(gs) || '']);
-      for (const x of g.panels) {
+      for (const x of vis) {
         const p = x.panel;
         const m = x.short ? shortOfKind(x) : null;
         rows.push([
@@ -506,7 +520,9 @@ export default function ProjectStockPage({ company }) {
       className="pstock-pick"
       options={[
         { value: '', label: `전체 · ${groups.reduce((a, g) => a + g.panels.length, 0)}대` },
-        ...groups.map((g) => ({ value: g.group, label: `${g.group} · ${g.panels.length}대` })),
+        ...groups
+          .filter((g) => g.group === group || g.panels.some(seen))
+          .map((g) => ({ value: g.group, label: `${g.group} · ${g.panels.length}대` })),
       ]}
     />
   );
@@ -533,6 +549,17 @@ export default function ProjectStockPage({ company }) {
         <div className="pstock-head no-print">
           {picker}
           {kindSwitch}
+          {hiddenCount > 0 && (
+            <button
+              type="button"
+              className={`filter-chip${showHidden ? ' on' : ''}`}
+              aria-pressed={showHidden}
+              onClick={() => setShowHidden((v) => !v)}
+              title={showHidden ? '숨긴 호기까지 보이는 중' : `숨긴 호기 ${hiddenCount}대를 감추는 중`}
+            >
+              숨김 {hiddenCount}
+            </button>
+          )}
           <span className="field-hint">
             BOX 별 {isMadeKind ? '판금' : '자재'} 미입고 수 · 프로젝트 줄을 누르면 품목·입고·분배
           </span>
@@ -557,6 +584,7 @@ export default function ProjectStockPage({ company }) {
                   <col key={c.box} />
                 ))}
                 <col />
+                <col style={{ width: 104 }} />
               </colgroup>
               <thead>
                 <tr>
@@ -572,12 +600,17 @@ export default function ProjectStockPage({ company }) {
                   <th scope="col" className="col-num">
                     합계
                   </th>
+                  <th scope="col" className="col-action" aria-label="숨김" />
                 </tr>
               </thead>
               <tbody>
                 {sheet.projs.map((g) => {
+                  const vis = g.panels.filter((x) => seen(x.panel));
+                  if (vis.length === 0) return null;
                   const gs = sumOfKind(g);
                   const total = Object.values(gs).reduce((a, n) => a + n, 0);
+                  const raw = g.panels.map((x) => x.panel);
+                  const allHid = raw.every(isHid);
                   return (
                     <Fragment key={g.group}>
                       <tr
@@ -598,13 +631,26 @@ export default function ProjectStockPage({ company }) {
                           </td>
                         ))}
                         <td className={`col-num${total ? ' pstock-bad' : ''}`}>{total ? won(total) : ''}</td>
+                        <td className="col-action">
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setHidden(raw, !allHid, `${g.group} ${raw.length}대`);
+                            }}
+                            title={allHid ? '이 프로젝트 호기 다시 보이기' : '이 프로젝트 호기 모두 숨김'}
+                          >
+                            {allHid ? '숨김 풀기' : '묶음 숨김'}
+                          </button>
+                        </td>
                       </tr>
-                      {g.panels.map((x) => {
+                      {vis.map((x) => {
                         const { panel: p, link } = x;
                         const m = x.short ? shortOfKind(x) : null;
                         const t = Object.values(m || {}).reduce((a, n) => a + n, 0);
                         return (
-                          <tr key={p.id} className={`${link ? '' : 'is-nobom'}`}>
+                          <tr key={p.id} className={`${link ? '' : 'is-nobom'}${isHid(p) ? ' is-hid' : ''}`}>
                             <td className="pstock-pname">{p.프로젝트}</td>
                             <td className="col-center">{p.JET ? p.JET.slice(2).replace(/-/g, '.') : ''}</td>
                             {m ? (
@@ -619,6 +665,16 @@ export default function ProjectStockPage({ company }) {
                               </td>
                             )}
                             {m ? <td className={`col-num${t ? ' pstock-bad' : ''}`}>{t ? won(t) : '완료'}</td> : <td />}
+                            <td className="col-action">
+                              <button
+                                type="button"
+                                className="btn btn-outline btn-sm"
+                                onClick={() => setHidden([p], !isHid(p), p.프로젝트)}
+                                title={isHid(p) ? '이 호기 다시 보이기' : '이 호기 숨김'}
+                              >
+                                {isHid(p) ? '숨김 풀기' : '숨김'}
+                              </button>
+                            </td>
                           </tr>
                         );
                       })}

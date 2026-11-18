@@ -3775,6 +3775,10 @@ body:has(.pr-page .mx-wrap) .main-content {
   display: flex;
   align-items: center;
 }
+/* 숨긴 호기 — 「숨김 N」을 켰을 때만 보인다. 흐리게, 「숨김 풀기」 단추는 그대로 (2026-11-18 대표님) */
+.pstock-sheet tr.is-hid td:not(.col-action) {
+  opacity: 0.45;
+}
 /* BOM 없는 호기 — 생산현황 단추 왼쪽, 「이 호기 숨김」 오른쪽 끝 (2026-11-09 대표님 「A안」) */
 .pmat-nobom-actions {
   display: flex;
