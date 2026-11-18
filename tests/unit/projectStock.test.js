@@ -156,3 +156,14 @@ describe('판금 프로젝트 분배', () => {
     expect(plan.moves).toEqual([expect.objectContaining({ rowId: 'r1', itemId: 'sheet', n: 2 })]);
   });
 });
+
+describe('입고일 — 호기 체크로 들어간 날', () => {
+  it('들어간 줄 중 가장 늦은 at, 0 인 줄은 안 셈', () => {
+    const list = [
+      { panel: { id: 'a' }, rows: [row('r1', 'X', 2)], mats: { 'P/W BOX': { r1: { qty: 1, at: '2026-10-05' } } } },
+      { panel: { id: 'b' }, rows: [row('r1', 'X', 2)], mats: { 'P/W BOX': { r1: { qty: 2, at: '2026-11-03' } } } },
+      { panel: { id: 'c' }, rows: [row('r1', 'X', 2)], mats: { 'P/W BOX': { r1: { qty: 0, at: '2026-11-18' } } } },
+    ];
+    expect(groupItems(list)[0].at).toBe('2026-11-03');
+  });
+});

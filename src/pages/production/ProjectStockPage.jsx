@@ -47,7 +47,7 @@ import { useArrived } from '../../utils/useArrived';
 import { useFillHeight } from '../../utils/useFillHeight';
 import { isFinePointer } from '../../utils/finePointer';
 import { exportXlsx } from '../../utils/exportXlsx';
-import { getToday, fmtShort, fmtLong } from '../../utils/dateUtils';
+import { getToday, fmtShort, fmtLong, formatDate } from '../../utils/dateUtils';
 
 // 프로젝트 재고 — 디에이치 사급을 프로젝트(묶음) 단위로 받고, 호기 분배는 따로 누른다
 // (2026-11-05 대표님 「프로젝트단위로 입고된 수량 입력하면 분배되는 방식, 수량은 디에이치 사급재고통으로」).
@@ -289,7 +289,14 @@ export default function ProjectStockPage({ company }) {
     () =>
       groupItems(list, rowPick).map((it) => {
         const t = groupTally(stockOf[it.itemId]?.log, group);
-        return { ...it, pin: t.in, pout: t.out, left: Math.max(0, t.in - t.out), inAt: t.inAt };
+        return {
+          ...it,
+          pin: t.in,
+          pout: t.out,
+          left: Math.max(0, t.in - t.out),
+          // 입고일 — 프로젝트로 받은 날(통 기록)과 호기 체크로 들어간 날 중 늦은 날
+          inAt: [it.at, t.inAt ? formatDate(t.inAt) : ''].sort().pop() || '',
+        };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [list, stockOf, group, kind],

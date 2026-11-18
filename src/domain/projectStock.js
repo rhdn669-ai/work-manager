@@ -70,9 +70,14 @@ export function groupItems(list, pick = isGroupRow) {
         unit: r.unit || '',
         need: 0,
         got: 0,
+        at: '',
       };
       cur.need += Math.max(0, Number(r.qty) || 0);
-      cur.got += Math.max(0, receivedQty(rec, r.id));
+      const q = receivedQty(rec, r.id);
+      cur.got += Math.max(0, q);
+      // 호기 체크로 들어간 날 — 줄마다 at(YYYY-MM-DD) 이 남는다. 가장 늦은 날 (2026-11-19 「입고일 아직 안찍히고」)
+      const at = String(rec?.[r.id]?.at || '');
+      if (q > 0 && at > cur.at) cur.at = at;
       m.set(r.itemId, cur);
     }
   }
