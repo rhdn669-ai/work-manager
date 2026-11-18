@@ -725,9 +725,13 @@ export default function ProjectStockPage({ company }) {
   // 맨 앞 「전체」는 첫 화면으로. 묶음째 숨긴 프로젝트는 빼되 지금 보는 것은 남긴다
   // (2026-11-18 대표님 「수량체크하는 화면도 상단에 프로젝트단위로 고를수있게 자재화면처럼」 · 답: 번호·이름·대수·부족)
   const stripGroups = groups.filter((g) => g.group === group || g.panels.some(seen));
+  // 자재 · 판금 부족을 따로 — 호기 칩의 도급·사급·판금 알약처럼 (2026-11-18 대표님 「자재, 판금 부족칩 구분 상단」)
+  const sumAll = (m) => Object.values(m || {}).reduce((a, n) => a + n, 0);
   const shortOfGroup = (name) => {
     const g = sheet?.projs.find((x) => x.group === name);
-    return g ? Object.values(sumOfKind(g)).reduce((a, n) => a + n, 0) : null;
+    if (!g) return null;
+    const hasMade = g.panels.some((x) => x.made && Object.keys(x.made).length > 0);
+    return [['자재', sumAll(g.sum)], ...(hasMade ? [['판금', sumAll(g.msum)]] : [])];
   };
   const strip = (
     <div className="pstrip no-print">
@@ -747,7 +751,7 @@ export default function ProjectStockPage({ company }) {
                 type="button"
                 role="tab"
                 aria-selected={g.group === group}
-                className={`pstrip-chip${g.group === group ? ' on' : ''}${s === 0 ? ' is-done' : ''}`}
+                className={`pstrip-chip${g.group === group ? ' on' : ''}${s && s.every(([, n]) => !n) ? ' is-done' : ''}`}
                 onClick={() => g.group !== group && setPick(g.group)}
                 title={`${g.group} · ${g.panels.length}대`}
               >
@@ -755,9 +759,16 @@ export default function ProjectStockPage({ company }) {
                 <span className="pstrip-name">{g.group}</span>
                 <span className="pstrip-sub">
                   <span className="pstrip-tag">{g.panels.length}대</span>
-                  {s !== null && (
-                    <span className={`pstrip-st ${s ? 'is-short' : 'is-ok'}`}>{s ? `부족 ${won(s)}` : '완료'}</span>
-                  )}
+                  {(s || []).map(([label, n]) => (
+                    <span
+                      key={label}
+                      className={`pstrip-st ${n ? 'is-short' : 'is-ok'}`}
+                      title={n ? `${label} ${won(n)}개 부족` : `${label} 다 참`}
+                    >
+                      {label}
+                      {n ? ` ${won(n)}` : ''}
+                    </span>
+                  ))}
                 </span>
               </button>
             );
