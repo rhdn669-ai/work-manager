@@ -10,18 +10,22 @@
 import { receivedQty, isSkipped } from './panelMaterials';
 import { isMade, FREE } from './itemKind';
 
-/** 통 기록에서 그 프로젝트 몫 — { in, out } (out 은 되돌림을 뺀 값) */
+/** 통 기록에서 그 프로젝트 몫 — { in, out, inAt } (out 은 되돌림을 뺀 값 · inAt 은 마지막 입고 시각)
+ *  (2026-11-18 대표님 「프로젝트재고도 입고날짜 칸만들고 찍어줘 자재 판금 전부」) */
 export function groupTally(log, group) {
   let got = 0;
   let out = 0;
+  let inAt = '';
   for (const l of log || []) {
     if (!l || l.group !== group) continue;
     const n = Math.max(0, Number(l.n) || 0);
-    if (l.kind === 'in') got += n;
-    else if (l.kind === 'out') out += n;
+    if (l.kind === 'in') {
+      got += n;
+      if (n > 0 && String(l.at || '') > inAt) inAt = String(l.at || '');
+    } else if (l.kind === 'out') out += n;
     else if (l.kind === 'back') out -= n;
   }
-  return { in: got, out: Math.max(0, out) };
+  return { in: got, out: Math.max(0, out), inAt };
 }
 
 /** 이 프로젝트가 지금 꺼내 쓸 수 있는 수 — 프로젝트 남음과 통 실물 중 작은 쪽 */

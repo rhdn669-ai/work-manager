@@ -31,7 +31,16 @@ describe('프로젝트 꼬리표', () => {
     { kind: 'out', n: 2 }, // 호기 체크에서 꺼낸 것 — 꼬리표 없음
   ];
   it('들어옴·분배함', () => {
-    expect(groupTally(log, 'H1')).toEqual({ in: 10, out: 3 });
+    expect(groupTally(log, 'H1')).toEqual({ in: 10, out: 3, inAt: '' });
+  });
+  it('마지막 입고 시각 — 그 프로젝트 in 중 가장 늦은 것', () => {
+    const l2 = [
+      { kind: 'in', n: 3, group: 'H1', at: '2026-11-10T01:00:00Z' },
+      { kind: 'in', n: 2, group: 'H1', at: '2026-11-17T01:00:00Z' },
+      { kind: 'in', n: 9, group: 'H2', at: '2026-11-18T01:00:00Z' },
+      { kind: 'out', n: 1, group: 'H1', at: '2026-11-18T02:00:00Z' },
+    ];
+    expect(groupTally(l2, 'H1').inAt).toBe('2026-11-17T01:00:00Z');
   });
   it('꺼내 쓸 수 있는 수 = 프로젝트 남음과 통 실물 중 작은 쪽', () => {
     expect(groupAvail({ qty: 100, log }, 'H1')).toBe(7);

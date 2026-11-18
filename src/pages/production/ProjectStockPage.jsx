@@ -46,7 +46,7 @@ const BOX_ORDER = ['준비작업', 'LOCAL', ...MATRIX_BOXES.filter((b) => b !== 
 import { useArrived } from '../../utils/useArrived';
 import { useFillHeight } from '../../utils/useFillHeight';
 import { exportXlsx } from '../../utils/exportXlsx';
-import { getToday } from '../../utils/dateUtils';
+import { getToday, fmtShort, fmtLong } from '../../utils/dateUtils';
 
 // 프로젝트 재고 — 디에이치 사급을 프로젝트(묶음) 단위로 받고, 호기 분배는 따로 누른다
 // (2026-11-05 대표님 「프로젝트단위로 입고된 수량 입력하면 분배되는 방식, 수량은 디에이치 사급재고통으로」).
@@ -288,7 +288,7 @@ export default function ProjectStockPage({ company }) {
     () =>
       groupItems(list, rowPick).map((it) => {
         const t = groupTally(stockOf[it.itemId]?.log, group);
-        return { ...it, pin: t.in, pout: t.out, left: Math.max(0, t.in - t.out) };
+        return { ...it, pin: t.in, pout: t.out, left: Math.max(0, t.in - t.out), inAt: t.inAt };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [list, stockOf, group, kind],
@@ -504,9 +504,9 @@ export default function ProjectStockPage({ company }) {
       { header: '도번', width: 18 },
       { header: '품명', width: 24, wrap: true },
       { header: '규격', width: 34, wrap: true },
-      { header: '분류', width: 18, wrap: true },
       { header: '필요', num: true },
       { header: '입고', num: true },
+      { header: '입고일', width: 12 },
       { header: '부족', num: true },
       { header: '비고', width: 24, wrap: true },
     ];
@@ -522,9 +522,9 @@ export default function ProjectStockPage({ company }) {
           r.drawingNo || r.code,
           r.also.length ? `${r.name} (공용 BOX: ${r.also.join(' · ')})` : r.name,
           r.spec,
-          catOf(r),
           r.need,
           got,
+          got > 0 ? fmtLong(r.inAt, '') : '',
           Math.max(0, r.need - got) || '',
           memoOf(r),
         ]);
@@ -946,6 +946,8 @@ export default function ProjectStockPage({ company }) {
               <col style={{ width: 130 }} />
               <col style={{ width: 80 }} />
               <col style={{ width: 96 }} />
+              {/* 입고일 — 이 프로젝트로 마지막에 받은 날 (2026-11-18 대표님 「입고날짜 칸만들고 찍어줘」) */}
+              <col style={{ width: 72 }} />
               <col style={{ width: 80 }} />
               {/* 비고 — 프로젝트 × 품목 한 줄 (2026-11-18 대표님 「비고도 넣어주고」) */}
               <col style={{ width: 140 }} />
@@ -969,6 +971,9 @@ export default function ProjectStockPage({ company }) {
                 >
                   입고
                 </th>
+                <th scope="col" className="col-center">
+                  입고일
+                </th>
                 <th scope="col" className="col-num">
                   부족
                 </th>
@@ -979,7 +984,7 @@ export default function ProjectStockPage({ company }) {
               {shownGroups.map((g, gi) => (
                 <Fragment key={g.box}>
                   <tr className="fstock-boxrow">
-                    <th scope="colgroup" colSpan={9}>
+                    <th scope="colgroup" colSpan={10}>
                       {g.box}
                       <em>{g.rows.length}품목</em>
                     </th>
@@ -1046,6 +1051,9 @@ export default function ProjectStockPage({ company }) {
                             </button>
                           )}
                         </td>
+                        <td className="col-center" title={got > 0 && r.inAt ? fmtLong(r.inAt, '') : undefined}>
+                          {got > 0 ? fmtShort(r.inAt) : ''}
+                        </td>
                         <td className={`col-num${short > 0 ? ' pstock-bad' : ''}`}>{short ? won(short) : ''}</td>
                         <td className="pmat-note-cell">
                           <MemoCell
@@ -1062,7 +1070,7 @@ export default function ProjectStockPage({ company }) {
               ))}
               {shownGroups.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="pstock-empty">
+                  <td colSpan={10} className="pstock-empty">
                     {q.trim()
                       ? `「${q.trim()}」에 맞는 품목 없음`
                       : rowView === 'short'

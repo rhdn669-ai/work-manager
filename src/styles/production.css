@@ -3710,7 +3710,8 @@ body:has(.pr-page .mx-wrap) .main-content {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.pstock-sheet .col-center {
+.pstock-sheet .col-center,
+.pstock-table .col-center {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
