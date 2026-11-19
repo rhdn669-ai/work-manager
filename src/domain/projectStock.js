@@ -10,6 +10,17 @@
 import { receivedQty, isSkipped } from './panelMaterials';
 import { isMade, FREE } from './itemKind';
 
+/** 기록 시각을 ISO 글자로 — 서버 자료층이 ISO 글자를 toDate() 가진 값으로 바꿔 주므로 둘 다 받는다
+ *  (2026-11-19 입고일 빈칸 원인: String(값) 이 「[object Object]」였다) */
+export const atText = (v) => {
+  if (!v) return '';
+  if (typeof v.toDate === 'function') {
+    const d = v.toDate();
+    return Number.isNaN(d?.getTime?.()) ? '' : d.toISOString();
+  }
+  return String(v);
+};
+
 /** 통 기록에서 그 프로젝트 몫 — { in, out, inAt } (out 은 되돌림을 뺀 값 · inAt 은 마지막 입고 시각)
  *  (2026-11-18 대표님 「프로젝트재고도 입고날짜 칸만들고 찍어줘 자재 판금 전부」) */
 export function groupTally(log, group) {
@@ -21,7 +32,7 @@ export function groupTally(log, group) {
     const n = Math.max(0, Number(l.n) || 0);
     if (l.kind === 'in') {
       got += n;
-      if (n > 0 && String(l.at || '') > inAt) inAt = String(l.at || '');
+      if (n > 0 && atText(l.at) > inAt) inAt = atText(l.at);
     } else if (l.kind === 'out') out += n;
     else if (l.kind === 'back') out -= n;
   }
@@ -76,7 +87,7 @@ export function groupItems(list, pick = isGroupRow) {
       const q = receivedQty(rec, r.id);
       cur.got += Math.max(0, q);
       // 호기 체크로 들어간 날 — 줄마다 at(YYYY-MM-DD) 이 남는다. 가장 늦은 날 (2026-11-19 「입고일 아직 안찍히고」)
-      const at = String(rec?.[r.id]?.at || '');
+      const at = atText(rec?.[r.id]?.at);
       if (q > 0 && at > cur.at) cur.at = at;
       m.set(r.itemId, cur);
     }
@@ -166,11 +177,12 @@ export function distributionsOf(stock, group) {
   for (const [itemId, s] of Object.entries(stock || {})) {
     for (const l of s?.log || []) {
       if (!l?.dist || l.group !== group) continue;
-      const d = m.get(l.dist) || { dist: l.dist, at: l.at, by: l.by || '', n: 0, undone: false, moves: [] };
+      const at = atText(l.at);
+      const d = m.get(l.dist) || { dist: l.dist, at, by: l.by || '', n: 0, undone: false, moves: [] };
       if (l.kind === 'out') {
         d.n += Number(l.n) || 0;
         d.moves.push({ itemId, panelId: l.panelId, box: l.box, rowId: l.rowId, n: Number(l.n) || 0 });
-        if (String(l.at || '') < String(d.at || '')) d.at = l.at;
+        if (at < d.at) d.at = at;
       } else if (l.kind === 'back') d.undone = true;
       m.set(l.dist, d);
     }

@@ -167,3 +167,28 @@ describe('입고일 — 호기 체크로 들어간 날', () => {
     expect(groupItems(list)[0].at).toBe('2026-11-03');
   });
 });
+
+describe('기록 시각 — 서버가 toDate() 값으로 줄 때', () => {
+  const ts = (iso) => ({ toDate: () => new Date(iso) });
+  it('마지막 입고 시각을 ISO 글자로', () => {
+    const log = [
+      { kind: 'in', n: 4, group: 'H8', at: ts('2026-11-18T07:35:09.940Z') },
+      { kind: 'in', n: 1, group: 'H8', at: ts('2026-11-10T01:00:00.000Z') },
+    ];
+    expect(groupTally(log, 'H8').inAt).toBe('2026-11-18T07:35:09.940Z');
+  });
+  it('분배 기록 시각도 글자로, 최근 것 먼저', () => {
+    const stock = {
+      X: {
+        log: [
+          { kind: 'out', n: 1, group: 'H8', dist: 'd1', at: ts('2026-11-10T01:00:00.000Z') },
+          { kind: 'out', n: 1, group: 'H8', dist: 'd2', at: ts('2026-11-18T01:00:00.000Z') },
+        ],
+      },
+    };
+    expect(distributionsOf(stock, 'H8').map((d) => [d.dist, d.at])).toEqual([
+      ['d2', '2026-11-18T01:00:00.000Z'],
+      ['d1', '2026-11-10T01:00:00.000Z'],
+    ]);
+  });
+});
