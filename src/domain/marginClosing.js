@@ -23,6 +23,7 @@ import { revenueAmount } from './revenueQty';
 import { mapPrintItems } from '../utils/purchaseOrder';
 import { supplierKey } from './supplierContacts';
 import { paidList, paidTotal, hasLegacyPaid } from './payment';
+import { splitLate, lateKey } from './latePortion';
 
 export const MISC_VENDOR = '(구매처 미지정)';
 
@@ -173,15 +174,43 @@ export function closingRowsOf(purchase, itemMaster, suppliers, year, month) {
     let prepaid = false;
 
     if (forced) {
+      // 정해 둔 달보다 뒤에 들어온 줄은 들어온 달 마감으로 뗀다 — 그 달 줄은 따로 한 줄 (2026-11-23 대표님)
+      const sp = splitLate(g.lines, req, pickByKey(paidMap, vkey));
+      for (const lp of sp.late) {
+        if (lp.month !== want) continue;
+        const lk = lateKey(vkey, lp.month);
+        const names = lp.lines.map((l) => l._name || l.name || '').filter(Boolean);
+        out.push({
+          key: `po:${purchase.id}:${lk}`,
+          purchaseId: purchase.id,
+          vendorKey: lk,
+          vendor,
+          siteName: purchase.siteName || '',
+          title: purchase.title || '(제목 없음)',
+          description: names.length > 1 ? `${names[0]} 외 ${names.length - 1}건` : names[0] || '',
+          amount: lp.amount,
+          receivedAmount: lp.amount,
+          payDue: reqMap[lk]?.dueDate || '',
+          requested: !!reqMap[lk],
+          closed: paidList(paidMap[lk]).length > 0,
+          ...paidInfoOf(lk),
+          receivedAt: lp.receivedAt,
+          prepaid: false,
+          late: true,
+          lateOf: forced,
+        });
+      }
       if (forced !== want) continue;
-      const receivedTotal = g.lines.reduce(
+      const base = sp.baseLines; // 늦은 몫을 뗀 나머지 — 떼지 않았으면 전부
+      const baseAny = base.some((l) => Number(l.receivedQty) > 0);
+      const receivedTotal = base.reduce(
         (sum, l) => sum + money(l, Math.min(Number(l.receivedQty) || 0, Number(l.qty) || 0)),
         0,
       );
-      const orderedTotal = g.lines.reduce((sum, l) => sum + money(l, Number(l.qty) || 0), 0);
-      amount = anyReceived ? receivedTotal : info.paidAmount || orderedTotal;
-      prepaid = info.paid && !anyReceived;
-      if (!anyReceived && !info.paid) continue; // 돈도 물건도 없으면 아직 지출이 아니다
+      const orderedTotal = base.reduce((sum, l) => sum + money(l, Number(l.qty) || 0), 0);
+      amount = baseAny ? receivedTotal : info.paidAmount || orderedTotal;
+      prepaid = info.paid && !baseAny;
+      if (!baseAny && !info.paid) continue; // 돈도 물건도 없으면 아직 지출이 아니다
     } else if (recvThisMonth > 0) {
       // 그달에 들어온 만큼만 — 다음 달에 더 들어오면 그건 다음 달 줄이 된다
       amount = recvThisMonth;

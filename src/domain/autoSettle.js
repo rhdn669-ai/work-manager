@@ -7,6 +7,7 @@
 import { computeSupplierList } from '../utils/purchaseOrder';
 import { supplierKey } from './supplierContacts';
 import { paidList, paidTotal, unpaidAmount } from './payment';
+import { splitLate, lateKey, monthLabel } from './latePortion';
 
 /** 결제가 아직 안 끝난 업체 이름들 — 빈 배열이면 모두 끝났다 */
 export function unpaidSuppliers(purchase, itemMaster = [], suppliers = [], confirmedKeys = {}) {
@@ -26,20 +27,34 @@ export function unpaidSuppliers(purchase, itemMaster = [], suppliers = [], confi
     if (seen.has(key)) continue;
     seen.add(key);
     const mine = items.filter((l) => (l.name || '').trim() && supOf(l) === sup.name);
-    const supply = mine.reduce((s, l) => {
-      const qty = Number(l.qty) || 0;
-      return s + Math.min(Number(l.receivedQty) || 0, qty) * (Number(l.unitPrice) || 0);
-    }, 0);
-    if (supply <= 0) continue; // 들어온 금액이 없는 업체 — 낼 돈이 없다
     const byContact = (m) => Object.entries(m || {}).find(([k]) => k.startsWith(`${key}__`))?.[1];
     const paid = purchase?.supplierPaid?.[key] || byContact(purchase?.supplierPaid);
-    if (paidList(paid).length === 0) {
-      out.push(sup.name);
-      continue;
+    const req = purchase?.paymentRequested?.[key] || byContact(purchase?.paymentRequested);
+    // 늦게 들어온 몫은 따로 낸다 — 본 몫·늦은 몫이 각각 끝나야 끝 (2026-11-23 대표님)
+    const sp = splitLate(mine, req, paid);
+    const parts = [
+      { name: sup.name, lines: sp.baseLines, pk: key, raw: paid },
+      ...sp.late.map((lp) => ({
+        name: `${sup.name} ${monthLabel(lp.month)}`,
+        lines: lp.lines,
+        pk: lateKey(key, lp.month),
+        raw: purchase?.supplierPaid?.[lateKey(key, lp.month)],
+      })),
+    ];
+    for (const part of parts) {
+      const supply = part.lines.reduce((s, l) => {
+        const qty = Number(l.qty) || 0;
+        return s + Math.min(Number(l.receivedQty) || 0, qty) * (Number(l.unitPrice) || 0);
+      }, 0);
+      if (supply <= 0) continue; // 들어온 금액이 없는 몫 — 낼 돈이 없다
+      if (paidList(part.raw).length === 0) {
+        out.push(part.name);
+        continue;
+      }
+      const c = confirmedKeys[`po:${purchase.id}:${part.pk}`];
+      const confirmedDone = c && c.amount != null && paidTotal(part.raw) >= Number(c.amount);
+      if (unpaidAmount(supply, part.raw) > 0 && !confirmedDone) out.push(part.name);
     }
-    const c = confirmedKeys[`po:${purchase.id}:${key}`];
-    const confirmedDone = c && c.amount != null && paidTotal(paid) >= Number(c.amount);
-    if (unpaidAmount(supply, paid) > 0 && !confirmedDone) out.push(sup.name);
   }
   return out;
 }

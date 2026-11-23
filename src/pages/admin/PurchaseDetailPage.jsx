@@ -1,7 +1,7 @@
 import PickerHead from '../../components/admin/PickerHead';
 import { byBoxThenOrder } from '../../domain/boxes';
 import { dirStateOf } from '../../domain/panelBom';
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { Fragment, useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { calcPaymentDue, paymentTermLabel, isPrepaidTerm, prepaidBasisOf } from '../../utils/paymentTerms';
 import { buildMailHtml, cardAttachment, mailSubject as withPrefix } from '../../utils/mailTemplate';
@@ -89,6 +89,7 @@ import {
   supplierKey,
 } from '../../domain/supplierContacts';
 import { paidList, payButtonLabel, unpaidAmount } from '../../domain/payment';
+import { splitLate, lateKey, monthLabel } from '../../domain/latePortion';
 import { priceChangePatch, priceLogText, priceShift } from '../../domain/priceChange';
 import { poFingerprint } from '../../utils/poFingerprint';
 import { mergeSetLots, setLotsLabel, totalSetCount } from '../../utils/setLots';
@@ -1706,10 +1707,21 @@ export default function PurchaseDetailPage() {
       const savedQty = Number(ln.qty) || 0;
       const receivedQty = Number(ln.receivedQty) || 0;
       const full = savedQty > 0 && receivedQty >= savedQty;
-      if (!map[key]) map[key] = { total: 0, full: 0, latest: null, recvAmount: 0, pendingCount: 0, pendingAmount: 0 };
+      if (!map[key])
+        map[key] = {
+          name: supName,
+          lines: [],
+          total: 0,
+          full: 0,
+          latest: null,
+          recvAmount: 0,
+          pendingCount: 0,
+          pendingAmount: 0,
+        };
       // 수량 0 줄 = 재고로 다 채워 «발주하지 않은» 품목 — 들어올 것이 없으니 입고 집계에 안 센다.
       // 세면 다 들어와도 「부분 24/27」로 남았다 (2026-10-02 대표님 M10월납품 1차 형제전기)
       if (savedQty <= 0) continue;
+      map[key].lines.push(ln);
       map[key].total += 1;
       if (full) map[key].full += 1;
       const price = Number(ln.unitPrice) || 0;
@@ -1726,6 +1738,24 @@ export default function PurchaseDetailPage() {
       }
     }
     return map;
+  }
+
+  // 늦게 들어온 몫 — 업체마다 결제 요청 때 정한 마감 달보다 뒤에 들어온 줄을 달별로 (domain/latePortion)
+  //   bySup     { [업체명]: { baseLines, late: [{ month, lines, amount, receivedAt }] } }
+  //   lineMonth  줄 → 그 줄이 속한 늦은 달 (품목 표 「11월분」 배지)
+  function computeLateSplit(recvStatus) {
+    const cur = purchaseRef.current || purchase;
+    const linesBySup = {};
+    for (const v of Object.values(recvStatus)) (linesBySup[v.name] ||= []).push(...v.lines);
+    const bySup = {};
+    const lineMonth = new Map();
+    for (const [name, lines] of Object.entries(linesBySup)) {
+      const k = payKey(name);
+      const sp = splitLate(lines, cur?.paymentRequested?.[k], cur?.supplierPaid?.[k]);
+      bySup[name] = sp;
+      for (const lp of sp.late) for (const ln of lp.lines) lineMonth.set(ln, lp.month);
+    }
+    return { bySup, lineMonth };
   }
 
   // 모든 업체 메일 발송 완료 + 현재 '발주대기' 상태면 → '발주완료'로 자동 확정 (확인창 없이)
@@ -1870,8 +1900,9 @@ export default function PurchaseDetailPage() {
   // 마감 확정은 여기서 하지 않는다. 업체에서 마감내역을 받아 우리 숫자와 대조해야
   // 확정할 수 있고, 그 대조는 마감 리스트에서 한다 (2026-08-27 대표님).
   // 여기서 정하는 것은 「언제 줄 것인가」 하나뿐이다.
-  function handleRequestPayment(supplierName, receivedAt) {
-    const key = payKey(supplierName);
+  // month — 늦게 들어온 몫(「업체@달」)을 따로 요청할 때 그 입고 달 (2026-11-23 대표님)
+  function handleRequestPayment(supplierName, receivedAt, month = '') {
+    const key = month ? lateKey(payKey(supplierName), month) : payKey(supplierName);
     const prevDue = purchase.paymentRequested?.[key]?.dueDate || '';
     const sup = suppliers.find((x) => x.name === supplierName);
     // 기준일은 결제 조건이 정한다.
@@ -1880,7 +1911,7 @@ export default function PurchaseDetailPage() {
     // (2026-08-28 대표님 「구매처에서 선결제 선택지를 나눠야할거같은데 발주시, 입고전 두종류로」)
     const orderDate = toDateOrNull(purchase.orderedAt || purchase.createdAt);
     const base =
-      prepaidBasisOf(sup?.paymentTermType) === 'order' && isPrepaidTerm(sup?.paymentTermType)
+      !month && prepaidBasisOf(sup?.paymentTermType) === 'order' && isPrepaidTerm(sup?.paymentTermType)
         ? orderDate || receivedAt || new Date()
         : receivedAt || new Date();
     const autoDue = prevDue ? '' : calcPaymentDue(sup, base);
@@ -1889,7 +1920,9 @@ export default function PurchaseDetailPage() {
     setPayReqModal({
       supplierName,
       due: prevDue || autoDue,
-      closingMonth: prev || `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}`,
+      // 늦은 몫은 그 입고 달이 곧 마감 달이다
+      closingMonth: month || prev || `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}`,
+      month,
       termLabel: paymentTermLabel(sup),
       autoFilled: !!autoDue,
       baseDate: base,
@@ -1899,10 +1932,10 @@ export default function PurchaseDetailPage() {
   // 결제일 입력 후 결제 요청 확정 → 결제 페이지에 결제 대기로 노출
   async function confirmPaymentRequest() {
     if (!payReqModal) return;
-    const { supplierName, due, closingMonth } = payReqModal;
+    const { supplierName, due, closingMonth, month } = payReqModal;
     setPayReqModal(null);
     try {
-      const key = payKey(supplierName);
+      const key = month ? lateKey(payKey(supplierName), month) : payKey(supplierName);
       const by = userProfile?.name || '';
       await markPaymentRequested(id, key, by, due || '', closingMonth || '');
       const nextReq = {
@@ -1916,10 +1949,11 @@ export default function PurchaseDetailPage() {
       toast('처리 중 오류가 발생했습니다', 'error');
     }
   }
-  async function handleCancelPaymentRequest(supplierName) {
-    if (!(await confirm(`"${supplierName}" 업체의 결제 요청을 취소하시겠습니까?`))) return;
+  async function handleCancelPaymentRequest(supplierName, month = '') {
+    const what = month ? `${supplierName}" 업체 ${monthLabel(month)}` : `${supplierName}" 업체`;
+    if (!(await confirm(`"${what}의 결제 요청을 취소하시겠습니까?`))) return;
     try {
-      const key = payKey(supplierName);
+      const key = month ? lateKey(payKey(supplierName), month) : payKey(supplierName);
       await unmarkPaymentRequested(id, key);
       setPurchase((prev) => {
         const next = { ...(prev.paymentRequested || {}) };
@@ -2406,6 +2440,8 @@ export default function PurchaseDetailPage() {
   if (loading || !purchase || !has('master')) return <Skeleton.Rows count={6} />;
 
   const status = purchase.status || 'ordered';
+  // 늦게 들어온 몫 — 품목 표 배지와 구매처 표 「11월분」 줄이 함께 본다
+  const lateSplit = computeLateSplit(computeSupplierReceiveStatus());
   const derivedSupplier =
     purchase.supplierName ||
     (() => {
@@ -3180,6 +3216,15 @@ export default function PurchaseDetailPage() {
                                     />
                                     {/* 날짜만 짧게 — 담당자·전체 날짜는 칩 툴팁으로 (2026-09-05 대표님) */}
                                     <span className="recv-meta">{fmtDateShort(ln.receivedAt)}</span>
+                                    {/* 정해 둔 마감 달보다 늦게 들어온 줄 — 그 달 마감·결제로 따로 (2026-11-23 대표님) */}
+                                    {lateSplit.lineMonth.has(ln) && (
+                                      <span
+                                        className="purchase-badge purchase-badge-partial po-late-badge"
+                                        title="마감 달보다 늦게 입고. 이 달 마감·결제로 따로"
+                                      >
+                                        {monthLabel(lateSplit.lineMonth.get(ln))}
+                                      </span>
+                                    )}
                                   </>
                                 ) : (
                                   <button
@@ -3394,7 +3439,18 @@ export default function PurchaseDetailPage() {
                     const paidRows = paidList(paidRaw);
                     // 나눠 들어오는 물량은 나눠 낸다 — 들어온 금액에서 이미 낸 금액을 뺀 몫이 남아 있으면
                     // 「2차 결제요청」으로 다시 열린다. 새로 들어온 것이 없으면 「결제완료」 그대로.
-                    const unpaidLeft = unpaidAmount(recv.recvAmount, paidRaw);
+                    // 늦게 들어온 몫은 아래 따로 된 줄이 맡는다 — 이 줄 결제 대상에서 뺀다 (2026-11-23 대표님)
+                    const lateSp = lateSplit.bySup[sup.name] || { late: [] };
+                    const lateSet = new Set(lateSp.late.flatMap((lp) => lp.lines));
+                    const lateInRow = (recv.lines || [])
+                      .filter((l) => lateSet.has(l))
+                      .reduce(
+                        (sum, l) =>
+                          sum + Math.min(Number(l.receivedQty) || 0, Number(l.qty) || 0) * (Number(l.unitPrice) || 0),
+                        0,
+                      );
+                    const baseRecv = recv.recvAmount - lateInRow;
+                    const unpaidLeft = unpaidAmount(baseRecv, paidRaw);
                     const paid = paidRows.length > 0 && unpaidLeft <= 0;
                     // 발행번호 = 발주일 + 구매처 순번 + 발주건 고유ID(겹침 방지) — IOPN{날짜}-{순번}-{ID4}
                     const poIdTail = (purchase.id || '').slice(0, 4).toUpperCase();
@@ -3414,255 +3470,313 @@ export default function PurchaseDetailPage() {
                       cardName: purchase.contactName,
                     });
                     return (
-                      <tr key={sentKey}>
-                        <td data-label="구매처" title={sup.label || sup.name}>
-                          <strong>{sup.name}</strong>
-                          {sup.contactName ? <em className="purchase-sup-contact">{sup.contactName}</em> : null}
-                        </td>
-                        <td data-label="품목">{sup.count}품목</td>
-                        <td data-label="발행번호">
-                          <strong className="purchase-sup-pono">{supPoNo}</strong>
-                        </td>
-                        <td data-label="발주 상태">
-                          {sent ? (
-                            <span className="purchase-badge purchase-badge-ordered">
-                              발주완료 · {fmtDate(sent.sentAt)}
-                            </span>
-                          ) : (
-                            <span className="purchase-badge purchase-badge-draft">미발주</span>
-                          )}
-                        </td>
-                        <td data-label="회신">
-                          {replied ? (
-                            <span className="purchase-badge purchase-badge-replied">
-                              회신 · {fmtDate(replied.repliedAt)}
-                            </span>
-                          ) : (
-                            <span className="purchase-badge purchase-badge-draft">미회신</span>
-                          )}
-                        </td>
-                        <td data-label="입고">
-                          <span title="상단 품목 입고 완료 시 자동 반영">
-                            {recvDone ? (
-                              <span className="purchase-badge purchase-badge-instock">
-                                입고 · {fmtDate(recv.latest)}
-                              </span>
-                            ) : recv.full > 0 ? (
-                              <span className="purchase-badge purchase-badge-partial">
-                                부분 {recv.full}/{recv.total}
+                      <Fragment key={sentKey}>
+                        <tr>
+                          <td data-label="구매처" title={sup.label || sup.name}>
+                            <strong>{sup.name}</strong>
+                            {sup.contactName ? <em className="purchase-sup-contact">{sup.contactName}</em> : null}
+                          </td>
+                          <td data-label="품목">{sup.count}품목</td>
+                          <td data-label="발행번호">
+                            <strong className="purchase-sup-pono">{supPoNo}</strong>
+                          </td>
+                          <td data-label="발주 상태">
+                            {sent ? (
+                              <span className="purchase-badge purchase-badge-ordered">
+                                발주완료 · {fmtDate(sent.sentAt)}
                               </span>
                             ) : (
-                              <span className="purchase-badge purchase-badge-draft">미입고</span>
+                              <span className="purchase-badge purchase-badge-draft">미발주</span>
                             )}
-                          </span>
-                        </td>
-                        <td data-label="결제 대상">
-                          {recv.recvAmount > 0 ? (
-                            <span className="purchase-sup-amt">
-                              <strong>{recv.recvAmount.toLocaleString()}원</strong>
-                              <em>
-                                입고 {recv.full}/{recv.total}
-                              </em>
+                          </td>
+                          <td data-label="회신">
+                            {replied ? (
+                              <span className="purchase-badge purchase-badge-replied">
+                                회신 · {fmtDate(replied.repliedAt)}
+                              </span>
+                            ) : (
+                              <span className="purchase-badge purchase-badge-draft">미회신</span>
+                            )}
+                          </td>
+                          <td data-label="입고">
+                            <span title="상단 품목 입고 완료 시 자동 반영">
+                              {recvDone ? (
+                                <span className="purchase-badge purchase-badge-instock">
+                                  입고 · {fmtDate(recv.latest)}
+                                </span>
+                              ) : recv.full > 0 ? (
+                                <span className="purchase-badge purchase-badge-partial">
+                                  부분 {recv.full}/{recv.total}
+                                </span>
+                              ) : (
+                                <span className="purchase-badge purchase-badge-draft">미입고</span>
+                              )}
                             </span>
-                          ) : (
-                            <span className="text-muted">-</span>
-                          )}
-                        </td>
-                        <td data-label="미입고">
-                          {recv.pendingCount > 0 ? (
-                            <span className="purchase-sup-amt is-pending">
-                              <strong>{recv.pendingAmount.toLocaleString()}원</strong>
-                              <em>{recv.pendingCount}품목</em>
-                            </span>
-                          ) : (
-                            <span className="text-muted">-</span>
-                          )}
-                        </td>
-                        <td data-label="납기">
-                          {replied?.deliveryDue ? (
-                            <strong className="purchase-sup-due">{replied.deliveryDue}</strong>
-                          ) : (
-                            <span className="text-muted">-</span>
-                          )}
-                        </td>
-                        <td data-label="비고">
-                          <input
-                            type="text"
-                            value={form.supplierMemos?.[sentKey] || ''}
-                            onChange={(e) => {
-                              setForm((f) => ({
-                                ...f,
-                                supplierMemos: { ...f.supplierMemos, [sentKey]: e.target.value },
-                              }));
-                              scheduleAutoSave();
-                            }}
-                            placeholder=""
-                            aria-label={`${sup.label || sup.name} 비고 — 내부용, 메일에 안 실림`}
-                            disabled={isReadOnly}
-                            style={{ width: '100%', minWidth: 100 }}
-                          />
-                        </td>
-                        <td data-label="특이사항">
-                          <input
-                            type="text"
-                            value={form.supplierNotes?.[sentKey] || ''}
-                            onChange={(e) => {
-                              setForm((f) => ({
-                                ...f,
-                                supplierNotes: { ...f.supplierNotes, [sentKey]: e.target.value },
-                              }));
-                              scheduleAutoSave();
-                            }}
-                            placeholder=""
-                            aria-label={`${sup.label || sup.name} 특이사항 — 발주서·메일에 실림`}
-                            disabled={isReadOnly}
-                            style={{ width: '100%', minWidth: 100 }}
-                          />
-                        </td>
-                        <td data-label="작업" className="col-action">
-                          {/* 업체별 「PDF 출력」은 뺐다 — 버튼이 많아 줄이 잘렸고, 같은 파일이 메일 미리보기에 붙는다
+                          </td>
+                          <td data-label="결제 대상">
+                            {baseRecv > 0 ? (
+                              <span className="purchase-sup-amt">
+                                <strong>{baseRecv.toLocaleString()}원</strong>
+                                <em>
+                                  입고 {recv.full}/{recv.total}
+                                </em>
+                              </span>
+                            ) : (
+                              <span className="text-muted">-</span>
+                            )}
+                          </td>
+                          <td data-label="미입고">
+                            {recv.pendingCount > 0 ? (
+                              <span className="purchase-sup-amt is-pending">
+                                <strong>{recv.pendingAmount.toLocaleString()}원</strong>
+                                <em>{recv.pendingCount}품목</em>
+                              </span>
+                            ) : (
+                              <span className="text-muted">-</span>
+                            )}
+                          </td>
+                          <td data-label="납기">
+                            {replied?.deliveryDue ? (
+                              <strong className="purchase-sup-due">{replied.deliveryDue}</strong>
+                            ) : (
+                              <span className="text-muted">-</span>
+                            )}
+                          </td>
+                          <td data-label="비고">
+                            <input
+                              type="text"
+                              value={form.supplierMemos?.[sentKey] || ''}
+                              onChange={(e) => {
+                                setForm((f) => ({
+                                  ...f,
+                                  supplierMemos: { ...f.supplierMemos, [sentKey]: e.target.value },
+                                }));
+                                scheduleAutoSave();
+                              }}
+                              placeholder=""
+                              aria-label={`${sup.label || sup.name} 비고 — 내부용, 메일에 안 실림`}
+                              disabled={isReadOnly}
+                              style={{ width: '100%', minWidth: 100 }}
+                            />
+                          </td>
+                          <td data-label="특이사항">
+                            <input
+                              type="text"
+                              value={form.supplierNotes?.[sentKey] || ''}
+                              onChange={(e) => {
+                                setForm((f) => ({
+                                  ...f,
+                                  supplierNotes: { ...f.supplierNotes, [sentKey]: e.target.value },
+                                }));
+                                scheduleAutoSave();
+                              }}
+                              placeholder=""
+                              aria-label={`${sup.label || sup.name} 특이사항 — 발주서·메일에 실림`}
+                              disabled={isReadOnly}
+                              style={{ width: '100%', minWidth: 100 }}
+                            />
+                          </td>
+                          <td data-label="작업" className="col-action">
+                            {/* 업체별 「PDF 출력」은 뺐다 — 버튼이 많아 줄이 잘렸고, 같은 파일이 메일 미리보기에 붙는다
                               (2026-10-01 대표님 「PDF 출력 버튼을 삭제하고 버튼 사이즈를 답장 사이즈로 통일」) */}
-                          <div className="row-actions purchase-sup-actions">
-                            {(() => {
-                              // 메일 보내기 — 답장 상자의 「메일 다시 발송」도 이걸 부른다
-                              const openMail = () => {
-                                if (!sup.email) {
-                                  toast(`"${sup.name}" 이메일 없음.\n구매처 관리에서 먼저 등록해 주세요.`, 'error');
-                                  return;
-                                }
-                                openMailPreview(
-                                  sup.name,
-                                  sup.email,
-                                  mailSubject,
-                                  mailHtml,
-                                  supPoNo,
-                                  sup.contact ?? null,
-                                  sup.contactName || '',
-                                  bodyText, // 늘 쓰는 문구 — 모달에 채워 두고 이 건만 고쳐 보낸다
-                                  // 그 업체 참조(CC) — 구매처 등록의 「참조」 칸. 메일 창에서 고를 거리로만 넘긴다
-                                  splitAddrs(
-                                    ccLine(
-                                      sup.email,
-                                      suppliers.find((x) => x.name === sup.name),
+                            <div className="row-actions purchase-sup-actions">
+                              {(() => {
+                                // 메일 보내기 — 답장 상자의 「메일 다시 발송」도 이걸 부른다
+                                const openMail = () => {
+                                  if (!sup.email) {
+                                    toast(`"${sup.name}" 이메일 없음.\n구매처 관리에서 먼저 등록해 주세요.`, 'error');
+                                    return;
+                                  }
+                                  openMailPreview(
+                                    sup.name,
+                                    sup.email,
+                                    mailSubject,
+                                    mailHtml,
+                                    supPoNo,
+                                    sup.contact ?? null,
+                                    sup.contactName || '',
+                                    bodyText, // 늘 쓰는 문구 — 모달에 채워 두고 이 건만 고쳐 보낸다
+                                    // 그 업체 참조(CC) — 구매처 등록의 「참조」 칸. 메일 창에서 고를 거리로만 넘긴다
+                                    splitAddrs(
+                                      ccLine(
+                                        sup.email,
+                                        suppliers.find((x) => x.name === sup.name),
+                                      ),
                                     ),
-                                  ),
-                                );
-                              };
-                              const rowKey = supplierKey(sup.name, sup.contact ?? null);
-                              mailOpenRef.current[rowKey] = openMail;
-                              const nReply = supReplies(sup.name, sup.contact ?? null).length;
-                              // 답장이 왔으면 「메일 발송」 자리를 「답장 N」이 쓴다 — 버튼이 늘어 줄이 잘렸다
-                              // (2026-10-01 대표님). 다시 보낼 때는 펼친 답장 상자의 「메일 다시 발송」
-                              if (nReply > 0 && sendingPct == null)
+                                  );
+                                };
+                                const rowKey = supplierKey(sup.name, sup.contact ?? null);
+                                mailOpenRef.current[rowKey] = openMail;
+                                const nReply = supReplies(sup.name, sup.contact ?? null).length;
+                                // 답장이 왔으면 「메일 발송」 자리를 「답장 N」이 쓴다 — 버튼이 늘어 줄이 잘렸다
+                                // (2026-10-01 대표님). 다시 보낼 때는 펼친 답장 상자의 「메일 다시 발송」
+                                if (nReply > 0 && sendingPct == null)
+                                  return (
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm purchase-sup-mail po-act-reply"
+                                      onClick={() =>
+                                        setOpenReply((v) =>
+                                          v?.key === rowKey
+                                            ? null
+                                            : { key: rowKey, name: sup.name, contact: sup.contact ?? null },
+                                        )
+                                      }
+                                      title="업체가 보낸 답장 — 눌러서 읽기 · 회신"
+                                    >
+                                      <Icon name="inbox" className="btn-ic" />
+                                      답장 {nReply}
+                                    </button>
+                                  );
                                 return (
                                   <button
                                     type="button"
-                                    className="btn btn-sm purchase-sup-mail po-act-reply"
-                                    onClick={() =>
-                                      setOpenReply((v) =>
-                                        v?.key === rowKey
-                                          ? null
-                                          : { key: rowKey, name: sup.name, contact: sup.contact ?? null },
-                                      )
-                                    }
-                                    title="업체가 보낸 답장 — 눌러서 읽기 · 회신"
+                                    className={`btn btn-sm btn-outline purchase-sup-mail${sup.email ? '' : ' is-no-email'}${sendingPct != null ? ' is-sending' : ''}`}
+                                    disabled={sendingPct != null}
+                                    onClick={openMail}
+                                    title={sup.email ? '발주서 메일 발송' : '이메일 미등록. 구매처 관리에서 등록'}
                                   >
-                                    <Icon name="inbox" className="btn-ic" />
-                                    답장 {nReply}
+                                    {sendingPct != null ? `발송 중 ${sendingPct}%` : '메일 발송'}
                                   </button>
                                 );
-                              return (
+                              })()}
+                              {sent ? (
                                 <button
                                   type="button"
-                                  className={`btn btn-sm btn-outline purchase-sup-mail${sup.email ? '' : ' is-no-email'}${sendingPct != null ? ' is-sending' : ''}`}
-                                  disabled={sendingPct != null}
-                                  onClick={openMail}
-                                  title={sup.email ? '발주서 메일 발송' : '이메일 미등록. 구매처 관리에서 등록'}
+                                  className="btn btn-sm po-act-btn--on purchase-sup-toggle"
+                                  onClick={() => handleUnmarkSupplierSent(sup.name, sup.contact ?? null)}
                                 >
-                                  {sendingPct != null ? `발송 중 ${sendingPct}%` : '메일 발송'}
+                                  발주 취소
                                 </button>
-                              );
-                            })()}
-                            {sent ? (
-                              <button
-                                type="button"
-                                className="btn btn-sm po-act-btn--on purchase-sup-toggle"
-                                onClick={() => handleUnmarkSupplierSent(sup.name, sup.contact ?? null)}
-                              >
-                                발주 취소
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-outline purchase-sup-toggle"
-                                onClick={() => handleMarkSupplierSent(sup.name, sup.contact ?? null)}
-                              >
-                                발주 완료 표시
-                              </button>
-                            )}
-                            {replied ? (
-                              <button
-                                type="button"
-                                className="btn btn-sm po-act-btn--on purchase-sup-toggle"
-                                onClick={() => handleUnmarkSupplierReplied(sup.name, sup.contact ?? null)}
-                              >
-                                회신 취소
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-outline purchase-sup-toggle"
-                                onClick={() => handleMarkSupplierReplied(sup.name, sup.contact ?? null)}
-                              >
-                                회신 확인
-                              </button>
-                            )}
-                            {!isFirstOfSupplier ? (
-                              <span
-                                className="btn btn-sm purchase-sup-toggle is-static"
-                                style={{ opacity: 0.5 }}
-                                title={`결제는 "${sup.name}" 업체 단위로 위 줄에서 처리`}
-                              >
-                                업체 합산
-                              </span>
-                            ) : paid ? (
-                              <span
-                                className="btn btn-sm purchase-sup-toggle is-static po-act-paid"
-                                title={`결제 완료 ${fmtDate(paid.paidAt)}`}
-                              >
-                                결제완료
-                              </span>
-                            ) : payReq ? (
-                              <button
-                                type="button"
-                                className="btn btn-sm po-act-btn--on purchase-sup-toggle"
-                                onClick={() => handleCancelPaymentRequest(sup.name)}
-                                title={`결제 요청됨 ${fmtDate(payReq.requestedAt)} · 클릭하면 취소`}
-                              >
-                                요청 취소
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                className={`btn btn-sm purchase-sup-toggle ${
-                                  payFirstPending(sup) ? 'po-act-warn' : 'btn-primary'
-                                }`}
-                                onClick={() => handleRequestPayment(sup.name, recv.latest)}
-                                title={
-                                  payFirstPending(sup)
-                                    ? '발주 시 선결제 업체. 아직 결제 요청 전'
-                                    : paidRows.length > 0
-                                      ? `${paidRows.length}회 결제함. 새로 들어온 ${unpaidLeft.toLocaleString()}원 요청`
-                                      : '결제 요청'
-                                }
-                              >
-                                {payFirstPending(sup) && <Icon name="alert" className="btn-ic" />}
-                                {payButtonLabel(paidRaw)}
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-outline purchase-sup-toggle"
+                                  onClick={() => handleMarkSupplierSent(sup.name, sup.contact ?? null)}
+                                >
+                                  발주 완료 표시
+                                </button>
+                              )}
+                              {replied ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm po-act-btn--on purchase-sup-toggle"
+                                  onClick={() => handleUnmarkSupplierReplied(sup.name, sup.contact ?? null)}
+                                >
+                                  회신 취소
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-outline purchase-sup-toggle"
+                                  onClick={() => handleMarkSupplierReplied(sup.name, sup.contact ?? null)}
+                                >
+                                  회신 확인
+                                </button>
+                              )}
+                              {!isFirstOfSupplier ? (
+                                <span
+                                  className="btn btn-sm purchase-sup-toggle is-static"
+                                  style={{ opacity: 0.5 }}
+                                  title={`결제는 "${sup.name}" 업체 단위로 위 줄에서 처리`}
+                                >
+                                  업체 합산
+                                </span>
+                              ) : paid ? (
+                                <span
+                                  className="btn btn-sm purchase-sup-toggle is-static po-act-paid"
+                                  title={`결제 완료 ${fmtDate(paid.paidAt)}`}
+                                >
+                                  결제완료
+                                </span>
+                              ) : payReq ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm po-act-btn--on purchase-sup-toggle"
+                                  onClick={() => handleCancelPaymentRequest(sup.name)}
+                                  title={`결제 요청됨 ${fmtDate(payReq.requestedAt)} · 클릭하면 취소`}
+                                >
+                                  요청 취소
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className={`btn btn-sm purchase-sup-toggle ${
+                                    payFirstPending(sup) ? 'po-act-warn' : 'btn-primary'
+                                  }`}
+                                  onClick={() => handleRequestPayment(sup.name, recv.latest)}
+                                  title={
+                                    payFirstPending(sup)
+                                      ? '발주 시 선결제 업체. 아직 결제 요청 전'
+                                      : paidRows.length > 0
+                                        ? `${paidRows.length}회 결제함. 새로 들어온 ${unpaidLeft.toLocaleString()}원 요청`
+                                        : '결제 요청'
+                                  }
+                                >
+                                  {payFirstPending(sup) && <Icon name="alert" className="btn-ic" />}
+                                  {payButtonLabel(paidRaw)}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                        {/* 늦게 들어온 몫 — 들어온 달 마감, 자기 결제 요청·결제일로 (2026-11-23 대표님
+                          「10월 발주건이지만 입고는 11월 … 마감을 11월에 잡고 결제를 12월로」) */}
+                        {isFirstOfSupplier &&
+                          lateSp.late.map((lp) => {
+                            const lk = lateKey(payKey(sup.name), lp.month);
+                            const lReq = purchase.paymentRequested?.[lk];
+                            const lRaw = purchase.supplierPaid?.[lk];
+                            const lPaid = paidList(lRaw).length > 0 && unpaidAmount(lp.amount, lRaw) <= 0;
+                            const names = lp.lines.map((l) => l.name || '').filter(Boolean);
+                            return (
+                              <tr key={`${sentKey}@${lp.month}`} className="po-late-row">
+                                <td colSpan={11} data-label="늦은 입고">
+                                  <span className="po-late-line">
+                                    <span className="purchase-badge purchase-badge-partial">
+                                      {monthLabel(lp.month)}
+                                    </span>
+                                    <span className="po-late-names">
+                                      {names.length > 1 ? `${names[0]} 외 ${names.length - 1}건` : names[0] || ''}
+                                    </span>
+                                    <strong>{lp.amount.toLocaleString()}원</strong>
+                                    <em>
+                                      {lp.month.slice(5).replace(/^0/, '')}월 마감
+                                      {lReq?.dueDate ? ` · ${fmtDate(lReq.dueDate)} 결제` : ''}
+                                    </em>
+                                  </span>
+                                </td>
+                                <td data-label="작업" className="col-action">
+                                  <div className="row-actions purchase-sup-actions">
+                                    {lPaid ? (
+                                      <span className="btn btn-sm purchase-sup-toggle is-static po-act-paid">
+                                        결제완료
+                                      </span>
+                                    ) : lReq ? (
+                                      <button
+                                        type="button"
+                                        className="btn btn-sm po-act-btn--on purchase-sup-toggle"
+                                        onClick={() => handleCancelPaymentRequest(sup.name, lp.month)}
+                                        title={`결제 요청됨 ${fmtDate(lReq.requestedAt)} · 클릭하면 취소`}
+                                      >
+                                        요청 취소
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className="btn btn-sm btn-primary purchase-sup-toggle"
+                                        onClick={() => handleRequestPayment(sup.name, lp.receivedAt, lp.month)}
+                                        title={`${monthLabel(lp.month)} 결제 요청`}
+                                      >
+                                        {payButtonLabel(lRaw)}
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                      </Fragment>
                     );
                   })}
                   {/* 답장 본문 — 표 안이라 한 칸을 통째로 쓴다 */}
@@ -4660,7 +4774,8 @@ export default function PurchaseDetailPage() {
         {payReqModal && (
           <>
             <p className="field-hint">
-              <strong>{payReqModal.supplierName}</strong> 업체 건 결제 요청.{' '}
+              <strong>{payReqModal.supplierName}</strong> 업체{' '}
+              {payReqModal.month ? `${monthLabel(payReqModal.month)} ` : ''}건 결제 요청.{' '}
               <strong>마감 리스트와 결제 리스트에 함께</strong> 올라갑니다.
             </p>
             {payReqModal.termLabel && (
@@ -4678,7 +4793,9 @@ export default function PurchaseDetailPage() {
                 type="month"
                 value={payReqModal.closingMonth || ''}
                 onChange={(e) => setPayReqModal((p) => ({ ...p, closingMonth: e.target.value }))}
-                autoFocus
+                // 늦게 들어온 몫은 들어온 달이 마감 달 — 고르지 않는다
+                readOnly={!!payReqModal.month}
+                autoFocus={!payReqModal.month}
               />
               {/* 입고는 8월인데 결제는 9월인 일이 흔하다. 달을 자동으로 정하면 늘 어긋난다 */}
               <p className="field-hint">어느 달 마감에 잡을지 정합니다. 입고 완료일 기준.</p>

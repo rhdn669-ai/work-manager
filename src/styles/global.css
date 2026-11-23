@@ -20899,6 +20899,38 @@ a.lib-row-name:hover {
   color: var(--danger);
 }
 
+/* 늦게 들어온 몫 — 업체 줄 아래 한 줄 (2026-11-23 대표님 「발주서에서도 구분」) */
+.po-sup-table .po-late-row > td {
+  background: color-mix(in srgb, var(--warning) 8%, var(--bg-card));
+  border-top: 0;
+}
+.po-late-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 12px;
+  font-size: 13px;
+}
+.po-late-names {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.po-late-line strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.po-late-line em {
+  font-style: normal;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.po-late-badge {
+  margin-left: 6px;
+}
+
 /* 결제 합계 줄 — 총액 옆에 완료·미결제·미입고를 나란히 */
 .payment-sum-bar {
   display: flex;

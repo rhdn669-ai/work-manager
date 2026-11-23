@@ -29,6 +29,7 @@ import { getSupplierLibraryFiles } from '../../services/fileLibraryService';
 import { mapPrintItems, computeSupplierList } from '../../utils/purchaseOrder';
 import { supplierKey } from '../../domain/supplierContacts';
 import { paidList, unpaidAmount } from '../../domain/payment';
+import { splitLate, lateKey, monthLabel } from '../../domain/latePortion';
 import { useArrived } from '../../utils/useArrived';
 
 // 날짜 표기는 앱 공통(utils/dateUtils) — 2026.10.20 (2026-10-20)
@@ -159,72 +160,92 @@ export default function PaymentPage() {
         const req = reqMap[key] || byContact(reqMap);
         if (!req) continue; // 결제 요청된 업체만
         const paid = p.supplierPaid?.[key] || byContact(p.supplierPaid);
-        // 결제로 넘어오는 돈은 실제로 들어온 만큼이다. 아직 안 들어온 품목은 빠진다.
-        // (입고 전에는 발주 수량으로 잡아 금액이 0 원으로 보이지 않게 한다)
-        const mine = lines.filter((l) => (l._supplier || '(구매처 미지정)') === sup.name);
-        const anyReceived = mine.some((l) => Number(l.receivedQty) > 0);
-        const supply = mine.reduce((s, l) => {
-          const qty = Number(l.qty) || 0;
-          const got = Math.min(Number(l.receivedQty) || 0, qty); // 초과 입고는 발주 수량까지만
-          return s + (anyReceived ? got : qty) * (Number(l.unitPrice) || 0);
-        }, 0);
-        const ordered = mine.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0);
-        const pendingAmount = ordered - supply; // 아직 안 들어온 몫
-        const pendingCount = anyReceived
-          ? mine.filter((l) => (Number(l.qty) || 0) - Math.min(Number(l.receivedQty) || 0, Number(l.qty) || 0) > 0)
-              .length
-          : 0;
-        // 회차 결제 — 나눠 들어온 물량은 들어온 만큼씩 나눠 낸다.
-        // 이미 낸 회차는 각각 한 줄, 아직 안 낸 몫이 있으면 그 몫으로 한 줄 더.
-        const paidRows = paidList(paid);
-        const unpaid = unpaidAmount(supply, paid);
-        const rowCount = paidRows.length + (unpaid > 0 ? 1 : 0);
-        const base = {
-          purchaseId: p.id,
-          title: p.title || '(제목 없음)',
-          siteName: p.siteName || '',
-          supplier: sup.name,
-          supplierKey: key, // 결제 완료·취소는 이 키로 (업체 단위)
-          representative: supInfo.representative || '',
-          contact: supInfo.contact || '',
-          email: supInfo.email || '',
-          businessNumber: supInfo.businessNumber || '',
-          bankName: supInfo.bankName || '',
-          bankAccount: supInfo.bankAccount || '',
-          category: supInfo.category || '',
-          note: supInfo.note || '',
-          taxInvoice: p.taxInvoice?.[key] || null,
-          requestedAt: req.requestedAt,
-          dueDate: req.dueDate || '',
-          seqTotal: rowCount,
-        };
-        for (const pd of paidRows) {
-          const amt = pd.amount == null ? supply : Number(pd.amount) || 0;
+        const mineAll = lines.filter((l) => (l._supplier || '(구매처 미지정)') === sup.name);
+        // 마감 달보다 뒤에 들어온 몫은 따로 한 줄 — 자기 결제 요청·결제일·회차로 (2026-11-23 대표님)
+        const sp = splitLate(mineAll, req, paid);
+        const portions = [
+          { pk: key, preq: req, praw: paid, mine: sp.baseLines, portion: '' },
+          ...sp.late
+            .map((lp) => {
+              const lk = lateKey(key, lp.month);
+              return {
+                pk: lk,
+                preq: reqMap[lk],
+                praw: p.supplierPaid?.[lk],
+                mine: lp.lines,
+                portion: monthLabel(lp.month),
+              };
+            })
+            .filter((x) => x.preq), // 늦은 몫도 결제 요청한 것만
+        ];
+        for (const { pk, preq, praw, mine, portion } of portions) {
+          // 결제로 넘어오는 돈은 실제로 들어온 만큼이다. 아직 안 들어온 품목은 빠진다.
+          // (입고 전에는 발주 수량으로 잡아 금액이 0 원으로 보이지 않게 한다)
+          const anyReceived = mine.some((l) => Number(l.receivedQty) > 0);
+          const supply = mine.reduce((s, l) => {
+            const qty = Number(l.qty) || 0;
+            const got = Math.min(Number(l.receivedQty) || 0, qty); // 초과 입고는 발주 수량까지만
+            return s + (anyReceived ? got : qty) * (Number(l.unitPrice) || 0);
+          }, 0);
+          const ordered = mine.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0);
+          const pendingAmount = ordered - supply; // 아직 안 들어온 몫
+          const pendingCount = anyReceived
+            ? mine.filter((l) => (Number(l.qty) || 0) - Math.min(Number(l.receivedQty) || 0, Number(l.qty) || 0) > 0)
+                .length
+            : 0;
+          // 회차 결제 — 나눠 들어온 물량은 들어온 만큼씩 나눠 낸다.
+          // 이미 낸 회차는 각각 한 줄, 아직 안 낸 몫이 있으면 그 몫으로 한 줄 더.
+          const paidRows = paidList(praw);
+          const unpaid = unpaidAmount(supply, praw);
+          const rowCount = paidRows.length + (unpaid > 0 ? 1 : 0);
+          const base = {
+            purchaseId: p.id,
+            title: p.title || '(제목 없음)',
+            portion, // 「11월분」 — 늦게 들어온 몫이면
+            siteName: p.siteName || '',
+            supplier: sup.name,
+            supplierKey: pk, // 결제 완료·취소는 이 키로 (업체 단위, 늦은 몫은 「업체@달」)
+            representative: supInfo.representative || '',
+            contact: supInfo.contact || '',
+            email: supInfo.email || '',
+            businessNumber: supInfo.businessNumber || '',
+            bankName: supInfo.bankName || '',
+            bankAccount: supInfo.bankAccount || '',
+            category: supInfo.category || '',
+            note: supInfo.note || '',
+            taxInvoice: p.taxInvoice?.[pk] || null,
+            requestedAt: preq.requestedAt,
+            dueDate: preq.dueDate || '',
+            seqTotal: rowCount,
+          };
+          for (const pd of paidRows) {
+            const amt = pd.amount == null ? supply : Number(pd.amount) || 0;
+            out.push({
+              ...base,
+              seq: pd.seq || paidRows.indexOf(pd) + 1,
+              supply: amt,
+              total: amt + Math.round(amt * 0.1),
+              pendingAmount: 0,
+              pendingCount: 0,
+              paid: true,
+              paidAt: pd.paidAt,
+              paidBy: pd.paidBy || '',
+              canCancel: pd.seq === paidRows.length || paidRows.indexOf(pd) === paidRows.length - 1,
+            });
+          }
+          if (unpaid <= 0 && paidRows.length > 0) continue; // 남은 몫 없음 — 완료 줄만
+          const vat = Math.round(unpaid * 0.1);
           out.push({
             ...base,
-            seq: pd.seq || paidRows.indexOf(pd) + 1,
-            supply: amt,
-            total: amt + Math.round(amt * 0.1),
-            pendingAmount: 0,
-            pendingCount: 0,
-            paid: true,
-            paidAt: pd.paidAt,
-            paidBy: pd.paidBy || '',
-            canCancel: pd.seq === paidRows.length || paidRows.indexOf(pd) === paidRows.length - 1,
+            seq: paidRows.length + 1,
+            supply: unpaid,
+            total: unpaid + vat,
+            pendingAmount,
+            pendingCount,
+            paid: false,
+            canCancel: false,
           });
         }
-        if (unpaid <= 0 && paidRows.length > 0) continue; // 남은 몫 없음 — 완료 줄만
-        const vat = Math.round(unpaid * 0.1);
-        out.push({
-          ...base,
-          seq: paidRows.length + 1,
-          supply: unpaid,
-          total: unpaid + vat,
-          pendingAmount,
-          pendingCount,
-          paid: false,
-          canCancel: false,
-        });
       }
     }
     // 발주서 없이 산 건 — 마감 리스트에서 손으로 넣은 것이 그대로 결제 대기가 된다.
@@ -843,7 +864,7 @@ export default function PaymentPage() {
                         </thead>
                         <tbody>
                           {f.rows.map((r) => {
-                            const k = `${r.manualId || r.purchaseId}-${r.supplier}-${r.seq || 1}`;
+                            const k = `${r.manualId || r.purchaseId}-${r.supplierKey || r.supplier}-${r.seq || 1}`;
                             const seqTag = r.seqTotal > 1 ? `${r.seq}차` : '';
                             return (
                               <tr key={k} className={r.paid ? 'is-paid-row' : ''}>
@@ -851,6 +872,7 @@ export default function PaymentPage() {
                                   <span
                                     className={`purchase-badge ${r.paid ? 'purchase-badge-received' : 'purchase-badge-draft'}`}
                                   >
+                                    {r.portion ? `${r.portion} ` : ''}
                                     {seqTag ? `${seqTag} ` : ''}
                                     {r.paid ? '결제완료' : '결제대기'}
                                   </span>
