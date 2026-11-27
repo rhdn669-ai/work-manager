@@ -23,9 +23,9 @@ const won = (n) => (Number(n) || 0).toLocaleString();
 
 // 개인 결제일 고르기 — 「익월 N일 · 익월 말일 · 당월 말일」
 const TERM_OPTIONS = [
-  ...[5, 10, 15, 20, 25].map((d) => ({ value: `nextMonth:${d}`, label: `개인 결제일 익월 ${d}일` })),
-  { value: 'nextMonthEnd:0', label: '개인 결제일 익월 말일' },
-  { value: 'thisMonthEnd:0', label: '개인 결제일 당월 말일' },
+  ...[5, 10, 15, 20, 25].map((d) => ({ value: `nextMonth:${d}`, label: `익월 ${d}일` })),
+  { value: 'nextMonthEnd:0', label: '익월 말일' },
+  { value: 'thisMonthEnd:0', label: '당월 말일' },
 ];
 const termValue = (t) => `${t?.paymentTermType || 'nextMonth'}:${Number(t?.paymentTermDay) || 0}`;
 
@@ -147,6 +147,7 @@ export default function LaborPaymentTab({ suppliers, by }) {
   return (
     <>
       <div className="payment-filterbar no-print">
+        <span className="labor-term-label">개인 결제일</span>
         <Select
           value={termValue(personTerm)}
           onChange={changeTerm}

@@ -4836,6 +4836,22 @@ table.cards-sm td {
   gap: 10px;
   margin-bottom: 12px;
 }
+/* 결제 › 인력·협력사 — 「개인 결제일」 글자는 칸 밖에. 안에 넣으면 펼친 목록이 두 줄로 잘렸다 (2026-11-27 대표님) */
+.labor-term-label {
+  font-size: var(--font-base);
+  font-weight: 600;
+  color: var(--text-light);
+}
+/* 결제 › 전체 — 발주 결제 아래 인력·협력사 구역 */
+.pay-labor-sec {
+  margin-top: 24px;
+}
+.pay-sec-title {
+  margin: 0 0 12px;
+  font-size: var(--font-lg);
+  font-weight: 600;
+  color: var(--text);
+}
 /* 결제요청 년월 선택 — 공용 Select 트리거 최소 폭만 지정 (2026-09-05 대표님 UI 기준안) */
 .payment-month-select .ds-select__trigger {
   min-width: 150px;

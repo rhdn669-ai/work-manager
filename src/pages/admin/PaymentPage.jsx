@@ -53,11 +53,12 @@ export default function PaymentPage() {
   const navigate = useNavigate();
   // 탭 — 발주·직접입력 / 인력·협력사(현장 마감). 주소에 남겨 뒤로가기가 같은 탭으로 온다
   const [searchParams, setSearchParams] = useSearchParams();
-  const payTab = searchParams.get('tab') === 'labor' ? 'labor' : 'po';
+  const tabParam = searchParams.get('tab');
+  const payTab = tabParam === 'labor' || tabParam === 'all' ? tabParam : 'po';
   const setPayTab = (t) => {
     const next = new URLSearchParams(searchParams);
-    if (t === 'labor') next.set('tab', 'labor');
-    else next.delete('tab');
+    if (t === 'po') next.delete('tab');
+    else next.set('tab', t);
     setSearchParams(next);
   };
   const { confirm, toast } = useDialog();
@@ -624,6 +625,14 @@ export default function PaymentPage() {
       >
         인력·협력사
       </button>
+      {/* 전체 — 발주 결제 아래 인력·협력사를 이어 본다 (마감 리스트 지출·매출·전체와 같은 순서) */}
+      <button
+        type="button"
+        className={`tab-nav-item ${payTab === 'all' ? 'active' : ''}`}
+        onClick={() => setPayTab('all')}
+      >
+        전체
+      </button>
     </div>
   );
 
@@ -1103,6 +1112,13 @@ export default function PaymentPage() {
             )}
           </div>
         </>
+      )}
+
+      {payTab === 'all' && (
+        <section className="pay-labor-sec">
+          <h3 className="pay-sec-title">인력·협력사</h3>
+          <LaborPaymentTab suppliers={suppliers} by={userProfile?.name || ''} />
+        </section>
       )}
 
       <Modal
