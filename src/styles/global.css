@@ -18177,41 +18177,47 @@ td.mx-dc {
   .outsource-management-page table.cards-sm td.bom-project-action-col {
     overflow: visible;
   }
-  /* 외주 업체 표 — 11컬럼(직원수·프로젝트수 추가) 전용 폭. 구매처 9컬럼 규칙과 분리(specificity로 override) */
-  /* 외주 업체 표 — 12컬럼(이메일 추가): 상호 대표 연락처 이메일 사업자 은행 계좌 분류 직원수 프로젝트수 비고 + 작업(클래스 9%) */
-  .outsource-management-page table.cards-sm.vendor-table th:nth-child(1) {
-    width: 10%;
+  /* 외주 업체 표 — 폭은 «뒤에서부터» 센다. 편집 때 맨 앞에 체크 칸이 끼면 앞에서 센 순번이 밀려
+     체크 칸이 상호 몫을 먹고 작업 칸이 남는 폭을 다 가져갔다 (2026-11-27 대표님 「수정 칸이 너무 넓으니 조정좀」).
+     체크 칸 36px · 작업 칸 84px 고정, 나머지 11칸은 비율 */
+  .outsource-management-page table.cards-sm.vendor-table th.drag-handle-cell {
+    width: 36px;
   }
-  .outsource-management-page table.cards-sm.vendor-table th:nth-child(2) {
-    width: 7%;
+  .outsource-management-page table.cards-sm.vendor-table th.bom-project-action-col {
+    width: 84px;
   }
-  .outsource-management-page table.cards-sm.vendor-table th:nth-child(3) {
-    width: 9%;
+  .outsource-management-page table.cards-sm.vendor-table th:nth-last-child(12) {
+    width: 11%; /* 상호 */
   }
-  .outsource-management-page table.cards-sm.vendor-table th:nth-child(4) {
-    width: 10%;
+  .outsource-management-page table.cards-sm.vendor-table th:nth-last-child(11) {
+    width: 7%; /* 대표 */
   }
-  .outsource-management-page table.cards-sm.vendor-table th:nth-child(5) {
-    width: 8%;
+  .outsource-management-page table.cards-sm.vendor-table th:nth-last-child(10) {
+    width: 10%; /* 연락처 */
   }
-  .outsource-management-page table.cards-sm.vendor-table th:nth-child(6) {
-    width: 6%;
+  .outsource-management-page table.cards-sm.vendor-table th:nth-last-child(9) {
+    width: 11%; /* 이메일 */
   }
-  .outsource-management-page table.cards-sm.vendor-table th:nth-child(7) {
-    width: 8%;
+  .outsource-management-page table.cards-sm.vendor-table th:nth-last-child(8) {
+    width: 9%; /* 사업자번호 */
   }
-  .outsource-management-page table.cards-sm.vendor-table th:nth-child(8) {
-    width: 6%;
+  .outsource-management-page table.cards-sm.vendor-table th:nth-last-child(7) {
+    width: 6%; /* 은행 */
   }
-  /* 직원수·프로젝트수는 버튼이 들어가 7%씩 — 비고에서 덜어 옴 (2026-11-27 대표님 「버튼이 아닌것처럼 보여서」) */
-  .outsource-management-page table.cards-sm.vendor-table th:nth-child(9) {
-    width: 7%;
+  .outsource-management-page table.cards-sm.vendor-table th:nth-last-child(6) {
+    width: 10%; /* 계좌번호 */
   }
-  .outsource-management-page table.cards-sm.vendor-table th:nth-child(10) {
-    width: 7%;
+  .outsource-management-page table.cards-sm.vendor-table th:nth-last-child(5) {
+    width: 6%; /* 분류 */
   }
-  .outsource-management-page table.cards-sm.vendor-table th:nth-child(11) {
-    width: 13%;
+  .outsource-management-page table.cards-sm.vendor-table th:nth-last-child(4) {
+    width: 7%; /* 직원수 */
+  }
+  .outsource-management-page table.cards-sm.vendor-table th:nth-last-child(3) {
+    width: 7%; /* 프로젝트수 */
+  }
+  .outsource-management-page table.cards-sm.vendor-table th:nth-last-child(2) {
+    width: 8%; /* 비고 */
   }
   /* 구매처 표 — 11컬럼 전부에 비율을 준다.
      결제 조건 열이 뒤에 끼면서 순번이 밀려 「비고」에 폭이 없었고, 그래서 화면이 넓어지거나
@@ -26620,6 +26626,10 @@ a.lib-row-name:hover {
   }
 }
 
+/* 외주 업체 표 작업 칸 — 버튼은 칸 오른쪽 끝 (액션 버튼 우측 정렬 표준) */
+.outsource-management-page .vendor-table .bom-project-action-col .btn-group {
+  justify-content: flex-end;
+}
 /* 외주 업체 표 — 직원수·프로젝트수 버튼. 누르면 그 업체 창의 직원/프로젝트 탭이 열려 추가까지 한다
    (2026-11-27 대표님 「직원, 프로젝트 추가 하는 곳이 버튼이 아닌것처럼 보여서 사용하는데 헷갈림」) */
 .vendor-count-btn {

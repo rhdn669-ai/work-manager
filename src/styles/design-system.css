@@ -2322,6 +2322,16 @@ body {
     width: auto;
     min-width: 120px;
   }
+  /* 외주 업체 표 — 버튼이 「수정」 하나라 84px 이면 된다. 칸 폭은 뒤에서 센 % 를 풀고 내용대로
+     (2026-11-27 대표님 「수정 칸이 너무 넓으니 조정좀」) */
+  .outsource-management-page .is-wide > table.cards-sm.vendor-table th:nth-last-child(n) {
+    width: auto;
+  }
+  .outsource-management-page .table-scroll-x.is-wide > .table.vendor-table th.bom-project-action-col,
+  .outsource-management-page .table-scroll-x.is-wide > .table.vendor-table td.bom-project-action-col {
+    min-width: 84px;
+    width: 84px;
+  }
 }
 /* 폰(≤768)에서도 카드로 안 바꾸는 대량 편집표(BOM 등)는 같은 방식으로 가로 스크롤 */
 @media (max-width: 768px) {
