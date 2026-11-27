@@ -751,6 +751,27 @@ export default function PanelMaterialsPage({
       toast('판금 출고 저장 실패', 'error', 0),
     );
   };
+  // 출고 날짜 고치기 — 자재 출고(BOX)·판금 출고(묶음) 칩을 누르면 (2026-11-27 대표님 「이 날짜도 수정 가능하게 해줘」)
+  const [outDateDlg, setOutDateDlg] = useState(null); // { kind: 'mat' | 'sheet', key, date }
+  const saveOutDate = () => {
+    const { kind: k, key, date } = outDateDlg;
+    setOutDateDlg(null);
+    if (!panel || !date) return;
+    if (k === 'mat') {
+      const cur = matOut(panel, key);
+      if (!cur || cur.at === date) return;
+      const map = { ...(panel.자재출고 || {}), [key]: { ...cur, at: date } };
+      updatePanel(panel.id, { 자재출고: map, 자재출고완료: allOutDate(map) })
+        .then(() => toast(`${key} 자재 출고일 ${fmtShort(date)}`, 'success'))
+        .catch(() => toast('출고일 저장 실패', 'error', 0));
+    } else {
+      const cur = sheetOut(panel, key);
+      if (!cur || cur.at === date) return;
+      updatePanel(panel.id, { 판금출고: { ...(panel.판금출고 || {}), [key]: { ...cur, at: date } } })
+        .then(() => toast(`${key} 판금 출고일 ${fmtShort(date)}`, 'success'))
+        .catch(() => toast('출고일 저장 실패', 'error', 0));
+    }
+  };
   // 체크가 바뀌면 나간 묶음의 모자란 줄 수를 다시 맞춘다 — BOX 자재 출고와 같은 방식
   useEffect(() => {
     if (!panel?.판금출고 || rows.length === 0) return;
@@ -1703,14 +1724,16 @@ export default function PanelMaterialsPage({
               const n = sheetShort[g]?.short || 0;
               return o ? (
                 <span key={g} className="pmat-out">
-                  <span
-                    className={`pmat-out-done${o.short > 0 ? ' is-short' : ''}`}
-                    title={`${SHEET_GROUP_HINT[g]} — ${o.by ? `${o.by} 출고` : '출고'}${o.short > 0 ? ` · ${o.short}줄 모자란 채로 나감` : ''}`}
+                  <button
+                    type="button"
+                    className={`btn btn-sm btn-outline pmat-out-done${o.short > 0 ? ' is-short' : ''}`}
+                    onClick={() => setOutDateDlg({ kind: 'sheet', key: g, date: o.at })}
+                    title={`${SHEET_GROUP_HINT[g]} — ${o.by ? `${o.by} 출고` : '출고'}${o.short > 0 ? ` · ${o.short}줄 모자란 채로 나감` : ''} · 눌러서 날짜 고치기`}
                   >
                     <Icon name="check" />
                     {g} {fmtShort(o.at)} 출고
                     {o.short > 0 && <b className="pmat-out-n">{o.short}</b>}
-                  </span>
+                  </button>
                   <button
                     type="button"
                     className="btn btn-sm btn-outline pmat-out-cancel"
@@ -1742,16 +1765,18 @@ export default function PanelMaterialsPage({
               <>
                 {/* 나간 뒤에는 짧게 — 「10.20 출고」 + 모자란 종류 수 + 취소(×). 이 줄은 태블릿에서 꽉 차서
                     긴 문구를 두면 [출고 취소]가 잘렸다 (2026-10-20 실측) */}
-                <span
-                  className={`pmat-out-done${matOut(panel, box).short > 0 ? ' is-short' : ''}`}
+                <button
+                  type="button"
+                  className={`btn btn-sm btn-outline pmat-out-done${matOut(panel, box).short > 0 ? ' is-short' : ''}`}
+                  onClick={() => setOutDateDlg({ kind: 'mat', key: box, date: matOut(panel, box).at })}
                   title={`${matOut(panel, box).by ? `${matOut(panel, box).by} 출고` : '자재 출고'}${
                     matOut(panel, box).short > 0 ? ` — ${matOut(panel, box).short}종 모자란 채로 나감` : ''
-                  }`}
+                  } · 눌러서 날짜 고치기`}
                 >
                   <Icon name="check" />
                   {fmtShort(matOut(panel, box).at)} 출고
                   {matOut(panel, box).short > 0 && <b className="pmat-out-n">{matOut(panel, box).short}</b>}
-                </span>
+                </button>
                 <button
                   type="button"
                   className="btn btn-sm btn-outline pmat-out-cancel"
@@ -2482,6 +2507,41 @@ export default function PanelMaterialsPage({
         })}
       </div>
 
+      {/* 출고일 고치기 */}
+      {outDateDlg && (
+        <Modal
+          isOpen
+          onClose={() => setOutDateDlg(null)}
+          title={`${outDateDlg.key} ${outDateDlg.kind === 'sheet' ? '판금 ' : '자재 '}출고일`}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveOutDate();
+            }}
+          >
+            <div className="form-group">
+              <label htmlFor="pmat-out-date">출고일</label>
+              <input
+                id="pmat-out-date"
+                type="date"
+                required
+                max={getToday()}
+                value={outDateDlg.date || ''}
+                onChange={(e) => setOutDateDlg((d) => ({ ...d, date: e.target.value }))}
+              />
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" onClick={() => setOutDateDlg(null)}>
+                취소
+              </button>
+              <button type="submit" className="btn btn-primary">
+                저장
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
       {/* 출력 설정 — 호기를 여러 대 묶고 갈래·보기·BOX 를 고른다 (2026-09-22 대표님) */}
       {printCfg && (
         <Modal isOpen onClose={() => setPrintCfg(null)} title="체크리스트 출력" size="lg">

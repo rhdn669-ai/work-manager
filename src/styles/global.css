@@ -24592,6 +24592,16 @@ a.lib-row-name:hover {
 .pmat-out-done.is-short {
   color: #c42a38;
 }
+/* 출고 칩은 눌러서 날짜를 고친다 — 버튼 모양이되 글자색(초록·빨강)은 그대로 (2026-11-27 대표님) */
+.btn.pmat-out-done {
+  gap: 3px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: #14713a;
+}
+.btn.pmat-out-done.is-short {
+  color: #c42a38;
+}
 /* 판금 출고 두 묶음(로컬·박스) — 묶음마다 「✓ 로컬 10.30 출고 ×」 */
 .pmat-out .pmat-out {
   margin-left: 0;
