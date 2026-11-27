@@ -9,6 +9,7 @@ import Modal from '../../components/common/Modal';
 import MoneyCard from '../../components/common/MoneyCard';
 import Icon from '../../components/common/Icon';
 import EmptyState from '../../components/common/EmptyState';
+import ViewSwitch from '../../components/common/ViewSwitch';
 import TrashModal from '../../components/common/TrashModal';
 import MailReplyList from '../../components/common/MailReplyList';
 import { useEditLock } from '../../contexts/useEditLock';
@@ -103,6 +104,7 @@ export default function MarginClosingPage() {
   const [editing, setEditing] = useState(null); // { key, value }
   const [adding, setAdding] = useState(null); // { kind, ... }
   const [openVendors, setOpenVendors] = useState(() => new Set()); // 펼쳐 둔 업체 폴더
+  const [expPart, setExpPart] = useState('po'); // 지출 안 탭 — 'po' 발주·직접입력 | 'labor' 인력·협력사
   const [tab, setTab] = useState('expense'); // 'expense' | 'revenue' | 'all' — 지출을 먼저 본다(업체에 줄 돈)
   const [trashOpen, setTrashOpen] = useState(false);
   const [busy, setBusy] = useState('');
@@ -596,6 +598,9 @@ export default function MarginClosingPage() {
     </td>
   );
 
+  const partGroups = expense.filter((g) => g.ns === expPart);
+  const partSum = sumRows(partGroups.flatMap((g) => g.lines));
+
   // 지출 업체 폴더 한 개 — 발주·직접입력 / 인력·협력사 두 구역이 같이 쓴다
   const renderExpenseFolder = (g) => {
     const st = groupState(g.lines);
@@ -1033,24 +1038,31 @@ export default function MarginClosingPage() {
                 desc="그달에 입고 확정된 발주가 있으면 업체별로 올라옵니다."
               />
             ) : (
-              <div className="mc-subs">
-                {EXPENSE_PARTS.map(([ns, label]) => {
-                  const gs = expense.filter((g) => g.ns === ns);
-                  if (!gs.length) return null;
-                  const ps = sumRows(gs.flatMap((g) => g.lines));
-                  return (
-                    <div key={ns} className="mc-sub">
-                      <div className="mc-sub-head">
-                        <h4>{label}</h4>
-                        <span className="mc-sec-n">{ps.count}건</span>
-                        <div className="mc-sec-sp" />
-                        <div className="mc-sub-total">확정 {won(ps.confirmed)}원</div>
-                      </div>
-                      <div className="payment-folders mc-folders">{gs.map(renderExpenseFolder)}</div>
-                    </div>
-                  );
-                })}
-              </div>
+              <>
+                {/* 지출 안 탭 — 결제 화면 탭과 같은 나눔 (2026-11-27 대표님 「지출 안에서 탭으로 분리해줘」) */}
+                <div className="mc-sub-head">
+                  <ViewSwitch
+                    options={EXPENSE_PARTS.map(([v, label]) => ({
+                      value: v,
+                      label,
+                      count: expense.filter((g) => g.ns === v).reduce((a, g) => a + g.lines.length, 0),
+                    }))}
+                    value={expPart}
+                    onChange={(v) => setExpPart(v)}
+                    ariaLabel="지출 구분"
+                  />
+                  <div className="mc-sec-sp" />
+                  <div className="mc-sub-total">확정 {won(partSum.confirmed)}원</div>
+                </div>
+                {partGroups.length === 0 ? (
+                  <EmptyState
+                    icon="inbox"
+                    title={expPart === 'labor' ? '이 달 인력·협력사 없음' : '이 달 발주 결제분 없음'}
+                  />
+                ) : (
+                  <div className="payment-folders mc-folders">{partGroups.map(renderExpenseFolder)}</div>
+                )}
+              </>
             )}
           </section>
 

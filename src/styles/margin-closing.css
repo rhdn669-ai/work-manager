@@ -67,25 +67,12 @@
   letter-spacing: -0.03em;
 }
 
-/* 지출 안 두 구역 — 발주·직접입력 / 인력·협력사 (2026-11-27 대표님 「지출도 발주서 지출이랑 나눠」).
- * 섹션 머리글보다 한 단 작게. 상자 없이 머리글만 */
-.mc-subs {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
+/* 지출 안 탭 — 발주·직접입력 / 인력·협력사 (2026-11-27 대표님 「지출 안에서 탭으로 분리해줘」) */
 .mc-sub-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 4px 8px;
-}
-
-.mc-sub-head h4 {
-  font-size: 15px;
-  font-weight: 700;
-  margin: 0;
+  padding: 0 4px 12px;
 }
 
 .mc-sub-total {
