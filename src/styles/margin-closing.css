@@ -230,8 +230,7 @@
     min-width: 130px;
     font-size: 19px;
   }
-
-  }
+}
 
 /* 「내역 요청」 — 폴더 머리와 한 줄에 나란히 둔다.
  * 머리 버튼 안에 넣으면 누를 때 폴더가 같이 열리고, 절대배치로 띄우면 펼침 여부에 따라
@@ -337,9 +336,6 @@
   }
 }
 
-
-
-
 /* 발주서로 이동 — 이름 자체를 누르게 한다. 별도 버튼을 두면 그러잖아도 빽빽한
  * 표에 칸이 하나 더 는다 (2026-08-27 대표님). */
 .mc-po-link {
@@ -423,4 +419,59 @@
   .mc-fold-row .fold-money {
     min-width: 220px;
   }
+}
+
+/* 현장 인력 줄 경고 — 「금액 없음」「현장 금액 바뀜」「매출 없음」 (2026-11-27 명세) */
+.mc-warn-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--danger-tint);
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+
+/* 매출 없음 — 비용은 나갔는데 그달 매출이 0인 현장. 누르면 그 현장 마감으로 간다 */
+.mc-rev-missing {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mc-rev-missing button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--danger-tint);
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mc-rev-missing button:hover {
+  border-color: var(--danger);
+}
+
+.mc-rev-missing .mc-warn-tag {
+  margin-left: 0;
+}
+
+.mc-rev-missing-cost {
+  margin-left: auto;
+  color: var(--text-light);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }

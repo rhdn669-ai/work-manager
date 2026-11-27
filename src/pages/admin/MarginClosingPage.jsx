@@ -12,7 +12,8 @@ import EmptyState from '../../components/common/EmptyState';
 import TrashModal from '../../components/common/TrashModal';
 import MailReplyList from '../../components/common/MailReplyList';
 import { useEditLock } from '../../contexts/useEditLock';
-import { getAllSites, getFinanceItems } from '../../services/siteService';
+import { getAllSites, getFinanceItems, getClosingItems } from '../../services/siteService';
+import { getFreelancers } from '../../services/outsourceService';
 import { getPurchases, getSuppliers, subscribePurchaseItems } from '../../services/purchaseService';
 import { addMailLog, getStatementRequests } from '../../services/mailService';
 import {
@@ -44,6 +45,7 @@ import {
   withVat,
   MISC_VENDOR,
 } from '../../domain/marginClosing';
+import { laborRows, applyLaborChange, revenueMissingSites, vatOf } from '../../domain/laborClosing';
 import { useArrived } from '../../utils/useArrived';
 import { isSitePickableOn } from '../../utils/siteRules';
 import '../../styles/margin-closing.css';
@@ -83,6 +85,8 @@ export default function MarginClosingPage() {
   const { take, has } = useArrived(); // 품목 마스터가 첫 값을 줬는지 — 지출 합계가 덜 셈된 채 보이지 않게
   const [sites, setSites] = useState([]);
   const [financesBySite, setFinancesBySite] = useState({});
+  const [itemsBySite, setItemsBySite] = useState({}); // 현장 마감 인원·업체 표 — 협력사·프리랜서·일용직 돈
+  const [freelancers, setFreelancers] = useState([]);
   const [confirms, setConfirms] = useState({});
   const [locked, setLocked] = useState(false);
   const [lockedBy, setLockedBy] = useState('');
@@ -131,9 +135,15 @@ export default function MarginClosingPage() {
         setSuppliers(sp);
         setSites(st);
         // 매출은 현장별 마감에 적힌 것을 그대로 가져온다 — 총 마감과 같은 소스라야 숫자가 어긋나지 않는다.
-        const fin = await Promise.all(st.map((s) => getFinanceItems(s.id, year, month)));
+        const [fin, its, fl] = await Promise.all([
+          Promise.all(st.map((s) => getFinanceItems(s.id, year, month))),
+          Promise.all(st.map((s) => getClosingItems(s.id, year, month))),
+          getFreelancers().catch(() => []),
+        ]);
         if (cancelled) return;
         setFinancesBySite(Object.fromEntries(st.map((s, i) => [s.id, fin[i]])));
+        setItemsBySite(Object.fromEntries(st.map((s, i) => [s.id, its[i]])));
+        setFreelancers(fl);
         await loadClosing();
       } catch (err) {
         console.error(err);
@@ -189,19 +199,37 @@ export default function MarginClosingPage() {
       }));
     // 확정은 대표님이 마감 리스트에서 하신다 — 업체 마감내역을 받아 대조해야 하기 때문.
     // 선결제만 예외로 확정으로 선다(이미 나간 돈이라 대조할 것이 없다).
+    // 현장 마감의 협력사·프리랜서·일용직 — 받는 쪽 × 한 달 한 줄, 미확정으로 올라온다 (2026-11-27 명세)
+    const labor = laborRows(Object.values(itemsBySite).flat(), { sites, freelancers, suppliers, year, month }).map(
+      (r) => ({ ...r, payMonth: payMonthLabel(r.payDue) }),
+    );
     const all = [
       ...rows.map((r) => applyConfirm([r], confirms, { defaultConfirmed: !!r.closed })[0]),
+      ...applyLaborChange(applyConfirm(labor, confirms, { defaultConfirmed: false }), confirms),
       ...applyConfirm(hand, confirms, { defaultConfirmed: false }),
     ];
     return groupByVendor(all);
-  }, [purchases, itemMaster, suppliers, year, month, manual, confirms]);
+  }, [purchases, itemMaster, suppliers, year, month, manual, confirms, itemsBySite, sites, freelancers]);
+
+  // 매출 없음 — 비용은 나갔는데 그달 매출이 0인 현장 (2026-11-27 명세)
+  const revenueMissing = useMemo(
+    () =>
+      revenueMissingSites(sites, {
+        itemsBySite,
+        financesBySite,
+        revenueSiteIds: revenue.filter((r) => r.siteId && r.amount).map((r) => r.siteId),
+        revenueSiteNames: revenue.filter((r) => r.manual && r.amount).map((r) => r.siteName),
+      }),
+    [sites, itemsBySite, financesBySite, revenue],
+  );
 
   // 손으로 넣을 때 고를 명단 — 이름을 직접 치면 오타로 업체가 갈라진다
   // (2026-09-10 대표님 「입력 명단에서 선택하게 해야지」)
   const vendorOptions = useMemo(() => {
     const names = new Set();
     for (const sp of suppliers) if (sp.name) names.add(sp.name);
-    for (const g of expense) if (g.vendor && g.vendor !== MISC_VENDOR) names.add(g.vendor);
+    for (const g of expense)
+      if (g.vendor && g.vendor !== MISC_VENDOR && !g.lines.every((l) => l.payeeType === 'person')) names.add(g.vendor);
     return [...names].sort((a, b) => a.localeCompare(b)).map((n) => ({ value: n, label: n }));
   }, [suppliers, expense]);
 
@@ -248,6 +276,8 @@ export default function MarginClosingPage() {
         amount: row.edited ? row.amount : undefined,
         confirmed: !row.confirmed,
         by: me,
+        // 현장 인력 줄은 확정 때 현장 금액을 적어 둔다 — 뒤에 바뀌면 다시 미확정
+        base: row.labor ? row.autoAmount : undefined,
       });
       await loadClosing();
     } catch (err) {
@@ -272,7 +302,13 @@ export default function MarginClosingPage() {
     const { row, amount, reason } = reasonModal;
     setReasonModal(null);
     try {
-      await setRowConfirm(year, month, row.key, { amount, confirmed: row.confirmed, by: me, reason });
+      await setRowConfirm(year, month, row.key, {
+        amount,
+        confirmed: row.confirmed,
+        by: me,
+        reason,
+        base: row.labor && row.confirmed ? row.autoAmount : undefined,
+      });
       await loadClosing();
       toast('금액 수정됨', 'success');
     } catch (err) {
@@ -669,8 +705,27 @@ export default function MarginClosingPage() {
               <div className="mc-sec-sp" />
               <div className="mc-sec-total">{won(revSum.confirmed)}</div>
             </div>
+            {revenueMissing.length > 0 && (
+              <ul className="mc-rev-missing">
+                {revenueMissing.map((m) => (
+                  <li key={m.siteId}>
+                    <button type="button" onClick={() => navigate(`/sites/${m.siteId}/${year}/${month}`)}>
+                      <span className="mc-warn-tag">매출 없음</span>
+                      <strong>{m.siteName}</strong>
+                      <span className="mc-rev-missing-cost">비용 {won(m.cost)}원</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             {revenue.length === 0 ? (
-              <EmptyState icon="inbox" title="이 달 매출 없음" desc="프로젝트 마감에 매출을 적으면 여기 올라옵니다." />
+              revenueMissing.length === 0 && (
+                <EmptyState
+                  icon="inbox"
+                  title="이 달 매출 없음"
+                  desc="프로젝트 마감에 매출을 적으면 여기 올라옵니다."
+                />
+              )
             ) : (
               <div className="table-scroll-x">
                 <table className="table mc-table">
@@ -786,6 +841,12 @@ export default function MarginClosingPage() {
                                 )
                               )}
                               {anyPrepaid && <span className="mc-prepaid-tag">선결제</span>}
+                              {g.lines.some((l) => l.unregistered) && (
+                                <span className="mc-unreq-tag" title="구매처에 없어 개인 결제일로 잡음">
+                                  업체 미등록
+                                </span>
+                              )}
+                              {g.lines.some((l) => l.payeeType === 'person') && <span>개인</span>}
                               {/* 입고는 됐는데 결제 요청 전 — 눌러야 결제 목록으로 넘어간다
                                   (2026-09-01 대표님). 누르면 그 발주서로 간다. */}
                               {g.lines.some((l) => l.purchaseId && !l.requested) && (
@@ -807,7 +868,9 @@ export default function MarginClosingPage() {
                               {won(g.total)}원
                             </span>
                             <span className="fold-money-sub">
-                              <span title="부가세 포함 금액">VAT {won(withVat(g.total))}</span>
+                              <span title="부가세 포함 금액 · 개인은 부가세 없음">
+                                VAT {won(g.lines.reduce((a, l) => a + vatOf(l, withVat), 0))}
+                              </span>
                               <span title="확정 금액">확정 {won(gConfirmed)}</span>
                             </span>
                           </span>
@@ -875,7 +938,16 @@ export default function MarginClosingPage() {
                                   {editMode && checkCell(r)}
                                   <td className="mc-site">{r.siteName || <span className="mc-none">—</span>}</td>
                                   <td className="mc-po">
-                                    {r.purchaseId ? (
+                                    {r.labor ? (
+                                      <button
+                                        type="button"
+                                        className="mc-po-link"
+                                        onClick={() => navigate(`/sites/${r.siteIds[0]}/${year}/${month}`)}
+                                        title={`${r.sites.join(' · ')} · 눌러서 현장 마감으로 이동`}
+                                      >
+                                        현장 마감 {month}월
+                                      </button>
+                                    ) : r.purchaseId ? (
                                       <button
                                         type="button"
                                         className="mc-po-link"
@@ -892,12 +964,29 @@ export default function MarginClosingPage() {
                                     {r.itemName ? <strong className="mc-item">{r.itemName}</strong> : null}
                                     {r.itemName && r.description ? ' · ' : ''}
                                     {r.description}
+                                    {r.missing > 0 && (
+                                      <span className="mc-warn-tag" title="현장 마감에 적었지만 금액이 0인 줄">
+                                        금액 없음 {r.missing}
+                                      </span>
+                                    )}
+                                    {r.changed && (
+                                      <span
+                                        className="mc-warn-tag"
+                                        title="확정한 뒤 현장 마감 금액이 바뀜 · 다시 확정 필요"
+                                      >
+                                        현장 금액 바뀜 {won(r.changed.from)} → {won(r.changed.to)}
+                                      </span>
+                                    )}
                                   </td>
                                   <td className="col-unit">
-                                    <span className="mc-src">{r.manual ? '직접입력' : '자동'}</span>
+                                    <span className="mc-src">
+                                      {r.manual ? '직접입력' : r.labor ? '현장 마감' : '발주서'}
+                                    </span>
                                   </td>
                                   {amountCell(r)}
-                                  <td className="col-num mc-vat">{won(withVat(r.amount))}</td>
+                                  <td className="col-num mc-vat" title={r.noVat ? '개인 · 부가세 없음' : undefined}>
+                                    {won(vatOf(r, withVat))}
+                                  </td>
                                   {confirmCell(r)}
                                 </tr>
                               ))}
