@@ -55,6 +55,12 @@ const won = (n) => (Number(n) || 0).toLocaleString();
 
 // 마감 리스트 — 그달 매출과 업체에 줄 돈을 건별로 펼쳐 대표님이 금액을 확정하는 화면.
 // 확정한 것만 합계에 들어간다. 총 마감 숫자를 믿을 수 있게 만드는 근거 화면이다.
+// 지출 두 구역 — 결제 화면 탭 이름과 같게
+const EXPENSE_PARTS = [
+  ['po', '발주·직접입력'],
+  ['labor', '인력·협력사'],
+];
+
 export default function MarginClosingPage() {
   const { canApproveAll, canPurchase, userProfile } = useAuth();
   const { toast, confirm } = useDialog();
@@ -223,12 +229,17 @@ export default function MarginClosingPage() {
         paidAt: list.length ? list[list.length - 1].paidAt : null,
       };
     });
-    const all = [
+    // 발주서·직접입력과 현장 인력·협력사는 따로 묶는다 — 결제 화면 탭과 같은 나눔
+    // (2026-11-27 대표님 「지출도 발주서 지출이랑 나눠」). 같은 업체가 양쪽에 있으면 폴더도 두 개.
+    const po = [
       ...rows.map((r) => applyConfirm([r], confirms, { defaultConfirmed: !!r.closed })[0]),
-      ...applyLaborChange(applyConfirm(labor, confirms, { defaultConfirmed: false }), confirms),
       ...applyConfirm(hand, confirms, { defaultConfirmed: false }),
     ];
-    return groupByVendor(all);
+    const lab = applyLaborChange(applyConfirm(labor, confirms, { defaultConfirmed: false }), confirms);
+    return [
+      ...groupByVendor(po).map((g) => ({ ...g, ns: 'po' })),
+      ...groupByVendor(lab).map((g) => ({ ...g, ns: 'labor' })),
+    ];
   }, [
     purchases,
     itemMaster,
@@ -585,6 +596,214 @@ export default function MarginClosingPage() {
     </td>
   );
 
+  // 지출 업체 폴더 한 개 — 발주·직접입력 / 인력·협력사 두 구역이 같이 쓴다
+  const renderExpenseFolder = (g) => {
+    const st = groupState(g.lines);
+    const fk = `${g.ns}:${g.vendor}`; // 같은 업체가 두 구역에 있을 수 있다
+    const open = openVendors.has(fk);
+    const todo = g.lines.filter((l) => !l.confirmed).length;
+    // 결제일은 업체별로 같다 — 그래서 안쪽 표 대신 업체 줄에 적는다 (2026-08-27 대표님).
+    // 혹시 갈리면 「9.30 외」로 알린다. 숨기지 않는다.
+    const payDays = [...new Set(g.lines.map((l) => l.payMonth).filter(Boolean))];
+    const anyPrepaid = g.lines.some((l) => l.prepaid); // 이미 나간 선결제
+    // 「결제 예정」과 「결제 완료」는 다른 사실이다. 예정일만 보여 주면
+    // 이미 나간 돈인지 알 수 없다 (2026-08-27 대표님 「결제 완료인지 아닌지는?」).
+    const allPaid = g.lines.length > 0 && g.lines.every((l) => l.paid);
+    // 확정분만 보여 주면 「이 업체에 아직 얼마가 더 남았나」를 알 수 없다
+    const gConfirmed = g.lines.filter((l) => l.confirmed).reduce((a, l) => a + (Number(l.amount) || 0), 0);
+    const paidDays = [...new Set(g.lines.map((l) => payMonthLabel(l.paidAt)).filter(Boolean))];
+    return (
+      <div key={fk} className={`payment-folder${open ? ' is-open' : ''}${st === 'confirmed' ? ' is-paid' : ''}`}>
+        <div className="mc-fold-row">
+          <button
+            type="button"
+            className="payment-folder-head"
+            onClick={() =>
+              setOpenVendors((prev) => {
+                const next = new Set(prev);
+                if (next.has(fk)) next.delete(fk);
+                else next.add(fk);
+                return next;
+              })
+            }
+          >
+            <Icon name={open ? 'chevronDown' : 'chevronRight'} className="payment-folder-caret" />
+            <Icon name="building" className="payment-folder-ic" />
+            {/* 한 줄에 아홉 조각이 나란히 있어 무엇이 무엇인지 구분이 안 됐다.
+                              「누구 · 어떤 상태 · 얼마」 세 구역으로 나누고, 각 구역 안에서만
+                              위아래로 쌓는다 (2026-08-27 대표님 「너무 복잡해서 헷갈려」). */}
+            <span className="fold-id">
+              <span className="fold-name" title={g.vendor}>
+                {g.vendor}
+              </span>
+              <span className="fold-meta">
+                <span>{g.lines.length}건</span>
+                {allPaid && paidDays.length > 0 ? (
+                  <span className="mc-paid-tag" title="실제로 돈이 나간 날">
+                    결제완료 {paidDays[0]}
+                    {paidDays.length > 1 ? ' 외' : ''}
+                  </span>
+                ) : (
+                  payDays.length > 0 && (
+                    <span className="mc-when" title="구매처 결제 조건으로 계산한 결제 예정일">
+                      결제예정 {payDays[0]}
+                      {payDays.length > 1 ? ' 외' : ''}
+                    </span>
+                  )
+                )}
+                {anyPrepaid && <span className="mc-prepaid-tag">선결제</span>}
+                {g.lines.some((l) => l.unregistered) && (
+                  <span className="mc-unreq-tag" title="구매처에 없어 개인 결제일로 잡음">
+                    업체 미등록
+                  </span>
+                )}
+                {g.lines.some((l) => l.payeeType === 'person') && <span>개인</span>}
+                {/* 입고는 됐는데 결제 요청 전 — 눌러야 결제 목록으로 넘어간다
+                                  (2026-09-01 대표님). 누르면 그 발주서로 간다. */}
+                {g.lines.some((l) => l.purchaseId && !l.requested) && (
+                  <span className="mc-unreq-tag" title="결제 요청 전">
+                    결제요청 전
+                  </span>
+                )}
+              </span>
+            </span>
+            <span className="fold-state">
+              {todo > 0 ? (
+                <span className="payment-folder-badge">미확정 {todo}</span>
+              ) : (
+                <span className="payment-folder-badge is-done">확정</span>
+              )}
+            </span>
+            <span className="fold-money">
+              <span className="payment-folder-amount" title="확정·미확정 합계 공급가">
+                {won(g.total)}원
+              </span>
+              <span className="fold-money-sub">
+                <span title="부가세 포함 금액 · 개인은 부가세 없음">
+                  VAT {won(g.lines.reduce((a, l) => a + vatOf(l, withVat), 0))}
+                </span>
+                <span title="확정 금액">확정 {won(gConfirmed)}</span>
+              </span>
+            </span>
+          </button>
+          {/* 세 단계 — 안 보냄 / 보냄 / 답장 옴.
+                            답장이 오면 누를 곳이 「다시 보내기」가 아니라 「읽기」가 된다 */}
+          {(replies[g.vendor] || []).length > 0 ? (
+            <button
+              type="button"
+              className="btn btn-sm mc-ask-btn mc-ask-btn--got"
+              onClick={() => setOpenReply((v) => (v === g.vendor ? '' : g.vendor))}
+              title={`${payMonthLabel(replies[g.vendor].at(-1).receivedAt)} 에 답장 도착 · 눌러서 읽기`}
+            >
+              <Icon name="inbox" className="btn-ic" />
+              내역 도착 {payMonthLabel(replies[g.vendor].at(-1).receivedAt)}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`btn btn-sm mc-ask-btn${asked[g.vendor] ? ' po-act-btn--on' : ' btn-outline'}`}
+              onClick={() => openAskModal(g.vendor)}
+              disabled={mailing === g.vendor}
+              title={
+                asked[g.vendor]
+                  ? `${payMonthLabel(asked[g.vendor])} 에 요청함 · 눌러서 다시 보내기`
+                  : `${g.vendor}에 ${month}월 마감내역을 요청합니다`
+              }
+            >
+              <Icon name={asked[g.vendor] ? 'check' : 'mail'} className="btn-ic" />
+              {mailing === g.vendor ? '보내는 중…' : asked[g.vendor] ? '요청완료' : '내역 요청'}
+            </button>
+          )}
+        </div>
+
+        {openReply === g.vendor && (
+          <div className="mc-reply-box">
+            <MailReplyList replies={replies[g.vendor] || []} sent={sentMails[g.vendor] || []} />
+          </div>
+        )}
+
+        {open && (
+          <div className="payment-folder-body table-scroll-x">
+            <table className="table mc-table">
+              <thead>
+                <tr>
+                  {editMode && checkHead(g.lines)}
+                  <th style={{ width: 180 }}>사용처</th>
+                  <th style={{ width: 230 }}>발주서</th>
+                  <th>내역</th>
+                  <th className="col-unit" style={{ width: 76 }}>
+                    출처
+                  </th>
+                  <th className="col-num" style={{ width: 190 }}>
+                    금액 <span className="mc-th-sub">공급가</span>
+                  </th>
+                  <th className="col-num" style={{ width: 140 }}>
+                    VAT 포함
+                  </th>
+                  <th className="col-action">확정</th>
+                </tr>
+              </thead>
+              <tbody>
+                {g.lines.map((r) => (
+                  <tr key={r.key} className={r.confirmed ? '' : 'is-todo'}>
+                    {editMode && checkCell(r)}
+                    <td className="mc-site">{r.siteName || <span className="mc-none">—</span>}</td>
+                    <td className="mc-po">
+                      {r.labor ? (
+                        <button
+                          type="button"
+                          className="mc-po-link"
+                          onClick={() => navigate(`/sites/${r.siteIds[0]}/${year}/${month}`)}
+                          title={`${r.sites.join(' · ')} · 눌러서 현장 마감으로 이동`}
+                        >
+                          현장 마감 {month}월
+                        </button>
+                      ) : r.purchaseId ? (
+                        <button
+                          type="button"
+                          className="mc-po-link"
+                          onClick={() => navigate(`/admin/purchase/${r.purchaseId}`)}
+                          title={`${r.title || ''} · 눌러서 발주서로 이동`}
+                        >
+                          {r.title || '(제목 없음)'}
+                        </button>
+                      ) : (
+                        <span title={r.title || ''}>{r.title || '—'}</span>
+                      )}
+                    </td>
+                    <td className="mc-desc">
+                      {r.itemName ? <strong className="mc-item">{r.itemName}</strong> : null}
+                      {r.itemName && r.description ? ' · ' : ''}
+                      {r.description}
+                      {r.missing > 0 && (
+                        <span className="pay-unconfirmed" title="현장 마감에 적었지만 금액이 0인 줄">
+                          금액 없음 {r.missing}
+                        </span>
+                      )}
+                      {r.changed && (
+                        <span className="pay-unconfirmed" title="확정한 뒤 현장 마감 금액이 바뀜 · 다시 확정 필요">
+                          현장 금액 바뀜 {won(r.changed.from)} → {won(r.changed.to)}
+                        </span>
+                      )}
+                    </td>
+                    <td className="col-unit">
+                      <span className="mc-src">{r.manual ? '직접입력' : r.labor ? '현장 마감' : '발주서'}</span>
+                    </td>
+                    {amountCell(r)}
+                    <td className="col-num mc-vat" title={r.noVat ? '개인 · 부가세 없음' : undefined}>
+                      {won(vatOf(r, withVat))}
+                    </td>
+                    {confirmCell(r)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="margin-closing-page">
       {/* 매출·지출 탭 (제목 위 — 상단 탭 표준) */}
@@ -814,219 +1033,20 @@ export default function MarginClosingPage() {
                 desc="그달에 입고 확정된 발주가 있으면 업체별로 올라옵니다."
               />
             ) : (
-              <div className="payment-folders mc-folders">
-                {expense.map((g) => {
-                  const st = groupState(g.lines);
-                  const open = openVendors.has(g.vendor);
-                  const todo = g.lines.filter((l) => !l.confirmed).length;
-                  // 결제일은 업체별로 같다 — 그래서 안쪽 표 대신 업체 줄에 적는다 (2026-08-27 대표님).
-                  // 혹시 갈리면 「9.30 외」로 알린다. 숨기지 않는다.
-                  const payDays = [...new Set(g.lines.map((l) => l.payMonth).filter(Boolean))];
-                  const anyPrepaid = g.lines.some((l) => l.prepaid); // 이미 나간 선결제
-                  // 「결제 예정」과 「결제 완료」는 다른 사실이다. 예정일만 보여 주면
-                  // 이미 나간 돈인지 알 수 없다 (2026-08-27 대표님 「결제 완료인지 아닌지는?」).
-                  const allPaid = g.lines.length > 0 && g.lines.every((l) => l.paid);
-                  // 확정분만 보여 주면 「이 업체에 아직 얼마가 더 남았나」를 알 수 없다
-                  const gConfirmed = g.lines
-                    .filter((l) => l.confirmed)
-                    .reduce((a, l) => a + (Number(l.amount) || 0), 0);
-                  const paidDays = [...new Set(g.lines.map((l) => payMonthLabel(l.paidAt)).filter(Boolean))];
+              <div className="mc-subs">
+                {EXPENSE_PARTS.map(([ns, label]) => {
+                  const gs = expense.filter((g) => g.ns === ns);
+                  if (!gs.length) return null;
+                  const ps = sumRows(gs.flatMap((g) => g.lines));
                   return (
-                    <div
-                      key={g.vendor}
-                      className={`payment-folder${open ? ' is-open' : ''}${st === 'confirmed' ? ' is-paid' : ''}`}
-                    >
-                      <div className="mc-fold-row">
-                        <button
-                          type="button"
-                          className="payment-folder-head"
-                          onClick={() =>
-                            setOpenVendors((prev) => {
-                              const next = new Set(prev);
-                              if (next.has(g.vendor)) next.delete(g.vendor);
-                              else next.add(g.vendor);
-                              return next;
-                            })
-                          }
-                        >
-                          <Icon name={open ? 'chevronDown' : 'chevronRight'} className="payment-folder-caret" />
-                          <Icon name="building" className="payment-folder-ic" />
-                          {/* 한 줄에 아홉 조각이 나란히 있어 무엇이 무엇인지 구분이 안 됐다.
-                              「누구 · 어떤 상태 · 얼마」 세 구역으로 나누고, 각 구역 안에서만
-                              위아래로 쌓는다 (2026-08-27 대표님 「너무 복잡해서 헷갈려」). */}
-                          <span className="fold-id">
-                            <span className="fold-name" title={g.vendor}>
-                              {g.vendor}
-                            </span>
-                            <span className="fold-meta">
-                              <span>{g.lines.length}건</span>
-                              {allPaid && paidDays.length > 0 ? (
-                                <span className="mc-paid-tag" title="실제로 돈이 나간 날">
-                                  결제완료 {paidDays[0]}
-                                  {paidDays.length > 1 ? ' 외' : ''}
-                                </span>
-                              ) : (
-                                payDays.length > 0 && (
-                                  <span className="mc-when" title="구매처 결제 조건으로 계산한 결제 예정일">
-                                    결제예정 {payDays[0]}
-                                    {payDays.length > 1 ? ' 외' : ''}
-                                  </span>
-                                )
-                              )}
-                              {anyPrepaid && <span className="mc-prepaid-tag">선결제</span>}
-                              {g.lines.some((l) => l.unregistered) && (
-                                <span className="mc-unreq-tag" title="구매처에 없어 개인 결제일로 잡음">
-                                  업체 미등록
-                                </span>
-                              )}
-                              {g.lines.some((l) => l.payeeType === 'person') && <span>개인</span>}
-                              {/* 입고는 됐는데 결제 요청 전 — 눌러야 결제 목록으로 넘어간다
-                                  (2026-09-01 대표님). 누르면 그 발주서로 간다. */}
-                              {g.lines.some((l) => l.purchaseId && !l.requested) && (
-                                <span className="mc-unreq-tag" title="결제 요청 전">
-                                  결제요청 전
-                                </span>
-                              )}
-                            </span>
-                          </span>
-                          <span className="fold-state">
-                            {todo > 0 ? (
-                              <span className="payment-folder-badge">미확정 {todo}</span>
-                            ) : (
-                              <span className="payment-folder-badge is-done">확정</span>
-                            )}
-                          </span>
-                          <span className="fold-money">
-                            <span className="payment-folder-amount" title="확정·미확정 합계 공급가">
-                              {won(g.total)}원
-                            </span>
-                            <span className="fold-money-sub">
-                              <span title="부가세 포함 금액 · 개인은 부가세 없음">
-                                VAT {won(g.lines.reduce((a, l) => a + vatOf(l, withVat), 0))}
-                              </span>
-                              <span title="확정 금액">확정 {won(gConfirmed)}</span>
-                            </span>
-                          </span>
-                        </button>
-                        {/* 세 단계 — 안 보냄 / 보냄 / 답장 옴.
-                            답장이 오면 누를 곳이 「다시 보내기」가 아니라 「읽기」가 된다 */}
-                        {(replies[g.vendor] || []).length > 0 ? (
-                          <button
-                            type="button"
-                            className="btn btn-sm mc-ask-btn mc-ask-btn--got"
-                            onClick={() => setOpenReply((v) => (v === g.vendor ? '' : g.vendor))}
-                            title={`${payMonthLabel(replies[g.vendor].at(-1).receivedAt)} 에 답장 도착 · 눌러서 읽기`}
-                          >
-                            <Icon name="inbox" className="btn-ic" />
-                            내역 도착 {payMonthLabel(replies[g.vendor].at(-1).receivedAt)}
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className={`btn btn-sm mc-ask-btn${asked[g.vendor] ? ' po-act-btn--on' : ' btn-outline'}`}
-                            onClick={() => openAskModal(g.vendor)}
-                            disabled={mailing === g.vendor}
-                            title={
-                              asked[g.vendor]
-                                ? `${payMonthLabel(asked[g.vendor])} 에 요청함 · 눌러서 다시 보내기`
-                                : `${g.vendor}에 ${month}월 마감내역을 요청합니다`
-                            }
-                          >
-                            <Icon name={asked[g.vendor] ? 'check' : 'mail'} className="btn-ic" />
-                            {mailing === g.vendor ? '보내는 중…' : asked[g.vendor] ? '요청완료' : '내역 요청'}
-                          </button>
-                        )}
+                    <div key={ns} className="mc-sub">
+                      <div className="mc-sub-head">
+                        <h4>{label}</h4>
+                        <span className="mc-sec-n">{ps.count}건</span>
+                        <div className="mc-sec-sp" />
+                        <div className="mc-sub-total">확정 {won(ps.confirmed)}원</div>
                       </div>
-
-                      {openReply === g.vendor && (
-                        <div className="mc-reply-box">
-                          <MailReplyList replies={replies[g.vendor] || []} sent={sentMails[g.vendor] || []} />
-                        </div>
-                      )}
-
-                      {open && (
-                        <div className="payment-folder-body table-scroll-x">
-                          <table className="table mc-table">
-                            <thead>
-                              <tr>
-                                {editMode && checkHead(g.lines)}
-                                <th style={{ width: 180 }}>사용처</th>
-                                <th style={{ width: 230 }}>발주서</th>
-                                <th>내역</th>
-                                <th className="col-unit" style={{ width: 76 }}>
-                                  출처
-                                </th>
-                                <th className="col-num" style={{ width: 190 }}>
-                                  금액 <span className="mc-th-sub">공급가</span>
-                                </th>
-                                <th className="col-num" style={{ width: 140 }}>
-                                  VAT 포함
-                                </th>
-                                <th className="col-action">확정</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {g.lines.map((r) => (
-                                <tr key={r.key} className={r.confirmed ? '' : 'is-todo'}>
-                                  {editMode && checkCell(r)}
-                                  <td className="mc-site">{r.siteName || <span className="mc-none">—</span>}</td>
-                                  <td className="mc-po">
-                                    {r.labor ? (
-                                      <button
-                                        type="button"
-                                        className="mc-po-link"
-                                        onClick={() => navigate(`/sites/${r.siteIds[0]}/${year}/${month}`)}
-                                        title={`${r.sites.join(' · ')} · 눌러서 현장 마감으로 이동`}
-                                      >
-                                        현장 마감 {month}월
-                                      </button>
-                                    ) : r.purchaseId ? (
-                                      <button
-                                        type="button"
-                                        className="mc-po-link"
-                                        onClick={() => navigate(`/admin/purchase/${r.purchaseId}`)}
-                                        title={`${r.title || ''} · 눌러서 발주서로 이동`}
-                                      >
-                                        {r.title || '(제목 없음)'}
-                                      </button>
-                                    ) : (
-                                      <span title={r.title || ''}>{r.title || '—'}</span>
-                                    )}
-                                  </td>
-                                  <td className="mc-desc">
-                                    {r.itemName ? <strong className="mc-item">{r.itemName}</strong> : null}
-                                    {r.itemName && r.description ? ' · ' : ''}
-                                    {r.description}
-                                    {r.missing > 0 && (
-                                      <span className="pay-unconfirmed" title="현장 마감에 적었지만 금액이 0인 줄">
-                                        금액 없음 {r.missing}
-                                      </span>
-                                    )}
-                                    {r.changed && (
-                                      <span
-                                        className="pay-unconfirmed"
-                                        title="확정한 뒤 현장 마감 금액이 바뀜 · 다시 확정 필요"
-                                      >
-                                        현장 금액 바뀜 {won(r.changed.from)} → {won(r.changed.to)}
-                                      </span>
-                                    )}
-                                  </td>
-                                  <td className="col-unit">
-                                    <span className="mc-src">
-                                      {r.manual ? '직접입력' : r.labor ? '현장 마감' : '발주서'}
-                                    </span>
-                                  </td>
-                                  {amountCell(r)}
-                                  <td className="col-num mc-vat" title={r.noVat ? '개인 · 부가세 없음' : undefined}>
-                                    {won(vatOf(r, withVat))}
-                                  </td>
-                                  {confirmCell(r)}
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
+                      <div className="payment-folders mc-folders">{gs.map(renderExpenseFolder)}</div>
                     </div>
                   );
                 })}
