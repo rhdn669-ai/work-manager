@@ -7,7 +7,8 @@ import {
   unmarkManualPaid,
   setManualPaidAt,
 } from '../../services/marginClosingService';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import LaborPaymentTab from '../../components/admin/LaborPaymentTab';
 import { useAuth } from '../../contexts/useAuth';
 import { useDialog } from '../../components/common/useDialog';
 import Icon from '../../components/common/Icon';
@@ -50,6 +51,15 @@ function monthKey(ts) {
 // 대표가 여기서 결제 대기 → 결제 완료 처리.
 export default function PaymentPage() {
   const navigate = useNavigate();
+  // 탭 — 발주·직접입력 / 인력·협력사(현장 마감). 주소에 남겨 뒤로가기가 같은 탭으로 온다
+  const [searchParams, setSearchParams] = useSearchParams();
+  const payTab = searchParams.get('tab') === 'labor' ? 'labor' : 'po';
+  const setPayTab = (t) => {
+    const next = new URLSearchParams(searchParams);
+    if (t === 'labor') next.set('tab', 'labor');
+    else next.delete('tab');
+    setSearchParams(next);
+  };
   const { confirm, toast } = useDialog();
   const { userProfile } = useAuth();
   const [purchases, setPurchases] = useState([]);
@@ -598,8 +608,41 @@ export default function PaymentPage() {
     }
   }
 
+  const tabNav = (
+    <div className="tab-nav">
+      <button
+        type="button"
+        className={`tab-nav-item ${payTab === 'po' ? 'active' : ''}`}
+        onClick={() => setPayTab('po')}
+      >
+        발주·직접입력
+      </button>
+      <button
+        type="button"
+        className={`tab-nav-item ${payTab === 'labor' ? 'active' : ''}`}
+        onClick={() => setPayTab('labor')}
+      >
+        인력·협력사
+      </button>
+    </div>
+  );
+
+  // 인력·협력사 — 현장 마감에서 온 돈. 발주 결제와 줄 모양이 달라 따로 그린다 (2026-11-27 명세)
+  if (payTab === 'labor') {
+    return (
+      <div className="payment-page">
+        {tabNav}
+        <div className="page-header">
+          <h2>결제</h2>
+        </div>
+        <LaborPaymentTab suppliers={suppliers} by={userProfile?.name || ''} />
+      </div>
+    );
+  }
+
   return (
     <div className="payment-page">
+      {tabNav}
       <div className="page-header">
         <h2>결제</h2>
         <div className="page-actions">

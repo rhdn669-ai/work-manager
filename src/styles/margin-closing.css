@@ -421,39 +421,26 @@
   }
 }
 
-/* 현장 인력 줄 경고 — 「금액 없음」「현장 금액 바뀜」「매출 없음」 (2026-11-27 명세) */
-.mc-warn-tag {
-  display: inline-block;
-  margin-left: 8px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--danger-tint);
-  color: var(--danger);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-  vertical-align: 1px;
-}
-
-/* 매출 없음 — 비용은 나갔는데 그달 매출이 0인 현장. 누르면 그 현장 마감으로 간다 */
+/* 매출 없음 — 비용은 나갔는데 그달 매출이 0인 현장. 누르면 그 현장 마감으로 간다 (2026-11-27 명세)
+   경고 알약은 결제 화면 「마감 미확정」(.pay-unconfirmed)과 같은 것을 쓴다 */
 .mc-rev-missing {
   list-style: none;
   margin: 0 0 12px;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .mc-rev-missing button {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   min-height: 44px;
-  padding: 8px 14px;
-  border: 1px solid var(--danger-tint);
-  border-radius: 10px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   background: var(--bg-card);
   color: var(--text);
   font-size: 14px;
@@ -462,10 +449,10 @@
 }
 
 .mc-rev-missing button:hover {
-  border-color: var(--danger);
+  border-color: var(--primary);
 }
 
-.mc-rev-missing .mc-warn-tag {
+.mc-rev-missing .pay-unconfirmed {
   margin-left: 0;
 }
 

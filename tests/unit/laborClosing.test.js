@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   laborRows,
+  laborPayRows,
   applyLaborChange,
   revenueMissingSites,
   payeeOf,
@@ -104,5 +105,46 @@ describe('매출 없음', () => {
     const financesBySite = { s2: [{ type: 'expense', amount: 10 }] };
     const out = revenueMissingSites(sites, { itemsBySite, financesBySite, revenueSiteIds: ['s1'] });
     expect(out).toEqual([{ siteId: 's2', siteName: 'DH 프로버', cost: 60 }]);
+  });
+});
+
+describe('결제 › 인력·협력사 줄', () => {
+  const its = [
+    { siteId: 's1', year: 2026, month: 11, itemType: 'freelancer', detail: '김선옥', amount: 300 },
+    { siteId: 's1', year: 2026, month: 11, itemType: 'vendor_case', vendor: '엔비에이', detail: 'A', amount: 1000 },
+    { siteId: 's1', year: 2026, month: 10, itemType: 'freelancer', detail: '김선옥', amount: 999 }, // 다른 달
+  ];
+  const opt = { sites, freelancers, suppliers };
+  const k = (p) => laborKey(2026, 11, p);
+  const run = (confirms, laborPaid = {}) =>
+    Object.fromEntries(laborPayRows({ '2026-11': { confirms, laborPaid } }, its, opt).map((r) => [r.vendor, r]));
+
+  it('확정 안 된 줄은 안 옴, 확정되면 결제 대기', () => {
+    const r = run({ [k('김선옥')]: { confirmed: true, base: 300 } });
+    expect(Object.keys(r)).toEqual(['김선옥']);
+    expect(r['김선옥']).toMatchObject({ state: 'wait', due: 300, amount: 300 });
+  });
+  it('대표님이 고친 금액으로 결제', () => {
+    const r = run({ [k('엔비에이')]: { confirmed: true, base: 1000, amount: 900 } });
+    expect(r['엔비에이'].due).toBe(900);
+  });
+  it('결제 뒤 금액이 늘어 재확정 → 추가 결제 차액', () => {
+    const r = run({ [k('엔비에이')]: { confirmed: true, base: 1000 } }, { [k('엔비에이')]: [{ seq: 1, amount: 800 }] });
+    expect(r['엔비에이']).toMatchObject({ state: 'extra', due: 200 });
+  });
+  it('줄면 초과 지급', () => {
+    const r = run(
+      { [k('엔비에이')]: { confirmed: true, base: 1000 } },
+      { [k('엔비에이')]: [{ seq: 1, amount: 1200 }] },
+    );
+    expect(r['엔비에이']).toMatchObject({ state: 'over', due: 0 });
+  });
+  it('확정 뒤 현장 금액이 바뀌면 재확정 대기, 낼 돈 0', () => {
+    const r = run({ [k('김선옥')]: { confirmed: true, base: 250 } });
+    expect(r['김선옥']).toMatchObject({ state: 'recheck', due: 0, changed: { from: 250, to: 300 } });
+  });
+  it('다 냈으면 결제완료', () => {
+    const r = run({ [k('김선옥')]: { confirmed: true, base: 300 } }, { [k('김선옥')]: [{ seq: 1, amount: 300 }] });
+    expect(r['김선옥']).toMatchObject({ state: 'paid', due: 0 });
   });
 });

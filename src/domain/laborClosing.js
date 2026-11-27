@@ -130,3 +130,67 @@ export function revenueMissingSites(
 
 // 부가세 포함 — 개인은 부가세가 없다
 export const vatOf = (r, withVat) => (r.noVat ? Number(r.amount) || 0 : withVat(r.amount));
+
+const paidSum = (list) => (list || []).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+
+/**
+ * 결제 화면 「인력·협력사」 줄 — 확정됐거나 이미 돈이 나간 받는 쪽 × 한 달.
+ *   due      지금 낼 돈 (확정 금액 − 낸 돈, 확정 안 됐으면 0)
+ *   state    'wait' 결제 대기 · 'extra' 추가 결제 · 'paid' 결제완료 · 'over' 초과 지급 · 'recheck' 현장 금액 바뀜(재확정 필요)
+ * @param byMonth { 'YYYY-MM': { confirms, laborPaid } }
+ * @param items   전체 siteClosingItems
+ */
+export function laborPayRows(byMonth, items, { sites = [], freelancers = [], suppliers = [], personTerm } = {}) {
+  const out = [];
+  for (const [mk, { confirms = {}, laborPaid = {} }] of Object.entries(byMonth || {})) {
+    const keys = new Set([
+      ...Object.keys(confirms).filter((k) => isLaborKey(k) && confirms[k]?.confirmed),
+      ...Object.keys(laborPaid).filter((k) => isLaborKey(k) && (laborPaid[k] || []).length),
+    ]);
+    if (!keys.size) continue;
+    const [y, m] = mk.split('-').map(Number);
+    const monthItems = (items || []).filter((it) => Number(it.year) === y && Number(it.month) === m);
+    const rows = laborRows(monthItems, { sites, freelancers, suppliers, year: y, month: m, personTerm });
+    // 현장 마감에서 줄이 통째로 지워졌어도 결제 기록은 남긴다
+    const byKey = new Map(rows.map((r) => [r.key, r]));
+    for (const k of keys) {
+      const base = byKey.get(k) || {
+        key: k,
+        vendor: k.split(':').slice(2).join(':'),
+        amount: 0,
+        siteName: '',
+        description: '(현장 마감에 없음)',
+        payDue: '',
+        sites: [],
+        siteIds: [],
+      };
+      const c = confirms[k];
+      const amt = c && c.amount != null ? Number(c.amount) : base.amount;
+      const changed = c?.confirmed && c.base != null && Number(c.base) !== base.amount;
+      const confirmed = !!c?.confirmed && !changed;
+      const list = laborPaid[k] || [];
+      const paid = paidSum(list);
+      let state;
+      if (changed) state = 'recheck';
+      else if (!confirmed) state = paid > 0 ? 'paid' : 'wait';
+      else if (paid === 0) state = 'wait';
+      else if (paid < amt) state = 'extra';
+      else if (paid > amt) state = 'over';
+      else state = 'paid';
+      out.push({
+        ...base,
+        monthKey: mk,
+        workMonth: m,
+        amount: amt,
+        paid,
+        paidList: list,
+        lastPaidAt: list.length ? list[list.length - 1].paidAt : null,
+        due: confirmed ? Math.max(0, amt - paid) : 0,
+        state,
+        changed: changed ? { from: Number(c.base), to: base.amount } : null,
+      });
+    }
+  }
+  // 낼 돈 먼저, 결제일 빠른 순
+  return out.sort((a, b) => (b.due > 0) - (a.due > 0) || String(a.payDue).localeCompare(String(b.payDue)));
+}

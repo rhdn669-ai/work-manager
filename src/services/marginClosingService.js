@@ -23,6 +23,7 @@ export async function getMonthClosing(year, month) {
   const data = snap.exists() ? snap.data() : {};
   return {
     confirms: data.confirms || {},
+    laborPaid: data.laborPaid || {}, // 현장 인력 결제 기록 — 마감 리스트에 결제완료를 보인다
     locked: !!data.locked,
     lockedBy: data.lockedBy || '',
     lockedAt: data.lockedAt || null,
@@ -171,5 +172,55 @@ export async function trashManualItem(id, deletedByName = '') {
     id,
     { title, summary: `${d.kind === 'revenue' ? '매출' : '지출'} · ${won}원 · ${d.monthKey || ''}` },
     deletedByName,
+  );
+}
+
+// ---------- 현장 인력·협력사 결제 (2026-11-27 명세) ----------
+// 결제 기록은 그달 마감 문서의 laborPaid 에 받는 쪽 키로 적는다 — 확정과 같은 문서라 한 번에 읽힌다.
+//   laborPaid['labor:2026-11:엔비에이'] = [{ seq, amount, paidAt, by }]
+// 개인(프리랜서·일용직) 결제일은 같은 컬렉션의 settings 문서에 둔다. 달 문서가 아니라 확정 읽기에 안 섞인다.
+
+/** 모든 달의 확정·결제 기록 — { byMonth: { 'YYYY-MM': { confirms, laborPaid } } } */
+export async function getLaborLedger() {
+  const all = await getDocs(closingsRef);
+  const byMonth = {};
+  for (const d of all.docs) {
+    if (!/^\d{4}-\d{2}$/.test(d.id)) continue;
+    const data = d.data();
+    byMonth[d.id] = { confirms: data.confirms || {}, laborPaid: data.laborPaid || {} };
+  }
+  return { byMonth };
+}
+
+export async function addLaborPaid(monthKey, key, { amount, paidAt, by }) {
+  const ref = doc(closingsRef, monthKey);
+  const snap = await getDoc(ref);
+  const list = (snap.exists() && snap.data().laborPaid?.[key]) || [];
+  const seq = list.reduce((m, p) => Math.max(m, Number(p.seq) || 0), 0) + 1;
+  const next = [...list, { seq, amount: Number(amount) || 0, paidAt: paidAt || new Date(), by: by || '' }];
+  await setDoc(ref, { monthKey, laborPaid: { [key]: next } }, { merge: true });
+}
+
+// 마지막 회차만 지운다 — 잘못 누른 결제 완료를 되돌리는 용도
+export async function removeLastLaborPaid(monthKey, key) {
+  const ref = doc(closingsRef, monthKey);
+  const snap = await getDoc(ref);
+  const list = (snap.exists() && snap.data().laborPaid?.[key]) || [];
+  if (!list.length) return;
+  const maxSeq = list.reduce((m, p) => Math.max(m, Number(p.seq) || 0), 0);
+  await setDoc(ref, { laborPaid: { [key]: list.filter((p) => (Number(p.seq) || 0) !== maxSeq) } }, { merge: true });
+}
+
+/** 개인 결제일 — { paymentTermType, paymentTermDay } (없으면 null) */
+export async function getLaborSettings() {
+  const snap = await getDoc(doc(closingsRef, 'settings'));
+  return (snap.exists() && snap.data().personTerm) || null;
+}
+
+export async function setLaborPersonTerm(term, by = '') {
+  await setDoc(
+    doc(closingsRef, 'settings'),
+    { personTerm: term, updatedBy: by, updatedAt: new Date() },
+    { merge: true },
   );
 }

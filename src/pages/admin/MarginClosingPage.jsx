@@ -31,6 +31,7 @@ import {
   addManualItem,
   trashManualItem,
   setRowConfirm,
+  getLaborSettings,
   lockMonth,
   unlockMonth,
 } from '../../services/marginClosingService';
@@ -87,6 +88,8 @@ export default function MarginClosingPage() {
   const [financesBySite, setFinancesBySite] = useState({});
   const [itemsBySite, setItemsBySite] = useState({}); // 현장 마감 인원·업체 표 — 협력사·프리랜서·일용직 돈
   const [freelancers, setFreelancers] = useState([]);
+  const [laborPaid, setLaborPaid] = useState({}); // 현장 인력 결제 기록 { 키: [{ amount, paidAt }] }
+  const [personTerm, setPersonTerm] = useState(null); // 개인 결제일 (결제 › 인력·협력사에서 고름)
   const [confirms, setConfirms] = useState({});
   const [locked, setLocked] = useState(false);
   const [lockedBy, setLockedBy] = useState('');
@@ -103,15 +106,18 @@ export default function MarginClosingPage() {
 
   const loadClosing = useCallback(async () => {
     const mk = `${year}-${String(month).padStart(2, '0')}`;
-    const [mc, mi, req, rep] = await Promise.all([
+    const [mc, mi, req, rep, term] = await Promise.all([
       getMonthClosing(year, month),
       getManualItems(year, month),
       // 이미 보낸 업체는 버튼이 「요청완료」로 바뀐다 — 두 번 보내면 업체 쪽에서 재촉으로 읽힌다
       getStatementRequests(mk).catch(() => ({})),
       // 답장이 온 업체는 한 걸음 더 나아가 「내역 도착」이 된다 (2026-09-01 대표님)
       getStatementReplies(mk).catch(() => ({})),
+      getLaborSettings().catch(() => null),
     ]);
     setConfirms(mc.confirms);
+    setLaborPaid(mc.laborPaid);
+    setPersonTerm(term);
     setLocked(mc.locked);
     setLockedBy(mc.lockedBy);
     setManual(mi);
@@ -200,16 +206,43 @@ export default function MarginClosingPage() {
     // 확정은 대표님이 마감 리스트에서 하신다 — 업체 마감내역을 받아 대조해야 하기 때문.
     // 선결제만 예외로 확정으로 선다(이미 나간 돈이라 대조할 것이 없다).
     // 현장 마감의 협력사·프리랜서·일용직 — 받는 쪽 × 한 달 한 줄, 미확정으로 올라온다 (2026-11-27 명세)
-    const labor = laborRows(Object.values(itemsBySite).flat(), { sites, freelancers, suppliers, year, month }).map(
-      (r) => ({ ...r, payMonth: payMonthLabel(r.payDue) }),
-    );
+    const labor = laborRows(Object.values(itemsBySite).flat(), {
+      sites,
+      freelancers,
+      suppliers,
+      year,
+      month,
+      personTerm: personTerm || undefined,
+    }).map((r) => {
+      const list = laborPaid[r.key] || [];
+      const paidSum = list.reduce((a, p) => a + (Number(p.amount) || 0), 0);
+      return {
+        ...r,
+        payMonth: payMonthLabel(r.payDue),
+        paid: list.length > 0 && paidSum >= r.amount,
+        paidAt: list.length ? list[list.length - 1].paidAt : null,
+      };
+    });
     const all = [
       ...rows.map((r) => applyConfirm([r], confirms, { defaultConfirmed: !!r.closed })[0]),
       ...applyLaborChange(applyConfirm(labor, confirms, { defaultConfirmed: false }), confirms),
       ...applyConfirm(hand, confirms, { defaultConfirmed: false }),
     ];
     return groupByVendor(all);
-  }, [purchases, itemMaster, suppliers, year, month, manual, confirms, itemsBySite, sites, freelancers]);
+  }, [
+    purchases,
+    itemMaster,
+    suppliers,
+    year,
+    month,
+    manual,
+    confirms,
+    itemsBySite,
+    sites,
+    freelancers,
+    laborPaid,
+    personTerm,
+  ]);
 
   // 매출 없음 — 비용은 나갔는데 그달 매출이 0인 현장 (2026-11-27 명세)
   const revenueMissing = useMemo(
@@ -710,7 +743,7 @@ export default function MarginClosingPage() {
                 {revenueMissing.map((m) => (
                   <li key={m.siteId}>
                     <button type="button" onClick={() => navigate(`/sites/${m.siteId}/${year}/${month}`)}>
-                      <span className="mc-warn-tag">매출 없음</span>
+                      <span className="pay-unconfirmed">매출 없음</span>
                       <strong>{m.siteName}</strong>
                       <span className="mc-rev-missing-cost">비용 {won(m.cost)}원</span>
                     </button>
@@ -965,13 +998,13 @@ export default function MarginClosingPage() {
                                     {r.itemName && r.description ? ' · ' : ''}
                                     {r.description}
                                     {r.missing > 0 && (
-                                      <span className="mc-warn-tag" title="현장 마감에 적었지만 금액이 0인 줄">
+                                      <span className="pay-unconfirmed" title="현장 마감에 적었지만 금액이 0인 줄">
                                         금액 없음 {r.missing}
                                       </span>
                                     )}
                                     {r.changed && (
                                       <span
-                                        className="mc-warn-tag"
+                                        className="pay-unconfirmed"
                                         title="확정한 뒤 현장 마감 금액이 바뀜 · 다시 확정 필요"
                                       >
                                         현장 금액 바뀜 {won(r.changed.from)} → {won(r.changed.to)}
