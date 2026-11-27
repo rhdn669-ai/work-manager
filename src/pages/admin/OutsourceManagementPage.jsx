@@ -112,9 +112,9 @@ export default function OutsourceManagementPage() {
     }
   }
 
-  async function openVendorDetail(v) {
+  async function openVendorDetail(v, startTab = 'freelancers') {
     setDetailVendor({ ...v, freelancers: [], projects: [] });
-    setDetailTab('freelancers');
+    setDetailTab(startTab);
     setNewFreelancer({ name: '', dailyRate: v.dailyRate || 0 });
     setNewProject({ name: '', unitPrice: v.caseRate || 0 });
     setDetailLoading(true);
@@ -796,8 +796,30 @@ export default function OutsourceManagementPage() {
                   <td data-label="분류" className="u-ellipsis hide-mobile" title={v.category || ''}>
                     {v.category || '-'}
                   </td>
-                  <td data-label="직원수">{vendorEmpCount(v)}명</td>
-                  <td data-label="프로젝트수">{vendorProjCount(v)}개</td>
+                  <td data-label="직원수" onClick={(e) => e.stopPropagation()}>
+                    {/* 버튼으로 보이게 — 글자만 있으면 눌러서 추가하는 곳인 줄 모른다 (2026-11-27 대표님) */}
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline vendor-count-btn"
+                      onClick={() => openVendorDetail(v, 'freelancers')}
+                      title={`${v.name} 직원 보기·추가`}
+                    >
+                      {vendorEmpCount(v)}명
+                      <Icon name="chevronRight" className="btn-ic" />
+                    </button>
+                  </td>
+                  <td data-label="프로젝트수" onClick={(e) => e.stopPropagation()}>
+                    {/* 버튼으로 보이게 — 글자만 있으면 눌러서 추가하는 곳인 줄 모른다 (2026-11-27 대표님) */}
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline vendor-count-btn"
+                      onClick={() => openVendorDetail(v, 'projects')}
+                      title={`${v.name} 프로젝트 보기·추가`}
+                    >
+                      {vendorProjCount(v)}개
+                      <Icon name="chevronRight" className="btn-ic" />
+                    </button>
+                  </td>
                   <td data-label="비고" className="supplier-note-cell hide-mobile" title={v.note || ''}>
                     <span className="cell-clamp-2">{v.note || '-'}</span>
                   </td>
