@@ -37,6 +37,9 @@ const STATE = {
   recheck: { label: '재확정 대기', cls: 'purchase-badge-draft' },
 };
 
+// 결제마감일 'YYYY-MM-DD' → 'YYYY.MM' (발주 탭 년월 선택과 같은 키)
+const dueMonth = (d) => (d ? String(d).slice(0, 7).replace('-', '.') : '');
+
 function ymdToday() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -44,7 +47,8 @@ function ymdToday() {
 
 // 결제 › 인력·협력사 — 현장 마감의 협력사·프리랜서·일용직 돈.
 // 마감 리스트에서 대표님이 확정한 줄이 결제 대기로 온다. 한 줄 = 받는 쪽 × 한 달 (2026-11-27 명세).
-export default function LaborPaymentTab({ suppliers, by }) {
+// month 를 주면(결제 › 전체 탭) 위쪽 년월 선택을 따르고, 안 주면 자기 년월 선택을 보인다.
+export default function LaborPaymentTab({ suppliers, by, month }) {
   const navigate = useNavigate();
   const { toast, confirm } = useDialog();
   const [loading, setLoading] = useState(true);
@@ -55,6 +59,8 @@ export default function LaborPaymentTab({ suppliers, by }) {
   const [personTerm, setPersonTerm] = useState(DEFAULT_PERSON_TERM);
   const [payDlg, setPayDlg] = useState(null); // { r, date }
   const [busy, setBusy] = useState('');
+  const [ownMonth, setOwnMonth] = useState(() => dueMonth(ymdToday())); // 기본: 현재 월 (발주 탭과 같음)
+  const monthFilter = month ?? ownMonth;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -82,9 +88,19 @@ export default function LaborPaymentTab({ suppliers, by }) {
     load();
   }, [load]);
 
-  const rows = useMemo(
+  const allRows = useMemo(
     () => laborPayRows(ledger, items, { sites, freelancers, suppliers, personTerm }),
     [ledger, items, sites, freelancers, suppliers, personTerm],
+  );
+  // 년월 선택 — 결제마감월 기준, 최신순. 현재 월은 데이터가 없어도 고를 수 있게
+  const monthOptions = useMemo(() => {
+    const set = new Set([dueMonth(ymdToday())]);
+    for (const r of allRows) if (r.payDue) set.add(dueMonth(r.payDue));
+    return [...set].sort((a, b) => b.localeCompare(a));
+  }, [allRows]);
+  const rows = useMemo(
+    () => (monthFilter === 'all' ? allRows : allRows.filter((r) => dueMonth(r.payDue) === monthFilter)),
+    [allRows, monthFilter],
   );
   const waitSum = rows.reduce((a, r) => a + r.due, 0);
   const paidSum = rows.reduce((a, r) => a + r.paid, 0);
@@ -147,6 +163,18 @@ export default function LaborPaymentTab({ suppliers, by }) {
   return (
     <>
       <div className="payment-filterbar no-print">
+        {month == null && (
+          <Select
+            className="payment-month-select"
+            value={ownMonth}
+            onChange={setOwnMonth}
+            options={[
+              { value: 'all', label: '전체 기간' },
+              ...monthOptions.map((m) => ({ value: m, label: `${m.replace('.', '년 ')}월` })),
+            ]}
+            ariaLabel="결제마감 년월 선택"
+          />
+        )}
         <span className="labor-term-label">개인 결제일</span>
         <Select
           value={termValue(personTerm)}
@@ -157,7 +185,9 @@ export default function LaborPaymentTab({ suppliers, by }) {
       </div>
 
       {rows.length === 0 ? (
-        <div className="trash-empty">마감 리스트에서 확정한 현장 인력 없음</div>
+        <div className="trash-empty">
+          {allRows.length === 0 ? '마감 리스트에서 확정한 현장 인력 없음' : '이 달 결제마감 없음'}
+        </div>
       ) : (
         <>
           <div className="sum-cards no-print">

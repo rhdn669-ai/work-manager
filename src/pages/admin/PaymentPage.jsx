@@ -1117,7 +1117,7 @@ export default function PaymentPage() {
       {payTab === 'all' && (
         <section className="pay-labor-sec">
           <h3 className="pay-sec-title">인력·협력사</h3>
-          <LaborPaymentTab suppliers={suppliers} by={userProfile?.name || ''} />
+          <LaborPaymentTab suppliers={suppliers} by={userProfile?.name || ''} month={monthFilter} />
         </section>
       )}
 
