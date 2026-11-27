@@ -18258,18 +18258,25 @@ td.mx-dc {
     width: 9%;
     min-width: 140px; /* 화면이 좁아도 「수정·삭제」 두 버튼이 눌리지 않게 */
   }
-  /* 프리랜서·일용직 표(5컬럼: 이름 일당 연락처 비고 + 작업 9%) — 작업 칸 과도 확대 방지(버튼 떨어짐 해소) */
-  .outsource-management-page table.cards-sm:not(.vendor-table) th:nth-child(1) {
-    width: 22%;
+  /* 프리랜서·일용직 표 — 이름 일당 연락처 비고 + 작업. 업체 표처럼 «뒤에서부터» 센다: 편집 때 맨 앞 체크 칸이
+     이름 몫(22%)을 먹어 칸이 한 칸씩 밀렸다 (2026-11-27 대표님 「칸분배 이게 맞냐」). 체크 36px · 작업 84px 고정 */
+  .outsource-management-page table.cards-sm:not(.vendor-table) th.drag-handle-cell {
+    width: 36px;
   }
-  .outsource-management-page table.cards-sm:not(.vendor-table) th:nth-child(2) {
-    width: 15%;
+  .outsource-management-page table.cards-sm:not(.vendor-table) th.bom-project-action-col {
+    width: 84px;
   }
-  .outsource-management-page table.cards-sm:not(.vendor-table) th:nth-child(3) {
-    width: 22%;
+  .outsource-management-page table.cards-sm:not(.vendor-table) th:nth-last-child(5) {
+    width: 24%; /* 이름 */
   }
-  .outsource-management-page table.cards-sm:not(.vendor-table) th:nth-child(4) {
-    width: 32%;
+  .outsource-management-page table.cards-sm:not(.vendor-table) th:nth-last-child(4) {
+    width: 16%; /* 일당 */
+  }
+  .outsource-management-page table.cards-sm:not(.vendor-table) th:nth-last-child(3) {
+    width: 22%; /* 연락처 */
+  }
+  .outsource-management-page table.cards-sm:not(.vendor-table) th:nth-last-child(2) {
+    width: 30%; /* 비고 */
   }
 }
 @media (max-width: 768px) {
@@ -26626,8 +26633,8 @@ a.lib-row-name:hover {
   }
 }
 
-/* 외주 업체 표 작업 칸 — 버튼은 칸 오른쪽 끝 (액션 버튼 우측 정렬 표준) */
-.outsource-management-page .vendor-table .bom-project-action-col .btn-group {
+/* 외주 관리 표(업체·프리랜서·일용직) 작업 칸 — 버튼은 칸 오른쪽 끝 (액션 버튼 우측 정렬 표준) */
+.outsource-management-page .bom-project-action-col .btn-group {
   justify-content: flex-end;
 }
 /* 외주 업체 표 — 직원수·프로젝트수 버튼. 누르면 그 업체 창의 직원/프로젝트 탭이 열려 추가까지 한다
