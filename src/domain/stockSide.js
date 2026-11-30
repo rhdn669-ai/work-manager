@@ -64,3 +64,25 @@ export function logsForSide(logs, side = null) {
     return s.n > 0;
   });
 }
+
+// 그 칸에 들어온 날 — { 'YYYY-MM-DD': 개수 } (한국 날짜). 통 입고(in)·발주 입고(po-in)만 센다.
+// 「재고 없이 입고」(direct)는 통을 거치지 않고 바로 호기로 간 것이라 뺀다
+// (2026-11-30 대표님 「엑셀 버튼 누르면 입고 된 일자 기준 … 그 날에 입고된것만 리스트」)
+const dayOf = (v) => {
+  const d = typeof v?.toDate === 'function' ? v.toDate() : v ? new Date(v) : null;
+  if (!d || Number.isNaN(d.getTime())) return '';
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+export function inByDay(logs, side = null) {
+  const out = {};
+  for (const l of logs || []) {
+    const kind = String(l?.kind || '');
+    if (l?.direct || (kind !== 'in' && kind !== 'po-in')) continue;
+    const day = dayOf(l.at);
+    const { n } = sideShare(l, side);
+    if (!day || n <= 0) continue;
+    out[day] = (out[day] || 0) + n;
+  }
+  return out;
+}

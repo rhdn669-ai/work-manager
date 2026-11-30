@@ -510,7 +510,8 @@ async function adminSetPassword(claims, { code, password }) {
 async function firstLoginSetPassword({ code, password }) {
   const k = String(code || '').toLowerCase();
   const target = k ? await userByCode(String(code)) : null;
-  const resetOpen = target && !target.data?.password && !!target.data?.pwResetAt;
+  // 퇴사자는 이 길로도 못 들어온다 (2026-11-30 대표님 「권한이 없는 코드라고 해주고 로그인 차단」)
+  const resetOpen = target && target.data?.isActive !== false && !target.data?.password && !!target.data?.pwResetAt;
   // 없는 코드·초기화 안 된 직원은 같은 말로 거절한다 — 코드가 있는지 알려 주지 않는다
   if (!resetOpen)
     throw Object.assign(new Error('비밀번호를 입력해 주세요. (관리자가 초기화한 직원만 아이디로 들어올 수 있습니다)'), {
@@ -520,6 +521,29 @@ async function firstLoginSetPassword({ code, password }) {
   await setLoginPassword(code, password);
   await patchUser(target.id, { password, pwResetAt: null });
   return { ok: true };
+}
+
+// 퇴사 — 서버 로그인 계정을 막는다(풀면 다시 연다). 앱만 막으면 서버 자료로 바로 가는 길이 남는다
+// (2026-11-30 대표님 「권한이 없는 코드라고 해주고 로그인 차단」 · 「나머지 2 3 이어서 실행」).
+// 계정이 없던 직원(서버 계정을 만든 적 없음)은 막을 것이 없으니 그대로 둔다.
+async function adminSetResigned(claims, { code, resigned }) {
+  const callerCode = String(claims.email || '').split('@')[0];
+  const caller = callerCode ? await userByCode(callerCode) : null;
+  if (caller?.data?.role !== 'admin') throw Object.assign(new Error('관리자만 할 수 있습니다.'), { status: 403 });
+  if (!code) throw Object.assign(new Error('코드가 없습니다.'), { status: 400 });
+  const email = `${String(code).toLowerCase()}@${LOGIN_DOMAIN}`;
+  const list = await fetch(`${GOTRUE}/admin/users?per_page=1000`, { headers: GT_HEAD });
+  if (!list.ok) throw new Error(`로그인 계정 목록 실패 ${list.status}`);
+  const found = ((await list.json()).users || []).find((u) => String(u.email || '').toLowerCase() === email);
+  if (!found) return { ok: true, account: false };
+  const r = await fetch(`${GOTRUE}/admin/users/${found.id}`, {
+    method: 'PUT',
+    headers: GT_HEAD,
+    // 100년 — 사실상 영구. 풀 때는 'none'
+    body: JSON.stringify({ ban_duration: resigned ? '876000h' : 'none' }),
+  });
+  if (!r.ok) throw new Error(`로그인 계정 ${resigned ? '막기' : '풀기'} 실패 ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  return { ok: true, account: true, banned: !!resigned };
 }
 
 // ── 문 열기 ───────────────────────────────────────────────────
@@ -591,6 +615,12 @@ const server = http.createServer(async (req, res) => {
       const claims = verifyToken(req.headers.authorization);
       if (!claims) return send(401, { error: '로그인이 필요합니다.' });
       return send(200, await adminSetPassword(claims, JSON.parse((await readBody(req)) || '{}')));
+    }
+
+    if (url === '/auth/resign' && req.method === 'POST') {
+      const claims = verifyToken(req.headers.authorization);
+      if (!claims) return send(401, { error: '로그인이 필요합니다.' });
+      return send(200, await adminSetResigned(claims, JSON.parse((await readBody(req)) || '{}')));
     }
 
     if (url === '/auth/first-login' && req.method === 'POST') {

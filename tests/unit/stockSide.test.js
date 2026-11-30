@@ -1,6 +1,6 @@
 // 사급 기록을 고객사 칸 / 당사 칸으로 가르기 (2026-09-16 대표님 「공유x」)
 import { describe, it, expect } from 'vitest';
-import { sideShare, logsForSide, fixSideOf } from '../../src/domain/stockSide';
+import { sideShare, logsForSide, fixSideOf, inByDay } from '../../src/domain/stockSide';
 
 describe('칸 몫', () => {
   it('당사 것으로 들어온 줄은 당사 칸에만 온전히 뜬다', () => {
@@ -95,5 +95,21 @@ describe('옛 손맞춤의 칸 — 앱이 박아 둔 비고로 찾기', () => {
   it('짐작할 글귀가 없으면 끝내 모른다 — 꾸며 내지 않는다', () => {
     expect(fixSideOf({ kind: 'fix', note: '' })).toBe(null);
     expect(fixSideOf({ kind: 'fix', note: '재고 정리' })).toBe(null);
+  });
+});
+
+describe('입고일별 수량', () => {
+  const logs = [
+    { kind: 'in', n: 5, at: '2026-11-18T01:00:00.000Z' },
+    { kind: 'in', n: 2, at: '2026-11-18T03:00:00.000Z', ours: true },
+    { kind: 'po-in', n: 4, at: '2026-11-20T01:00:00.000Z' },
+    { kind: 'in', n: 9, at: '2026-11-20T01:00:00.000Z', direct: true },
+    { kind: 'out', n: 3, at: '2026-11-20T01:00:00.000Z' },
+  ];
+  it('고객사 칸 — 당사 입고·재고 없이 입고·나감은 뺀다', () => {
+    expect(inByDay(logs, 'theirs')).toEqual({ '2026-11-18': 5, '2026-11-20': 4 });
+  });
+  it('당사 칸', () => {
+    expect(inByDay(logs, 'ours')).toEqual({ '2026-11-18': 2 });
   });
 });

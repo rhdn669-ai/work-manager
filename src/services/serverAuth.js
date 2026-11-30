@@ -75,6 +75,11 @@ export function adminSetPassword(code, password = '') {
   return callAuth('admin-set', { code, password }, true);
 }
 
+/** 관리자 — 퇴사(resigned=true)면 서버 로그인 계정을 막고, 복직이면 푼다 (2026-11-30) */
+export function adminSetResigned(code, resigned) {
+  return callAuth('resign', { code, resigned: !!resigned }, true);
+}
+
 /** 초기화된 직원 — 아이디만으로 들어와 새 비밀번호를 정한다(로그인 전) */
 export function firstLoginSetPassword(code, password) {
   return callAuth('first-login', { code, password }, false);

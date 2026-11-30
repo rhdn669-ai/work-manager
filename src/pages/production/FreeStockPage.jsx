@@ -15,7 +15,8 @@ import Icon from '../../components/common/Icon';
 import MemoCell from '../../components/common/MemoCell';
 import { useFillHeight } from '../../utils/useFillHeight';
 import { withRunning } from '../../domain/stockRunning';
-import { logsForSide } from '../../domain/stockSide';
+import { logsForSide, inByDay } from '../../domain/stockSide';
+import Select from '../../components/common/Select';
 import Modal from '../../components/common/Modal';
 import ViewSwitch from '../../components/common/ViewSwitch';
 import { StockSortGroup, StockSortRow } from '../../components/production/StockOrder';
@@ -341,8 +342,24 @@ export default function FreeStockPage({ company }) {
 
   // 엑셀 — 화면 표와 같은 차례(BOX 구분줄 포함). 칸은 No·도번·품명·규격·1대당·보유수량(고른 통)만
   // (2026-11-13 대표님 「엑셀에 보유수량 제외하고 나감·당사·금액·가능 SET·비고 x」)
-  async function downloadXlsx() {
+  // 입고일 고르기 — 「전체」 또는 그날 이 통에 들어온 품목만, 그날 들어온 수량과 함께
+  // (2026-11-30 대표님 「엑셀 버튼 누르면 입고 된 일자 기준 뜨고 일자 누르면 그 날에 입고된것만 리스트」)
+  const [xlsxDlg, setXlsxDlg] = useState(null); // null | { date: 'all' | 'YYYY-MM-DD' }
+  const inDays = (r) => inByDay(r.log, inOurs ? 'ours' : 'theirs');
+  const inDayOptions = () => {
+    const n = {};
+    for (const g of shownGroups) for (const r of g.rows) for (const d of Object.keys(inDays(r))) n[d] = (n[d] || 0) + 1;
+    return [
+      { value: 'all', label: '전체' },
+      ...Object.keys(n)
+        .sort((a, b) => b.localeCompare(a))
+        .map((d) => ({ value: d, label: `${d.replace(/-/g, '.')} · ${n[d]}품목` })),
+    ];
+  };
+
+  async function downloadXlsx(date = 'all') {
     const side = inOurs ? '당사' : '고객사';
+    const byDay = date !== 'all';
     const columns = [
       { header: 'No', width: 6, num: true },
       { header: '도번', width: 18 },
@@ -350,18 +367,22 @@ export default function FreeStockPage({ company }) {
       { header: '규격', width: 36, wrap: true },
       { header: '1대당', num: true },
       // 머리글은 「보유수량」만 — 어느 통인지는 파일 이름에 있다 (2026-11-13 대표님 「괄호 고객사도 엑셀에 x」)
+      ...(byDay ? [{ header: '입고 수량', width: 12, num: true }] : []),
       { header: '보유수량', width: 12, num: true },
     ];
     const rows = [];
     for (const g of shownGroups) {
-      rows.push({ group: `${g.box} · ${g.rows.length}품목` });
-      orderRows(g.rows, order[g.box]).forEach((r, i) =>
-        rows.push([i + 1, r.drawingNo, r.name, r.spec, r.perOne, r.main]),
+      const list = orderRows(g.rows, order[g.box]).filter((r) => !byDay || inDays(r)[date] > 0);
+      if (list.length === 0) continue;
+      rows.push({ group: `${g.box} · ${list.length}품목` });
+      list.forEach((r, i) =>
+        rows.push([i + 1, r.drawingNo, r.name, r.spec, r.perOne, ...(byDay ? [inDays(r)[date]] : []), r.main]),
       );
     }
     const box = boxTab === ALL_BOX ? '' : ` ${boxTab}`;
+    const when = byDay ? `입고 ${date.replace(/-/g, '.')}` : getToday();
     try {
-      await exportXlsx(`${company} 사급재고 ${side}${box} ${getToday()}`, columns, rows, { sheet: `${company} 사급` });
+      await exportXlsx(`${company} 사급재고 ${side}${box} ${when}`, columns, rows, { sheet: `${company} 사급` });
     } catch (err) {
       console.error(err);
       toast('엑셀 파일 생성 실패', 'error', 0);
@@ -418,7 +439,7 @@ export default function FreeStockPage({ company }) {
         <button
           type="button"
           className="btn btn-sm btn-outline"
-          onClick={downloadXlsx}
+          onClick={() => setXlsxDlg({ date: 'all' })}
           disabled={shownGroups.length === 0}
           title="표를 엑셀로 저장"
         >
@@ -720,6 +741,38 @@ export default function FreeStockPage({ company }) {
               닫기
             </button>
           </div>
+        </Modal>
+      )}
+
+      {xlsxDlg && (
+        <Modal isOpen onClose={() => setXlsxDlg(null)} title="엑셀 출력">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const d = xlsxDlg.date;
+              setXlsxDlg(null);
+              downloadXlsx(d);
+            }}
+          >
+            <div className="form-group">
+              <label>입고일</label>
+              <Select
+                value={xlsxDlg.date}
+                onChange={(v) => setXlsxDlg({ date: v })}
+                options={inDayOptions()}
+                ariaLabel="입고일 선택"
+              />
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" onClick={() => setXlsxDlg(null)}>
+                취소
+              </button>
+              <button type="submit" className="btn btn-primary">
+                <Icon name="download" className="btn-ic" />
+                내려받기
+              </button>
+            </div>
+          </form>
         </Modal>
       )}
 

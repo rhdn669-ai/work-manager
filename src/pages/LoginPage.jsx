@@ -27,6 +27,10 @@ export default function LoginPage() {
       if (reason === 'inactivity') {
         setInfo('장시간 활동이 없어 자동 로그아웃됐습니다. 다시 로그인해 주세요.');
         sessionStorage.removeItem('autoLogoutReason');
+      } else if (reason === 'resigned') {
+        // 퇴사 처리된 뒤 열려 있던 기기 (2026-11-30)
+        setInfo('권한이 없는 코드입니다.');
+        sessionStorage.removeItem('autoLogoutReason');
       }
     } catch {
       /* ignore */

@@ -8,7 +8,7 @@ import { isRealStaff } from '../../utils/workspace';
 import { trashGeneric } from '../../services/trashService';
 import { setUserResigned } from '../../services/userService';
 import { isServer } from '../../config/data';
-import { adminSetPassword } from '../../services/serverAuth';
+import { adminSetPassword, adminSetResigned } from '../../services/serverAuth';
 import { POSITIONS } from '../../utils/constants';
 import { useAuth } from '../../contexts/useAuth';
 import Modal from '../../components/common/Modal';
@@ -317,6 +317,8 @@ export default function UserManagementPage() {
     if (!ok) return;
     try {
       await setUserResigned(user.uid, true, userProfile?.name || '');
+      // 서버 로그인 계정도 막는다 — 앱 기록만 바꾸면 서버 자료로 바로 가는 길이 남는다 (2026-11-30 대표님)
+      if (isServer) await syncServerLogin(user, true);
       toast(`${user.name} 퇴사 처리`, 'success');
       setShowModal(false);
       await loadData();
@@ -325,11 +327,21 @@ export default function UserManagementPage() {
     }
   }
 
+  // 서버 계정 막기·풀기가 실패해도 앱 기록은 이미 바뀌었다 — 그 사실만 따로 알린다
+  async function syncServerLogin(user, resigned) {
+    try {
+      await adminSetResigned(user.code, resigned);
+    } catch (err) {
+      toast(`${user.name} 서버 로그인 ${resigned ? '막기' : '풀기'} 실패. ${err?.message || ''}`.trim(), 'error', 0);
+    }
+  }
+
   async function handleRejoin(user) {
     const ok = await confirm({ title: '복직 처리', message: `"${user.name}"을(를) 재직 상태로 되돌립니다.` });
     if (!ok) return;
     try {
       await setUserResigned(user.uid, false);
+      if (isServer) await syncServerLogin(user, false);
       toast(`${user.name} 복직 처리`, 'success');
       setShowModal(false);
       await loadData();

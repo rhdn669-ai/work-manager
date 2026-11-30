@@ -8,6 +8,7 @@ import { getAllSites } from '../services/siteService';
 import { INACTIVITY_TIMEOUT_MS, SESSION_ACTIVITY_KEY as ACTIVITY_KEY } from '../utils/sessionConfig';
 
 const ACTIVITY_THROTTLE_MS = 5000;
+const NO_ACCESS = '권한이 없는 코드입니다.';
 
 export function AuthProvider({ children }) {
   const [userProfile, setUserProfile] = useState(null);
@@ -60,6 +61,7 @@ export function AuthProvider({ children }) {
             setUserProfile(profile);
             localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
             checkTeamLeader(profile.uid);
+            if (!stashed) kickIfResigned(profile);
           })
           .catch(() => setLoading(false));
         return;
@@ -68,10 +70,31 @@ export function AuthProvider({ children }) {
       // 복원 직후를 활동 시간으로 기록
       localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
       checkTeamLeader(profile.uid);
+      if (!stashed) kickIfResigned(profile);
     } else {
       setLoading(false);
     }
   }, []);
+
+  // 로그인해 둔 기기 — 그사이 퇴사 처리됐으면 내보낸다. 화면은 먼저 띄우고 뒤에서 확인한다
+  // (2026-11-30 대표님 「권한이 없는 코드라고 해주고 로그인 차단」 · 「나머지 2 3 이어서 실행」)
+  async function kickIfResigned(profile) {
+    try {
+      const snap = await getDocs(query(collection(db, 'users'), where('code', '==', profile.code)));
+      if (snap.empty || snap.docs[0].data()?.isActive !== false) return;
+      if (isServer) signOutOfServer();
+      localStorage.removeItem('workManagerUser');
+      localStorage.removeItem(ACTIVITY_KEY);
+      try {
+        sessionStorage.setItem('autoLogoutReason', 'resigned');
+      } catch {
+        /* ignore */
+      }
+      setUserProfile(null);
+    } catch {
+      /* 확인을 못 하면 그대로 둔다 — 서버 계정 막기가 뒤를 받친다 */
+    }
+  }
 
   async function checkTeamLeader(uid) {
     try {
@@ -100,6 +123,11 @@ export function AuthProvider({ children }) {
     if (data.password && data.password !== password) {
       throw new Error('코드 또는 비밀번호가 올바르지 않습니다.');
     }
+    // 퇴사자는 막는다 (2026-11-30 대표님 「권한이 없는 코드라고 해주고 로그인 차단」)
+    if (data.isActive === false) {
+      if (isServer) signOutOfServer();
+      throw new Error(NO_ACCESS);
+    }
     const profile = { ...data, uid: userDoc.id };
     setUserProfile(profile);
     localStorage.setItem('workManagerUser', JSON.stringify(profile));
@@ -120,6 +148,10 @@ export function AuthProvider({ children }) {
     }
     const userDoc = snapshot.docs[0];
     const profile = { ...userDoc.data(), uid: userDoc.id };
+    if (profile.isActive === false) {
+      if (isServer) signOutOfServer();
+      throw new Error(NO_ACCESS);
+    }
     setUserProfile(profile);
     localStorage.setItem('workManagerUser', JSON.stringify(profile));
     await checkTeamLeader(profile.uid);
