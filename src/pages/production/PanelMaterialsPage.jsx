@@ -65,6 +65,8 @@ import { isDiff, outShortByBox as outShortByBoxOf } from '../../domain/outShort'
 import { receivedQty, shortageOf, rowDone, boxKindComplete, boxSummary, isSkipped } from '../../domain/panelMaterials';
 import { shortageSummary, unitShort } from '../../domain/shortagePrint';
 import { stockMoves } from '../../domain/stockSync';
+import { planBulkIn } from '../../domain/bulkIn';
+import { usesProjectGroups } from '../../domain/projectGroup';
 import { MADE, MADE_TYPE, isMade, inKindTab } from '../../domain/itemKind';
 import { localStamp } from '../../utils/printText';
 import { getToday, fmtShort } from '../../utils/dateUtils';
@@ -920,13 +922,14 @@ export default function PanelMaterialsPage({
   /** 통과 줄을 함께 맞춘다 — 늘릴 때 통에 있는 만큼까지만. { before, after } 를 돌려준다.
    *  want 는 숫자이거나, 저장된 지금 값을 받아 목표를 정하는 함수(토글용) */
   const applyQty = (r, before, want, opts = {}) => queued(r.id, () => applyQtyNow(r, before, want, opts));
-  const applyQtyNow = async (r, before, want, { quiet = false } = {}) => {
+  // forceStock — 「전체 입고」는 「재고 없이 입고」가 켜져 있어도 늘 통에서 꺼낸다
+  const applyQtyNow = async (r, before, want, { quiet = false, forceStock = false } = {}) => {
     const stored = (await getPanelMaterials(panelId))?.[boxOf(r)]?.[r.id];
     const b = Math.max(0, Number(stored?.qty ?? before) || 0);
     let after = Math.max(0, Number(typeof want === 'function' ? want(b) : want) || 0);
     const kind = stockKindOf(r);
     let split = null;
-    if (ledger(r) && after > b && !skipTake(r)) {
+    if (ledger(r) && after > b && (forceStock || !skipTake(r))) {
       split = await getStockSplit(kind, company, r.itemId);
       const { qty: have, ours } = split;
       if (after - b > have) {
@@ -946,7 +949,7 @@ export default function PanelMaterialsPage({
     if (after === b) return { before: b, after: b };
     await setReceived(panelId, boxOf(r), r.id, after, by());
     // 방금 읽은 줄·통 값을 넘긴다 — 같은 줄 차례 안이라 다시 읽을 까닭이 없다 (2026-10-08 느려짐)
-    const synced = await syncStock(r, b, after, { stored: stored || {}, split });
+    const synced = await syncStock(r, b, after, { stored: stored || {}, split, forceStock });
     if (synced === false) {
       // 통을 못 맞췄으면 줄도 되돌린다 — 한쪽만 움직이면 그만큼이 장부에서 어긋난다
       await setReceived(panelId, boxOf(r), r.id, b, by());
@@ -972,7 +975,7 @@ export default function PanelMaterialsPage({
       // 재고 없이 입고 — 통은 그대로 두고 «통에서 온 몫»에만 올려 둔다. 그래야 나중에 빼면
       // 통에서 가져온 것과 똑같이 통으로 들어간다 (2026-10-15 대표님 「재고없이 입고 넣은것도 빼면
       // 재고통 가는것, 통에서 가져온것과 동일하게」)
-      if (d > 0 && skipTake(r)) {
+      if (d > 0 && !ctx.forceStock && skipTake(r)) {
         await setRowTallies(panelId, boxOf(r), r.id, { fromStock: kept + d, fromOurs: keptOurs });
         // 통 기록도 통을 거쳐 간 것과 똑같이 «들어옴 → 나감» 한 쌍 — 수량은 그대로 (2026-10-30 대표님)
         await noteDirectIntake(
@@ -1016,6 +1019,80 @@ export default function PanelMaterialsPage({
       toast('재고가 맞지 않아 이 줄을 복원했습니다. 재고 화면에서 확인해 주세요', 'error', 0);
       return false;
     }
+  };
+
+  // ── 전체 입고 (2026-11-30 대표님 「재고 통에 수량이 있는 품목만 적용되는 전체 입고 버튼」) ──
+  // 지금 보는 BOX·갈래 탭의 줄만, 통에 있는 만큼까지. 모자란 줄은 있는 만큼만 채우고 나머지는 부족으로 남긴다.
+  // 사급은 고객사 몫만 쓴다(당사 몫 x). 통이 실값인 갈래만, 안셈·방향 밖·건너뜀·보라 띠 줄은 뺀다.
+  // 디에이치는 프로젝트 재고 분배가 따로 있어 이 단추를 두지 않는다.
+  const [bulkPlan, setBulkPlan] = useState(null); // { list: [{ r, before, add }], left: 남는 줄 수 }
+  const bulkTargets = () =>
+    shown.filter(
+      (r) =>
+        !r._stray &&
+        ledger(r) &&
+        inScope(r) &&
+        !isGrayForPanel(r, panel) &&
+        !isSkipped(recOf(r), r.id) &&
+        (Number(r.qty) || 0) > 0 &&
+        shownQty(r) < (Number(r.qty) || 0),
+    );
+  const bulkHave = (r) => {
+    if (stockKindOf(r) === 'free') {
+      const all = Math.max(0, Number(freeStock[r.itemId]?.qty) || 0);
+      return all - Math.min(Math.max(0, Number(freeStock[r.itemId]?.ours) || 0), all);
+    }
+    return Math.max(0, Number(paidStock[r.itemId]?.qty) || 0);
+  };
+  const openBulk = () => {
+    const targets = bulkTargets();
+    const have = {};
+    for (const r of targets) if (r.itemId && !(r.itemId in have)) have[r.itemId] = bulkHave(r);
+    const byKey = new Map(targets.map((r) => [optKey(r), r]));
+    const plan = planBulkIn(
+      targets.map((r) => ({ key: optKey(r), itemId: r.itemId, need: Number(r.qty) || 0, got: shownQty(r) })),
+      have,
+    );
+    if (plan.length === 0) return toast('통에서 채울 줄 없음', 'error');
+    const list = plan.map((p) => ({ r: byKey.get(p.key), before: p.before, add: p.add }));
+    const full = list.filter((x) => x.before + x.add >= (Number(x.r.qty) || 0)).length;
+    setBulkPlan({ list, full, left: targets.length - full });
+  };
+  const runBulk = () => {
+    const { list } = bulkPlan;
+    setBulkPlan(null);
+    // 모달은 닫고 뒤에서 — 결과만 알린다
+    (async () => {
+      const done = [];
+      let lessThanPlanned = 0;
+      for (const { r, before, add } of list) {
+        try {
+          const target = before + add;
+          const { before: b, after } = await applyQty(r, before, (cur) => Math.max(cur, target), {
+            quiet: true,
+            forceStock: true,
+          });
+          if (after > b) done.push({ r, b, after });
+          if (after < target) lessThanPlanned += 1;
+        } catch {
+          lessThanPlanned += 1;
+        }
+      }
+      const n = done.reduce((a, x) => a + (x.after - x.b), 0);
+      toast({
+        message: `전체 입고 ${done.length}줄 · ${n}개${lessThanPlanned ? ` · ${lessThanPlanned}줄은 통 부족으로 덜 채움` : ''}`,
+        type: done.length ? 'success' : 'error',
+        duration: 0,
+        action: done.length
+          ? {
+              label: '되돌리기',
+              onClick: async () => {
+                for (const x of done) await restoreOne(x.r, x.b, x.after)();
+              },
+            }
+          : undefined,
+      });
+    })();
   };
 
   const toggleRow = async (r, got) => {
@@ -1600,6 +1677,22 @@ export default function PanelMaterialsPage({
             </button>
           )}
         </div>
+        {/* 전체 입고 — BOX 칩 줄 오른쪽 끝(액션은 우측). 아래 갈래 줄은 1340px에서 꽉 차 50px 넘쳤다 (2026-11-30) */}
+        {!locked &&
+          panel &&
+          company &&
+          !usesProjectGroups(company) &&
+          (supplyTab === 'free' || ledgerOn(settings, company, supplyTab === MADE ? 'made' : 'paid')) && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline pmat-bulk-btn"
+              onClick={openBulk}
+              title="지금 보는 줄을 재고 통에 있는 만큼 한 번에 입고"
+            >
+              <Icon name="check" className="btn-ic" />
+              전체 입고
+            </button>
+          )}
       </div>
 
       {/* 타입을 안 정한 호기는 M7H·T5391 전용 자재를 «둘 다» 보게 된다 — 같은 품목이 두 줄로
@@ -2795,6 +2888,48 @@ export default function PanelMaterialsPage({
           </form>
         </Modal>
       )}
+      {bulkPlan && (
+        <Modal isOpen onClose={() => setBulkPlan(null)} title="전체 입고" size="md">
+          <p className="field-hint">
+            재고 통에서 <b>{bulkPlan.list.length}줄</b> 채움 · 다 차는 줄 {bulkPlan.full}
+            {bulkPlan.left > 0 && <> · 통 부족으로 남는 줄 {bulkPlan.left}</>}
+          </p>
+          <div className="table-scroll-x pmat-bulk-list">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>품명</th>
+                  <th>규격</th>
+                  <th className="num">필요</th>
+                  <th className="num">입고</th>
+                </tr>
+              </thead>
+              <tbody>
+                {bulkPlan.list.map(({ r, before, add }) => (
+                  <tr key={optKey(r)}>
+                    <td>{r.name}</td>
+                    <td>{r.spec}</td>
+                    <td className="num">{Number(r.qty) || 0}</td>
+                    <td className={`num${before + add < (Number(r.qty) || 0) ? ' text-danger' : ''}`}>
+                      {before} → {before + add}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="modal-actions">
+            <button type="button" className="btn btn-outline" onClick={() => setBulkPlan(null)}>
+              취소
+            </button>
+            <button type="button" className="btn btn-primary" onClick={runBulk}>
+              <Icon name="check" className="btn-ic" />
+              {bulkPlan.list.length}줄 입고
+            </button>
+          </div>
+        </Modal>
+      )}
+
       {undoForm && (
         <Modal isOpen onClose={() => setUndoForm(null)} title="처음 상태로 되돌리기" size="md">
           <form onSubmit={submitUndo}>

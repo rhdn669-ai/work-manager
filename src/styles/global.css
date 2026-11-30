@@ -26649,3 +26649,21 @@ a.lib-row-name:hover {
 .vendor-count-btn .btn-ic {
   margin: 0;
 }
+
+/* 전체 입고 미리보기 — 줄이 많아도 창 안에서 굴린다 (2026-11-30) */
+.pmat-bulk-list {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.pmat-bulk-list td.num,
+.pmat-bulk-list th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 전체 입고 — BOX 칩 줄 오른쪽 끝 */
+.pmat-boxes .pmat-bulk-btn {
+  flex: none;
+  margin-left: auto;
+}
