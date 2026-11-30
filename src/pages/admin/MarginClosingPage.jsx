@@ -307,11 +307,18 @@ export default function MarginClosingPage() {
   const expenseRows = useMemo(() => expense.flatMap((g) => g.lines), [expense]);
   const revSum = useMemo(() => sumRows(revenue), [revenue]);
   const expSum = useMemo(() => sumRows(expenseRows), [expenseRows]);
+  // 지출 안 탭(발주·직접입력 / 인력·협력사)의 몫 — 위 카드·진행 막대·지출 머리 합계가 이 탭을 따른다.
+  // 둘을 합쳐 보이면 발주 결제분이 얼마인지 읽을 수 없다 (2026-11-30 대표님 「발주 인력 금액이 상단에 합쳐져서 안나오게」)
+  const partGroups = expense.filter((g) => g.ns === expPart);
+  const partSum = sumRows(partGroups.flatMap((g) => g.lines));
+  const partLabel = (EXPENSE_PARTS.find(([v]) => v === expPart) || [])[1] || '';
   // 진행 막대는 보고 있는 탭 것만 센다 — 지출을 보는데 매출 미확정까지 세면 남은 수가 안 맞는다
-  const shown = tab === 'revenue' ? [revSum] : tab === 'expense' ? [expSum] : [revSum, expSum];
+  const shown = tab === 'revenue' ? [revSum] : tab === 'expense' ? [partSum] : [revSum, partSum];
   const totalCount = shown.reduce((a, x) => a + x.count, 0);
   const doneCount = shown.reduce((a, x) => a + x.confirmedCount, 0);
   const leftCount = totalCount - doneCount;
+  // 마감·차액은 탭과 상관없이 이 달 전부 — 매출 + 지출 두 구역
+  const allLeft = revSum.count - revSum.confirmedCount + expSum.count - expSum.confirmedCount;
 
   // ── 확정·금액 수정 ──────────────────────────────────────
   async function toggleConfirm(row) {
@@ -438,8 +445,8 @@ export default function MarginClosingPage() {
       return toast(`${month}월 마감 해제`, 'success');
     }
     const msg =
-      leftCount > 0
-        ? `미확정 ${leftCount}건이 합계에서 빠진 채로 마감됩니다. 그대로 진행할까요?`
+      allLeft > 0
+        ? `미확정 ${allLeft}건이 합계에서 빠진 채로 마감됩니다. 그대로 진행할까요?`
         : `${month}월을 마감할까요? 숫자가 고정됩니다.`;
     if (!(await confirm(msg))) return;
     await lockMonth(year, month, me);
@@ -597,9 +604,6 @@ export default function MarginClosingPage() {
       </div>
     </td>
   );
-
-  const partGroups = expense.filter((g) => g.ns === expPart);
-  const partSum = sumRows(partGroups.flatMap((g) => g.lines));
 
   // 지출 업체 폴더 한 개 — 발주·직접입력 / 인력·협력사 두 구역이 같이 쓴다
   const renderExpenseFolder = (g) => {
@@ -899,33 +903,33 @@ export default function MarginClosingPage() {
             />
             <MoneyCard
               label="지출"
-              note="확정분"
-              supply={expSum.confirmed}
+              note={`${partLabel} 확정분`}
+              supply={partSum.confirmed}
               hidden={tab === 'revenue'}
               sub={
                 <>
-                  업체 {expense.length}곳{expSum.pendingCount > 0 && <b> · 미확정 {expSum.pendingCount}건</b>}
+                  업체 {partGroups.length}곳{partSum.pendingCount > 0 && <b> · 미확정 {partSum.pendingCount}건</b>}
                 </>
               }
             />
             {/* 확정분만 세면 「아직 얼마가 더 남았나」를 알 수 없다 — 예정까지 더한 카드를 따로 세운다 */}
             <MoneyCard
               label="지출"
-              note="예정 포함"
-              supply={expSum.confirmed + expSum.pending}
+              note={`${partLabel} 예정 포함`}
+              supply={partSum.confirmed + partSum.pending}
               tone="wait"
               hidden={tab === 'revenue'}
-              sub={expSum.pendingCount > 0 ? `미확정 ${expSum.pendingCount}건 포함` : '모두 확정'}
+              sub={partSum.pendingCount > 0 ? `미확정 ${partSum.pendingCount}건 포함` : '모두 확정'}
             />
             {/* 차액은 매출에서 지출을 뺀 값이라 둘 다 보는 「전체」에서만 뜻이 있다 */}
             {/* 마이너스인데 초록이면 「좋다」로 읽힌다 — 부호에 색을 맞춘다 */}
             <MoneyCard
               label="차액"
-              note="매출 − 지출"
+              note="매출 − 지출 전체"
               supply={revSum.confirmed - expSum.confirmed}
               tone={revSum.confirmed - expSum.confirmed >= 0 ? 'good' : 'bad'}
               hidden={tab !== 'all'}
-              sub={leftCount > 0 ? `미확정 ${leftCount}건 제외` : '모두 확정'}
+              sub={allLeft > 0 ? `미확정 ${allLeft}건 제외` : '모두 확정'}
             />
           </div>
 
@@ -1027,9 +1031,11 @@ export default function MarginClosingPage() {
           <section className="mc-sec" hidden={tab === 'revenue'}>
             <div className="mc-sec-head">
               <h3>지출</h3>
-              <span className="mc-sec-n">업체에 줄 돈 · {expSum.count}건</span>
+              <span className="mc-sec-n">
+                {partLabel} · {partSum.count}건
+              </span>
               <div className="mc-sec-sp" />
-              <div className="mc-sec-total">{won(expSum.confirmed)}</div>
+              <div className="mc-sec-total">{won(partSum.confirmed)}</div>
             </div>
             {expenseRows.length === 0 ? (
               <EmptyState
