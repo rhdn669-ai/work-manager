@@ -26705,7 +26705,8 @@ a.lib-row-name:hover {
 }
 
 /* 도번은 말줄임 없이 끝까지 — 좁으면 하이픈 뒤에서 두 줄로 (2026-11-30 대표님 「도번 짤려서 안보임」, 세로 화면 D107-5… 잘림) */
-.pmat-table.no-fit td.pmat-drawing {
+/* .table td:not(...)x3 (0,4,1) 의 말줄임이 이겼던 것 — 세기를 (0,4,2) 로 (v197.3 실측) */
+.table.pmat-table.no-fit tbody td.pmat-drawing {
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
