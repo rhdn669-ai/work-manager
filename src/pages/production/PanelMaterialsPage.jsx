@@ -66,7 +66,6 @@ import { receivedQty, shortageOf, rowDone, boxKindComplete, boxSummary, isSkippe
 import { shortageSummary, unitShort } from '../../domain/shortagePrint';
 import { stockMoves } from '../../domain/stockSync';
 import { planBulkIn } from '../../domain/bulkIn';
-import { usesProjectGroups } from '../../domain/projectGroup';
 import { MADE, MADE_TYPE, isMade, inKindTab } from '../../domain/itemKind';
 import { localStamp } from '../../utils/printText';
 import { getToday, fmtShort } from '../../utils/dateUtils';
@@ -1024,8 +1023,34 @@ export default function PanelMaterialsPage({
   // ── 전체 입고 (2026-11-30 대표님 「재고 통에 수량이 있는 품목만 적용되는 전체 입고 버튼」) ──
   // 지금 보는 BOX·갈래 탭의 줄만, 통에 있는 만큼까지. 모자란 줄은 있는 만큼만 채우고 나머지는 부족으로 남긴다.
   // 사급은 고객사 몫만 쓴다(당사 몫 x). 통이 실값인 갈래만, 안셈·방향 밖·건너뜀·보라 띠 줄은 뺀다.
-  // 디에이치는 프로젝트 재고 분배가 따로 있어 이 단추를 두지 않는다.
+  // 디에이치도 둔다 — 줄 하나씩 체크할 때와 같은 통에서 같은 규칙으로 꺼낸다 (2026-11-30 대표님 디에이치 화면 「안보이는데?」)
   const [bulkPlan, setBulkPlan] = useState(null); // { list: [{ r, before, add }], left: 남는 줄 수 }
+  // 방금 한 전체 입고 — 같은 호기·BOX·갈래를 보는 동안 단추가 「전체 입고 취소」로 바뀐다
+  // (2026-11-30 대표님 「다시 누르면 들어간 수량 그대로 빠지는 … 전체입고 취소 버튼으로」)
+  const [lastBulk, setLastBulk] = useState(null); // { key, done: [{ r, b, after }] }
+  const bulkKey = `${panelId}|${box}|${supplyTab}`;
+  const bulkUndoable = lastBulk && lastBulk.key === bulkKey ? lastBulk : null;
+  // 넣은 만큼만 뺀다 — 그사이 손으로 고친 줄은 그 몫을 남긴다
+  const undoBulk = async (done) => {
+    setLastBulk(null);
+    let n = 0;
+    let fail = 0;
+    for (const x of done) {
+      const add = x.after - x.b;
+      try {
+        const { before, after } = await applyQty(x.r, x.after, (cur) => Math.max(0, cur - add), { quiet: true });
+        n += before - after;
+        if (before - after < add) fail += 1;
+      } catch {
+        fail += 1;
+      }
+    }
+    toast(
+      `전체 입고 취소 · ${n}개 통으로${fail ? ` · ${fail}줄은 그사이 바뀌어 일부만` : ''}`,
+      fail ? 'error' : 'success',
+      0,
+    );
+  };
   const bulkTargets = () =>
     shown.filter(
       (r) =>
@@ -1060,6 +1085,7 @@ export default function PanelMaterialsPage({
   };
   const runBulk = () => {
     const { list } = bulkPlan;
+    const key = bulkKey;
     setBulkPlan(null);
     // 모달은 닫고 뒤에서 — 결과만 알린다
     (async () => {
@@ -1079,6 +1105,7 @@ export default function PanelMaterialsPage({
         }
       }
       const n = done.reduce((a, x) => a + (x.after - x.b), 0);
+      if (done.length) setLastBulk({ key, done });
       toast({
         message: `전체 입고 ${done.length}줄 · ${n}개${lessThanPlanned ? ` · ${lessThanPlanned}줄은 통 부족으로 덜 채움` : ''}`,
         type: done.length ? 'success' : 'error',
@@ -1086,9 +1113,7 @@ export default function PanelMaterialsPage({
         action: done.length
           ? {
               label: '되돌리기',
-              onClick: async () => {
-                for (const x of done) await restoreOne(x.r, x.b, x.after)();
-              },
+              onClick: () => undoBulk(done),
             }
           : undefined,
       });
@@ -1681,8 +1706,23 @@ export default function PanelMaterialsPage({
         {!locked &&
           panel &&
           company &&
-          !usesProjectGroups(company) &&
-          (supplyTab === 'free' || ledgerOn(settings, company, supplyTab === MADE ? 'made' : 'paid')) && (
+          (supplyTab === 'free' || ledgerOn(settings, company, supplyTab === MADE ? 'made' : 'paid')) &&
+          (bulkUndoable ? (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline pmat-bulk-btn is-undo"
+              onClick={async () => {
+                const n = bulkUndoable.done.reduce((a, x) => a + (x.after - x.b), 0);
+                if (!(await confirm(`방금 넣은 ${bulkUndoable.done.length}줄 · ${n}개를 빼서 통으로 돌립니다.`)))
+                  return;
+                undoBulk(bulkUndoable.done);
+              }}
+              title="방금 한 전체 입고를 그대로 뺀다"
+            >
+              <Icon name="close" className="btn-ic" />
+              전체 입고 취소
+            </button>
+          ) : (
             <button
               type="button"
               className="btn btn-sm btn-outline pmat-bulk-btn"
@@ -1692,7 +1732,7 @@ export default function PanelMaterialsPage({
               <Icon name="check" className="btn-ic" />
               전체 입고
             </button>
-          )}
+          ))}
       </div>
 
       {/* 타입을 안 정한 호기는 M7H·T5391 전용 자재를 «둘 다» 보게 된다 — 같은 품목이 두 줄로
@@ -2894,29 +2934,25 @@ export default function PanelMaterialsPage({
             재고 통에서 <b>{bulkPlan.list.length}줄</b> 채움 · 다 차는 줄 {bulkPlan.full}
             {bulkPlan.left > 0 && <> · 통 부족으로 남는 줄 {bulkPlan.left}</>}
           </p>
-          <div className="table-scroll-x pmat-bulk-list">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>품명</th>
-                  <th>규격</th>
-                  <th className="num">필요</th>
-                  <th className="num">입고</th>
-                </tr>
-              </thead>
-              <tbody>
-                {bulkPlan.list.map(({ r, before, add }) => (
-                  <tr key={optKey(r)}>
-                    <td>{r.name}</td>
-                    <td>{r.spec}</td>
-                    <td className="num">{Number(r.qty) || 0}</td>
-                    <td className={`num${before + add < (Number(r.qty) || 0) ? ' text-danger' : ''}`}>
-                      {before} → {before + add}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          {/* 표 대신 두 줄 목록 — 좁은 창에서 규격 칸이 밀려 잘렸다 (2026-11-30 대표님 「모달 짤림」) */}
+          <div className="pmat-bulk-list">
+            <div className="pmat-bulk-row is-head">
+              <span>품명 · 규격</span>
+              <span className="num">필요</span>
+              <span className="num">입고</span>
+            </div>
+            {bulkPlan.list.map(({ r, before, add }) => (
+              <div className="pmat-bulk-row" key={optKey(r)}>
+                <span className="pmat-bulk-name">
+                  <b>{r.name}</b>
+                  {r.spec && <small>{r.spec}</small>}
+                </span>
+                <span className="num">{Number(r.qty) || 0}</span>
+                <span className={`num${before + add < (Number(r.qty) || 0) ? ' text-danger' : ''}`}>
+                  {before} → {before + add}
+                </span>
+              </div>
+            ))}
           </div>
           <div className="modal-actions">
             <button type="button" className="btn btn-outline" onClick={() => setBulkPlan(null)}>

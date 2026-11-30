@@ -26650,16 +26650,52 @@ a.lib-row-name:hover {
   margin: 0;
 }
 
-/* 전체 입고 미리보기 — 줄이 많아도 창 안에서 굴린다 (2026-11-30) */
+/* 전체 입고 미리보기 — 줄이 많아도 창 안에서 굴린다. 표 대신 두 줄 목록이라 좁은 창에서도 안 잘린다 (2026-11-30) */
 .pmat-bulk-list {
   max-height: 50vh;
   overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
 }
-.pmat-bulk-list td.num,
-.pmat-bulk-list th.num {
+.pmat-bulk-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px 76px;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.pmat-bulk-row.is-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-top: 0;
+  background: var(--bg-muted, #f2f4f7);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.pmat-bulk-row .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.pmat-bulk-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pmat-bulk-name b,
+.pmat-bulk-name small {
+  overflow-wrap: anywhere;
+}
+.pmat-bulk-name small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.pmat-boxes .pmat-bulk-btn.is-undo {
+  color: var(--danger, #c42a38);
+  border-color: currentColor;
 }
 
 /* 전체 입고 — BOX 칩 줄 오른쪽 끝 */
