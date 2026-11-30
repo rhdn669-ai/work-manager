@@ -904,7 +904,9 @@ export default function PanelMaterialsPage({
   noStockRef.current = noStock;
   // 판금도 통이 실값이면 같은 단추로 (2026-11-18 대표님 「디에이치 판넬 재고없이 입고버튼 생성」 — 판금 통을 실값으로 켠 뒤
   // 통이 비면 판금 체크가 막혔다)
-  const skipTake = (r) => noStockRef.current && ['free', 'made'].includes(stockKindOf(r));
+  // on — 누른 그 순간의 「재고 없이 입고」 값. 저장은 서버를 한 번 읽은 뒤에 돌아서, 그새 다음 호기로 넘어가면
+  // 단추가 꺼져 통(당사 몫까지)에서 꺼내 버렸다 (2026-11-30 대표님 「빨리 넘어가면 당사것을 자동으로 사용」)
+  const skipTake = (r, on = noStockRef.current) => on && ['free', 'made'].includes(stockKindOf(r));
   const madeLedger = !!company && ledgerOn(settings, company, 'made');
 
   // 줄마다 한 번에 하나씩 — 빨리 누르면 앞 저장이 화면에 오기 전에 다음 클릭이 «옛 값»으로 계산돼
@@ -920,15 +922,23 @@ export default function PanelMaterialsPage({
 
   /** 통과 줄을 함께 맞춘다 — 늘릴 때 통에 있는 만큼까지만. { before, after } 를 돌려준다.
    *  want 는 숫자이거나, 저장된 지금 값을 받아 목표를 정하는 함수(토글용) */
-  const applyQty = (r, before, want, opts = {}) => queued(r.id, () => applyQtyNow(r, before, want, opts));
+  const applyQty = (r, before, want, opts = {}) => {
+    const o = { noStock: noStockRef.current, ...opts }; // 누른 순간 값으로 굳힌다
+    return queued(r.id, () => applyQtyNow(r, before, want, o));
+  };
   // forceStock — 「전체 입고」는 「재고 없이 입고」가 켜져 있어도 늘 통에서 꺼낸다
-  const applyQtyNow = async (r, before, want, { quiet = false, forceStock = false } = {}) => {
+  const applyQtyNow = async (
+    r,
+    before,
+    want,
+    { quiet = false, forceStock = false, noStock: skipOn = noStockRef.current } = {},
+  ) => {
     const stored = (await getPanelMaterials(panelId))?.[boxOf(r)]?.[r.id];
     const b = Math.max(0, Number(stored?.qty ?? before) || 0);
     let after = Math.max(0, Number(typeof want === 'function' ? want(b) : want) || 0);
     const kind = stockKindOf(r);
     let split = null;
-    if (ledger(r) && after > b && (forceStock || !skipTake(r))) {
+    if (ledger(r) && after > b && (forceStock || !skipTake(r, skipOn))) {
       split = await getStockSplit(kind, company, r.itemId);
       const { qty: have, ours } = split;
       if (after - b > have) {
@@ -948,7 +958,7 @@ export default function PanelMaterialsPage({
     if (after === b) return { before: b, after: b };
     await setReceived(panelId, boxOf(r), r.id, after, by());
     // 방금 읽은 줄·통 값을 넘긴다 — 같은 줄 차례 안이라 다시 읽을 까닭이 없다 (2026-10-08 느려짐)
-    const synced = await syncStock(r, b, after, { stored: stored || {}, split, forceStock });
+    const synced = await syncStock(r, b, after, { stored: stored || {}, split, forceStock, noStock: skipOn });
     if (synced === false) {
       // 통을 못 맞췄으면 줄도 되돌린다 — 한쪽만 움직이면 그만큼이 장부에서 어긋난다
       await setReceived(panelId, boxOf(r), r.id, b, by());
@@ -974,7 +984,7 @@ export default function PanelMaterialsPage({
       // 재고 없이 입고 — 통은 그대로 두고 «통에서 온 몫»에만 올려 둔다. 그래야 나중에 빼면
       // 통에서 가져온 것과 똑같이 통으로 들어간다 (2026-10-15 대표님 「재고없이 입고 넣은것도 빼면
       // 재고통 가는것, 통에서 가져온것과 동일하게」)
-      if (d > 0 && !ctx.forceStock && skipTake(r)) {
+      if (d > 0 && !ctx.forceStock && skipTake(r, ctx.noStock ?? noStockRef.current)) {
         await setRowTallies(panelId, boxOf(r), r.id, { fromStock: kept + d, fromOurs: keptOurs });
         // 통 기록도 통을 거쳐 간 것과 똑같이 «들어옴 → 나감» 한 쌍 — 수량은 그대로 (2026-10-30 대표님)
         await noteDirectIntake(
