@@ -51,6 +51,7 @@ import { trashPurchase, restoreTrashItem } from '../../services/trashService';
 import { getBomProjects, getBomBySite, bomItemsForVariant } from '../../services/bomService';
 import { kindOf } from '../../domain/itemKind';
 import { recordPurchaseIntake, resolvePurchaseTong } from '../../services/stockIntake';
+import { keepReceiveFields } from '../../domain/receiveFields';
 import { subscribeStock } from '../../services/stockService';
 import { reservedByOthers } from '../../domain/stockReserve';
 import { ledgerOn } from '../../domain/stockLedger';
@@ -1265,7 +1266,12 @@ export default function PurchaseDetailPage() {
     const f = formRef.current;
     if (!f || !f.title?.trim() || !f.siteId) return;
     if (purchase?.status === 'settled' || purchase?.status === 'closed') return; // 결제완료·종결은 잠금
-    const lines = f.items.filter((ln) => (ln.name || '').trim());
+    // 입고 칸은 서버 값을 따른다 — 화면 줄은 방금 한 입고가 반영되기 전일 수 있다 (2026-12-03 대표님 「10개씩 두번」)
+    const srv = await getPurchaseById(id).catch(() => null);
+    const lines = keepReceiveFields(
+      f.items.filter((ln) => (ln.name || '').trim()),
+      srv?.items,
+    );
     const items = lines.map((ln) => ({
       ...ln, // itemId·입고수량(receivedQty)·입고일 등 기존 필드 보존
       qty: Number(ln.qty) || 0,
@@ -1365,11 +1371,12 @@ export default function PurchaseDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bomProjects, form.siteId, form.bomProjectId, form.setLots, isReadOnly]);
 
+  // 고친 것이 남아 있을 때만 저장한다 — 손대지 않았는데도 입고 창을 열 때마다 화면 줄 목록을 통째로 써서
+  // 앞서 한 입고를 덮었다 (2026-12-03 대표님 「10개씩 두번」)
   async function flushAutoSave() {
-    if (autoSaveRef.current) {
-      clearTimeout(autoSaveRef.current);
-      autoSaveRef.current = null;
-    }
+    if (!autoSaveRef.current) return;
+    clearTimeout(autoSaveRef.current);
+    autoSaveRef.current = null;
     await persistPO();
   }
 
@@ -1437,23 +1444,27 @@ export default function PurchaseDetailPage() {
 
   // 입고 처리 뒤 걸린 호기에 도급 자재를 자동 배분한다 (2026-09-05 대표님 안 B 4단계).
   // 배분은 백그라운드 — 실패해도 입고는 이미 끝났으니 알림만 남긴다.
+  const receivingRef = useRef(false); // 입고 단추 두 번 눌림 막기 — 서버가 느리면 창이 닫히기 전에 또 눌렸다
   async function submitReceive(e) {
     e.preventDefault();
-    if (!receiveModal) return;
+    if (!receiveModal || receivingRef.current) return;
+    receivingRef.current = true;
     try {
-      const prevItems = purchaseRef.current?.items || [];
       const res = await receivePurchaseLine(purchaseRef.current, receiveModal.lineIdx, {
         qty: receiveForm.qty,
         date: receiveForm.date,
         note: receiveForm.note,
         receivedBy: userProfile?.name || '',
       });
-      noteIntake(prevItems, res.items);
+      purchaseRef.current = { ...(purchaseRef.current || {}), items: res.items, status: res.status };
+      noteIntake(res.prevItems, res.items);
       setReceiveModal(null);
       await autoSettleAfterReceive(res.status);
       await loadData({ silent: true });
-    } catch {
-      toast('입고 실패. 다시 시도해 주세요', 'error');
+    } catch (err) {
+      toast(err?.message?.includes('발주서가 바뀌') ? err.message : '입고 실패. 다시 시도해 주세요', 'error', 0);
+    } finally {
+      receivingRef.current = false;
     }
   }
 
@@ -1493,14 +1504,14 @@ export default function PurchaseDetailPage() {
         : `잔여 ${remainingCount}개 라인을 동일 입고일로 일괄 입고 처리하시겠습니까?`;
     if (!(await confirm(msg))) return;
     try {
-      const prevItems = purchaseRef.current?.items || [];
       const res = await bulkReceivePurchase(purchaseRef.current, {
         mode,
         date: bulkForm.date,
         note: bulkForm.note,
         receivedBy: userProfile?.name || '',
       });
-      noteIntake(prevItems, res.items);
+      purchaseRef.current = { ...(purchaseRef.current || {}), items: res.items, status: res.status };
+      noteIntake(res.prevItems, res.items);
       setBulkModal(null);
       await autoSettleAfterReceive(res.status);
       await loadData({ silent: true });
@@ -1513,14 +1524,14 @@ export default function PurchaseDetailPage() {
     await flushAutoSave();
     if (!(await confirm('이 라인의 입고 기록을 취소할까요?'))) return;
     try {
-      const prevItems = purchaseRef.current?.items || [];
       const res = await receivePurchaseLine(purchaseRef.current, lineIdx, {
         qty: 0,
         date: null,
         note: '',
         receivedBy: '',
       });
-      noteIntake(prevItems, res.items);
+      purchaseRef.current = { ...(purchaseRef.current || {}), items: res.items, status: res.status };
+      noteIntake(res.prevItems, res.items);
       await loadData({ silent: true });
     } catch {
       toast('입고 취소 실패. 다시 시도해 주세요', 'error');

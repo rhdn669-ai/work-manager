@@ -766,7 +766,16 @@ export async function saveFactories(factories) {
 
 // 일괄 입고 — 잔여 수량 있는 모든 라인을 동일 일자/메모로 입고 처리
 // mode: 'remaining' (잔여만큼만 입고, 발주 수량은 그대로) | 'close-as-is' (현재 입고 수량으로 발주 수량 정정 후 종결)
-export async function bulkReceivePurchase(purchase, info) {
+// 입고는 늘 서버의 지금 줄 목록 위에 얹는다 — 화면이 들고 있던 목록은 앞 입고가 반영되기 전일 수 있다.
+// 그 옛 목록을 통째로 써서 앞 줄 입고가 지워지고, 다시 입고해 통에 두 번 들어갔다 (2026-12-03 대표님 「10개인데 10개씩 두번」)
+async function freshPurchase(purchase) {
+  const snap = await getDoc(doc(db, 'purchases', purchase.id));
+  return snap.exists() ? { ...purchase, ...snap.data(), id: purchase.id } : purchase;
+}
+
+export async function bulkReceivePurchase(client, info) {
+  const purchase = await freshPurchase(client);
+  const prevItems = Array.isArray(purchase.items) ? purchase.items : [];
   const items = Array.isArray(purchase.items) ? [...purchase.items] : [];
   if (items.length === 0) throw new Error('입고할 품목이 없습니다.');
   const mode = info.mode || 'remaining';
@@ -819,15 +828,21 @@ export async function bulkReceivePurchase(purchase, info) {
     extra.receiveNote = note;
   }
   await updateDoc(doc(db, 'purchases', purchase.id), extra);
-  return { items: next, status: nextStatus };
+  return { prevItems, items: next, status: nextStatus };
 }
 
 // 라인별 입고 처리 — qty/입고일/메모를 해당 라인에 기록, 발주 상태는 자동 계산
 // lineIdx: items 배열 인덱스, info: { qty, date 'YYYY-MM-DD', note, receivedBy }
-export async function receivePurchaseLine(purchase, lineIdx, info) {
-  const items = Array.isArray(purchase.items) ? [...purchase.items] : [];
+export async function receivePurchaseLine(client, lineIdx, info) {
+  const purchase = await freshPurchase(client);
+  const prevItems = Array.isArray(purchase.items) ? purchase.items : [];
+  const items = [...prevItems];
   if (lineIdx < 0 || lineIdx >= items.length) throw new Error('잘못된 라인 인덱스');
   const cur = items[lineIdx];
+  // 화면에서 고른 줄과 서버의 그 자리 줄이 다르면(그새 줄이 지워지거나 끼워짐) 엉뚱한 줄에 입고하지 않는다
+  const want = client?.items?.[lineIdx];
+  if (want && (want.itemId || '') !== (cur.itemId || ''))
+    throw new Error('발주서가 바뀌었습니다. 새로 고친 뒤 다시 입고해 주세요');
   const receivedQty = Math.max(0, Number(info.qty) || 0);
   const lineQty = Number(cur.qty) || 0;
   if (receivedQty > lineQty) throw new Error(`입고 수량(${receivedQty})이 발주 수량(${lineQty})을 초과합니다.`);
@@ -846,7 +861,7 @@ export async function receivePurchaseLine(purchase, lineIdx, info) {
     extra.receivedBy = info.receivedBy || purchase.receivedBy || '';
   }
   await updateDoc(doc(db, 'purchases', purchase.id), extra);
-  return { items, status: nextStatus };
+  return { prevItems, items, status: nextStatus };
 }
 
 // 정산 — 구매 금액을 귀속 프로젝트의 지출로 등록하고 status='settled' 처리
