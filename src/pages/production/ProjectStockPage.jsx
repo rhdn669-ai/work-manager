@@ -97,13 +97,15 @@ export default function ProjectStockPage({ company }) {
   useEffect(() => subscribePurchaseItems(setMaster), []);
   const masterMap = useMemo(() => Object.fromEntries(master.map((m) => [m.id, m])), [master]);
   const catOf = (r) => masterMap[r.itemId]?.category || r.category || '';
+  // 도번 — 품목 마스터 우선 (BOM 줄에 도번이 빈 품목이 있다). IOPN 번호로 대신 채우지 않는다 (2026-12-04)
+  const drawOf = (r) => masterMap[r.itemId]?.drawingNo || r.drawingNo || '';
   // 비고 — 프로젝트 × 품목. 그 갈래 통 문서의 groupMemo[프로젝트] (사급 → 사급 통, 판금 → 판금 통)
   const memoOf = (r) => stockOf[r.itemId]?.groupMemo?.[pick] || '';
   const saveMemo = (r, v) =>
     setGroupMemo(
       isMadeKind ? 'paid' : 'free',
       company,
-      { itemId: r.itemId, code: r.code, name: r.name, spec: r.spec, unit: r.unit, drawingNo: r.drawingNo },
+      { itemId: r.itemId, code: r.code, name: r.name, spec: r.spec, unit: r.unit, drawingNo: drawOf(r) },
       pick,
       v,
       { by: me },
@@ -345,7 +347,7 @@ export default function ProjectStockPage({ company }) {
     const k = q.trim().toLowerCase();
     const hit = (r) =>
       !k ||
-      [r.drawingNo, r.code, r.name, r.spec, catOf(r)].some((v) =>
+      [drawOf(r), r.code, r.name, r.spec, catOf(r)].some((v) =>
         String(v || '')
           .toLowerCase()
           .includes(k),
@@ -426,7 +428,7 @@ export default function ProjectStockPage({ company }) {
           name: s.name || r.name,
           spec: s.spec || r.spec,
           unit: s.unit || r.unit,
-          drawingNo: s.drawingNo || r.drawingNo,
+          drawingNo: s.drawingNo || drawOf(r),
         },
         n,
         me,
@@ -542,7 +544,7 @@ export default function ProjectStockPage({ company }) {
         i += 1;
         rows.push([
           i,
-          r.drawingNo || r.code,
+          drawOf(r),
           r.also.length ? `${r.name} (공용 BOX: ${r.also.join(' · ')})` : r.name,
           r.spec,
           r.need,
@@ -1082,7 +1084,7 @@ export default function ProjectStockPage({ company }) {
                         className={r.need > 0 ? (short === 0 ? 'is-done' : got > 0 ? 'is-lack' : '') : ''}
                       >
                         <td className="col-no">{i + 1}</td>
-                        <td>{r.drawingNo || r.code}</td>
+                        <td>{drawOf(r)}</td>
                         <td>
                           {r.name}
                           {r.also.length > 0 && <em className="pstock-also">공용 BOX: {r.also.join(' · ')}</em>}
