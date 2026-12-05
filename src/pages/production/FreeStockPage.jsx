@@ -369,19 +369,24 @@ export default function FreeStockPage({ company }) {
       { header: '보유수량', width: 12, num: true },
     ];
     const rows = [];
+    // No 는 BOX 가 바뀌어도 이어서 — 프로젝트 재고 엑셀과 같게 (2026-12-05 엑셀 점검 D)
+    let no = 0;
     for (const g of shownGroups) {
       const list = orderRows(g.rows, order[g.box]).filter((r) => !byDay || inSum(r, dr) > 0);
       if (list.length === 0) continue;
       rows.push({ group: `${g.box} · ${list.length}품목` });
-      list.forEach((r, i) =>
-        rows.push([i + 1, r.drawingNo, r.name, r.spec, r.perOne, ...(byDay ? [inSum(r, dr)] : []), r.main]),
-      );
+      for (const r of list)
+        rows.push([(no += 1), r.drawingNo, r.name, r.spec, r.perOne, ...(byDay ? [inSum(r, dr)] : []), r.main]);
     }
     const box = boxTab === ALL_BOX ? '' : ` ${boxTab}`;
     const dot = (d) => d.replace(/-/g, '.');
     const when = byDay ? `입고 ${dot(dr.from)}${dr.to !== dr.from ? `~${dot(dr.to)}` : ''}` : getToday();
     try {
-      await exportXlsx(`${company} 사급재고 ${side}${box} ${when}`, columns, rows, { sheet: `${company} 사급` });
+      await exportXlsx(`${company} 사급재고 ${side}${box} ${when}`, columns, rows, {
+        sheet: `${company} 사급`,
+        grid: true, // 앱 엑셀 공통 모양 (엑셀 점검 A)
+        stickyCols: 3,
+      });
     } catch (err) {
       console.error(err);
       toast('엑셀 파일 생성 실패', 'error', 0);

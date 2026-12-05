@@ -29,6 +29,7 @@ import { projectGroupsOf } from '../../domain/projectGroup';
 import {
   groupItems,
   groupItemsByBox,
+  periodIn,
   groupTally,
   groupAvail,
   groupLeft,
@@ -474,26 +475,40 @@ export default function ProjectStockPage({ company }) {
   };
 
   // 엑셀 — 지금 보이는 표 그대로 (2026-11-13 대표님 「사급재고 프로젝트재고 엑셀로 내보내기」)
-  const xlsx = (name, columns, rows) =>
-    exportXlsx(`${company} 프로젝트재고 ${name} ${getToday()}`, columns, rows, { sheet: name }).catch((err) => {
+  // 모양은 앱 엑셀 공통(칸선·가운데 머리·왼쪽 고정)으로 (2026-12-05 엑셀 점검 A)
+  const xlsx = (name, columns, rows, opt = {}) =>
+    exportXlsx(`${company} 프로젝트재고 ${name} ${getToday()}`, columns, rows, {
+      sheet: opt.sheet || name,
+      grid: true,
+      stickyCols: opt.stickyCols ?? 0,
+    }).catch((err) => {
       console.error(err);
       toast('엑셀 파일 생성 실패', 'error', 0);
     });
+  const lack = (need, got) => (need > 0 && got < need ? { v: got || '', alert: true } : got || '');
+  const shortCell = (need, got) => (need > got ? { v: need - got, alert: true } : '');
   // 첫 화면 — 프로젝트 줄 + 호기 줄 × BOX 미입고
   const downloadOverview = () => {
     const columns = [
       { header: '프로젝트 · 호기', width: 26 },
       { header: '자재 입고예정', width: 12 },
-      ...viewCols.map((c) => ({ header: c.box, width: 12, num: true })),
-      { header: '합계', width: 12, num: true },
+      ...viewCols.map((c) => ({ header: c.box, width: 10, num: true })),
+      { header: '합계', width: 10, num: true },
     ];
     const sumOf = (m) => Object.values(m || {}).reduce((a, n) => a + n, 0);
     const rows = [];
     for (const g of sheet.projs) {
       const vis = g.panels.filter((x) => seen(x.panel));
       if (vis.length === 0) continue;
-      const gs = sumOfKind(g);
-      rows.push([`${g.group} (${g.panels.length}대)`, '', ...viewCols.map((c) => gs[c.box] || ''), sumOf(gs) || '']);
+      // 프로젝트 줄 합계도 아래에 나오는 호기만으로 — 숨긴 호기를 세면 아래 줄 합과 안 맞았다 (엑셀 점검 E)
+      const gs = {};
+      for (const x of vis)
+        for (const [b, n] of Object.entries((x.short && shortOfKind(x)) || {})) gs[b] = (gs[b] || 0) + n;
+      const hid = g.panels.length - vis.length;
+      rows.push({
+        group: `${g.group} (${vis.length}대${hid ? ` · 숨김 ${hid}` : ''})`,
+        cells: ['', ...viewCols.map((c) => gs[c.box] || ''), sumOf(gs) || ''],
+      });
       for (const x of vis) {
         const p = x.panel;
         const m = x.short ? shortOfKind(x) : null;
@@ -506,21 +521,21 @@ export default function ProjectStockPage({ company }) {
         ]);
       }
     }
-    xlsx(isMadeKind ? '전체 판금' : '전체', columns, rows);
+    xlsx(isMadeKind ? '전체 판금' : '전체', columns, rows, { stickyCols: 1 });
   };
   // 프로젝트를 고른 화면 — 품목 표 (BOX 탭·찾기·전체/부족/완료가 걸린 그대로)
   // 입고일 고르기 — 「전체」 또는 그날 들어온 품목만 (2026-11-27 대표님 「자재 엑셀 출력에 입고일 선택해서 출력」)
-  const inDay = (r) => (coveredOf(r) > 0 && r.inAt ? String(r.inAt).slice(0, 10) : '');
   const [xlsxDlg, setXlsxDlg] = useState(null); // null | { from, to: 프로젝트, dFrom, dTo: 'YYYY-MM-DD' }
   // 입고일 범위 — 고른 범위가 «있는 날 전부»면 거르지 않는다 (아직 안 들어온 품목도 나간다)
   const inRange = (d, dr) => !dr || (d && d >= dr.from && d <= dr.to);
-  // 아무 프로젝트의 품목 — 필요·입고(호기 체크 + 프로젝트로 받아 안 나눈 몫)·입고일. 위 items 와 같은 셈
+  // 아무 프로젝트의 품목 — 필요·입고(호기 체크 + 프로젝트로 받아 안 나눈 몫)·입고일·비고. 위 items 와 같은 셈
   const projItems = (g) =>
     groupItems(g.panels.map(entryOf), rowPick).map((it) => {
       const t = groupTally(stockOf[it.itemId]?.log, g.group);
-      const covered = it.got + Math.max(0, t.in - t.out);
+      const left = Math.max(0, t.in - t.out);
+      const covered = it.got + left;
       const inAt = [it.at, t.inAt ? formatDate(t.inAt) : ''].sort().pop() || '';
-      return { ...it, covered, day: covered > 0 && inAt ? String(inAt).slice(0, 10) : '' };
+      return { ...it, left, inAt, covered, day: covered > 0 && inAt ? String(inAt).slice(0, 10) : '' };
     });
   const xlsxProjs = (d) => {
     const i = groups.findIndex((g) => g.group === d.from);
@@ -534,24 +549,46 @@ export default function ProjectStockPage({ company }) {
   };
   const dayRangeOf = (d, days) =>
     days.length && (d.dFrom !== days[0] || d.dTo !== days[days.length - 1]) ? { from: d.dFrom, to: d.dTo } : null;
-  const downloadItems = (dr = null) => {
+  // 다른 프로젝트 하나 — 화면 「전체」 탭과 같은 꼴(BOX 구분줄 · 한 품목은 처음 BOX 아래 한 번) (엑셀 점검 F)
+  const boxGroupsOf = (g) => {
+    const byId = new Map(projItems(g).map((it) => [it.itemId, it]));
+    const at = (b) => (BOX_ORDER.includes(b) ? BOX_ORDER.indexOf(b) : 99);
+    const sorted = groupItemsByBox(g.panels.map(entryOf), rowPick).sort((x, y) => at(x.box) - at(y.box));
+    const boxesOf = new Map();
+    for (const bg of sorted) for (const r of bg.rows) boxesOf.set(r.itemId, [...(boxesOf.get(r.itemId) || []), bg.box]);
+    const placed = new Set();
+    return sorted
+      .map((bg) => ({
+        box: bg.box,
+        rows: bg.rows
+          .filter((r) => !placed.has(r.itemId) && placed.add(r.itemId))
+          .map((r) => ({ ...byId.get(r.itemId), also: boxesOf.get(r.itemId).filter((b) => b !== bg.box) })),
+      }))
+      .filter((bg) => bg.rows.length > 0);
+  };
+  const downloadItems = (g, dr = null) => {
+    const mine = g.group === group;
+    const src = mine ? shownGroups : boxGroupsOf(g);
+    const per = dr ? periodIn(g.panels.map(entryOf), stockOf, g.group, dr, rowPick) : null;
     const columns = [
-      { header: 'No', width: 6, num: true },
-      { header: '도번', width: 18 },
+      { header: 'No', width: 5, num: true },
+      { header: '도번', width: 16 },
       { header: '품명', width: 24, wrap: true },
-      { header: '규격', width: 34, wrap: true },
-      { header: '필요', num: true },
-      { header: '입고', num: true },
-      { header: '입고일', width: 12 },
-      { header: '부족', num: true },
-      { header: '비고', width: 24, wrap: true },
+      { header: '규격', width: 30, wrap: true },
+      { header: '필요', width: 7, num: true },
+      { header: '입고', width: 7, num: true },
+      // 고른 기간에 들어온 수 — 「입고」는 지금까지 전체 (엑셀 점검 B)
+      ...(per ? [{ header: '기간 입고', width: 9, num: true }] : []),
+      { header: '입고일', width: 13 },
+      { header: '부족', width: 7, num: true },
+      { header: '비고', width: 22, wrap: true },
     ];
     const rows = [];
     let i = 0;
-    for (const g of shownGroups) {
-      const gRows = g.rows.filter((r) => inRange(inDay(r), dr));
+    for (const bg of src) {
+      const gRows = bg.rows.filter((r) => inRange(coveredOf(r) > 0 && r.inAt ? String(r.inAt).slice(0, 10) : '', dr));
       if (gRows.length === 0) continue;
-      rows.push({ group: `${g.box} · ${gRows.length}품목` });
+      rows.push({ group: `${bg.box} · ${gRows.length}품목` });
       for (const r of gRows) {
         const got = coveredOf(r);
         i += 1;
@@ -561,20 +598,22 @@ export default function ProjectStockPage({ company }) {
           r.also.length ? `${r.name} (공용 BOX: ${r.also.join(' · ')})` : r.name,
           r.spec,
           r.need,
-          got,
+          lack(r.need, got),
+          ...(per ? [per.get(r.itemId) || ''] : []),
           got > 0 ? fmtLong(r.inAt, '') : '',
-          Math.max(0, r.need - got) || '',
-          memoOf(r),
+          shortCell(r.need, got),
+          stockOf[r.itemId]?.groupMemo?.[g.group] || '',
         ]);
       }
     }
-    const name = `${group}${isMadeKind ? ' 판금' : ''}${dr ? ` 입고 ${fmtLong(dr.from)}~${fmtLong(dr.to)}` : ''}`;
-    xlsx(boxTab === '전체' ? name : `${name} ${boxTab}`, columns, rows);
+    const name = `${g.group}${isMadeKind ? ' 판금' : ''}${dr ? ` 입고 ${fmtLong(dr.from)}~${fmtLong(dr.to)}` : ''}`;
+    xlsx(mine && boxTab !== '전체' ? `${name} ${boxTab}` : name, columns, rows, { stickyCols: 3 });
   };
   // 프로젝트별 수량표 — 품목 한 줄 × 고른 프로젝트마다 필요 수량 (2026-12-05 대표님 「프로젝트 선택하면 품목별 수량
   // 사진처럼」 · 행 레이블(구매처) 뺌). 자재/판금 갈래는 지금 화면 그대로
   const downloadMatrix = (chosen, dr) => {
     const byItem = new Map();
+    const pers = dr ? chosen.map((g) => periodIn(g.panels.map(entryOf), stockOf, g.group, dr, rowPick)) : null;
     chosen.forEach((g, gi) => {
       for (const it of projItems(g)) {
         const row = byItem.get(it.itemId) || {
@@ -594,39 +633,37 @@ export default function ProjectStockPage({ company }) {
       .filter((r) => r.hit && sum(r.need) > 0)
       .sort((x, y) => (drawOf(x) || '힣').localeCompare(drawOf(y) || '힣', 'ko'));
     // 보기 좋게 (2026-12-05 대표님 「좀더 보기좋게」) — 두 줄 머리(프로젝트 이름 아래 필요·입고), 칸선,
-    // 프로젝트마다 진한 경계선, 모자란 입고는 빨강, 왼쪽 품목 칸 고정
+    // 프로젝트마다 진한 경계선, 모자란 입고는 빨강, 왼쪽 품목 칸 고정. 기간을 고르면 «기간» 칸이 붙는다 (엑셀 점검 C)
     const columns = [
       { header: 'No', width: 5, num: true },
       { header: '품목코드', width: 14 },
       { header: '품목명', width: 34 },
       { header: '필요', width: 7, num: true, group: '합계', edge: true },
       { header: '입고', width: 7, num: true, group: '합계' },
+      ...(pers ? [{ header: '기간', width: 7, num: true, group: '합계' }] : []),
       { header: '부족', width: 7, num: true, group: '합계' },
       ...chosen.flatMap((g) => [
         { header: '필요', width: 7, num: true, group: g.group, edge: true },
         { header: '입고', width: 7, num: true, group: g.group },
+        ...(pers ? [{ header: '기간', width: 7, num: true, group: g.group }] : []),
       ]),
     ];
-    const lack = (need, got) => (need > 0 && got < need ? { v: got || '', alert: true } : got || '');
-    const rows = list.map((r, i) => [
-      i + 1,
-      drawOf(r),
-      r.spec && r.spec !== r.name ? `${r.name};${r.spec}` : r.name,
-      sum(r.need),
-      lack(sum(r.need), sum(r.got)),
-      sum(r.need) > sum(r.got) ? { v: sum(r.need) - sum(r.got), alert: true } : '',
-      ...r.need.flatMap((n, k) => [n || '', lack(n, r.got[k])]),
-    ]);
+    const rows = list.map((r, i) => {
+      const pk = pers ? pers.map((m) => m.get(r.itemId) || 0) : [];
+      return [
+        i + 1,
+        drawOf(r),
+        r.spec && r.spec !== r.name ? `${r.name};${r.spec}` : r.name,
+        sum(r.need),
+        lack(sum(r.need), sum(r.got)),
+        ...(pers ? [sum(pk) || ''] : []),
+        shortCell(sum(r.need), sum(r.got)),
+        ...r.need.flatMap((n, k) => [n || '', lack(n, r.got[k]), ...(pers ? [pk[k] || ''] : [])]),
+      ];
+    });
     const range = `${chosen[0].group}~${chosen[chosen.length - 1].group}`;
     const when = dr ? ` 입고 ${fmtLong(dr.from)}~${fmtLong(dr.to)}` : '';
-    exportXlsx(`${company} 프로젝트재고 ${range}${isMadeKind ? ' 판금' : ''}${when} ${getToday()}`, columns, rows, {
-      sheet: '프로젝트별 수량',
-      grid: true,
-      stickyCols: 3,
-    }).catch((err) => {
-      console.error(err);
-      toast('엑셀 파일 생성 실패', 'error', 0);
-    });
+    xlsx(`${range}${isMadeKind ? ' 판금' : ''}${when}`, columns, rows, { sheet: '프로젝트별 수량', stickyCols: 3 });
   };
   const xlsxBtn = (onClick, disabled, label = '엑셀') => (
     <button
@@ -1272,7 +1309,7 @@ export default function ProjectStockPage({ company }) {
           const projs = xlsxProjs(xlsxDlg);
           const days = xlsxDays(xlsxDlg);
           const dr = dayRangeOf(xlsxDlg, days);
-          const single = projs.length === 1 && projs[0].group === group;
+          const single = projs.length === 1;
           const dayOpts = days.map((d) => ({ value: d, label: fmtLong(d) }));
           return (
             <Modal isOpen onClose={() => setXlsxDlg(null)} title="엑셀 출력">
@@ -1280,7 +1317,7 @@ export default function ProjectStockPage({ company }) {
                 onSubmit={(e) => {
                   e.preventDefault();
                   setXlsxDlg(null);
-                  if (single) downloadItems(dr);
+                  if (single) downloadItems(projs[0], dr);
                   else downloadMatrix(projs, dr);
                 }}
               >

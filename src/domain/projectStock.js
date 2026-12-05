@@ -219,3 +219,46 @@ export function boxShortOf(rows, mats, pick = isGroupRow) {
   }
   return out;
 }
+
+/**
+ * 기간 입고 — 고른 날짜 범위(dr: { from, to } 'YYYY-MM-DD')에 이 프로젝트로 들어온 수, 품목마다
+ * (2026-12-05 대표님 엑셀 점검 「입고일 범위를 좁혀도 입고 칸은 전체」).
+ * = 프로젝트로 받은 수(통 기록 in) + 호기 체크로 바로 들어간 수 − 통에서 호기로 나눈 수(분배 out, 이중 셈 방지)
+ * 호기 체크는 줄마다 마지막 날짜만 남아 그 날짜로 센다.
+ */
+export function periodIn(list, stockOf, group, dr, pick = isGroupRow) {
+  // 시각이 붙은 기록은 이 기기 시간대 날짜로 (한국 오전 9시 전 기록이 전날로 밀리지 않게)
+  const dayOf = (at) => {
+    const s = atText(at);
+    if (s.length <= 10) return s;
+    const t = new Date(s);
+    return Number.isNaN(t.getTime()) ? s.slice(0, 10) : t.toLocaleDateString('sv-SE');
+  };
+  const inR = (at) => {
+    const d = dayOf(at);
+    return !!d && d >= dr.from && d <= dr.to;
+  };
+  const out = new Map();
+  const add = (id, n) => out.set(id, (out.get(id) || 0) + n);
+  for (const { rows, mats } of list || []) {
+    for (const r of rows || []) {
+      if (!pick(r)) continue;
+      const rec = mats?.[r.box] || {};
+      if (isSkipped(rec, r.id)) continue;
+      const q = Math.max(0, receivedQty(rec, r.id));
+      if (q > 0 && inR(rec?.[r.id]?.at)) add(r.itemId, q);
+      if (!out.has(r.itemId)) out.set(r.itemId, 0);
+    }
+  }
+  for (const id of out.keys()) {
+    for (const l of stockOf?.[id]?.log || []) {
+      if (!l || l.group !== group || !inR(l.at)) continue;
+      const n = Math.max(0, Number(l.n) || 0);
+      if (l.kind === 'in') add(id, n);
+      else if (l.kind === 'out') add(id, -n);
+      else if (l.kind === 'back') add(id, n);
+    }
+  }
+  for (const [id, n] of out) out.set(id, Math.max(0, n));
+  return out;
+}

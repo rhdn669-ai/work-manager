@@ -49,9 +49,15 @@ export async function exportXlsx(fileName, columns, rows, { sheet = '시트1', g
   }
   const body = rows.map((r) =>
     r && !Array.isArray(r) && r.group != null
-      ? [
-          { value: String(r.group), fontWeight: 'bold', backgroundColor: '#F2F4F7' },
-          ...columns.slice(1).map(() => ({ value: '', backgroundColor: '#F2F4F7' })),
+      ? // 구분줄 — 이름 한 칸 + (cells 를 주면) 나머지 칸에 합계 같은 값
+        [
+          { value: String(r.group), fontWeight: 'bold', backgroundColor: '#F2F4F7', ...line },
+          ...columns.slice(1).map((c, i) => {
+            const v = r.cells?.[i];
+            const base = { backgroundColor: '#F2F4F7', fontWeight: 'bold', ...line, ...edge(c) };
+            if (c.num && typeof v === 'number') return { value: v, type: Number, format: numFormat(v), ...base };
+            return { value: v == null ? '' : String(v), ...base };
+          }),
         ]
       : columns.map((c, i) => cell(r[i], c, { ...line, ...edge(c) })),
   );
@@ -70,9 +76,12 @@ function cell(raw, c, style = {}) {
   // 칸선이 있는 표는 빈 칸도 선을 그린다
   if (v == null || v === '') return Object.keys(style).length || alert ? { value: '', ...style, ...mark } : null;
   if (c.num && typeof v === 'number' && Number.isFinite(v))
-    return { value: v, type: Number, format: '#,##0', ...style, ...mark };
+    return { value: v, type: Number, format: numFormat(v), ...style, ...mark };
   return { value: String(v), type: String, wrap: !!c.wrap, ...style, ...mark };
 }
+
+// 정수는 1,234 · 소수는 소수점까지 (16.5 가 17 로 보이던 것 — 엑셀 점검 G)
+const numFormat = (v) => (Number.isInteger(v) ? '#,##0' : '#,##0.##');
 
 // 시트 이름은 31자, : \ / ? * [ ] 를 못 쓴다
 const safeSheetName = (s) =>
