@@ -588,7 +588,7 @@ export default function ProjectStockPage({ company }) {
     ]);
     xlsx(`프로젝트별 수량${isMadeKind ? ' 판금' : ''}`, columns, rows);
   };
-  const xlsxBtn = (onClick, disabled) => (
+  const xlsxBtn = (onClick, disabled, label = '엑셀') => (
     <button
       type="button"
       className="btn btn-outline btn-sm"
@@ -597,7 +597,7 @@ export default function ProjectStockPage({ company }) {
       title="현재 표를 엑셀로 내려받기"
     >
       <Icon name="download" className="btn-ic" />
-      엑셀
+      {label}
     </button>
   );
 
@@ -949,7 +949,13 @@ export default function ProjectStockPage({ company }) {
         <button type="button" className="btn btn-outline btn-sm pstock-dist" onClick={() => setShowGroups(true)}>
           프로젝트 입력
         </button>
-        {xlsxBtn(() => setXlsxDlg({ date: 'all', projs: [] }), loading || shownGroups.length === 0)}
+        {/* 출력 버튼 두 개로 분리 (2026-12-05 대표님 「출력 버튼 자체를 분리」) */}
+        {xlsxBtn(
+          () => setXlsxDlg({ type: 'date', date: 'all', projs: [] }),
+          loading || shownGroups.length === 0,
+          '입고일 엑셀',
+        )}
+        {xlsxBtn(() => setXlsxDlg({ type: 'proj', date: 'all', projs: [group] }), loading, '프로젝트 엑셀')}
         <button
           type="button"
           className="btn btn-primary btn-sm"
@@ -1221,41 +1227,48 @@ export default function ProjectStockPage({ company }) {
       )}
 
       {xlsxDlg && (
-        <Modal isOpen onClose={() => setXlsxDlg(null)} title="엑셀 출력">
+        <Modal
+          isOpen
+          onClose={() => setXlsxDlg(null)}
+          title={xlsxDlg.type === 'proj' ? '프로젝트별 수량 엑셀' : '입고일 엑셀'}
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const { date: d, projs } = xlsxDlg;
+              const { type, date: d, projs } = xlsxDlg;
+              if (type === 'proj' && projs.length === 0) return;
               setXlsxDlg(null);
-              if (projs.length) downloadMatrix(projs);
+              if (type === 'proj') downloadMatrix(projs);
               else downloadItems(d);
             }}
           >
-            <div className="form-group">
-              <label>프로젝트별 수량표</label>
-              <div className="xlsx-proj-pick">
-                {groups.map((g) => {
-                  const on = xlsxDlg.projs.includes(g.group);
-                  return (
-                    <button
-                      key={g.group}
-                      type="button"
-                      className={`filter-chip${on ? ' on' : ''}`}
-                      aria-pressed={on}
-                      onClick={() =>
-                        setXlsxDlg((d) => ({
-                          ...d,
-                          projs: on ? d.projs.filter((x) => x !== g.group) : [...d.projs, g.group],
-                        }))
-                      }
-                    >
-                      {g.group}
-                    </button>
-                  );
-                })}
+            {xlsxDlg.type === 'proj' && (
+              <div className="form-group">
+                <label>프로젝트</label>
+                <div className="xlsx-proj-pick">
+                  {groups.map((g) => {
+                    const on = xlsxDlg.projs.includes(g.group);
+                    return (
+                      <button
+                        key={g.group}
+                        type="button"
+                        className={`filter-chip${on ? ' on' : ''}`}
+                        aria-pressed={on}
+                        onClick={() =>
+                          setXlsxDlg((d) => ({
+                            ...d,
+                            projs: on ? d.projs.filter((x) => x !== g.group) : [...d.projs, g.group],
+                          }))
+                        }
+                      >
+                        {g.group}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-            {xlsxDlg.projs.length === 0 && (
+            )}
+            {xlsxDlg.type === 'date' && (
               <div className="form-group">
                 <label>입고일</label>
                 <Select
@@ -1270,7 +1283,11 @@ export default function ProjectStockPage({ company }) {
               <button type="button" className="btn btn-outline" onClick={() => setXlsxDlg(null)}>
                 취소
               </button>
-              <button type="submit" className="btn btn-primary">
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={xlsxDlg.type === 'proj' && xlsxDlg.projs.length === 0}
+              >
                 <Icon name="download" className="btn-ic" />
                 내려받기
               </button>
