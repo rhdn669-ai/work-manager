@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
 import Modal from '../../components/common/Modal';
 import Select from '../../components/common/Select';
+import RangeSelect from '../../components/common/RangeSelect';
 import ViewSwitch from '../../components/common/ViewSwitch';
 import GroupImportModal from './GroupImportModal';
 import { useAuth } from '../../contexts/useAuth';
@@ -510,18 +511,30 @@ export default function ProjectStockPage({ company }) {
   // 프로젝트를 고른 화면 — 품목 표 (BOX 탭·찾기·전체/부족/완료가 걸린 그대로)
   // 입고일 고르기 — 「전체」 또는 그날 들어온 품목만 (2026-11-27 대표님 「자재 엑셀 출력에 입고일 선택해서 출력」)
   const inDay = (r) => (coveredOf(r) > 0 && r.inAt ? String(r.inAt).slice(0, 10) : '');
-  const [xlsxDlg, setXlsxDlg] = useState(null); // null | { date: 'all' | 'YYYY-MM-DD', projs: [프로젝트] }
-  const inDayOptions = () => {
-    const n = {};
-    for (const g of shownGroups) for (const r of g.rows) if (inDay(r)) n[inDay(r)] = (n[inDay(r)] || 0) + 1;
-    return [
-      { value: 'all', label: '전체' },
-      ...Object.keys(n)
-        .sort((a, b) => b.localeCompare(a))
-        .map((d) => ({ value: d, label: `${fmtLong(d)} · ${n[d]}품목` })),
-    ];
+  const [xlsxDlg, setXlsxDlg] = useState(null); // null | { from, to: 프로젝트, dFrom, dTo: 'YYYY-MM-DD' }
+  // 입고일 범위 — 고른 범위가 «있는 날 전부»면 거르지 않는다 (아직 안 들어온 품목도 나간다)
+  const inRange = (d, dr) => !dr || (d && d >= dr.from && d <= dr.to);
+  // 아무 프로젝트의 품목 — 필요·입고(호기 체크 + 프로젝트로 받아 안 나눈 몫)·입고일. 위 items 와 같은 셈
+  const projItems = (g) =>
+    groupItems(g.panels.map(entryOf), rowPick).map((it) => {
+      const t = groupTally(stockOf[it.itemId]?.log, g.group);
+      const covered = it.got + Math.max(0, t.in - t.out);
+      const inAt = [it.at, t.inAt ? formatDate(t.inAt) : ''].sort().pop() || '';
+      return { ...it, covered, day: covered > 0 && inAt ? String(inAt).slice(0, 10) : '' };
+    });
+  const xlsxProjs = (d) => {
+    const i = groups.findIndex((g) => g.group === d.from);
+    const j = groups.findIndex((g) => g.group === d.to);
+    return groups.slice(Math.min(i, j), Math.max(i, j) + 1);
   };
-  const downloadItems = (date = 'all') => {
+  const xlsxDays = (d) => {
+    const set = new Set();
+    for (const g of xlsxProjs(d)) for (const it of projItems(g)) if (it.day) set.add(it.day);
+    return [...set].sort();
+  };
+  const dayRangeOf = (d, days) =>
+    days.length && (d.dFrom !== days[0] || d.dTo !== days[days.length - 1]) ? { from: d.dFrom, to: d.dTo } : null;
+  const downloadItems = (dr = null) => {
     const columns = [
       { header: 'No', width: 6, num: true },
       { header: '도번', width: 18 },
@@ -536,7 +549,7 @@ export default function ProjectStockPage({ company }) {
     const rows = [];
     let i = 0;
     for (const g of shownGroups) {
-      const gRows = date === 'all' ? g.rows : g.rows.filter((r) => inDay(r) === date);
+      const gRows = g.rows.filter((r) => inRange(inDay(r), dr));
       if (gRows.length === 0) continue;
       rows.push({ group: `${g.box} · ${gRows.length}품목` });
       for (const r of gRows) {
@@ -555,38 +568,53 @@ export default function ProjectStockPage({ company }) {
         ]);
       }
     }
-    const name = `${group}${isMadeKind ? ' 판금' : ''}${date === 'all' ? '' : ` 입고 ${fmtLong(date)}`}`;
+    const name = `${group}${isMadeKind ? ' 판금' : ''}${dr ? ` 입고 ${fmtLong(dr.from)}~${fmtLong(dr.to)}` : ''}`;
     xlsx(boxTab === '전체' ? name : `${name} ${boxTab}`, columns, rows);
   };
   // 프로젝트별 수량표 — 품목 한 줄 × 고른 프로젝트마다 필요 수량 (2026-12-05 대표님 「프로젝트 선택하면 품목별 수량
   // 사진처럼」 · 행 레이블(구매처) 뺌). 자재/판금 갈래는 지금 화면 그대로
-  const downloadMatrix = (names) => {
-    const chosen = groups.filter((g) => names.includes(g.group));
+  const downloadMatrix = (chosen, dr) => {
     const byItem = new Map();
     chosen.forEach((g, gi) => {
-      for (const it of groupItems(g.panels.map(entryOf), rowPick)) {
-        const row = byItem.get(it.itemId) || { ...it, per: Array(chosen.length).fill(0) };
-        row.per[gi] += it.need;
+      for (const it of projItems(g)) {
+        const row = byItem.get(it.itemId) || {
+          ...it,
+          need: Array(chosen.length).fill(0),
+          got: Array(chosen.length).fill(0),
+          hit: false,
+        };
+        row.need[gi] += it.need;
+        row.got[gi] += it.covered;
+        if (inRange(it.day, dr)) row.hit = true;
         byItem.set(it.itemId, row);
       }
     });
+    const sum = (a) => a.reduce((x, n) => x + n, 0);
     const list = [...byItem.values()]
-      .map((r) => ({ ...r, total: r.per.reduce((a, n) => a + n, 0) }))
-      .filter((r) => r.total > 0)
+      .filter((r) => r.hit && sum(r.need) > 0)
       .sort((x, y) => (drawOf(x) || '힣').localeCompare(drawOf(y) || '힣', 'ko'));
     const columns = [
-      { header: '품목코드', width: 18 },
-      { header: '총합계', width: 9, num: true },
-      { header: '품목명', width: 40, wrap: true },
-      ...chosen.map((g) => ({ header: g.group, width: 11, num: true })),
+      { header: 'No', width: 6, num: true },
+      { header: '품목코드', width: 16 },
+      { header: '총필요', width: 8, num: true },
+      { header: '총입고', width: 8, num: true },
+      { header: '품목명', width: 36, wrap: true },
+      ...chosen.flatMap((g) => [
+        { header: `${g.group} 필요`, width: 9, num: true },
+        { header: `${g.group} 입고`, width: 9, num: true },
+      ]),
     ];
-    const rows = list.map((r) => [
+    const rows = list.map((r, i) => [
+      i + 1,
       drawOf(r),
-      r.total,
+      sum(r.need),
+      sum(r.got) || '',
       r.spec && r.spec !== r.name ? `${r.name};${r.spec}` : r.name,
-      ...r.per.map((n) => n || ''),
+      ...r.need.flatMap((n, k) => [n || '', r.got[k] || '']),
     ]);
-    xlsx(`프로젝트별 수량${isMadeKind ? ' 판금' : ''}`, columns, rows);
+    const range = `${chosen[0].group}~${chosen[chosen.length - 1].group}`;
+    const when = dr ? ` 입고 ${fmtLong(dr.from)}~${fmtLong(dr.to)}` : '';
+    xlsx(`${range}${isMadeKind ? ' 판금' : ''}${when}`, columns, rows);
   };
   const xlsxBtn = (onClick, disabled, label = '엑셀') => (
     <button
@@ -949,13 +977,14 @@ export default function ProjectStockPage({ company }) {
         <button type="button" className="btn btn-outline btn-sm pstock-dist" onClick={() => setShowGroups(true)}>
           프로젝트 입력
         </button>
-        {/* 출력 버튼 두 개로 분리 (2026-12-05 대표님 「출력 버튼 자체를 분리」) */}
         {xlsxBtn(
-          () => setXlsxDlg({ type: 'date', date: 'all', projs: [] }),
+          () => {
+            const d = { from: group, to: group };
+            const days = xlsxDays(d);
+            setXlsxDlg({ ...d, dFrom: days[0] || '', dTo: days[days.length - 1] || '' });
+          },
           loading || shownGroups.length === 0,
-          '입고일 엑셀',
         )}
-        {xlsxBtn(() => setXlsxDlg({ type: 'proj', date: 'all', projs: [group] }), loading, '프로젝트 엑셀')}
         <button
           type="button"
           className="btn btn-primary btn-sm"
@@ -1226,75 +1255,67 @@ export default function ProjectStockPage({ company }) {
         </section>
       )}
 
-      {xlsxDlg && (
-        <Modal
-          isOpen
-          onClose={() => setXlsxDlg(null)}
-          title={xlsxDlg.type === 'proj' ? '프로젝트별 수량 엑셀' : '입고일 엑셀'}
-        >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const { type, date: d, projs } = xlsxDlg;
-              if (type === 'proj' && projs.length === 0) return;
-              setXlsxDlg(null);
-              if (type === 'proj') downloadMatrix(projs);
-              else downloadItems(d);
-            }}
-          >
-            {xlsxDlg.type === 'proj' && (
-              <div className="form-group">
-                <label>프로젝트</label>
-                <div className="xlsx-proj-pick">
-                  {groups.map((g) => {
-                    const on = xlsxDlg.projs.includes(g.group);
-                    return (
-                      <button
-                        key={g.group}
-                        type="button"
-                        className={`filter-chip${on ? ' on' : ''}`}
-                        aria-pressed={on}
-                        onClick={() =>
-                          setXlsxDlg((d) => ({
-                            ...d,
-                            projs: on ? d.projs.filter((x) => x !== g.group) : [...d.projs, g.group],
-                          }))
-                        }
-                      >
-                        {g.group}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-            {xlsxDlg.type === 'date' && (
-              <div className="form-group">
-                <label>입고일</label>
-                <Select
-                  value={xlsxDlg.date}
-                  onChange={(v) => setXlsxDlg((d) => ({ ...d, date: v }))}
-                  options={inDayOptions()}
-                  ariaLabel="입고일 선택"
-                />
-              </div>
-            )}
-            <div className="modal-actions">
-              <button type="button" className="btn btn-outline" onClick={() => setXlsxDlg(null)}>
-                취소
-              </button>
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={xlsxDlg.type === 'proj' && xlsxDlg.projs.length === 0}
+      {xlsxDlg &&
+        (() => {
+          const projs = xlsxProjs(xlsxDlg);
+          const days = xlsxDays(xlsxDlg);
+          const dr = dayRangeOf(xlsxDlg, days);
+          const single = projs.length === 1 && projs[0].group === group;
+          const dayOpts = days.map((d) => ({ value: d, label: fmtLong(d) }));
+          return (
+            <Modal isOpen onClose={() => setXlsxDlg(null)} title="엑셀 출력">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setXlsxDlg(null);
+                  if (single) downloadItems(dr);
+                  else downloadMatrix(projs, dr);
+                }}
               >
-                <Icon name="download" className="btn-ic" />
-                내려받기
-              </button>
-            </div>
-          </form>
-        </Modal>
-      )}
+                <div className="form-group">
+                  <label>프로젝트 · {projs.length}개</label>
+                  <RangeSelect
+                    ariaLabel="프로젝트"
+                    options={groups.map((g) => ({ value: g.group, label: `${g.group} · ${g.panels.length}대` }))}
+                    from={xlsxDlg.from}
+                    to={xlsxDlg.to}
+                    onChange={({ from, to }) =>
+                      setXlsxDlg((d) => {
+                        const nd = { ...d, from, to };
+                        const ds = xlsxDays(nd);
+                        return { ...nd, dFrom: ds[0] || '', dTo: ds[ds.length - 1] || '' };
+                      })
+                    }
+                  />
+                </div>
+                <div className="form-group">
+                  <label>입고일{dr ? '' : ' · 전체'}</label>
+                  {days.length ? (
+                    <RangeSelect
+                      ariaLabel="입고일"
+                      options={dayOpts}
+                      from={xlsxDlg.dFrom}
+                      to={xlsxDlg.dTo}
+                      onChange={({ from, to }) => setXlsxDlg((d) => ({ ...d, dFrom: from, dTo: to }))}
+                    />
+                  ) : (
+                    <p className="field-hint">입고 기록 없음</p>
+                  )}
+                </div>
+                <p className="field-hint">{single ? '품목 표 양식' : '프로젝트별 필요 · 입고 수량표'}</p>
+                <div className="modal-actions">
+                  <button type="button" className="btn btn-outline" onClick={() => setXlsxDlg(null)}>
+                    취소
+                  </button>
+                  <button type="submit" className="btn btn-primary">
+                    <Icon name="download" className="btn-ic" />
+                    내려받기
+                  </button>
+                </div>
+              </form>
+            </Modal>
+          );
+        })()}
 
       {preview && (
         <Modal

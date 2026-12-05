@@ -26452,15 +26452,13 @@ a.lib-row-name:hover {
 }
 
 /* 발주서 메일 창 — 구매처에 적어 둔 참조를 눌러 고르는 줄 (2026-11-12) */
-.mail-cc-pick,
-.xlsx-proj-pick {
+.mail-cc-pick {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 8px;
 }
-.mail-cc-pick .filter-chip,
-.xlsx-proj-pick .filter-chip {
+.mail-cc-pick .filter-chip {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -26715,4 +26713,19 @@ a.lib-row-name:hover {
   overflow-wrap: anywhere;
   word-break: normal;
   line-height: 1.25;
+}
+
+/* 시작 ~ 끝 범위 고르기 — 출력 창 공용 (2026-12-05) */
+.range-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.range-select > :not(.range-select-sep) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.range-select-sep {
+  flex: none;
+  color: var(--text-light);
 }

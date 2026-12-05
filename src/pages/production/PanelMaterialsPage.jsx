@@ -9,6 +9,7 @@ import ReceiptChip from '../../components/common/ReceiptChip';
 import MemoCell from '../../components/common/MemoCell';
 import Modal from '../../components/common/Modal';
 import Select from '../../components/common/Select';
+import RangeSelect from '../../components/common/RangeSelect';
 import IopnDocBrand from '../../components/admin/IopnDocBrand';
 import { useAuth } from '../../contexts/useAuth';
 import { useDialog } from '../../components/common/useDialog';
@@ -1258,7 +1259,16 @@ export default function PanelMaterialsPage({
     // 한페이지에 품목 모아서 볼수있게」). 기본으로 켠다
     // 기본은 «부족 합계(발주용)» — 호기 범위에서 모자란 품목만 한 표로 (2026-09-28 대표님 「발주서를 작성 할껀데
     // 저렇게 나눠서 주면 확인하기가 힘들잖아」). 가로·세로는 선택지로 남는다
-    setPrintCfg({ panels: new Set([panelId]), kinds: new Set([k]), view: rowView, box, layout: 'short', merge: true });
+    setPrintCfg({
+      panels: new Set([panelId]),
+      pFrom: panelId,
+      pTo: panelId,
+      kinds: new Set([k]),
+      view: rowView,
+      box,
+      layout: 'short',
+      merge: true,
+    });
   }
   const togglePrintSet = (field, v) =>
     setPrintCfg((c) => {
@@ -2690,40 +2700,28 @@ export default function PanelMaterialsPage({
         <Modal isOpen onClose={() => setPrintCfg(null)} title="체크리스트 출력" size="lg">
           <div className="form-group">
             <label>호기 ({printCfg.panels.size}대 고름)</label>
-            <div className="pmat-print-panels">
-              {printable.map((p) => {
-                const nm = `${p.프로젝트 || ''}${p.호기 ? ` ${p.호기}` : ''}`.trim();
-                const on = printCfg.panels.has(p.id);
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className={`filter-chip${on ? ' on' : ''}`}
-                    onClick={() => togglePrintSet('panels', p.id)}
-                    aria-pressed={on}
-                  >
-                    {nm}
-                    {p.bomLink?.variantLabel ? ` · ${String(p.bomLink.variantLabel).split('/')[0].trim()}` : ''}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="pmat-print-all">
-              <button
-                type="button"
-                className="btn btn-sm btn-outline"
-                onClick={() => setPrintCfg((c) => ({ ...c, panels: new Set(printable.map((p) => p.id)) }))}
-              >
-                전체 고르기
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm btn-outline"
-                onClick={() => setPrintCfg((c) => ({ ...c, panels: new Set([panelId]) }))}
-              >
-                이 호기만
-              </button>
-            </div>
+            {/* 호기 단추가 끝없이 늘던 것 → 시작~끝 범위 (2026-12-05 대표님 「출력 범위 선택」) */}
+            <RangeSelect
+              ariaLabel="호기"
+              options={printable.map((p) => ({
+                value: p.id,
+                label: `${`${p.프로젝트 || ''}${p.호기 ? ` ${p.호기}` : ''}`.trim()}${
+                  p.bomLink?.variantLabel ? ` · ${String(p.bomLink.variantLabel).split('/')[0].trim()}` : ''
+                }`,
+              }))}
+              from={printCfg.pFrom}
+              to={printCfg.pTo}
+              onChange={({ from, to }) => {
+                const i = printable.findIndex((p) => p.id === from);
+                const j = printable.findIndex((p) => p.id === to);
+                setPrintCfg((c) => ({
+                  ...c,
+                  pFrom: from,
+                  pTo: to,
+                  panels: new Set(printable.slice(i, j + 1).map((p) => p.id)),
+                }));
+              }}
+            />
           </div>
           <div className="form-group">
             <label>묶음 방식</label>
