@@ -601,6 +601,7 @@ export default function ProjectStockPage({ company }) {
       { header: '품목명', width: 34 },
       { header: '필요', width: 7, num: true, group: '합계', edge: true },
       { header: '입고', width: 7, num: true, group: '합계' },
+      { header: '부족', width: 7, num: true, group: '합계' },
       ...chosen.flatMap((g) => [
         { header: '필요', width: 7, num: true, group: g.group, edge: true },
         { header: '입고', width: 7, num: true, group: g.group },
@@ -613,6 +614,7 @@ export default function ProjectStockPage({ company }) {
       r.spec && r.spec !== r.name ? `${r.name};${r.spec}` : r.name,
       sum(r.need),
       lack(sum(r.need), sum(r.got)),
+      sum(r.need) > sum(r.got) ? { v: sum(r.need) - sum(r.got), alert: true } : '',
       ...r.need.flatMap((n, k) => [n || '', lack(n, r.got[k])]),
     ]);
     const range = `${chosen[0].group}~${chosen[chosen.length - 1].group}`;
