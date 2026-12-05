@@ -593,28 +593,38 @@ export default function ProjectStockPage({ company }) {
     const list = [...byItem.values()]
       .filter((r) => r.hit && sum(r.need) > 0)
       .sort((x, y) => (drawOf(x) || '힣').localeCompare(drawOf(y) || '힣', 'ko'));
+    // 보기 좋게 (2026-12-05 대표님 「좀더 보기좋게」) — 두 줄 머리(프로젝트 이름 아래 필요·입고), 칸선,
+    // 프로젝트마다 진한 경계선, 모자란 입고는 빨강, 왼쪽 품목 칸 고정
     const columns = [
-      { header: 'No', width: 6, num: true },
-      { header: '품목코드', width: 16 },
-      { header: '총필요', width: 8, num: true },
-      { header: '총입고', width: 8, num: true },
-      { header: '품목명', width: 36, wrap: true },
+      { header: 'No', width: 5, num: true },
+      { header: '품목코드', width: 14 },
+      { header: '품목명', width: 34 },
+      { header: '필요', width: 7, num: true, group: '합계', edge: true },
+      { header: '입고', width: 7, num: true, group: '합계' },
       ...chosen.flatMap((g) => [
-        { header: `${g.group} 필요`, width: 9, num: true },
-        { header: `${g.group} 입고`, width: 9, num: true },
+        { header: '필요', width: 7, num: true, group: g.group, edge: true },
+        { header: '입고', width: 7, num: true, group: g.group },
       ]),
     ];
+    const lack = (need, got) => (need > 0 && got < need ? { v: got || '', alert: true } : got || '');
     const rows = list.map((r, i) => [
       i + 1,
       drawOf(r),
-      sum(r.need),
-      sum(r.got) || '',
       r.spec && r.spec !== r.name ? `${r.name};${r.spec}` : r.name,
-      ...r.need.flatMap((n, k) => [n || '', r.got[k] || '']),
+      sum(r.need),
+      lack(sum(r.need), sum(r.got)),
+      ...r.need.flatMap((n, k) => [n || '', lack(n, r.got[k])]),
     ]);
     const range = `${chosen[0].group}~${chosen[chosen.length - 1].group}`;
     const when = dr ? ` 입고 ${fmtLong(dr.from)}~${fmtLong(dr.to)}` : '';
-    xlsx(`${range}${isMadeKind ? ' 판금' : ''}${when}`, columns, rows);
+    exportXlsx(`${company} 프로젝트재고 ${range}${isMadeKind ? ' 판금' : ''}${when} ${getToday()}`, columns, rows, {
+      sheet: '프로젝트별 수량',
+      grid: true,
+      stickyCols: 3,
+    }).catch((err) => {
+      console.error(err);
+      toast('엑셀 파일 생성 실패', 'error', 0);
+    });
   };
   const xlsxBtn = (onClick, disabled, label = '엑셀') => (
     <button
