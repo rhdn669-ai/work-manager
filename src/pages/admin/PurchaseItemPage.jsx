@@ -334,6 +334,12 @@ export default function PurchaseItemPage() {
   // 끌어가 검색어가 코드에 박혔다 (2026-09-02 대표님 「품명 검색하는 도중에 코드로
   // 갑자기 입력칸이 넘어가서 코드를 자꾸 건들여짐」).
   const focusOnceRef = useRef(null);
+  // 검색 중에 「추가」로 만든 행 — 아직 비어 검색어에 안 걸려도 보이게 붙잡아 둔다.
+  // 검색어·필터를 바꾸면 풀린다 (2026-12-10 대표님 「검색해서 뜨는 품목은 추가를 눌러도 바로 안뜸」)
+  const [pinnedIds, setPinnedIds] = useState(() => new Set());
+  useEffect(() => {
+    setPinnedIds((prev) => (prev.size ? new Set() : prev));
+  }, [search, filterCategory, filterSupplier]);
   function markHighlight(id) {
     setHighlightIds((prev) => {
       const next = new Set(prev);
@@ -392,6 +398,7 @@ export default function PurchaseItemPage() {
   const filtered = useMemo(() => {
     const kw = deferredSearch.trim().toLowerCase();
     const result = items.filter((it) => {
+      if (pinnedIds.has(it.id)) return true;
       if (
         kw &&
         ![it.code, it.name, it.spec, it.maker, it.category, it.drawingNo].some((v) =>
@@ -407,7 +414,7 @@ export default function PurchaseItemPage() {
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
     result.sort((a, b) => collator.compare(a.code || '', b.code || ''));
     return result;
-  }, [items, deferredSearch, filterCategory, filterSupplier]);
+  }, [items, deferredSearch, filterCategory, filterSupplier, pinnedIds]);
 
   // 겹치는 도번 — 도면 번호는 품목 하나를 가리킨다. 둘 이상에 같은 번호가 붙었다면
   // 옮겨 적다 틀렸거나 같은 물건이 두 코드로 앉은 것이라, 발주서가 엉뚱한 도면을 달고 나간다.
@@ -561,6 +568,14 @@ export default function PurchaseItemPage() {
           }),
         );
         if (expandedId === id) setExpandedId(ref.id);
+        // 저장되며 id 가 바뀐다 — 붙잡아 둔 것도 새 id 로 옮겨 줄이 사라지지 않게
+        setPinnedIds((prev) => {
+          if (!prev.has(id)) return prev;
+          const next = new Set(prev);
+          next.delete(id);
+          next.add(ref.id);
+          return next;
+        });
         // 같은 물건이 이미 있으면 바로 알린다 — 둘로 갈라지면 입고가 자재에 안 잡힌다 (2026-11-13)
         const others = dupOf(
           items.map((x) => (x.id === id ? { ...x, id: ref.id } : x)).filter((x) => !String(x.id).startsWith('tmp-')),
@@ -739,6 +754,7 @@ export default function PurchaseItemPage() {
     });
     expandGroup(groupKey);
     markHighlight(tmpId);
+    setPinnedIds((prev) => new Set(prev).add(tmpId));
   }
 
   async function handleDeleteGroup(mainCode, groupItems) {
@@ -1621,7 +1637,13 @@ export default function PurchaseItemPage() {
                                                         className={`num-input ${isAuto ? 'is-readonly' : ''}`}
                                                         value={total ? Number(total).toLocaleString() : ''}
                                                         readOnly={!editMode || isAuto}
-                                                        title={!editMode ? '고칠 권한이 없습니다' : ''}
+                                                        title={
+                                                          !editMode
+                                                            ? '고칠 권한이 없습니다'
+                                                            : it.priceHistory?.length > 0
+                                                              ? `${it.priceHistory[it.priceHistory.length - 1].date}~ 적용`
+                                                              : ''
+                                                        }
                                                         onChange={(e) => {
                                                           if (!editMode || isAuto) return;
                                                           const raw = e.target.value.replace(/[^0-9]/g, '');
@@ -1629,11 +1651,7 @@ export default function PurchaseItemPage() {
                                                         }}
                                                         onBlur={() => flushItem(it.id)}
                                                       />
-                                                      {it.priceHistory?.length > 0 && (
-                                                        <span className="price-since">
-                                                          {it.priceHistory[it.priceHistory.length - 1].date}~
-                                                        </span>
-                                                      )}
+                                                      {/* 적용일은 칸 안에 두면 잘려 「..」만 보인다 — 마우스를 올리면 보이게 (2026-12-10) */}
                                                       {!isAuto && (
                                                         <span
                                                           className="cell-fill"
