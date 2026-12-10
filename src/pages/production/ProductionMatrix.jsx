@@ -517,34 +517,38 @@ export default function ProductionMatrix({
     const keys = ['', ...options.map((o) => o.key)];
     const nextKey = keys[(keys.indexOf(curKey) + 1) % keys.length];
     const v = options.find((o) => o.key === nextKey) || null;
+    const cur = options.find((o) => o.key === curKey)?.label || '없음';
+    const next = v ? v.label : '없음';
+    // 잘못 눌러 타입이 바뀌는 일이 잦아 늘 확인을 받는다 (2026-12-10 대표님 「잘못 터치해서 바껴버림」).
     // 타입을 바꾸면 그 타입 전용 줄이 화면에서 사라진다. 체크가 남아 있으면 통에서 가져온 몫이
-    // 어느 집계에도 안 잡혀 조용히 증발하므로, 무엇이 사라지는지 먼저 알린다. 수량은 건드리지
+    // 어느 집계에도 안 잡혀 조용히 증발하므로, 무엇이 사라지는지 같이 알린다. 수량은 건드리지
     // 않고 자재 체크 화면에 보라 띠로 남는다 (2026-09-17 대표님 「그대로 두고 보라색 표시만」).
     // 필요한 자료는 «누를 때만» 읽는다 — 표에 상시 구독을 더하면 무거워진다.
+    let detail = '';
     try {
       const [rows, mats] = await Promise.all([getBomBySite(project.id), getPanelMaterials(p.id)]);
       const plan = variantChangePlan(rows, curKey, nextKey, (r) => mats?.[r.box]?.[r.id]?.qty || 0);
       if (plan.leaving.length > 0) {
-        const cur = options.find((o) => o.key === curKey)?.label || '타입 없음';
-        const next = v ? v.label : '타입 없음';
         const list = plan.leaving
           .slice(0, 5)
           .map((x) => `· ${x.row.name || x.row.drawingNo} ${x.got}개 (${x.row.box})`)
           .join('\n');
         const more = plan.leaving.length > 5 ? `\n… 그 밖 ${plan.leaving.length - 5}줄` : '';
-        const ok = await confirm(
-          `${p.프로젝트 || '이 호기'} 의 타입을 「${cur}」 → 「${next}」 로 바꿉니다.\n\n` +
-            `체크된 줄 ${plan.leaving.length}개(합 ${plan.leavingQty}개)가 지금 타입에서 빠집니다:\n${list}${more}\n\n` +
-            `수량은 그대로, 자재 체크 화면에 보라색으로 표시됩니다. ` +
-            `취소로 재고에 돌려주거나 빼기에서 다른 호기로 넘기세요.\n\n계속할까요?`,
-        );
-        if (!ok) return;
+        detail =
+          `\n\n체크된 줄 ${plan.leaving.length}개(합 ${plan.leavingQty}개)가 지금 타입에서 빠집니다:\n${list}${more}\n\n` +
+          `수량은 그대로, 자재 체크 화면에 보라색으로 표시됩니다. ` +
+          `취소로 재고에 돌려주거나 빼기에서 다른 호기로 넘기세요.`;
       }
     } catch (err) {
       console.error('[타입 변경] 영향 확인 실패', err);
-      // 확인을 못 해도 바꾸는 것 자체는 막지 않는다 — 다만 알린다
-      toast('바뀌는 줄 확인 실패. 자재 체크 화면에서 보라색 줄을 확인해 주세요', 'error');
+      detail = '\n\n바뀌는 줄 확인 실패. 바꾼 뒤 자재 체크 화면에서 보라색 줄 확인';
     }
+    const ok = await confirm({
+      title: '자재 타입 변경',
+      message: `${p.프로젝트 || '이 호기'}\n「${cur}」 → 「${next}」${detail}`,
+      confirmText: '변경',
+    });
+    if (!ok) return;
     setField(p, {
       자재: v ? v.label : '',
       bomLink: makeBomLink({
