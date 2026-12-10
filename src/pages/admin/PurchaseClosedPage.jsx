@@ -11,6 +11,14 @@ import Skeleton from '../../components/common/Skeleton';
 // 날짜 표기는 앱 공통(utils/dateUtils) — 2026.10.20 (2026-10-20)
 const fmtDate = (ts) => fmtLong(ts);
 
+// 월 묶음은 작성일(발주한 달) 기준 — 종결일은 한꺼번에 내린 날이라 달 구분이 안 된다.
+// 날짜 읽기는 표의 작성일과 같은 함수로 — 저장 모양({seconds}·문자열·Date)이 섞여 있다
+const monthKey = (p) =>
+  fmtLong(p.createdAt || p.orderedAt, '')
+    .slice(0, 7)
+    .replace('.', '-');
+const monthLabel = (k) => (k ? `${k.slice(0, 4)}년 ${Number(k.slice(5))}월` : '날짜 없음');
+
 function itemStats(p) {
   const items = Array.isArray(p.items) ? p.items : [];
   return { count: items.length, qty: items.reduce((s, it) => s + Number(it.qty || 0), 0) };
@@ -23,6 +31,10 @@ export default function PurchaseClosedPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState('');
+  // 기본은 월별 — 가장 최근 달부터 (2026-12-10 대표님 「월별 업체별 등 필터 … 기본을 월별로」)
+  const [month, setMonth] = useState(null); // null = 아직 안 정함(최근 달), '' = 전체 기간
+  const [supplier, setSupplier] = useState('');
+  const [site, setSite] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -37,20 +49,34 @@ export default function PurchaseClosedPage() {
     })();
   }, []);
 
+  const months = useMemo(() => [...new Set(rows.map(monthKey))].filter(Boolean).sort().reverse(), [rows]);
+  const curMonth = month === null ? months[0] || '' : month;
+  const suppliers = useMemo(
+    () => [...new Set(rows.map((p) => p.supplierName || ''))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'ko')),
+    [rows],
+  );
+  const sites = useMemo(
+    () => [...new Set(rows.map((p) => p.siteName || ''))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'ko')),
+    [rows],
+  );
+
   const shown = useMemo(() => {
     const kw = search.trim().toLowerCase();
-    const list = kw
-      ? rows.filter((p) =>
-          [p.title, p.supplierName, p.siteName, p.requesterName].some((v) => (v || '').toLowerCase().includes(kw)),
-        )
-      : rows;
+    const list = rows.filter(
+      (p) =>
+        (!curMonth || monthKey(p) === curMonth) &&
+        (!supplier || p.supplierName === supplier) &&
+        (!site || p.siteName === site) &&
+        (!kw ||
+          [p.title, p.supplierName, p.siteName, p.requesterName].some((v) => (v || '').toLowerCase().includes(kw))),
+    );
     // 최근에 종결한 것이 위로
     const t = (p) => {
       const d = p.closedAt?.toDate ? p.closedAt.toDate() : p.closedAt ? new Date(p.closedAt) : null;
       return d ? d.getTime() : 0;
     };
     return [...list].sort((a, b) => t(b) - t(a));
-  }, [rows, search]);
+  }, [rows, search, curMonth, supplier, site]);
 
   const total = useMemo(() => shown.reduce((s, p) => s + Number(p.totalAmount || 0), 0), [shown]);
 
@@ -95,6 +121,30 @@ export default function PurchaseClosedPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+        <select aria-label="작성월" value={curMonth} onChange={(e) => setMonth(e.target.value)}>
+          <option value="">전체 기간</option>
+          {months.map((k) => (
+            <option key={k} value={k}>
+              {monthLabel(k)}
+            </option>
+          ))}
+        </select>
+        <select aria-label="구매처" value={supplier} onChange={(e) => setSupplier(e.target.value)}>
+          <option value="">전체 구매처</option>
+          {suppliers.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        <select aria-label="프로젝트" value={site} onChange={(e) => setSite(e.target.value)}>
+          <option value="">전체 프로젝트</option>
+          {sites.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
       </div>
 
       {shown.length === 0 ? (
