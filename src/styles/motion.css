@@ -170,3 +170,63 @@
     border-top: 1px solid var(--border);
   }
 }
+
+/* ── 휴대폰 머리말: 단추가 로고·버전 글자를 덮지 않게(2026-12-13 전 화면 점검에서 발견) ──
+   「모드」 단추가 있는 계정은 폭 390 에서 오른쪽 묶음(가·이름·모드·로그아웃)이 275px 이라
+   「가」 단추가 로고와 버전 숫자 위에 겹쳤다. 이름 글자를 접고 단추 안쪽 여백을 줄여 자리를 낸다. */
+@media (max-width: 480px) {
+  .header-right {
+    gap: 6px;
+  }
+  .header .user-menu-name {
+    display: none;
+  }
+  .header .user-menu-trigger {
+    padding: 4px;
+  }
+  .header-right .btn-sm {
+    padding: 0 8px;
+  }
+}
+
+/* ── 휴지통 탭 줄: 태블릿에서 옆으로 밀지 않게 두 줄로(2026-12-13 전 화면 점검) ──
+   탭이 16개라 폭 1340 에서 1561px 로 넘쳐 뒤쪽 탭(행사·공지, 운행기록)이 가려졌다.
+   폰은 줄이 너무 늘어나므로 지금처럼 옆으로 민다. */
+@media (min-width: 769px) {
+  .trash-page .tab-nav {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+
+/* ── 생산 화면 넘침 두 건(2026-12-13 전 화면 점검) ──
+   ① 자재 화면: 폰에서 보기 전환(호기 자재·체크·부족 집계…)이 576px 로 화면 밖으로 나가
+      화면 전체가 옆으로 밀렸다 → 전환 줄 안에서만 옆으로 민다.
+   ② 불량 화면: 태블릿에서 호기 목록 제목의 「끝난 호기」 칩이 목록 밖으로 11px 나갔다 → 줄바꿈 허용. */
+@media (max-width: 768px) {
+  .mhub-page .page-actions {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .mhub-page .page-actions .view-switch {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  /* 자재 표 위 도구 줄(구분·검색·줄 보기·단추)도 폰에서는 줄바꿈 */
+  .pmat-kinds {
+    flex-wrap: wrap;
+  }
+  .pmat-kinds .view-switch {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mhub-page .page-actions .view-switch-item {
+    flex: 0 0 auto;
+  }
+}
+.mhub-list-title {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
