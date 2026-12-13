@@ -150,3 +150,23 @@
     display: none;
   }
 }
+
+/* ── 입력 창: PC·태블릿에서도 아래 단추 줄을 늘 보이게(2026-12-13 고급화) ──
+   폰은 이미 단추 줄이 아래에 붙어 있다(global.css 「모바일: 모달 하단 버튼」). 넓은 화면에서는
+   긴 창(구매 등록 등)을 끝까지 내려야 「취소·저장」이 보였고, 창 아래 모서리에 단추가 잘려 보였다.
+   폰과 같은 방식으로 맞춘다: 본문만 흐르고 단추 줄은 창 아래에 붙는다. */
+@media (min-width: 769px) {
+  .modal-body:has(> .modal-actions, > form > .modal-actions) {
+    padding-bottom: 0;
+  }
+  .modal-body > .modal-actions,
+  .modal-body > form > .modal-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: 16px -16px 0;
+    padding: 12px 16px;
+    background: var(--bg-card);
+    border-top: 1px solid var(--border);
+  }
+}
