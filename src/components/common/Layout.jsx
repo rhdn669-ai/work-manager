@@ -7,6 +7,7 @@ import { isDefectOnly } from '../../utils/workspace';
 import { getCardLibrary } from '../../services/fileLibraryService';
 import { setLibraryCards } from '../../utils/mailTemplate';
 import BottomNav from './BottomNav';
+import Skeleton from './Skeleton';
 import { EditLockProvider } from '../../contexts/EditLockContext';
 import { ensureBodyScrollUnlockedIfIdle } from './bodyScrollLock';
 import HintReminderBanner from './HintReminderBanner';
@@ -231,7 +232,15 @@ export default function Layout() {
           <HintReminderBanner />
           {/* 「잠금」 — 떠 있는 자물쇠 하나를 화면들이 나눠 쓴다 (2026-09-11 대표님) */}
           <EditLockProvider>
-            <Suspense fallback={<div className="loading">로딩 중...</div>}>
+            <Suspense
+              fallback={
+                <div className="page-skeleton" role="status" aria-label="로딩 중">
+                  <Skeleton.Card h={64} />
+                  <Skeleton.Card h={88} />
+                  <Skeleton.Rows count={6} />
+                </div>
+              }
+            >
               <Outlet />
             </Suspense>
           </EditLockProvider>

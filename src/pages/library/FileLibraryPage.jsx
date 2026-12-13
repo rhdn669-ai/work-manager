@@ -20,6 +20,7 @@ import {
 } from '../../services/fileLibraryService';
 import { trashGeneric, subscribeTrashByType } from '../../services/trashService';
 import TrashModal from '../../components/common/TrashModal';
+import Skeleton from '../../components/common/Skeleton';
 import { useEditLock } from '../../contexts/useEditLock';
 import { useArrived } from '../../utils/useArrived';
 
@@ -727,7 +728,7 @@ export default function FileLibraryPage() {
         <div className="page-header">
           <h2>자료실</h2>
         </div>
-        <p className="purchase-empty">불러오는 중…</p>
+        <Skeleton.Rows count={6} />
       </div>
     );
   }

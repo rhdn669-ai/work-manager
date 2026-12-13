@@ -1175,7 +1175,7 @@ export default function PaymentPage() {
         {bizDoc?.loading ? (
           <p className="text-muted">불러오는 중...</p>
         ) : bizDoc?.error ? (
-          <div className="trash-empty">조회 실패: {bizDoc.error}</div>
+          <div className="trash-empty no-icon">조회 실패: {bizDoc.error}</div>
         ) : !bizDoc?.files?.length ? (
           <div className="trash-empty">
             거래처 정보 파일 없음 ({bizDoc?.supplier})

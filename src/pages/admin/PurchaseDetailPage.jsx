@@ -4086,7 +4086,7 @@ export default function PurchaseDetailPage() {
         <div className="form-group">
           <label>어느 BOM 자재인가요?</label>
           {bomLoading ? (
-            <p className="purchase-empty">불러오는 중...</p>
+            <Skeleton.Rows count={3} />
           ) : bomPickList.length === 0 ? (
             <p className="purchase-empty">BOM 프로젝트 없음</p>
           ) : (

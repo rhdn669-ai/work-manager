@@ -12,6 +12,7 @@ import { formatMinutes, getMonthStart, getMonthEnd, formatDisplayDate } from '..
 import HomeCalendar from '../components/common/HomeCalendar';
 import Skeleton from '../components/common/Skeleton';
 import CountUp from '../components/common/CountUp';
+import EmptyState from '../components/common/EmptyState';
 import { isRealStaff } from '../utils/workspace';
 
 export default function DashboardPage() {
@@ -356,7 +357,7 @@ export default function DashboardPage() {
                 )}
               </ul>
             ) : (
-              <div className="home-empty">결재 대기 없음</div>
+              <EmptyState icon="check" title="결재 대기 없음" />
             )
           ) : recentApprovals.length > 0 ? (
             <ul className="home-list">
@@ -378,7 +379,7 @@ export default function DashboardPage() {
               ))}
             </ul>
           ) : (
-            <div className="home-empty">최근 결재 결과 없음</div>
+            <EmptyState icon="inbox" title="최근 결재 결과 없음" />
           )}
         </section>
 
@@ -409,7 +410,7 @@ export default function DashboardPage() {
               ))}
             </ul>
           ) : (
-            <div className="home-empty">공지 없음</div>
+            <EmptyState icon="inbox" title="공지 없음" />
           )}
         </section>
       </div>

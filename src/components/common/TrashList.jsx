@@ -1,3 +1,5 @@
+import Skeleton from './Skeleton';
+
 // 휴지통 표(표시 전용) — 모달(TrashModal)과 전역 휴지통 페이지(TrashPage)가 공유.
 // 데이터 로드·핸들러는 부모가 제공하고, 여기서는 렌더링만 한다(양식 분기 방지).
 //   items     : trash 문서 배열
@@ -64,7 +66,7 @@ export default function TrashList({
   canPurge = false,
   emptyText = '휴지통 비어 있음',
 }) {
-  if (loading) return <div className="trash-empty">불러오는 중...</div>;
+  if (loading) return <Skeleton.Rows count={4} />;
   if (!items || items.length === 0) return <div className="trash-empty">{emptyText}</div>;
 
   return (

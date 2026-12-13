@@ -80,3 +80,73 @@
     transform: none;
   }
 }
+
+/* ── 고급화 본보기(2026-12-13 대표님 「전체적으로 고급화」— 색은 그대로, 여백·글자·움직임만) ──
+   첫 화면: 지표 타일을 넉넉하게, 빈 칸은 아이콘과 함께, 화면이 바뀔 때는 글자 대신 뼈대. */
+@media (min-width: 720px) {
+  .dashboard-tile {
+    padding: 16px 18px;
+    gap: 14px;
+  }
+  .dashboard-tile .tile-value {
+    font-size: 28px;
+  }
+}
+.home-panel .empty-state {
+  padding: 20px 12px;
+  gap: 8px;
+}
+.home-panel .empty-state-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+.home-panel .empty-state-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.home-panel .empty-state-title {
+  font-weight: 600;
+  color: var(--text-light);
+}
+.page-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ── 빈 칸 통일(2026-12-13 대표님 「통일로 이어가」) ──
+   글자만 있던 빈 칸(.purchase-empty · .trash-empty · .wr-empty)을 빈 화면 부품(EmptyState)과
+   같은 모양으로: 옅은 네모 안 아이콘 + 한 줄. 화면마다 JSX 를 바꾸지 않고 여기 한 곳에서 맞춘다.
+   오류 문구처럼 아이콘이 어울리지 않는 곳은 .no-icon 을 붙인다. 불러오는 중은 뼈대(Skeleton)를 쓴다. */
+.purchase-empty,
+.trash-empty,
+.wr-empty {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-light);
+}
+.purchase-empty::before,
+.trash-empty::before,
+.wr-empty::before {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 8px;
+  border-radius: 14px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23002050' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-6l-2 3h-4l-2-3H2'/%3E%3Cpath d='M5 5h14l3 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6Z'/%3E%3C/svg%3E")
+      center / 22px no-repeat,
+    linear-gradient(135deg, var(--primary-softer) 0%, var(--primary-soft) 100%);
+}
+.purchase-empty.no-icon::before,
+.trash-empty.no-icon::before {
+  display: none;
+}
+@media print {
+  .purchase-empty::before,
+  .trash-empty::before {
+    display: none;
+  }
+}
